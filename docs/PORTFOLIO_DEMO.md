@@ -1,7 +1,8 @@
 # Run and present the DecisionOps demo
 
 Start with the [README quickstart](../README.md#run-the-demo). It starts the fictional
-shop with simulated specialist choices and zero model calls. Use separate browser
+shop with simulated specialist choices and zero model calls. The same launch
+includes delivery, returns, and catalog checks. Use separate browser
 profiles for customer and staff. On Docker, sign in as `camille` for Lyon and
 `visitor` for staff approval. The optional `staff` account can investigate.
 For a real local model, follow the [Ollama guide](LOCAL_MODEL.md).

@@ -31,8 +31,8 @@ choices, and **zero model calls**. Use Docker with Compose v2.24.4 or later.
 Run these commands from the checkout. The local demo password is `12345` for all
 four fictional accounts.
 
-The first start creates the three demo cases in PostgreSQL. If you ran the demo
-before, it keeps the cases and results already in that database.
+One shop runs the delivery, returns, and catalog workflows on the same app and
+PostgreSQL database. The first launch seeds the shop. Restarting keeps your work.
 
 ```bash
 export COMMERCE_DEMO_MODE=mock-specialists
@@ -60,16 +60,20 @@ and `\q` to exit.
    **Your case updates** in Camille’s original conversation. The replacement was
    created and stock was reserved. Shipping is a separate step.
 
-The fresh demo has two other cases.
+The delivery queue has two other cases.
 
 - **Lille** (`OVERDUE`) is late and still in transit.
 - **Saint-Denis** (`CONFLICT`) has conflicting carrier records and needs review.
+
+Stay in the same shop to [authorize a return](docs/PORTFOLIO_DEMO.md#authorize-a-return)
+or [check a catalog image](docs/PORTFOLIO_DEMO.md#verify-a-catalog-image).
+Both use the staff workspace you already opened.
 
 ## Where to start next
 
 | If you want to… | Open |
 |---|---|
-| Present the three cases or repeat the demo | [Demo guide](docs/PORTFOLIO_DEMO.md) |
+| Present the shop or repeat the demo | [Demo guide](docs/PORTFOLIO_DEMO.md) |
 | Follow the workflow and find the code | [Architecture](docs/ARCHITECTURE.md) |
 | Run and check a real local model | [Local Ollama setup](docs/LOCAL_MODEL.md) |
 | See how rules and Ollama performed | [Local model benchmark](docs/LOCAL_BENCHMARK.md) |
