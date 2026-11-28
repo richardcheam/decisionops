@@ -23,7 +23,7 @@ with engine.connect() as connection:
         SELECT j.id FROM commerce_adaptive_jobs j
         JOIN commerce_adaptive_runs r ON r.id=j.run_id
         JOIN commerce_cases c ON c.id=r.case_id
-        WHERE c.order_id='DEMO-LYON' AND j.status='queued'
+        WHERE c.order_id='LYON' AND j.status='queued'
     ''')).scalar_one()
 owned = jobs.claim(engine, job_id=job, action=jobs.SPECIALIST_ACTION)
 assert owned is not None
@@ -42,7 +42,7 @@ with database_engine().connect() as connection:
     run, claims = connection.execute(text('''
         SELECT r.id, j.claims FROM commerce_adaptive_runs r
         JOIN commerce_adaptive_jobs j ON j.run_id=r.id
-        JOIN commerce_cases c ON c.id=r.case_id WHERE c.order_id='DEMO-LYON'
+        JOIN commerce_cases c ON c.id=r.case_id WHERE c.order_id='LYON'
     ''')).one()
     calls = connection.execute(text('''
         SELECT id FROM commerce_specialist_calls
@@ -50,11 +50,11 @@ with database_engine().connect() as connection:
     '''), {'run':run}).scalars().all()
     counts = connection.execute(text('''
         SELECT
-          (SELECT count(*) FROM commerce_operations WHERE order_id='DEMO-LYON'),
-          (SELECT count(*) FROM commerce_replacement_orders r JOIN commerce_operations o ON r.operation_id=o.id WHERE o.order_id='DEMO-LYON'),
-          (SELECT count(*) FROM commerce_reservations r JOIN commerce_operations o ON r.operation_id=o.id WHERE o.order_id='DEMO-LYON'),
-          (SELECT coalesce(sum(r.quantity),0) FROM commerce_reservations r JOIN commerce_operations o ON r.operation_id=o.id WHERE o.order_id='DEMO-LYON'),
-          (SELECT count(*) FROM commerce_delivery_case_links WHERE order_id='DEMO-LYON')
+          (SELECT count(*) FROM commerce_operations WHERE order_id='LYON'),
+          (SELECT count(*) FROM commerce_replacement_orders r JOIN commerce_operations o ON r.operation_id=o.id WHERE o.order_id='LYON'),
+          (SELECT count(*) FROM commerce_reservations r JOIN commerce_operations o ON r.operation_id=o.id WHERE o.order_id='LYON'),
+          (SELECT coalesce(sum(r.quantity),0) FROM commerce_reservations r JOIN commerce_operations o ON r.operation_id=o.id WHERE o.order_id='LYON'),
+          (SELECT count(*) FROM commerce_delivery_case_links WHERE order_id='LYON')
     ''')).one()
     print(json.dumps({'claims':claims, 'order_calls':calls, 'counts':list(counts)}))
 """

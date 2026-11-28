@@ -29,7 +29,7 @@ services:
       POSTGRES_DB: database
       POSTGRES_USER: database
       POSTGRES_PASSWORD: "12345"
-    volumes: [portfolio_pgdata:/var/lib/postgresql/data]
+    volumes: [database_data:/var/lib/postgresql/data]
     healthcheck:
       test: [CMD-SHELL, "pg_isready -U database -d database"]
       interval: 2s
@@ -129,4 +129,4 @@ networks:
   default:
     internal: true
 volumes:
-  portfolio_pgdata:
+  database_data:

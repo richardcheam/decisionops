@@ -47,14 +47,14 @@ and `\q` to exit.
 ### Walk through Lyon
 
 1. Open [Customer help](http://127.0.0.1:8133/customer) and sign in as `camille`.
-   Under **Your orders**, open **DEMO-LYON**, choose **Report a missing parcel**,
+   Under **Your orders**, open **LYON**, choose **Report a missing parcel**,
    then **Send message**. Keep the case reference.
 2. In a separate browser profile, open the [staff workspace](http://127.0.0.1:8133/staff)
-   and sign in as `visitor`. Open **DEMO-LYON** in the **Exception queue** and
+   and sign in as `visitor`. Open **LYON** in the **Exception queue** and
    match the case reference.
 3. Choose **Investigate case**. Watch the order and shipment specialists check
    the records. You can ask “What’s still missing?” while the case is open.
-4. Review the proposal for one demo tote. Choose **Approve replacement → Confirm approval**.
+4. Review the proposal for one canvas tote. Choose **Approve replacement → Confirm approval**.
    Then choose **Create replacement → Confirm replacement** to set aside one item.
 5. Look for **Replacement confirmed** in the staff workspace and the result under
    **Your case updates** in Camille’s original conversation. The replacement was
@@ -62,8 +62,8 @@ and `\q` to exit.
 
 The fresh demo has two other cases.
 
-- **Lille** (`DEMO-OVERDUE`) is late and still in transit.
-- **Saint-Denis** (`DEMO-CONFLICT`) has conflicting carrier records and needs review.
+- **Lille** (`OVERDUE`) is late and still in transit.
+- **Saint-Denis** (`CONFLICT`) has conflicting carrier records and needs review.
 
 ## Where to start next
 

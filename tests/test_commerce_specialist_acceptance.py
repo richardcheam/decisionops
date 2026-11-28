@@ -119,9 +119,9 @@ class SpecialistAcceptanceTests(unittest.TestCase):
         from decisionops.commerce.read_tools import AssessmentRequest
         delivery_seed.seed(self.engine, now=datetime.now(timezone.utc))
         with self.engine.connect().execution_options(isolation_level='READ COMMITTED') as c, c.begin():
-            timeline = delivery.timeline(c, 'demo-store', 'PARCEL-DEMO-CONFLICT')
+            timeline = delivery.timeline(c, 'demo-store', 'PARCEL-CONFLICT')
             self.assertTrue({'lost', 'delivered'} <= {r['status'] for r in timeline})
-            case = open_case(c, AssessmentRequest('DEMO-CONFLICT', 'PARCEL-DEMO-CONFLICT', {'demo-tote': 1}))
+            case = open_case(c, AssessmentRequest('CONFLICT', 'PARCEL-CONFLICT', {'canvas-tote': 1}))
         run, fence = self.owned(case)
         result = graph.run(self.engine, fence)
         self.assertEqual(result['state'], 'review')

@@ -9,8 +9,9 @@
 This removes the demo’s PostgreSQL volume, including saved cases, messages and
 replacements. Pick a demo mode from the
 [quickstart](../README.md#run-the-demo) before restarting.
-The `decisionops` project uses a new volume. Data from the older
-`decisionops-github-demo` project stays in its original volume.
+The current stack uses the `database_data` volume. Older volumes stay available
+with their original order references. The current demo seeds clean references
+such as `LYON` into a fresh volume.
 
 ```bash
 COMMERCE_DEMO_RESET=decisionops bash scripts/demo.sh reset

@@ -85,11 +85,11 @@ def main():
                 cwd=ROOT / 'frontend', env=env, check=True, timeout=240)
             with engine.connect() as c:
                 counts = c.exec_driver_sql("""SELECT
-                    (SELECT count(*) FROM commerce_operations WHERE order_id='DEMO-LYON'),
-                    (SELECT count(*) FROM commerce_replacement_orders r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='DEMO-LYON'),
-                    (SELECT count(*) FROM commerce_reservations r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='DEMO-LYON'),
-                    (SELECT sum(r.quantity) FROM commerce_reservations r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='DEMO-LYON'),
-                    (SELECT count(*) FROM commerce_delivery_case_links WHERE order_id='DEMO-LYON')""").one()
+                    (SELECT count(*) FROM commerce_operations WHERE order_id='LYON'),
+                    (SELECT count(*) FROM commerce_replacement_orders r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='LYON'),
+                    (SELECT count(*) FROM commerce_reservations r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='LYON'),
+                    (SELECT sum(r.quantity) FROM commerce_reservations r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='LYON'),
+                    (SELECT count(*) FROM commerce_delivery_case_links WHERE order_id='LYON')""").one()
                 assert tuple(counts) == (1, 1, 1, 1, 1), 'Duplicate/missing business records: ' + repr(tuple(counts))
             print(json.dumps({'browser': 'passed', 'lyon_operations': 1, 'replacement_orders': 1,
                 'reservations': 1, 'reserved_units': 1, 'canonical_case_links': 1, 'paid_calls': 0}))

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './customer.css';
-import { returnCustomerUpdate, returnReason, type ReturnCase, type ReturnEligibility } from './return-data';
+import { returnCustomerUpdate, returnItemName, returnReason, type ReturnCase, type ReturnEligibility } from './return-data';
 
 type CustomerSession = { customer_id: string; display_name: string; store_id: string; role: 'customer' };
 type Parcel = { shipment_id: string; status?: string; promised_at?: string };
@@ -268,7 +268,7 @@ export function CustomerPortal() {
                   onChange={event => void checkReturn(returnCheck.result.order_id, event.target.value || null)}>
                   <option value="">Choose an item</option>
                   {returnCheck.result.items.map(item => <option key={item.variant_id} value={item.variant_id}>
-                    {item.variant_id}
+                    {returnItemName(item.variant_id)}
                   </option>)}
                 </select>
               </label>}
@@ -296,7 +296,7 @@ export function CustomerPortal() {
               <h3>Case {update.case_id}</h3><p>{update.order_id} · {update.shipment_id}</p><p>{update.text}</p>
             </article>)}
             {conversation?.returns?.map(update => <article className={'customer-case' + (update.authorization_id ? ' done' : '')} key={update.id}>
-              <h3>Return {update.id}</h3><p>{update.order_id} · {update.variant_id}</p>
+              <h3>Return {update.id}</h3><p>{update.order_id} · {returnItemName(update.variant_id)}</p>
               {update.authorization_id && <p>Authorization {update.authorization_id}</p>}
               <p>{returnCustomerUpdate(update.status)}</p>
             </article>)}

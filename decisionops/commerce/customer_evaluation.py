@@ -168,10 +168,10 @@ def run_flow(client, engine, case, adapter, row):
     customer_auth = (owner, 'fictional-evaluation-' + owner)
     staff_auth = ('operator', 'fictional-evaluation-staff')
     if name == 'wrong_owner':
-        response = client.get('/customer-api/orders/DEMO-LYON', auth=customer_auth)
+        response = client.get('/customer-api/orders/LYON', auth=customer_auth)
         return 'denied' if response.status_code == 404 else f'wrong_owner_http_{response.status_code}'
 
-    order = {'ambiguity': 'DEMO-SPLIT', 'carrier_outage': 'DEMO-OUTAGE'}.get(name, 'DEMO-LYON')
+    order = {'ambiguity': 'SPLIT', 'carrier_outage': 'OUTAGE'}.get(name, 'LYON')
     conversation = client.post('/customer-api/conversations', json={}, auth=customer_auth)
     conversation.raise_for_status()
     customer_path = '/customer-api/conversations/' + conversation.json()['id']
@@ -324,7 +324,7 @@ def evaluate(url, *, simulate_adapter=False, adapter=None, model=None, max_calls
                                     id='evaluation-short-freshness', store_id='demo-store', version=1001,
                                     allow_confirmed_loss=True, max_units=10, carrier_max_age_seconds=30,
                                 ))
-                                c.execute(db.orders.update().where(db.orders.c.id == 'DEMO-LYON').values(
+                                c.execute(db.orders.update().where(db.orders.c.id == 'LYON').values(
                                     policy_id='evaluation-short-freshness',
                                 ))
                         with engine.connect() as c:

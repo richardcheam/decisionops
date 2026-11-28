@@ -1,3 +1,12 @@
+const itemNames: Record<string, string> = {
+  "return-tote": "Canvas tote",
+  "return-final-sale": "Leather pouch",
+};
+
+export function returnItemName(variant: string) {
+  return itemNames[variant] ?? variant;
+}
+
 export type ReturnEligibility = {
   order_id: string;
   items: { variant_id: string; quantity: number }[];
