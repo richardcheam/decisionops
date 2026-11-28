@@ -85,7 +85,7 @@ def main():
         # Rehearse the same Lyon fixture and workers as the Compose demo.
         with original.connect().execution_options(isolation_level='READ COMMITTED') as c, c.begin():
             case_id = c.execute(select(schema.delivery_case_links.c.case_id).where(
-                schema.delivery_case_links.c.order_id == 'DEMO-LYON')).scalar_one()
+                schema.delivery_case_links.c.order_id == 'LYON')).scalar_one()
             case = show_case(c, case_id)
             staff_investigations.enqueue(c, original, case_id, 'Customer reports nonreceipt',
                                          'restore-rehearsal', case['generation'], 'mock-specialists')

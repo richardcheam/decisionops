@@ -62,23 +62,23 @@ class DeliveryTests(unittest.TestCase):
         full_seed(self.engine, NOW)
         with self.engine.connect() as c:
             cases = queue(c, 'demo-store', NOW)
-            expected = {'DEMO-LYON', 'DEMO-OVERDUE', 'DEMO-CONFLICT'}
+            expected = {'LYON', 'OVERDUE', 'CONFLICT'}
             self.assertEqual(len(cases), 3)
             self.assertEqual({row['order_id'] for row in cases}, expected)
-            return_orders = {'DEMO-RETURN', 'DEMO-RETURN-EXPIRED'}
+            return_orders = {'RETURN', 'RETURN-EXPIRED'}
             self.assertEqual(set(c.execute(sa.select(db.orders.c.id)).scalars()), expected | return_orders)
             owners = set(c.execute(sa.select(db.customer_orders.c.customer_id,
                                              db.customer_orders.c.order_id)))
             self.assertEqual(owners, {
-                ('camille', 'DEMO-LYON'), ('alex', 'DEMO-OVERDUE'), ('camille', 'DEMO-CONFLICT'),
-                ('camille', 'DEMO-RETURN'), ('camille', 'DEMO-RETURN-EXPIRED'),
+                ('camille', 'LYON'), ('alex', 'OVERDUE'), ('camille', 'CONFLICT'),
+                ('camille', 'RETURN'), ('camille', 'RETURN-EXPIRED'),
             })
             decisions = {row['order_id']: read_assessment(c, AssessmentRequest(
-                row['order_id'], row['shipment_id'], {'demo-tote': 1}), NOW)['decision']['status']
+                row['order_id'], row['shipment_id'], {'canvas-tote': 1}), NOW)['decision']['status']
                 for row in cases}
-            self.assertEqual(decisions['DEMO-LYON'], 'eligible_to_propose')
-            self.assertNotEqual(decisions['DEMO-OVERDUE'], 'eligible_to_propose')
-            self.assertEqual(decisions['DEMO-CONFLICT'], 'needs_review')
+            self.assertEqual(decisions['LYON'], 'eligible_to_propose')
+            self.assertNotEqual(decisions['OVERDUE'], 'eligible_to_propose')
+            self.assertEqual(decisions['CONFLICT'], 'needs_review')
 
     def test_portfolio_seed_preserves_existing_full_delivery_fixture(self):
         from decisionops.commerce.delivery import queue
@@ -99,9 +99,9 @@ class DeliveryTests(unittest.TestCase):
             before = report(c, 'demo-store', NOW)
             links = queue(c, 'demo-store', NOW)
             self.assertEqual((before['completed'], before['open'], before['overdue']), (3, 9, 8))
-            lyon = next(row for row in links if row['order_id']=='DEMO-LYON')
+            lyon = next(row for row in links if row['order_id']=='LYON')
             self.assertEqual(lyon['city'], 'Lyon')
-            result = read_assessment(c, AssessmentRequest('DEMO-LYON', lyon['shipment_id'], {'demo-tote':1}), NOW)
+            result = read_assessment(c, AssessmentRequest('LYON', lyon['shipment_id'], {'canvas-tote':1}), NOW)
             self.assertEqual(result['decision']['status'], 'eligible_to_propose')
         self.seeded()
         with self.engine.begin() as c:
@@ -114,17 +114,17 @@ class DeliveryTests(unittest.TestCase):
         from decisionops.commerce.delivery import report_nonreceipt, scan, queue, ingest_event
         self.seeded()
         with self.engine.begin() as c:
-            original = next(r for r in queue(c,'demo-store',NOW) if r['order_id']=='DEMO-LYON')
+            original = next(r for r in queue(c,'demo-store',NOW) if r['order_id']=='LYON')
             report_nonreceipt(c,'demo-store',original['shipment_id'],NOW)
             scan(c,'demo-store',NOW)
             row = next(r for r in queue(c,'demo-store',NOW) if r['case_id']==original['case_id'])
             self.assertEqual(row['triggers'], ['nonreceipt','overdue'])
-            delivered = next(r for r in queue(c,'demo-store',NOW) if r['order_id']=='DEMO-NONRECEIPT')
+            delivered = next(r for r in queue(c,'demo-store',NOW) if r['order_id']=='NONRECEIPT')
             self.assertEqual(delivered['carrier_status'], 'delivered')
             self.assertEqual(delivered['triggers'], ['nonreceipt'])
             with self.assertRaises(ValueError):
                 report_nonreceipt(c,'another-store',original['shipment_id'],NOW)
-            transit = next(r for r in queue(c,'demo-store',NOW) if r['order_id']=='DEMO-OVERDUE')
+            transit = next(r for r in queue(c,'demo-store',NOW) if r['order_id']=='OVERDUE')
             ingest_event(c,'demo-store',transit['shipment_id'],'fixture','recovery','delivered',NOW,{'verified':True},now=NOW)
             scan(c,'demo-store',NOW)
             self.assertNotIn(transit['case_id'],[r['case_id'] for r in queue(c,'demo-store',NOW)])
@@ -138,7 +138,7 @@ class DeliveryTests(unittest.TestCase):
         from decisionops.commerce import schema as db
         self.seeded()
         with self.engine.begin() as c:
-            shipment = 'PARCEL-DEMO-LYON'
+            shipment = 'PARCEL-LYON'
             before = timeline(c,'demo-store',shipment)
             same = ingest_event(c,'demo-store',shipment,'fixture','lyon-loss','lost',NOW-timedelta(hours=1),{'verified':True},now=NOW)
             self.assertFalse(same['inserted'])
@@ -166,10 +166,10 @@ class DeliveryTests(unittest.TestCase):
         self.seeded()
         with self.engine.begin() as c:
             start,_=week_bounds(NOW)
-            ingest_event(c,'demo-store','PARCEL-DEMO-FLIGHT','fixture','sunday-before','delivered',
+            ingest_event(c,'demo-store','PARCEL-FLIGHT','fixture','sunday-before','delivered',
                 start-timedelta(microseconds=1),{'verified':True},now=NOW)
             self.assertEqual(report(c,'demo-store',NOW)['completed'],3)
-            ingest_event(c,'demo-store','PARCEL-DEMO-FLIGHT','fixture','monday-at','delivered',
+            ingest_event(c,'demo-store','PARCEL-FLIGHT','fixture','monday-at','delivered',
                 start,{'verified':True},now=NOW)
             self.assertEqual(report(c,'demo-store',NOW)['completed'],4)
 
@@ -180,13 +180,13 @@ class DeliveryTests(unittest.TestCase):
         self.seeded()
         with self.engine.begin() as c:
             adapter=SimulatedCarrier()
-            self.assertEqual(adapter.set_available(c,'demo-store','PARCEL-DEMO-LYON',False,NOW)['status'],'unknown')
-            self.assertIsNone(read_assessment(c,AssessmentRequest('DEMO-LYON','PARCEL-DEMO-LYON',{'demo-tote':1}),NOW)['facts']['loss_confirmed'])
-            self.assertEqual(adapter.set_available(c,'demo-store','PARCEL-DEMO-LYON',True,NOW)['status'],'lost')
-            split=read_assessment(c,AssessmentRequest('DEMO-SPLIT','PARCEL-DEMO-SPLIT-A',{'demo-tote':1}),NOW)
+            self.assertEqual(adapter.set_available(c,'demo-store','PARCEL-LYON',False,NOW)['status'],'unknown')
+            self.assertIsNone(read_assessment(c,AssessmentRequest('LYON','PARCEL-LYON',{'canvas-tote':1}),NOW)['facts']['loss_confirmed'])
+            self.assertEqual(adapter.set_available(c,'demo-store','PARCEL-LYON',True,NOW)['status'],'lost')
+            split=read_assessment(c,AssessmentRequest('SPLIT','PARCEL-SPLIT-A',{'canvas-tote':1}),NOW)
             self.assertEqual(split['decision']['status'],'needs_review')
             self.assertIn('split_shipment',split['scope_reasons'])
-            item=next(r for r in queue(c,'demo-store',NOW) if r['order_id']=='DEMO-LYON')
+            item=next(r for r in queue(c,'demo-store',NOW) if r['order_id']=='LYON')
             escalate_case(c,item['case_id'],'Staff reviewing carrier dispute',NOW)
             scan(c,'demo-store',NOW)
             self.assertNotIn(item['case_id'],[r['case_id'] for r in queue(c,'demo-store',NOW)])
@@ -200,7 +200,7 @@ class DeliveryTests(unittest.TestCase):
         from decisionops.commerce.delivery import scan
         self.seeded()
         with self.engine.begin() as c:
-            c.execute(db.delivery_parcels.update().where(db.delivery_parcels.c.shipment_id=='PARCEL-DEMO-FLIGHT').values(promised_at=NOW-timedelta(hours=1)))
+            c.execute(db.delivery_parcels.update().where(db.delivery_parcels.c.shipment_id=='PARCEL-FLIGHT').values(promised_at=NOW-timedelta(hours=1)))
         def run_scan(_):
             with self.engine.connect().execution_options(isolation_level='READ COMMITTED') as c,c.begin():
                 return scan(c,'demo-store',NOW)
@@ -208,8 +208,8 @@ class DeliveryTests(unittest.TestCase):
             results=list(pool.map(run_scan,range(2)))
         self.assertEqual(results[0],results[1])
         with self.engine.begin() as c:
-            self.assertEqual(c.exec_driver_sql("SELECT count(*) FROM commerce_delivery_case_links WHERE shipment_id='PARCEL-DEMO-FLIGHT'").scalar_one(),1)
-            self.assertEqual(c.exec_driver_sql("SELECT count(*) FROM commerce_case_events e JOIN commerce_delivery_case_links l ON e.case_id=l.case_id WHERE l.shipment_id='PARCEL-DEMO-FLIGHT' AND e.kind='delivery_trigger_added'").scalar_one(),1)
+            self.assertEqual(c.exec_driver_sql("SELECT count(*) FROM commerce_delivery_case_links WHERE shipment_id='PARCEL-FLIGHT'").scalar_one(),1)
+            self.assertEqual(c.exec_driver_sql("SELECT count(*) FROM commerce_case_events e JOIN commerce_delivery_case_links l ON e.case_id=l.case_id WHERE l.shipment_id='PARCEL-FLIGHT' AND e.kind='delivery_trigger_added'").scalar_one(),1)
 
     def test_terminal_conflict_is_independent_of_receipt_order(self):
         import sqlalchemy as sa
@@ -217,7 +217,7 @@ class DeliveryTests(unittest.TestCase):
         from decisionops.commerce.delivery import ingest_event,timeline
         self.seeded()
         with self.engine.begin() as c:
-            for shipment,statuses in [('PARCEL-DEMO-FLIGHT',('lost','delivered')),('PARCEL-DEMO-OVERDUE',('delivered','lost'))]:
+            for shipment,statuses in [('PARCEL-FLIGHT',('lost','delivered')),('PARCEL-OVERDUE',('delivered','lost'))]:
                 for status in statuses:
                     ingest_event(c,'demo-store',shipment,'fixture',shipment+'-'+status,status,
                         NOW-timedelta(minutes=30),{'verified':True},now=NOW)
@@ -277,13 +277,13 @@ class DeliveryTests(unittest.TestCase):
         current=datetime.now(timezone.utc)
         seed(self.engine,current);fr_seed(self.engine,current)
         with self.engine.connect().execution_options(isolation_level='READ COMMITTED') as c,c.begin():
-            c.execute(db.delivery_triggers.delete().where(db.delivery_triggers.c.shipment_id=='PARCEL-DEMO-LYON'))
-            c.execute(db.delivery_case_links.delete().where(db.delivery_case_links.c.shipment_id=='PARCEL-DEMO-LYON'))
-            c.execute(db.shipment_lines.delete().where(db.shipment_lines.c.shipment_id=='PARCEL-DEMO-LYON'))
+            c.execute(db.delivery_triggers.delete().where(db.delivery_triggers.c.shipment_id=='PARCEL-LYON'))
+            c.execute(db.delivery_case_links.delete().where(db.delivery_case_links.c.shipment_id=='PARCEL-LYON'))
+            c.execute(db.shipment_lines.delete().where(db.shipment_lines.c.shipment_id=='PARCEL-LYON'))
             case=open_case(c,AssessmentRequest('ORD-1042','SHIP-1042',{'shirt-blue-M':1}))
             enqueue(c,self.engine,case['id'],'Missing parcel','UNRELATED',case['generation'],'rules')
             rows=scan(c,'demo-store',current)
-            self.assertTrue(any(r['order_id']=='DEMO-LYON' for r in rows))
+            self.assertTrue(any(r['order_id']=='LYON' for r in rows))
         self.assertEqual(work_once(self.engine)['state'],'proposed')
 
     def test_scanner_locks_existing_split_cases_before_new_order_fk(self):
@@ -296,9 +296,9 @@ class DeliveryTests(unittest.TestCase):
         from decisionops.commerce.read_tools import AssessmentRequest
         self.seeded()
         with self.engine.begin() as c:
-            peer=c.execute(sa.select(db.delivery_case_links.c.case_id).where(db.delivery_case_links.c.shipment_id=='PARCEL-DEMO-SPLIT-B')).scalar_one()
-            c.execute(db.delivery_triggers.delete().where(db.delivery_triggers.c.shipment_id=='PARCEL-DEMO-SPLIT-A'))
-            c.execute(db.delivery_case_links.delete().where(db.delivery_case_links.c.shipment_id=='PARCEL-DEMO-SPLIT-A'))
+            peer=c.execute(sa.select(db.delivery_case_links.c.case_id).where(db.delivery_case_links.c.shipment_id=='PARCEL-SPLIT-B')).scalar_one()
+            c.execute(db.delivery_triggers.delete().where(db.delivery_triggers.c.shipment_id=='PARCEL-SPLIT-A'))
+            c.execute(db.delivery_case_links.delete().where(db.delivery_case_links.c.shipment_id=='PARCEL-SPLIT-A'))
         held,attempted=Event(),Event()
         def observe(c,cursor,statement,parameters,context,many):
             if c.info.get('scan_probe') and 'commerce_cases' in statement and 'FOR UPDATE' in statement:attempted.set()
@@ -307,7 +307,7 @@ class DeliveryTests(unittest.TestCase):
             with self.engine.connect().execution_options(isolation_level='READ COMMITTED') as c,c.begin():
                 lock_case(c,peer);held.set()
                 self.assertTrue(attempted.wait(4),'Scanner did not reach case lock')
-                lock_business(c,AssessmentRequest('DEMO-SPLIT','PARCEL-DEMO-SPLIT-B',{'demo-tote':1}))
+                lock_business(c,AssessmentRequest('SPLIT','PARCEL-SPLIT-B',{'canvas-tote':1}))
         def scanner():
             self.assertTrue(held.wait(4))
             with self.engine.connect().execution_options(isolation_level='READ COMMITTED') as c,c.begin():

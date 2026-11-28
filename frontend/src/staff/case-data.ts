@@ -69,8 +69,10 @@ export const caseStatusLabels: Record<string, string> = {
   escalated: "Needs manager review",
   executed: "Replacement created",
 };
-// Display labels for the two fictional variants; requests still use exact IDs.
+// Display labels for known variants; requests still use exact IDs.
 const productNames: Record<string, string> = {
+  "canvas-tote": "Canvas tote",
+  "demo-tote": "Canvas tote",
   "shirt-blue-M": "Blue shirt · Size M",
   "shirt-red-M": "Red shirt · Size M",
 };

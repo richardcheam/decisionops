@@ -7,11 +7,14 @@
 ## Reset the fictional Compose demo
 
 This removes the demo’s PostgreSQL volume, including saved cases, messages and
-replacements. Set the fictional credentials and mode from the
-[quickstart](../README.md#run-the-demo) before resetting.
+replacements. Pick a demo mode from the
+[quickstart](../README.md#run-the-demo) before restarting.
+The current stack uses the `database_data` volume. Older volumes stay available
+with their original order references. The current demo seeds clean references
+such as `LYON` into a fresh volume.
 
 ```bash
-COMMERCE_DEMO_RESET=decisionops-github-demo bash scripts/demo.sh reset
+COMMERCE_DEMO_RESET=decisionops bash scripts/demo.sh reset
 bash scripts/demo.sh start
 ```
 

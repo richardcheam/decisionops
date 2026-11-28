@@ -41,13 +41,13 @@ def main():
         def opened(name):return cli(name,'case_demo','open','--order','ORD-1042','--shipment','SHIP-1042','--item','shirt-blue-M:1')
         rules=opened('rules-case');rules=cli('rules-default','provider_demo','investigate','--case',rules['id'],'--run','RULES-1')
         assert rules['mode']=='rules' and rules['provider_calls']==0
-        cli('budget','provider_demo','budget-create','--budget','DEMO-BUDGET')
+        cli('budget','provider_demo','budget-create','--budget','BUDGET')
         cases=[opened('case-'+str(i)) for i in range(4)]
         results=[]
         for index,scenario in enumerate(('success','review','timeout','success')):
             result=cli('route-'+scenario+'-'+str(index),'provider_demo','investigate',
                        '--mode','fake','--case',cases[index]['id'],'--run','RUN-'+str(index),
-                       '--budget','DEMO-BUDGET','--scenario',scenario,expected=4 if index>=2 else 0)
+                       '--budget','BUDGET','--scenario',scenario,expected=4 if index>=2 else 0)
             results.append(result)
         assert results[0]['case']['status']=='awaiting_review'
         assert results[1]['case']['status']=='escalated'
@@ -55,7 +55,7 @@ def main():
         assert results[3]['trace']['state']=='denied' and results[3]['trace']['dispatch_count']==0
         repeated=cli('recover-timeout','provider_demo','recover','--run','RUN-2',expected=4)
         assert repeated['trace']['dispatch_count']==1
-        budget=cli('inspect-budget','provider_demo','budget','--budget','DEMO-BUDGET')
+        budget=cli('inspect-budget','provider_demo','budget','--budget','BUDGET')
         assert budget['reserved_request_count']==3 and budget['committed_cost_usd']=='0.00284000'
         cli('fault-budget','provider_demo','budget-create','--budget','FAULT-BUDGET','--max-requests','10','--max-cost-usd','1')
         for scenario in ('instruction_override','unavailable','refused','malformed'):

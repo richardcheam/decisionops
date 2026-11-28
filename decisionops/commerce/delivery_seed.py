@@ -18,8 +18,8 @@ from .database import database_engine
 SEED_ID='commerce-delivery-fr-v1'
 COMPACT_SEED_ID='commerce-delivery-fr-compact-v2'
 COMPACT_ORDERS_BY_VERSION = {
-    'commerce-delivery-fr-compact-v1': ('DEMO-LYON', 'DEMO-OVERDUE'),
-    COMPACT_SEED_ID: ('DEMO-LYON', 'DEMO-OVERDUE', 'DEMO-CONFLICT'),
+    'commerce-delivery-fr-compact-v1': ('LYON', 'OVERDUE'),
+    COMPACT_SEED_ID: ('LYON', 'OVERDUE', 'CONFLICT'),
 }
 STORE_ID='demo-store'
 
@@ -36,7 +36,7 @@ def seed(engine, now=None, *, compact=False):
         start,_=week_bounds(now)
         c.execute(db.policies.insert().values(id='demo-fr-policy-v1',store_id=STORE_ID,version=100,
             allow_confirmed_loss=True,max_units=10,carrier_max_age_seconds=86400))
-        c.execute(insert(db.inventory).values(store_id=STORE_ID,variant_id='demo-tote',on_hand=100,reserved=0).on_conflict_do_nothing())
+        c.execute(insert(db.inventory).values(store_id=STORE_ID,variant_id='canvas-tote',on_hand=100,reserved=0).on_conflict_do_nothing())
         specs=[
             ('ONTIME','Paris','delivered',False),
             ('SAINTDENIS','Saint-Denis','delivered',False),
@@ -51,19 +51,19 @@ def seed(engine, now=None, *, compact=False):
             ('FLIGHT','Nantes','in_transit',False),
         ]
         for suffix,city,status,nonreceipt in specs:
-            order='DEMO-'+suffix
+            order=suffix
             if compact and order not in COMPACT_ORDERS_BY_VERSION[seed_id]:
                 continue
             quantity=2 if suffix=='SPLIT' else 1
             c.execute(db.orders.insert().values(id=order,store_id=STORE_ID,policy_id='demo-fr-policy-v1',currency='EUR',
                 resolution_history_complete=suffix!='HISTORY'))
-            c.execute(db.order_lines.insert().values(order_id=order,variant_id='demo-tote',quantity=quantity,unit_price_minor=2900))
+            c.execute(db.order_lines.insert().values(order_id=order,variant_id='canvas-tote',quantity=quantity,unit_price_minor=2900))
             c.execute(db.payments.insert().values(order_id=order,status='paid',amount_minor=2900*quantity,currency='EUR'))
             for parcel_suffix in ('-A','-B') if suffix=='SPLIT' else ('',):
                 shipment='PARCEL-'+order+parcel_suffix
                 c.execute(db.shipments.insert().values(id=shipment,order_id=order,fulfilment_status='shipped',
                     carrier_status='unknown',carrier_observed_at=now))
-                c.execute(db.shipment_lines.insert().values(shipment_id=shipment,order_id=order,variant_id='demo-tote',quantity=1))
+                c.execute(db.shipment_lines.insert().values(shipment_id=shipment,order_id=order,variant_id='canvas-tote',quantity=1))
                 c.execute(db.delivery_parcels.insert().values(shipment_id=shipment,order_id=order,store_id=STORE_ID,city=city,
                     dispatch_origin='Paris',dispatched_at=now-timedelta(days=8),
                     promised_at=now+timedelta(days=1) if suffix=='FLIGHT' or status=='delivered' else now-timedelta(days=1),
@@ -81,7 +81,7 @@ def seed(engine, now=None, *, compact=False):
                 if suffix=='OUTAGE':
                     SimulatedCarrier().set_available(c,STORE_ID,shipment,False,now)
             if suffix=='REPLACED':
-                c.execute(db.resolutions.insert().values(id='DEMO-PRIOR-REPLACEMENT',order_id=order,variant_id='demo-tote',quantity=1,kind='replacement'))
+                c.execute(db.resolutions.insert().values(id='PRIOR-REPLACEMENT',order_id=order,variant_id='canvas-tote',quantity=1,kind='replacement'))
         c.execute(db.seed_versions.insert().values(id=seed_id))
         scan(c,STORE_ID,now)
         summary=report(c,STORE_ID,now)

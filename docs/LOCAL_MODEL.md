@@ -77,9 +77,8 @@ separate confirmation.
 ## Use the Compose launcher
 
 If you already have a local Ollama image and model files, you can run the whole
-stack in Docker. First set the fictional credentials in the
-[quickstart](../README.md#run-the-demo). Then point the launcher at the existing
-model directory.
+stack in Docker. The [quickstart](../README.md#run-the-demo) uses the local demo
+password `12345`. Point the launcher at the existing model directory.
 
 ```bash
 export COMMERCE_DEMO_MODE=llm
