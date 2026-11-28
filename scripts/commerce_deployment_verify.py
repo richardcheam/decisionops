@@ -14,17 +14,18 @@ def verify():
     import yaml
     compose = yaml.safe_load((ROOT / 'compose.yaml').read_text())
     services = compose['services']
-    assert set(('postgres', 'init', 'api', 'worker', 'staff-investigator', 'web')) <= services.keys()
+    assert set(('database', 'init', 'api', 'worker', 'staff-investigator', 'frontend')) <= services.keys()
     command = ' '.join(services['init']['command'])
     assert command.index('alembic upgrade head') < command.index('commerce.portfolio_seed') < command.index('commerce.worker setup')
     for name in ('COMMERCE_CUSTOMER_CAMILLE_PASSWORD', 'COMMERCE_CUSTOMER_ALEX_PASSWORD'):
-        assert ':?' in services['api']['environment'][name], 'Explicit separate customer credentials required'
+        assert services['api']['environment'][name].endswith(':-12345}')
+    assert services['api']['environment']['COMMERCE_LOCAL_DEMO_PASSWORDS'] == '1'
     assert services['api']['environment']['COMMERCE_STAFF_INVESTIGATION_MODE'].endswith(':-rules}')
     assert services['worker']['command'][-1] == 'run'
     assert 'decisionops.commerce.staff_investigations' in services['staff-investigator']['command']
     assert services['init']['environment']['LANGSMITH_TRACING'] == 'false'
     assert services['init']['environment']['LANGCHAIN_TRACING_V2'] == 'false'
-    assert '127.0.0.1:' in services['web']['ports'][0]
+    assert '127.0.0.1:' in services['frontend']['ports'][0]
     for name in ('api', 'worker', 'staff-investigator'):
         assert services[name]['read_only'] is True
         assert services[name]['cap_drop'] == ['ALL']
@@ -69,7 +70,7 @@ def verify():
         assert 'try_files $uri $uri/ /index.html' in config
     assert '127.0.0.11' not in indexed[('ConfigMap', 'decisionops-nginx')]['data']['default.conf'], 'Docker DNS is not cluster DNS'
     assert not any(obj['kind'] == 'Secret' for obj in objects), 'Credentials are created from runtime input, not committed'
-    return {'status': 'passed', 'checks': ['single Compose same-app startup', 'explicit customer credentials', 'worker commands and readonly mounts', 'Kubernetes object/selectors/resources', 'migration-seed parity', 'customer and staff proxy routes', 'no committed Kubernetes secrets'], 'kubernetes_objects': len(objects), 'runtime': 'not established by offline checks'}
+    return {'status': 'passed', 'checks': ['single Compose same-app startup', 'loopback demo credentials', 'worker commands and readonly mounts', 'Kubernetes object/selectors/resources', 'migration-seed parity', 'customer and staff proxy routes', 'no committed Kubernetes secrets'], 'kubernetes_objects': len(objects), 'runtime': 'not established by offline checks'}
 
 
 if __name__ == '__main__':

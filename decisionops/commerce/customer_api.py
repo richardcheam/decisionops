@@ -8,13 +8,13 @@ from pydantic import Field
 from . import customer, returns
 
 
-def install(app,*,transaction,mutation,StrictBody,ConversationMessage,store_id,staff_names,accounts=None,router=None,demo_clock=None):
+def install(app,*,transaction,mutation,StrictBody,ConversationMessage,store_id,staff_names,valid_password,accounts=None,router=None,demo_clock=None):
     configured=dict(accounts or {})
     for name in ('camille','alex'):
         password=os.environ.get('COMMERCE_CUSTOMER_'+name.upper()+'_PASSWORD')
         if password:configured.setdefault(name,{'password':password,'customer_id':name})
     for name,account in configured.items():
-        if name in staff_names or not 1<=len(name)<=128 or len(account.get('password',''))<16 or account.get('customer_id') not in ('camille','alex'):
+        if name in staff_names or not 1<=len(name)<=128 or not valid_password(account.get('password','')) or account.get('customer_id') not in ('camille','alex'):
             raise ValueError('Invalid local customer account')
     basic=HTTPBasic(auto_error=False)
     def principal(credentials: HTTPBasicCredentials|None=Depends(basic)):

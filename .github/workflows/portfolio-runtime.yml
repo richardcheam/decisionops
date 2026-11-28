@@ -55,7 +55,7 @@ jobs:
       - name: Build and start fresh Compose application
         if: matrix.runtime == 'compose'
         run: |
-          docker compose --env-file /dev/null -p decisionops-runtime -f compose.yaml build init web
+          docker compose --env-file /dev/null -p decisionops-runtime -f compose.yaml build init frontend
           docker compose --env-file /dev/null -p decisionops-runtime -f compose.yaml up -d --no-build --wait --wait-timeout 150
           curl --fail --silent http://127.0.0.1:8133/health
       - name: Build application and install in isolated kind cluster

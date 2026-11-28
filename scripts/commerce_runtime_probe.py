@@ -110,10 +110,10 @@ def main():
 
         before = snapshot()
         try:
-            run([*base, "stop", "postgres"], check=True)
+            run([*base, "stop", "database"], check=True)
             wait_for_status(503)
         finally:
-            run([*base, "start", "postgres"], check=True)
+            run([*base, "start", "database"], check=True)
             wait_for_status(200)
         if snapshot() != before:
             raise RuntimeError("Database restart changed verified Lyon records")

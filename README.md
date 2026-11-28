@@ -28,21 +28,21 @@ Staff approval and confirmation are separate actions in the app.
 
 This quickstart uses a fictional shop, simulated carrier data and specialist
 choices, and **zero model calls**. Use Docker with Compose v2.24.4 or later.
-Run these commands from the checkout with the fictional credentials below.
+Run these commands from the checkout. The local demo password is `12345` for all
+four fictional accounts.
 
 The first start creates the three demo cases in PostgreSQL. If you ran the demo
 before, it keeps the cases and results already in that database.
 
 ```bash
-export COMMERCE_DEMO_PASSWORD='fictional-manager-demo-only'
-export COMMERCE_HELPER_PASSWORD='fictional-investigator-only'
-export COMMERCE_CUSTOMER_CAMILLE_PASSWORD='fictional-camille-demo-only'
-export COMMERCE_CUSTOMER_ALEX_PASSWORD='fictional-alex-demo-only'
 export COMMERCE_DEMO_MODE=mock-specialists
 bash scripts/demo.sh build
 bash scripts/demo.sh start
 bash scripts/demo.sh health
 ```
+
+Open the SQL console with `bash scripts/demo.sh db`. Run `\dt` to list the tables
+and `\q` to exit.
 
 ### Walk through Lyon
 
