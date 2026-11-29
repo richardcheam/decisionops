@@ -26,16 +26,18 @@ Staff approval and confirmation are separate actions in the app.
 
 ## Run the demo
 
-With Docker and local Ollama running, start the shop from the checkout:
+With Docker and local Ollama running, copy `.env.example` to `.env` once if
+you want to keep configuration in a file. Edit the settings as needed, then
+start the shop from the checkout:
 
 ```bash
 bash scripts/demo.sh
 ```
 
-The script builds and starts the shop, checks readiness, and prints both links.
+The script shows each startup stage and prints both links when the shop is ready.
 It uses live local inference with `qwen35-local:2b` by default. See the
 [Ollama guide](docs/LOCAL_MODEL.md) for first-time setup or a different model.
-The shop records and carrier events are fictional. Restarting keeps your data.
+The shop records and carrier events are fictional. Run `bash scripts/demo.sh stop` to release the web port and keep your data.
 
 Sign in as `camille` on the customer side or `visitor` on the staff side.
 Both use `12345`.

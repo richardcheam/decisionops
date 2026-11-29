@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -29,8 +30,6 @@ class PortfolioPackagingTests(unittest.TestCase):
         self.assertIn('\nbash scripts/demo.sh\n',readme)
         self.assertNotIn('bash scripts/demo.sh build',readme)
     def test_console_uses_database_service_without_credentials_in_command(self):
-        import tempfile
-
         with tempfile.TemporaryDirectory() as temp:
             docker = Path(temp) / 'docker'
             docker.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
@@ -56,6 +55,66 @@ class PortfolioPackagingTests(unittest.TestCase):
             capture_output=True, text=True, timeout=3)
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn('existing Ollama model directory', result.stderr)
+
+    def test_launcher_loads_local_settings_as_literal_text(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            script = root / 'scripts' / 'demo.sh'
+            script.parent.mkdir()
+            script.write_text((ROOT / 'scripts/demo.sh').read_text())
+            (root / '.env').write_text(
+                'COMMERCE_DEMO_PORT=18400\n'
+                'COMMERCE_DEMO_PASSWORD=$(touch executed)\n'
+                'UNRELATED_SECRET=ignore-me\n'
+            )
+            curl = root / 'curl'
+            curl.write_text(
+                '#!/bin/sh\nprintf "%s\\n" "$*" "$COMMERCE_DEMO_PASSWORD" "${UNRELATED_SECRET-unset}"\n'
+            )
+            curl.chmod(0o755)
+            env = {'PATH': temp + os.pathsep + os.defpath}
+            for override, expected in (({}, '18400'), ({'COMMERCE_DEMO_PORT': '18401'}, '18401')):
+                with self.subTest(expected=expected):
+                    result = subprocess.run(['bash', str(script), 'health'],
+                                            env=env | override, capture_output=True,
+                                            text=True, timeout=3)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(f'http://127.0.0.1:{expected}/health', result.stdout)
+                    self.assertIn('$(touch executed)\nunset', result.stdout)
+                    self.assertFalse((root / 'executed').exists())
+
+    def test_stop_unloads_the_demo_model_only_after_teardown_and_without_a_shared_relay(self):
+        with tempfile.TemporaryDirectory() as temp:
+            docker = Path(temp) / 'docker'
+            docker.write_text("""#!/bin/sh
+case "$*" in
+  *"ps -q ollama-host") echo demo-relay ;;
+  "exec demo-relay printenv COMMERCE_LLM_MODEL") echo local-variant:2b ;;
+  *" down") echo compose-down ;;
+  "ps -q --filter label=com.docker.compose.service=ollama-host") echo "$OTHER_RELAY" ;;
+  *) exit 1 ;;
+esac
+""")
+            ollama = Path(temp) / 'ollama'
+            ollama.write_text('#!/bin/sh\nprintf "ollama %s %s\\n" "$OLLAMA_HOST" "$*"\n')
+            for program in (docker, ollama):
+                program.chmod(0o755)
+
+            for other_relay in ('', 'another-relay'):
+                with self.subTest(other_relay=other_relay):
+                    result = subprocess.run(
+                        ['bash', str(ROOT / 'scripts/demo.sh'), 'stop'],
+                        env={'PATH': temp + os.pathsep + os.defpath, 'OTHER_RELAY': other_relay},
+                        capture_output=True, text=True, timeout=3,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn('demo web port released', result.stdout)
+                    unload = 'ollama 127.0.0.1:11434 stop local-variant:2b'
+                    if other_relay:
+                        self.assertNotIn(unload, result.stdout)
+                        self.assertIn('leaving the shared model loaded', result.stdout)
+                    else:
+                        self.assertLess(result.stdout.index('compose-down'), result.stdout.index(unload))
 
     def test_backup_revision_matches_source_and_rejects_stale_or_newer_schemas(self):
         from scripts.commerce_schema_contract import source_revision,validate_restored_revisions

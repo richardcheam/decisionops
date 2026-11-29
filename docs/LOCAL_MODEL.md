@@ -42,7 +42,12 @@ On Linux, the [demo command](../README.md#run-the-demo) reuses Ollama on
 `127.0.0.1:11434`. It checks the model before starting the shop. The API and
 investigator reach Ollama through a relay bound to the private Docker bridge
 and limited to the selected local model.
-The launcher prints `local_llm` when the shop API is ready.
+The launcher waits for the model to load before starting the agent workers.
+It prints `local_llm` when the shop API is ready. On shutdown,
+`bash scripts/demo.sh stop` removes the demo containers and releases the
+web port. It stops demo-managed Ollama or unloads the selected model from
+host Ollama when no other demo relay is running. Host Ollama itself remains
+available for other local apps. The database volume is kept.
 
 Set `COMMERCE_LLM_MODEL` if you installed a different text-model tag.
 For Docker-managed Ollama, set `COMMERCE_OLLAMA_MODEL_DIR` to a readable
