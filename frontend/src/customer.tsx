@@ -363,9 +363,6 @@ export function CustomerPortal() {
         <a className="account-brand" href="/customer"><span aria-hidden="true">M</span> Maison Paris</a>
         {session && <div className="account-profile">
           <AssistantToggle id="customer-ask" panelId="support-chat" open={chatOpen} toggle={toggleAssistant} />
-          <details><summary>Signed in as <strong>{session.display_name}</strong></summary>
-            <button type="button" onClick={() => setTab('account')}>Account details</button>
-          </details>
           <button type="button" onClick={signOut}>Sign out</button>
         </div>}
       </div>
