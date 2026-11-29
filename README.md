@@ -56,10 +56,10 @@ and `\q` to exit.
    Under **My orders**, open **#FR-10482**, choose **Report a problem**,
    then send the draft in **Shop support**. Keep the case reference.
 2. In a separate browser profile, open the [staff workspace](http://127.0.0.1:8133/staff)
-   and sign in as `visitor`. Open **LYON** in the **Exception queue** and
+   and sign in as `visitor`. Open **#FR-10482** in **Cases** and
    match the case reference.
 3. Choose **Investigate case**. Watch the order and shipment specialists check
-   the records. You can ask “What’s still missing?” while the case is open.
+   the records. Use **Ask about this case** to ask “What’s still missing?” in the assistant.
 4. Review the proposal for one canvas tote. Choose **Approve replacement → Confirm approval**.
    Then choose **Create replacement → Confirm replacement** to set aside one item.
 5. Look for **Replacement confirmed** in the staff workspace and the result in

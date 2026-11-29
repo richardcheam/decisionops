@@ -30,7 +30,7 @@ async function staffLogin(page: Page) {
   await page.getByLabel('Username', { exact: true }).fill(staffUsername);
   await page.getByLabel('Password', { exact: true }).fill(staffPassword);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Exception queue', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Delivery cases', exact: true })).toBeVisible();
 }
 async function openSupport(page: Page) {
   const launcher = page.getByRole('button', { name: 'Open shop support' });
@@ -51,6 +51,8 @@ async function customerAsk(page: Page, message: string) {
   return response.json();
 }
 async function staffAsk(page: Page, message: string) {
+  const launcher = page.getByRole('button', { name: /Ask assistant/ });
+  if (await launcher.getAttribute('aria-expanded') === 'false') await launcher.click();
   await page.getByLabel('Message', { exact: true }).fill(message);
   const reply = page.waitForResponse(r => /\/api\/conversations\/[^/]+\/messages$/.test(r.url()) && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
@@ -95,21 +97,21 @@ test('customer Lyon report reaches the same staff case and original conversation
     await staffAsk(staff, 'What can you help me?');
     await expect(staff.getByRole('log')).toContainText('delivery totals');
     await expect(staff.getByRole('log')).toContainText('investigate a case');
-    const queue = staff.getByRole('region', { name: 'Exception queue', exact: true });
+    const queue = staff.getByRole('region', { name: 'Delivery cases', exact: true });
     if (compactDemo) {
-      await expect(queue.getByRole('button')).toHaveCount(3);
-      await expect(queue).toContainText('OVERDUE');
-      await expect(queue).toContainText('CONFLICT');
+      await expect(queue.locator('.staff-case-rows').getByRole('button')).toHaveCount(3);
+      await expect(queue).toContainText('#FR-10486');
+      await expect(queue).toContainText('#FR-10479');
       await customer.getByRole('button', { name: 'My orders', exact: true }).click();
       const orders = customer.getByRole('region', { name: 'Your orders' });
       await expect(orders.getByRole('button', { name: 'Open order #FR-10491', exact: true })).toBeVisible();
       await expect(orders.getByRole('button', { name: 'Open order #FR-10479', exact: true })).toBeVisible();
     }
-    await queue.getByRole('button').filter({ hasText: 'LYON' }).click();
+    await queue.getByRole('button').filter({ hasText: '#FR-10482' }).click();
     await expect(staff.getByRole('region', { name: 'Selected case', exact: true })
-      .getByRole('heading', { name: 'LYON', exact: true })).toBeInViewport();
+      .getByRole('heading', { name: '#FR-10482', exact: true })).toBeInViewport();
     await expect(staff.getByTestId('selected-case')).toContainText(filed.case_id);
-    await expect(staff.getByRole('heading', { name: 'Case history', exact: true }).locator('..')).toContainText('My parcel never arrived. Please report it missing.');
+    await expect(staff.getByRole('heading', { name: 'Activity log', exact: true }).locator('..')).toContainText('My parcel never arrived. Please report it missing.');
     await staffAsk(staff, 'Which parcels are late?');
     await expect(staff.getByRole('log')).toContainText('overdue parcels in the exception queue');
     await runtimeProbe('pause');
@@ -176,12 +178,12 @@ for (const scenario of [
 ]) {
   test(`${scenario.city} carrier evidence leaves the case for staff without a replacement`, async ({ page, request }) => {
     await staffLogin(page);
-    const queue = page.getByRole('region', { name: 'Exception queue', exact: true });
-    await queue.getByRole('button', { name: new RegExp(`^${scenario.order} `) }).click();
+    const queue = page.getByRole('region', { name: 'Delivery cases', exact: true });
+    await queue.getByRole('button', { name: new RegExp(scenario.order === "OVERDUE" ? "^#FR-10486" : "^#FR-10479") }).click();
     const selected = page.getByRole('region', { name: 'Selected case', exact: true });
-    await expect(selected.getByRole('heading', { name: scenario.order, exact: true })).toBeVisible();
+    await expect(selected.getByRole('heading', { name: scenario.order === "OVERDUE" ? "#FR-10486" : "#FR-10479", exact: true })).toBeVisible();
     await expect(selected).toContainText(scenario.city);
-    await selected.getByText('Carrier updates', { exact: true }).click();
+    await selected.getByText('Parcel timeline', { exact: true }).click();
     await expect(selected.getByLabel('Carrier timeline')).toContainText(scenario.carrier);
 
     await selected.getByRole('button', { name: 'Investigate case', exact: true }).click();
