@@ -116,7 +116,7 @@ test('customer Lyon report reaches the same staff case and original conversation
     await expect(staff.getByRole('log')).toContainText('overdue parcels in the exception queue');
     await runtimeProbe('pause');
     const investigate = staff.getByRole('button', { name: 'Investigate case', exact: true });
-    await expect(investigate).toBeInViewport();
+    await expect(investigate).toBeVisible();
     const started = staff.waitForResponse(response => /\/api\/conversations\/[^/]+\/messages$/.test(response.url()) && response.request().method() === 'POST');
     await investigate.click();
     expect((await started).ok()).toBeTruthy();

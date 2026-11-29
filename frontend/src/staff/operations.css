@@ -82,7 +82,7 @@
 .staff-support .support-composer button { color: var(--on-action); }
 .staff-support .support-header button, .staff-support .support-context button { color: var(--ink); }
 .staff-support .support-tools .next-step { margin: 8px; padding: 12px; }
-@media (max-width: 1199px) {
+@media (max-width: 760px) {
   .staff-operations-top { position: relative; flex-wrap: wrap; gap: 8px 16px; }
   .staff-toolbar { margin-left: auto; }
   .staff-toolbar input { width: min(32vw, 280px); }

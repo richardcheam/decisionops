@@ -38,6 +38,7 @@ export function StaffWorkspace() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
+  const [displayName, setDisplayName] = useState("");
   const [store, setStore] = useState("");
   const [search, setSearch] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
@@ -145,7 +146,7 @@ export function StaffWorkspace() {
     setBusy(true);
     try {
       const authorization = "Basic " + btoa(username + ":" + password);
-      const session = await request<{role?: "staff" | "approver"; store_id?: string}>("/api/session", undefined, authorization);
+      const session = await request<{role?: "staff" | "approver"; store_id?: string; display_name?: string; username?: string}>("/api/session", undefined, authorization);
       const conversation = await request<{id: string}>("/api/conversations", {}, authorization);
       if (selected) {
         try {
@@ -158,6 +159,7 @@ export function StaffWorkspace() {
         }
       }
       setRole(session.role || "approver");
+      setDisplayName(session.display_name || session.username || username);
       setStore(session.store_id === "demo-store" ? "Maison Paris" : session.store_id || "Store unavailable");
       setConversationId(conversation.id);
       const loaded = await request<Order[]>(
@@ -380,7 +382,7 @@ export function StaffWorkspace() {
         <nav aria-label="Staff navigation">
           {([["deliveries", "Deliveries"], ["returns", "Return cases"], ["catalog", "Catalog"]] as const).map(([target, label]) =>
             <button type="button" key={target} aria-current={view === target ? "page" : undefined}
-              disabled={busy || Boolean(confirm)} onClick={() => setView(target)}>{label}</button>)}
+              disabled={Boolean(confirm)} onClick={() => setView(target)}>{label}</button>)}
           <a href="/customer">Customer help</a>
         </nav>
         <div className="staff-toolbar">
@@ -390,7 +392,7 @@ export function StaffWorkspace() {
             <button type="button" id="staff-ask" aria-controls="staff-support-chat" aria-expanded={chatOpen}
               onClick={() => setChatOpen(value => !value)}><span aria-hidden="true">✦</span> Ask assistant <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"}J</kbd></button>
           </>}
-          <details className="staff-user-menu"><summary><strong>{username}</strong><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small></summary>
+          <details className="staff-user-menu"><summary><span className="staff-avatar" aria-hidden="true">{displayName.charAt(0).toUpperCase()}</span><span><strong>{displayName}</strong><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small></span>{store === "Maison Paris" && <span className="staff-demo-tag">Demo store</span>}</summary>
             <button type="button" onClick={() => {
               setAuth(""); setView("deliveries"); setConversationId(""); setRole("staff");
               setActive(null); setSelected(""); setCases([]); setError(""); setConfirm(null);
@@ -429,7 +431,8 @@ export function StaffWorkspace() {
             compact active={active} busy={busy || Boolean(confirm)} mayApprove={role === "approver"}
             evidenceNeedsRefresh={evidenceNeedsRefresh} onStartInvestigation={() => {}} onCheckOrder={() => {}}
             onApprove={() => confirmation("approve")} onDecline={() => void review("reject")} onCreateReplacement={() => {}} />}>
-          <CasePanel
+          {caseTag => <CasePanel
+            caseTag={caseTag}
             active={active}
             orderItems={orders.find(order => order.id === active?.request.order_id)?.lines}
             onAsk={() => void askAboutCase()}
@@ -448,7 +451,7 @@ export function StaffWorkspace() {
             onSubmitReport={investigateShipment}
             onReasonChange={setReason}
             onEscalate={(id, reason) => void perform(() => request("/api/cases/" + id + "/escalate", { reason }))}
-          />
+          />}
         </DeliveryWorkspace>
       </main>}
       {confirm && active && (

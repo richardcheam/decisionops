@@ -28,7 +28,7 @@ type ChatProps = {
 
 export function SupportChatWidget(props: ChatProps) {
   const staff = props.variant === 'staff';
-  const label = staff ? 'Staff assistant' : 'Shop support';
+  const label = staff ? 'Assistant' : 'Shop support';
   const launcher = useRef<HTMLButtonElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
@@ -81,6 +81,7 @@ export function SupportChatWidget(props: ChatProps) {
         {props.entries.map((entry, index) => <React.Fragment key={index}>
           <p className="support-said">{entry.message}</p>
           <p className="support-reply">{entry.reply}{entry.reference && <small>Case reference: {entry.reference}</small>}</p>
+          {staff && <small className="staff-chat-sources">Sources · —</small>}
           {entry.extra}
         </React.Fragment>)}
         {props.typing && <p className="support-reply support-typing" role="status">{label} is typing<span aria-hidden="true">…</span></p>}

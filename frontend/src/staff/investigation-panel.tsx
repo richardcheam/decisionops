@@ -63,9 +63,11 @@ function SpecialistTracks({ investigation }: { investigation: Investigation }) {
               <ol className="steps" aria-label={label + " specialist reads"}>
                 {tools.map(tool => {
                   const completed = completedTools.has(tool);
+                  const finding = evidence.find(row => row.tool === tool && row.source && observations.has(row.source.observation_id));
+                  const glyph = finding?.value === true ? "✓" : finding?.value === false ? "×" : "?";
                   return (
-                    <li key={tool} className={"step " + (completed ? "step-done" : "step-wait")}>
-                      <span className="step-mark" aria-hidden="true" />
+                    <li key={tool} className={"step " + (finding?.value === false ? "step-failed" : completed ? "step-done" : "step-wait")}>
+                      <span className="step-mark" aria-hidden="true">{glyph}</span>
                       <span>{toolLabels[tool] || tool}<code>{tool}</code></span>
                       <em>{completed ? "read" : "not read"}</em>
                     </li>
@@ -182,7 +184,7 @@ export function InvestigationPanel({
               required
             />
             {reportTooLong && <p>Please shorten the report before submitting.</p>}
-            <button type="submit" className="primary" disabled={locked || !report.trim() || reportTooLong}>
+            <button type="submit" className="quiet" disabled={locked || !report.trim() || reportTooLong}>
               Investigate shipment
             </button>
           </form>

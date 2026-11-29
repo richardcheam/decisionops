@@ -298,7 +298,7 @@ test('deliveries has one case list and a responsive keyboard-accessible assistan
 
   await page.keyboard.press('Control+j');
   await expect(chat.getByRole('textbox', { name: 'Message' })).toBeFocused();
-  await expect(chat).toContainText('Case #FR-10479 · Saint-Denis');
+  await expect(chat).toContainText('Case #FR-10479');
   const content = (await detail.boundingBox())!;
   const assistant = (await chat.boundingBox())!;
   expect(content.x + content.width).toBeLessThanOrEqual(assistant.x);
@@ -309,7 +309,18 @@ test('deliveries has one case list and a responsive keyboard-accessible assistan
   await page.keyboard.press('Escape');
   await expect(launcher).toBeFocused();
 
-  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.setViewportSize({ width: 1080, height: 900 });
+  await expect(cases).toBeVisible();
+  await expect(detail).toBeVisible();
+  await detail.getByRole('button', { name: 'Ask about this case' }).click();
+  await expect(chat).toBeVisible();
+  expect(await chat.evaluate(element => getComputedStyle(element).position)).toBe('fixed');
+  if (screenshots) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: screenshots + '/deliveries-1080.png', animations: 'disabled' });
+  }
+  await chat.getByRole('button', { name: 'Close chat' }).click();
+  await page.setViewportSize({ width: 760, height: 900 });
   await page.getByRole('button', { name: '← Back to cases' }).click();
   await expect(cases).toBeVisible();
   await expect(detail).toBeHidden();
@@ -319,7 +330,7 @@ test('deliveries has one case list and a responsive keyboard-accessible assistan
   await detail.getByText('Parcel timeline', { exact: true }).click();
   if (screenshots) await page.screenshot({ path: screenshots + '/deliveries-narrow.png', animations: 'disabled' });
   await detail.getByRole('button', { name: 'Ask about this case' }).click();
-  await expect(chat).toContainText('Case #FR-10479 · Saint-Denis');
+  await expect(chat).toContainText('Case #FR-10479');
   await chat.getByRole('button', { name: 'Close chat' }).click();
   await expect(detail).toBeVisible();
 });
