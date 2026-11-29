@@ -43,6 +43,7 @@ On Linux, the [demo command](../README.md#run-the-demo) reuses Ollama on
 investigator reach Ollama through a relay bound to the private Docker bridge
 and limited to the selected local model.
 The launcher waits for the model to load before starting the agent workers.
+The host relay keeps the model loaded while the demo is running.
 It prints `local_llm` when the shop API is ready. On shutdown,
 `bash scripts/demo.sh stop` removes the demo containers and releases the
 web port. It stops demo-managed Ollama or unloads the selected model from

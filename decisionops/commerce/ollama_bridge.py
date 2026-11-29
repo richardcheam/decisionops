@@ -40,6 +40,9 @@ def serve(address, subnet, model):
                         self.send_error(403)
                         return
                     streaming = request["stream"]
+                    # The demo launcher unloads this model when the last relay stops.
+                    request["keep_alive"] = -1
+                    body = json.dumps(request).encode()
                 except (OSError, ValueError):
                     self.send_error(400)
                     return

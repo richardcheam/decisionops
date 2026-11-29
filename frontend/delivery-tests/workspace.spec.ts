@@ -44,7 +44,7 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   expect({ completed: report.completed, open: report.open, overdue: report.overdue, exceptions: report.exceptions }).toEqual({ completed: 3, open: 9, overdue: 8, exceptions: 9 });
   const overview = page.getByRole('region', { name: 'Delivery overview', exact: true });
   await expect(overview.getByText(String(report.completed), { exact: true }).first()).toBeVisible();
-  await expect(overview).toContainText('Europe/Paris');
+  await expect(overview).toContainText('Paris time');
   await expect(overview.getByTestId('report-start')).toHaveAttribute('datetime', report.start);
   await expect(overview.getByTestId('report-end')).toHaveAttribute('datetime', report.end);
   const visibleFreshness = await overview.getByTestId('report-freshness').getAttribute('datetime');
@@ -60,12 +60,18 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   await expect(page.getByTestId('selected-case')).toHaveAttribute('data-case-id', lyon.case_id);
   const fixed = await ask(page, 'Fix this');
   expect(fixed.selected_case_id).toBe(lyon.case_id);
-  await expect(page.getByText('Investigation complete. Replacement proposal ready for your review.')).toBeVisible({ timeout: 60_000 });
-  const branches = page.getByRole('region', { name: 'Investigation checks', exact: true });
-  await expect(branches.getByRole('heading', { name: 'shipment specialist', exact: true })).toBeVisible();
-  await expect(branches.getByRole('heading', { name: 'order specialist', exact: true })).toBeVisible();
-  await expect(branches.getByText('Payment', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve replacement', exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('region', { name: 'Conditions' })).toContainText('7 of 7 met');
   await expect(page.getByText('Technical details', { exact: true })).toHaveCount(0);
+  const caseTimeline = page.getByRole('region', { name: 'Timeline', exact: true });
+  const updates = caseTimeline.getByRole('list', { name: 'Case events' }).getByRole('listitem');
+  await expect(updates).toHaveCount(3);
+  await caseTimeline.getByRole('button', { name: 'Show all events', exact: true }).click();
+  expect(await updates.count()).toBeGreaterThan(3);
+  const timestamps = await caseTimeline.locator('time').evaluateAll(rows =>
+    rows.map(row => Date.parse((row as HTMLTimeElement).dateTime)));
+  expect(timestamps).toEqual([...timestamps].sort((a, b) => b - a));
+  await caseTimeline.getByRole('button', { name: 'Show latest three' }).click();
   const detail = async () => (await request.get('/api/cases/' + lyon.case_id, { headers })).json();
   const before = await detail();
   expect(before.approval).toBeNull();
@@ -103,7 +109,6 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   await page.getByRole('button', { name: 'Confirm replacement', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Replacement confirmed', exact: true })).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: 'artifacts/delivery-results/verified-delivery-workspace.png', fullPage: true });
-  await expect(page.getByText('These checks are complete. The replacement was created and confirmed.', {exact:true})).toBeVisible();
   await expect(page.getByRole('region',{name:'Recommended next step'})).not.toContainText('refresh');
   const saved = await detail();
   expect(saved.operation.status).toBe('verified');
@@ -114,10 +119,23 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
 
 test('queue selection is independent per browser session and split order asks for a parcel', async ({ page, browser }) => {
   await login(page);
+  const counted = page.getByText('How these are counted', { exact: true });
+  const definition = page.getByText(/Overdue doesn’t mean lost/);
+  await expect(definition).toBeHidden();
+  await counted.click();
+  await expect(definition).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(definition).toBeHidden();
+  await expect(counted).toBeFocused();
+  await counted.click();
+  await page.getByRole('heading', { name: 'Exception queue' }).click();
+  await expect(definition).toBeHidden();
   const otherContext = await browser.newContext();
   const other = await otherContext.newPage();
   try {
     await login(other);
+    await other.getByRole('region', { name: 'Delivery cases' }).getByRole('button', { name: /^#FR-10479/ }).click();
+    await expect(other.getByTestId('selected-case')).toContainText('#FR-10479');
     const queue = page.getByRole('region', { name: 'Delivery cases', exact: true });
     await queue.getByRole('button', { name: /^#FR-10486/ }).click();
     await expect(page.getByTestId('selected-case')).toContainText('#FR-10486');
@@ -135,12 +153,20 @@ test('queue selection is independent per browser session and split order asks fo
     expect(new Set(alternatives.case_links.map((r:{order_id:string})=>r.order_id))).toEqual(new Set(['LYON','OVERDUE']));
     await expect(other.getByTestId('staff-conversation')).toContainText('Whole workspace');
     await queue.getByRole('button').filter({ hasText: '#FR-10479' }).click();
-    await page.getByText('Parcel timeline', { exact: true }).click();
-    const timeline = page.getByLabel('Carrier timeline', { exact: true });
-    await expect(timeline).toContainText('Conflicting verified loss and delivery records require review.');
-    await expect(timeline).toContainText('delivered · Verified record');
-    await expect(timeline).toContainText('lost · Verified record');
-    await expect(timeline).toContainText('Received');
+    const timeline = page.getByRole('region', { name: 'Timeline', exact: true });
+    await expect(timeline.getByText('Conflict', { exact: true })).toHaveCount(2);
+    await expect(timeline.getByRole('region', { name: 'Parcel tracking' })).toContainText('Carriers disagree');
+    await page.screenshot({ path: 'artifacts/delivery-results/staff-parcel-tracker.png', animations: 'disabled' });
+    await expect(timeline).toContainText('Delivered');
+    await expect(timeline).toContainText('Marked lost by carrier');
+    await page.getByRole('button', { name: 'Escalate to manager' }).click();
+    const escalation = page.getByRole('dialog', { name: 'Escalate to manager' });
+    await expect(escalation.getByLabel('What needs checking?')).toBeVisible();
+    await expect(escalation.getByRole('button', { name: 'Send to manager' })).toBeDisabled();
+    await escalation.getByLabel('What needs checking?').fill('Check the carrier records.');
+    await expect(escalation.getByRole('button', { name: 'Send to manager' })).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(escalation).toBeHidden();
   } finally {
     await otherContext.close();
   }
@@ -192,7 +218,7 @@ test('rules refresh preserves historical findings and a superseded dialog cannot
   expect(current.proposal.id).not.toBe(before.proposal.id);
   expect(current.shipment_investigation.historical).toBe(true);
   expect(current.shipment_investigation.evidence_current).toBe(false);
-  await expect(page.getByText('These checks are from an earlier review. Use the latest order checks and proposal.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Use these order checks for the current proposal. Earlier investigation results are no longer current.',{exact:true})).toBeVisible();
   const reply=await ask(page,"What's still missing?");
   expect(reply.evidence_current).toBe(true);expect(reply.proposal_id).toBe(current.proposal.id);
   await page.getByRole('button',{name:'Approve replacement',exact:true}).click();
@@ -229,12 +255,12 @@ test('rules refresh preserves historical findings and a superseded dialog cannot
 
 for (const scenario of [
   {
-    slug: 'HISTORY', variant: 'shirt-blue-M', status: 'Needs more information',
+    slug: 'HISTORY', variant: 'shirt-blue-M', status: 'needs_review',
     reason: 'We need the full refund and replacement history before continuing.',
     requirement: 'no_previous_compensation', value: null,
   },
   {
-    slug: 'STOCK', variant: 'shirt-red-M', status: 'Replacement unavailable',
+    slug: 'STOCK', variant: 'shirt-red-M', status: 'blocked',
     reason: 'There are not enough items available for this replacement.',
     requirement: 'stock_available', value: false,
   },
@@ -247,12 +273,13 @@ for (const scenario of [
     const { id } = await opened.json();
     await login(page, '/staff#case=' + id);
     const selected = page.getByRole('region', { name: 'Selected case', exact: true });
-    await selected.getByRole('button', { name: 'Check order', exact: true }).click();
-    await expect(selected.getByText(scenario.status, { exact: true })).toBeVisible({ timeout: 30_000 });
-    await expect(selected.getByText(scenario.reason, { exact: true })).toBeVisible();
+    await selected.getByRole('button', { name: 'Investigate shipment', exact: true }).click();
+    await expect(selected.getByRole('heading', { name: 'Can’t propose a fix yet' })).toBeVisible({ timeout: 30_000 });
+    await expect(selected.getByText(scenario.reason)).toBeVisible();
     await expect(selected.getByRole('button', { name: 'Approve replacement', exact: true })).toHaveCount(0);
     await expect(selected.getByRole('button', { name: 'Create replacement', exact: true })).toHaveCount(0);
     const detail = await (await request.get('/api/cases/' + id, { headers })).json();
+    expect(detail.status).toBe(scenario.status);
     expect(detail.assessment.facts[scenario.requirement]).toBe(scenario.value);
     expect(detail.proposal).toBeNull();
     expect(detail.operation).toBeNull();
@@ -275,7 +302,7 @@ test('staff cannot switch cases while an order check is pending', async ({ page 
     await route.continue();
   });
   try {
-    await page.getByRole('button', { name: 'Investigate case', exact: true }).click();
+    await page.getByRole('button', { name: 'Investigate shipment', exact: true }).click();
     await intercepted;
     await expect(queue.getByRole('button').filter({ hasText: '#FR-10479' })).toBeDisabled();
     await expect(selection).toContainText('#FR-10486');
@@ -334,16 +361,96 @@ test('deliveries has one case list and a responsive keyboard-accessible assistan
   }
   await chat.getByRole('button', { name: 'Close chat' }).click();
   await page.setViewportSize({ width: 760, height: 900 });
-  await page.getByRole('button', { name: '← Back to cases' }).click();
   await expect(cases).toBeVisible();
-  await expect(detail).toBeHidden();
-  await conflict.click();
-  await expect(cases).toBeHidden();
   await expect(detail).toBeVisible();
-  await detail.getByText('Parcel timeline', { exact: true }).click();
+  await conflict.click();
+  await expect(cases).toBeVisible();
+  await expect(detail).toBeVisible();
+  await expect(detail.getByRole('region', { name: 'Timeline' })).toBeVisible();
   if (screenshots) await page.screenshot({ path: screenshots + '/deliveries-narrow.png', animations: 'disabled' });
   await detail.getByRole('button', { name: 'Ask about this case' }).click();
   await expect(chat).toContainText('Case #FR-10479');
   await chat.getByRole('button', { name: 'Close chat' }).click();
   await expect(detail).toBeVisible();
+});
+
+test('the staff assistant shows progress and partial text in the shared chat', async ({ page }) => {
+  await login(page);
+  await page.evaluate(() => {
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      if (typeof input !== 'string' || !input.endsWith('/messages')) return originalFetch(input, init);
+      return new Response(new ReadableStream({
+        start(controller) {
+          Object.assign(window, {
+            pushStaffChatEvent(kind: string, payload: unknown) {
+              controller.enqueue(new TextEncoder().encode('event: ' + kind + '\ndata: ' + JSON.stringify(payload) + '\n\n'));
+            },
+          });
+        },
+      }), { headers: { 'Content-Type': 'text/event-stream' } });
+    };
+  });
+  const push = (kind: string, payload: unknown) => page.evaluate(([kind, payload]) => {
+    (window as unknown as { pushStaffChatEvent: (kind: string, payload: unknown) => void }).pushStaffChatEvent(kind, payload);
+  }, [kind, payload] as const);
+  await page.getByRole('button', { name: /Ask assistant/ }).click();
+  const panel = page.getByTestId('staff-conversation');
+  await panel.getByLabel('Message', { exact: true }).fill('hi');
+  await panel.getByRole('button', { name: 'Send message' }).click();
+  await expect(panel.locator('.support-working .support-dots')).toBeVisible();
+  await push('progress', 'Checking how I can help');
+  await expect(panel.locator('.support-shimmer')).toHaveText('Checking how I can help');
+  await push('text', 'I can help');
+  await expect(panel.locator('.support-caret')).toBeVisible();
+  await push('reply', { intent: 'help', text: 'I can help with deliveries.', selected_case_id: null });
+  await expect(panel.getByRole('log')).toContainText('I can help with deliveries.');
+  await expect(panel.locator('.support-working, .support-caret')).toHaveCount(0);
+});
+
+test('queue and case keep a 24px gap as the available width changes', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 960 });
+  await login(page, '/staff');
+  const grid = page.locator('.staff-case-grid');
+  const snapshots = process.env.STAFF_SCREENSHOTS;
+  const widths = [1600, 1440, 1360, 1350, 1100, 1081, 1080, 1000, 999, 900, 760, 673, 651, 650, 390, 380];
+  for (const assistantOpen of [false, true]) {
+    if (assistantOpen) await page.getByRole('button', { name: /Ask assistant/ }).click();
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 960 });
+      const layout = await grid.evaluate(node => {
+        const queue = node.querySelector('.staff-case-list')!;
+        const detail = node.querySelector('.staff-case-detail')!;
+        const tabs = node.querySelector('.staff-case-tabs')!;
+        const a = queue.getBoundingClientRect();
+        const b = detail.getBoundingClientRect();
+        const horizontal = b.x > a.x;
+        return {
+          horizontal, gap: horizontal ? b.left - a.right : b.top - a.bottom,
+          caseWidth: b.width, pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+          tabsOverflow: tabs.scrollWidth > tabs.clientWidth,
+          tabsFit: Array.from(tabs.querySelectorAll('button')).every(button => button.scrollWidth <= button.clientWidth),
+        };
+      });
+      const label = width + 'px, assistant ' + (assistantOpen ? 'open' : 'closed');
+      expect(layout.gap, label).toBeCloseTo(24, 0);
+      expect(layout.pageOverflow, label).toBeLessThanOrEqual(0);
+      expect(layout.tabsOverflow, label).toBe(false);
+      expect(layout.tabsFit, label).toBe(true);
+      if (width < 1000) expect(layout.horizontal, label).toBe(false);
+      if (assistantOpen && layout.horizontal) expect(layout.caseWidth, label).toBeGreaterThanOrEqual(520);
+      if (snapshots && !assistantOpen && [1440, 1100, 900, 390].includes(width)) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: snapshots + '/queue-' + width + '.png', fullPage: true, animations: 'disabled' });
+      }
+    }
+  }
+  await page.getByRole('button', { name: 'Close chat' }).click();
+  const queue = page.locator('.staff-case-list');
+  const setQueueWidth = (width: string) => queue.evaluate((node, value) => { (node as HTMLElement).style.width = value; }, width);
+  await setQueueWidth('300px');
+  await expect(page.getByRole('button', { name: 'Needs action', exact: true })).toBeVisible();
+  await setQueueWidth('299px');
+  await expect(page.getByRole('button', { name: 'To do', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Needs action', exact: true })).toHaveCount(0);
 });

@@ -7,7 +7,6 @@ export async function readChatReply<T>(response: Response, update: (event: ChatU
   if (!reader) throw new Error('The assistant reply was interrupted.');
   const decoder = new TextDecoder();
   let buffer = '';
-  let reply: T | undefined;
   try {
     while (true) {
       const frame = await reader.read();
@@ -22,7 +21,7 @@ export async function readChatReply<T>(response: Response, update: (event: ChatU
         if (!match) continue;
         const [, kind, raw] = match;
         const data: unknown = JSON.parse(raw);
-        if (kind === 'reply') reply = data as T;
+        if (kind === 'reply') return data as T;
         if (kind === 'error') {
           const status = (data as { status?: number } | null)?.status;
           throw new Error(status === 404 ? 'That order or conversation is no longer available.' :
@@ -33,8 +32,7 @@ export async function readChatReply<T>(response: Response, update: (event: ChatU
         }
       }
     }
-    if (reply === undefined) throw new Error('The assistant reply was interrupted.');
-    return reply;
+    throw new Error('The assistant reply was interrupted.');
   } finally {
     await reader.cancel().catch(() => {});
     reader.releaseLock();

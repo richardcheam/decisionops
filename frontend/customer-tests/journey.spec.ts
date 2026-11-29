@@ -34,8 +34,8 @@ async function staffLogin(page: Page) {
   await expect(page.getByRole('region', { name: 'Delivery cases', exact: true })).toBeVisible();
 }
 async function openSupport(page: Page) {
-  const launcher = page.getByRole('button', { name: 'Open shop support' });
-  if (await launcher.isVisible()) await launcher.click();
+  const launcher = page.getByRole('button', { name: 'Ask assistant' });
+  if (await launcher.getAttribute('aria-expanded') === 'false') await launcher.click();
 }
 async function openCustomerOrder(page: Page, number: string) {
   const button = page.getByRole('button', { name: 'Open order ' + number, exact: true });
@@ -60,6 +60,72 @@ async function staffAsk(page: Page, message: string) {
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
   expect((await reply).ok()).toBeTruthy();
 }
+
+async function captureDecision(page: Page, state: string, button: string) {
+  const previous = page.viewportSize();
+  const panel = page.getByTestId('selected-case');
+  const action = panel.getByRole('button', { name: button, exact: true });
+  const assistant = page.getByRole('button', { name: /Ask assistant/ });
+  const assistantWasOpen = await assistant.getAttribute('aria-expanded') === 'true';
+  if (assistantWasOpen) await assistant.click();
+  for (const width of [1440, 1100]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(action).toBeInViewport({ ratio: 1 });
+    await expect(panel.getByRole('region', { name: 'Recommended next step' }).locator('button.primary')).toHaveCount(1);
+    const queue = page.getByRole('region', { name: 'Delivery cases' });
+    await expect(queue).toHaveCSS('position', 'sticky');
+    await expect(queue).toHaveCSS('min-width', '0px');
+    const evidence = (await panel.locator('.staff-case-evidence').boundingBox())!;
+    const decision = (await panel.locator('.staff-case-decision').boundingBox())!;
+    if (width === 1440) expect(decision.x).toBeGreaterThan(evidence.x);
+    else expect(decision.y).toBeLessThan(evidence.y);
+    await page.screenshot({ path: `artifacts/customer-results/${state}-${width}.png` });
+  }
+  if (previous) await page.setViewportSize(previous);
+  if (assistantWasOpen) await assistant.click();
+}
+
+test('the polished queue shows each distinct demo case and a copied case ID', async ({ page, context }, info) => {
+  test.skip(!compactDemo, 'Distinct names and products belong to the compact demo.');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await staffLogin(page);
+  const queue = page.getByRole('region', { name: 'Delivery cases' });
+  const tabs = queue.getByLabel('Case views');
+  await expect(tabs).toHaveCSS('display', 'grid');
+  const tabsFit = await tabs.getByRole('button').evaluateAll(buttons =>
+    buttons.every(button => button.scrollWidth <= button.clientWidth));
+  expect(tabsFit).toBe(true);
+  const selected = page.getByTestId('selected-case');
+  const decision = selected.getByRole('region', { name: 'Recommended next step' });
+  for (const [city, order, customer, item] of [
+    ['lyon', '#FR-10482', 'Camille Martin', 'Canvas tote'],
+    ['lille', '#FR-10486', 'Alex Bernard', 'Linen shirt'],
+    ['saint-denis', '#FR-10479', 'Chloé Laurent', 'Leather pouch'],
+  ]) {
+    const row = queue.getByRole('button', { name: new RegExp('^' + order) });
+    await expect(row).toContainText(customer + ' · ' + item);
+    await row.click();
+    await expect(selected.getByRole('heading', { name: order, exact: true })).toBeVisible();
+    await expect(selected.locator('.caseheader')).toContainText(customer);
+    const primary = decision.locator('button.primary');
+    await expect(primary).toHaveCount(1);
+    await expect(primary).toHaveCSS('background-color', 'rgb(0, 113, 227)');
+    await expect(primary).toHaveCSS('color', 'rgb(255, 255, 255)');
+    if (city === 'saint-denis') {
+      const timeline = selected.getByRole('region', { name: 'Timeline' });
+      await expect(timeline.getByText('Conflict', { exact: true })).toHaveCount(2);
+      const lostDate = await timeline.getByRole('listitem').filter({ hasText: 'Marked lost by carrier' }).locator('time').innerText();
+      await expect(decision).toContainText('Carrier marked it lost on ' + lostDate + ', but also shows a delivery.');
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: info.outputPath(city + '.png') });
+  }
+  await selected.getByRole('button', { name: 'Copy case ID' }).click();
+  await expect(selected.getByText('Copied', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await selected.getAttribute('data-case-id'));
+});
 
 test('customer Lyon report reaches the same staff case and original conversation shows only verified replacement', async ({ browser, request }) => {
   if (process.env.COMMERCE_RUNTIME) test.setTimeout(180_000);
@@ -107,30 +173,30 @@ test('customer Lyon report reaches the same staff case and original conversation
       await customer.getByRole('button', { name: 'My orders', exact: true }).click();
       const orders = customer.getByRole('region', { name: 'Your orders' });
       await expect(orders.getByRole('button', { name: 'Open order #FR-10491', exact: true })).toBeVisible();
-      await expect(orders.getByRole('button', { name: 'Open order #FR-10479', exact: true })).toBeVisible();
+      await expect(orders.getByRole('button', { name: 'Open order #FR-10479', exact: true })).toHaveCount(0);
     }
     await queue.getByRole('button').filter({ hasText: '#FR-10482' }).click();
     await expect(staff.getByRole('region', { name: 'Selected case', exact: true })
       .getByRole('heading', { name: '#FR-10482', exact: true })).toBeInViewport();
     await expect(staff.getByTestId('selected-case')).toHaveAttribute('data-case-id', filed.case_id);
-    await expect(staff.getByRole('heading', { name: 'Activity log', exact: true }).locator('..')).toContainText('My parcel never arrived. Please report it missing.');
+    await expect(staff.getByRole('heading', { name: 'Timeline', exact: true }).locator('..')).toContainText('My parcel never arrived. Please report it missing.');
     await staffAsk(staff, 'Which parcels are late?');
     await expect(staff.getByRole('log')).toContainText('overdue parcels in the exception queue');
     await runtimeProbe('pause');
-    const investigate = staff.getByRole('button', { name: 'Investigate case', exact: true });
+    const investigate = staff.getByRole('button', { name: 'Investigate shipment', exact: true });
     await expect(investigate).toBeVisible();
+    await captureDecision(staff, 'not-investigated', 'Investigate shipment');
     const started = staff.waitForResponse(response => /\/api\/conversations\/[^/]+\/messages$/.test(response.url()) && response.request().method() === 'POST');
     await investigate.click();
     expect((await started).ok()).toBeTruthy();
     await runtimeProbe('interrupt');
-    await expect(staff.getByText('Investigation complete. Replacement proposal ready for your review.')).toBeVisible({ timeout: process.env.COMMERCE_RUNTIME ? 90_000 : 60_000 });
+    await expect(staff.getByRole('button', { name: 'Approve replacement', exact: true })).toBeVisible({ timeout: process.env.COMMERCE_RUNTIME ? 90_000 : 60_000 });
     await expect(staff.getByLabel('Investigation progress')).toContainText('Replacement proposal ready for review');
     await expect(staff.getByLabel('Investigation progress')).toContainText('Checked:');
-    const branches = staff.getByRole('region', { name: 'Investigation checks' });
-    await expect(branches.getByRole('heading', { name: 'order specialist' })).toBeVisible();
-    await expect(branches.getByRole('heading', { name: 'shipment specialist' })).toBeVisible();
-    await expect(branches.getByText('Payment', { exact: true })).toBeVisible();
-    await expect(branches.getByText('Carrier loss confirmation', { exact: true })).toBeVisible();
+    const conditions = staff.getByRole('region', { name: 'Conditions' });
+    await expect(conditions.getByText('7 of 7 met')).toBeVisible();
+    await expect(conditions.getByText('7 met · show')).toBeVisible();
+    await captureDecision(staff, 'ready-to-approve', 'Approve replacement');
     const headers = auth(staffUsername, staffPassword);
     const before = await (await request.get('/api/cases/' + filed.case_id, { headers })).json();
     expect(before.approval).toBeNull();
@@ -175,11 +241,11 @@ test('customer Lyon report reaches the same staff case and original conversation
 for (const scenario of [
   {
     order: 'OVERDUE', city: 'Lille',
-    carrier: 'in transit · Verified record',
+    carrier: 'In transit',
   },
   {
     order: 'CONFLICT', city: 'Saint-Denis',
-    carrier: 'Conflicting verified loss and delivery records require review.',
+    carrier: 'Marked lost by carrier',
   },
 ]) {
   test(`${scenario.city} carrier evidence leaves the case for staff without a replacement`, async ({ page, request }) => {
@@ -189,13 +255,16 @@ for (const scenario of [
     const selected = page.getByRole('region', { name: 'Selected case', exact: true });
     await expect(selected.getByRole('heading', { name: scenario.order === "OVERDUE" ? "#FR-10486" : "#FR-10479", exact: true })).toBeVisible();
     await expect(selected).toContainText(scenario.city);
-    await selected.getByText('Parcel timeline', { exact: true }).click();
-    await expect(selected.getByLabel('Carrier timeline')).toContainText(scenario.carrier);
+    await expect(selected.getByRole('region', { name: 'Timeline' })).toContainText(scenario.carrier);
 
-    await selected.getByRole('button', { name: 'Investigate case', exact: true }).click();
-    const investigation = selected.getByRole('region', { name: 'Shipment investigation' });
-    await expect(investigation.getByText(/^Investigation finished\./)).toBeVisible({ timeout: 60_000 });
-    await expect(selected.getByText('We need an up-to-date confirmation from the carrier that the parcel is lost.')).toBeVisible();
+    await selected.getByRole('button', { name: 'Investigate shipment', exact: true }).click();
+    const decision = selected.getByRole('region', { name: 'Recommended next step' });
+    const heading = scenario.order === 'CONFLICT' ? 'Carriers disagree on this parcel' : 'Can’t propose a fix yet';
+    await expect(decision.getByRole('heading', { name: heading })).toBeVisible({ timeout: 60_000 });
+    await expect(selected.getByRole('region', { name: 'Conditions' })).toContainText('Carrier confirms loss');
+    await expect(decision).toContainText(scenario.order === 'CONFLICT' ? 'Check with the carrier before promising a replacement.' :
+      'Ask the carrier for a tracking update or proof of delivery.');
+    if (scenario.order === 'OVERDUE') await captureDecision(page, 'blocked', 'Check again');
     await expect(selected.getByRole('button', { name: 'Approve replacement', exact: true })).toHaveCount(0);
     await expect(selected.getByRole('button', { name: 'Create replacement', exact: true })).toHaveCount(0);
 
@@ -461,18 +530,18 @@ if (compactDemo) {
 test('account orders stay usable with support open and the mobile panel fills the viewport', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await customerLogin(page);
-  const launcher = page.getByRole('button', { name: 'Open shop support' });
+  const launcher = page.getByRole('button', { name: 'Ask assistant' });
   const panel = page.getByTestId('customer-conversation');
   const input = page.getByRole('textbox', { name: 'Your message' });
   const screenshots = process.env.ACCOUNT_SCREENSHOTS;
   await expect(panel).toBeHidden();
   if (screenshots) await page.screenshot({ path: screenshots + '/account-collapsed.png' });
-  await launcher.click();
+  await page.keyboard.press('Control+j');
   await expect(input).toBeFocused();
   const desktop = (await panel.boundingBox())!;
-  expect(desktop.width).toBeCloseTo(380);
-  expect(desktop.height).toBeCloseTo(560);
-  expect(1440 - desktop.x - desktop.width).toBeCloseTo(24);
+  expect(desktop.width).toBeCloseTo(360);
+  expect(desktop.height).toBeGreaterThan(500);
+  await expect(panel).toHaveCSS('position', 'relative');
   const order = (await page.getByRole('button', { name: 'Open order #FR-10482' }).boundingBox())!;
   expect(order.x + order.width).toBeLessThan(desktop.x);
   if (screenshots) await page.screenshot({ path: screenshots + '/account-chat-open.png', animations: 'disabled' });
@@ -483,16 +552,23 @@ test('account orders stay usable with support open and the mobile panel fills th
   await expect(panel.getByRole('log')).toContainText('track a parcel');
   await page.getByRole('button', { name: 'Account details', exact: true }).first().click();
   await expect(page.getByRole('region', { name: 'Account details' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Minimize chat' }).click();
+  await panel.getByRole('button', { name: 'Close chat' }).click();
   await expect(launcher).toBeFocused();
   await launcher.click();
   await expect(panel.getByRole('log')).toContainText('track a parcel');
   await input.press('Escape');
   await expect(launcher).toBeFocused();
 
+  await page.setViewportSize({ width: 1080, height: 900 });
+  await launcher.click();
+  await expect(panel).toHaveCSS('position', 'fixed');
+  expect((await panel.boundingBox())!.width).toBeCloseTo(360);
+  if (screenshots) await page.screenshot({ path: screenshots + '/account-chat-drawer.png', animations: 'disabled' });
+  await panel.getByRole('button', { name: 'Close chat' }).click();
+
   await page.setViewportSize({ width: 390, height: 844 });
   await openCustomerOrder(page, '#FR-10482');
-  await page.getByRole('button', { name: 'Track parcel', exact: true }).click();
+  await page.getByRole('button', { name: 'Get help', exact: true }).click();
   await expect(panel).toContainText('About order #FR-10482');
   await expect(input).toHaveValue('What is my delivery status?');
   if (screenshots) await page.screenshot({ path: screenshots + '/account-chat-mobile.png', animations: 'disabled' });

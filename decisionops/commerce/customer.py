@@ -68,7 +68,11 @@ def order(c,customer,store,identity):
     owned_order(c,customer,store,identity)
     shipments=c.execute(sa.select(db.delivery_parcels.c.shipment_id).where(
         db.delivery_parcels.c.order_id==identity,db.delivery_parcels.c.store_id==store)).scalars()
-    return {'id':identity,'parcels':[parcel(c,customer,store,s) for s in shipments]}
+    lines = c.execute(sa.select(db.order_lines.c.variant_id, db.order_lines.c.quantity,
+                                db.order_lines.c.unit_price_minor).where(db.order_lines.c.order_id == identity)
+                      .order_by(db.order_lines.c.variant_id)).mappings()
+    return {'id': identity, 'parcels': [parcel(c, customer, store, s) for s in shipments],
+            'lines': [dict(line) for line in lines]}
 
 
 def _order_summary(c, order_id, parcel_count):

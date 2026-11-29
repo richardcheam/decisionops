@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { readChatReply, type ChatUpdate } from "../chat-stream";
+import { AssistantToggle } from "../support-chat-widget";
 import { DeliveryWorkspace, type ChatReply } from "../delivery-workspace";
 import { formatCaseItems, type Case } from "./case-data";
 import { CasePanel, CaseRecommendation } from "./case-panel";
@@ -9,6 +10,7 @@ import "./operations.css";
 
 type Order = {
   id: string;
+  customer_name?: string | null;
   lines: { variant_id: string; quantity: number }[];
   shipments: { id: string }[];
 };
@@ -30,6 +32,8 @@ class StaffRequestError extends Error {
 }
 
 export function StaffWorkspace() {
+  const topBar = useRef<HTMLElement>(null);
+  const staffMain = useRef<HTMLElement>(null);
   const [auth, setAuth] = useState("");
   const [view, setView] = useState<"deliveries" | "returns" | "catalog">("deliveries");
   const [role, setRole] = useState<"staff" | "approver">("staff");
@@ -39,7 +43,6 @@ export function StaffWorkspace() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
-  const [displayName, setDisplayName] = useState("");
   const [store, setStore] = useState("");
   const [search, setSearch] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
@@ -65,6 +68,17 @@ export function StaffWorkspace() {
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, [auth, view]);
+  useEffect(() => {
+    const header = topBar.current;
+    const main = staffMain.current;
+    if (!header || !main) return;
+    const observer = new ResizeObserver(() => {
+      main.style.setProperty("--staff-header-offset", header.getBoundingClientRect().height + 8 + "px");
+    });
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [auth, view]);
+
   async function request<T>(
     path: string,
     body?: unknown,
@@ -150,7 +164,7 @@ export function StaffWorkspace() {
     setBusy(true);
     try {
       const authorization = "Basic " + btoa(username + ":" + password);
-      const session = await request<{role?: "staff" | "approver"; store_id?: string; display_name?: string; username?: string}>("/api/session", undefined, authorization);
+      const session = await request<{role?: "staff" | "approver"; store_id?: string}>("/api/session", undefined, authorization);
       const conversation = await request<{id: string}>("/api/conversations", {}, authorization);
       if (selected) {
         try {
@@ -163,7 +177,6 @@ export function StaffWorkspace() {
         }
       }
       setRole(session.role || "approver");
-      setDisplayName(session.display_name || session.username || username);
       setStore(session.store_id === "demo-store" ? "Maison Paris" : session.store_id || "Store unavailable");
       setConversationId(conversation.id);
       const loaded = await request<Order[]>(
@@ -237,15 +250,19 @@ export function StaffWorkspace() {
   async function sendMessage(message: string, requestId: string, update?: (event: ChatUpdate) => void): Promise<ChatReply> {
     setBusy(true);
     setError("");
+    let refreshing = false;
     try {
       const reply = await request<ChatReply>("/api/conversations/" + conversationId + "/messages", {message, request_id: requestId}, auth, update);
       const id = reply.selected_case_id || "";
       setChatCase(id || null);
       if (id && id !== selected) { setSelected(id); setActive(null); setReport(""); setStaleEvidence(null); }
       if (reply.evidence_current !== undefined) setStaleEvidence(reply.evidence_current === false && typeof reply.case_generation === 'number' ? {caseId:id,generation:reply.case_generation} : null);
-      if (id) await refresh(id);
+      if (id) {
+        refreshing = true;
+        void refresh(id).catch(failure => setError((failure as Error).message)).finally(() => setBusy(false));
+      }
       return reply;
-    } finally { setBusy(false); }
+    } finally { if (!refreshing) setBusy(false); }
   }
   async function setAssistantContext(caseId: string | null) {
     if (busy || confirm || selectionFlight.current) return false;
@@ -381,7 +398,7 @@ export function StaffWorkspace() {
     );
   return (
     <>
-      <header className="staff-operations-top">
+      <header className="staff-operations-top" ref={topBar}>
         <a className="staff-brand" href="/staff">DecisionOps</a>
         <nav aria-label="Staff navigation">
           {([["deliveries", "Deliveries"], ["returns", "Return cases"], ["catalog", "Catalog"]] as const).map(([target, label]) =>
@@ -393,10 +410,9 @@ export function StaffWorkspace() {
           {view === "deliveries" && <>
             <input type="search" aria-label="Search order, parcel or customer" placeholder="Search order, parcel or customer…"
               value={search} onChange={event => setSearch(event.target.value)} />
-            <button type="button" id="staff-ask" aria-controls="staff-support-chat" aria-expanded={chatOpen}
-              onClick={() => setChatOpen(value => !value)}><span aria-hidden="true">✦</span> Ask assistant <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"}J</kbd></button>
+            <AssistantToggle id="staff-ask" panelId="staff-support-chat" open={chatOpen} toggle={() => setChatOpen(value => !value)} />
           </>}
-          <details className="staff-user-menu"><summary><span className="staff-avatar" aria-hidden="true">{displayName.charAt(0).toUpperCase()}</span><span><strong>{displayName}</strong><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small></span>{store === "Maison Paris" && <span className="staff-demo-tag">Demo store</span>}</summary>
+          <details className="staff-user-menu"><summary><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small>{store === "Maison Paris" && <span className="staff-demo-tag">Demo store</span>}</summary>
             <button type="button" onClick={() => {
               setAuth(""); setView("deliveries"); setConversationId(""); setRole("staff");
               setActive(null); setSelected(""); setCases([]); setError(""); setConfirm(null);
@@ -411,7 +427,7 @@ export function StaffWorkspace() {
       </main> : view === "returns" ? <main className="workspace">
         <div className="pageintro"><h1>Returns</h1></div>
         <ReturnWorkspace request={request} mayApprove={role === "approver"} />
-      </main> : <main className="staff-operations">
+      </main> : <main className="staff-operations" ref={staffMain}>
         {error && (
           <div role="alert" className="error workspace-error">
             {error}
@@ -439,7 +455,7 @@ export function StaffWorkspace() {
           {caseTag => <CasePanel
             caseTag={caseTag}
             active={active}
-            orderItems={orders.find(order => order.id === active?.request.order_id)?.lines}
+            customerName={orders.find(order => order.id === active?.request.order_id)?.customer_name}
             onAsk={() => void askAboutCase()}
             hasSelection={Boolean(selected)}
             busy={busy}
