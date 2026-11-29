@@ -45,9 +45,7 @@
 [data-theme] .support-widget .support-log .support-reply { background: var(--panel-sunken); color: var(--ink); }
 [data-theme] .support-widget .support-log .support-said { background: var(--action); color: var(--on-action); }
 [data-theme] .support-widget .support-chips button { border: 1px solid var(--line); color: var(--ink-muted); background: var(--panel); font-size: 13px; }
-[data-theme] .support-widget .support-composer { border-color: var(--line-strong); border-radius: 999px; background: var(--panel-sunken); }
-[data-theme] .support-widget .support-composer textarea { border-radius: 999px; background: transparent; color: var(--ink); }
-[data-theme] .support-widget .support-composer button { border-radius: 999px; background: var(--action); color: var(--on-action); }
+[data-theme] .support-widget .support-composer button { background: var(--action); color: var(--on-action); }
 [data-theme] .assistant-panel .support-log .support-said { background: var(--panel-raised); color: var(--ink); }
 [data-theme] .assistant-panel .support-log .support-reply { padding-inline: 0; background: transparent; color: var(--ink); font-size: 15px; }
 [data-theme] .assistant-panel .support-context { font-family: var(--font-mono); }
@@ -60,7 +58,6 @@
 [data-theme] .staff-operations-top :is(nav [aria-current],.assistant-toggle[aria-expanded="true"]) { color: var(--ink); background: var(--accent-soft); border-color: transparent; }
 .staff-user-menu summary { display: flex; align-items: center; gap: 8px; list-style: none; }
 [data-theme] .staff-user-menu small { font-size: 13px; }
-.staff-avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-raised); }
 .staff-demo-tag,.staff-kicker { font: 500 13px/1.5 var(--font-product); color: var(--ink-muted); }
 .staff-demo-tag { border-radius: 999px; background: var(--panel-sunken); padding: 2px 8px; }
 [data-theme] .staff-delivery-layout {
@@ -147,16 +144,6 @@
   [data-theme] .staff-case-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* The customer composer owns one focus ring, including when the send action is focused. */
-[data-theme] .customer-portal .support-composer:focus-within {
-  outline: 2px solid #0071e3;
-  outline-offset: 1px;
-}
-[data-theme] .customer-portal .support-composer textarea {
-  border: 0;
-  outline: none;
-  box-shadow: none;
-}
 [data-theme] .customer-portal .support-composer button:disabled {
   background: #f5f5f7;
   color: #d2d2d7;
@@ -166,11 +153,6 @@
   background: #0071e3;
   color: white;
 }
-[data-theme] .customer-portal .support-composer button:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
 /* Keep the decision and its evidence in the same reading frame. */
 .staff-user-menu summary::-webkit-details-marker,
 .staff-report summary::-webkit-details-marker { display: none; }

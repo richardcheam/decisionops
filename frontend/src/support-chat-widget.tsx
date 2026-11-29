@@ -88,12 +88,25 @@ export function SupportChatWidget(props: ChatProps) {
     nearBottom.current = true;
     setNewMessage(false);
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     const input = composer.current;
-    if (input) {
-      input.style.height = 'auto';
-      input.style.height = Math.min(92, input.scrollHeight) + 'px';
+    if (!props.open || !input) return;
+    function fitInput(field: HTMLTextAreaElement) {
+      field.style.height = '';
+      const oneLine = field.clientHeight;
+      const contentHeight = field.scrollHeight;
+      field.style.height = contentHeight + 'px';
+      field.form?.toggleAttribute('data-multiline', contentHeight > oneLine);
     }
+    fitInput(input);
+    let width = input.clientWidth;
+    const resize = new ResizeObserver(() => {
+      if (input.clientWidth === width) return;
+      width = input.clientWidth;
+      fitInput(input);
+    });
+    resize.observe(input);
+    return () => resize.disconnect();
   }, [props.open, props.message]);
   useEffect(() => {
     if (!props.open) return;

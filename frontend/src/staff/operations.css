@@ -16,7 +16,6 @@
 .staff-toolbar kbd { margin-left: 4px; font: inherit; color: var(--ink-muted); font-size: 11px; }
 .staff-user-menu { position: relative; white-space: nowrap; }
 .staff-user-menu summary { cursor: pointer; padding: 4px 8px; }
-.staff-user-menu summary strong { font-size: 13px; }
 .staff-user-menu small { display: block; color: var(--ink-muted); font-size: 11px; }
 .staff-user-menu button { position: absolute; top: 100%; right: 0; background: var(--panel-raised); color: var(--ink); }
 .staff-operations { --staff-muted: var(--ink-muted); }
@@ -77,8 +76,7 @@
 .staff-support .support-avatar, .staff-support .support-notice, .staff-support .support-chips button {
   background: var(--panel-raised); color: var(--ink); border-color: var(--line);
 }
-.staff-support .support-composer { border-color: var(--line); }
-.staff-support .support-composer textarea { background: var(--panel); color: var(--ink); }
+.staff-support .support-composer textarea { color: var(--ink); }
 .staff-support .support-composer button { color: var(--on-action); }
 .staff-support .support-header button, .staff-support .support-context button { color: var(--ink); }
 .staff-support .support-tools .next-step { margin: 8px; padding: 12px; }

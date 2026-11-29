@@ -43,7 +43,6 @@ export function StaffWorkspace() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
-  const [displayName, setDisplayName] = useState("");
   const [store, setStore] = useState("");
   const [search, setSearch] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
@@ -165,7 +164,7 @@ export function StaffWorkspace() {
     setBusy(true);
     try {
       const authorization = "Basic " + btoa(username + ":" + password);
-      const session = await request<{role?: "staff" | "approver"; store_id?: string; display_name?: string; username?: string}>("/api/session", undefined, authorization);
+      const session = await request<{role?: "staff" | "approver"; store_id?: string}>("/api/session", undefined, authorization);
       const conversation = await request<{id: string}>("/api/conversations", {}, authorization);
       if (selected) {
         try {
@@ -178,7 +177,6 @@ export function StaffWorkspace() {
         }
       }
       setRole(session.role || "approver");
-      setDisplayName(session.display_name?.trim() || "Staff member");
       setStore(session.store_id === "demo-store" ? "Maison Paris" : session.store_id || "Store unavailable");
       setConversationId(conversation.id);
       const loaded = await request<Order[]>(
@@ -410,7 +408,7 @@ export function StaffWorkspace() {
               value={search} onChange={event => setSearch(event.target.value)} />
             <AssistantToggle id="staff-ask" panelId="staff-support-chat" open={chatOpen} toggle={() => setChatOpen(value => !value)} />
           </>}
-          <details className="staff-user-menu"><summary><span className="staff-avatar" aria-hidden="true">{displayName.charAt(0).toUpperCase()}</span><span><strong>{displayName}</strong><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small></span>{store === "Maison Paris" && <span className="staff-demo-tag">Demo store</span>}</summary>
+          <details className="staff-user-menu"><summary><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small>{store === "Maison Paris" && <span className="staff-demo-tag">Demo store</span>}</summary>
             <button type="button" onClick={() => {
               setAuth(""); setView("deliveries"); setConversationId(""); setRole("staff");
               setActive(null); setSelected(""); setCases([]); setError(""); setConfirm(null);
