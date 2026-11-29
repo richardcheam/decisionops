@@ -44,6 +44,9 @@
 .account-order-meta p,.account-case p,.account-order address { color: var(--shop-muted); font-size: 14px; line-height: 1.55; margin-top: 4px; }
 .account-order-row { padding-top: 14px; }
 .account-badge { display: inline-flex; border-radius: 999px; background: #e9f2ec; color: #174b38; padding: 5px 10px; font-size: 12px; font-weight: 700; line-height: 1.4; text-align: center; }
+.account-badge[data-case-tone="warning"] { background: #fff2cf; color: #754900; }
+.account-badge[data-case-tone="urgent"] { background: #fce8e7; color: #962824; }
+.account-badge[data-case-tone="neutral"] { background: #edf0ee; color: #44544b; }
 .account-items,.account-item,.account-total,.account-actions { display: flex; align-items: center; gap: 12px; }
 .account-items,.account-actions { flex-wrap: wrap; }
 .account-item img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; background: #f0f3f0; flex: none; }

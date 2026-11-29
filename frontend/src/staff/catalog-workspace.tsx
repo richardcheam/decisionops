@@ -32,6 +32,15 @@ const statusLabels: Record<CatalogCase["status"], string> = {
   confirmed: "Image relink verified",
 };
 
+const statusTone: Record<CatalogCase["status"], string> = {
+  open: "neutral",
+  current: "ok",
+  review: "warning",
+  proposed: "warning",
+  approved: "ok",
+  confirmed: "ok",
+};
+
 function casePath(id: string) {
   return "/api/catalog/" + encodeURIComponent(id);
 }
@@ -175,7 +184,7 @@ export function CatalogWorkspace({ request, auth, mayApprove }: {
               aria-pressed={selected?.id === row.id} disabled={busy || Boolean(confirmation)}
               onClick={() => void perform(async () => update(await request<CatalogCase>(casePath(row.id))))}>
               <strong>{row.title} · {row.sku}</strong>
-              <span>{statusLabels[row.status]}</span>
+              <span className="status" data-case-tone={statusTone[row.status]}>{statusLabels[row.status]}</span>
             </button>
           </li>)}</ul>}
       </section>
@@ -183,7 +192,7 @@ export function CatalogWorkspace({ request, auth, mayApprove }: {
         {selected ? <>
           <h2>{selected.title}</h2>
           <p>{selected.sku}</p>
-          <p role="status">{statusLabels[selected.status]}</p>
+          <p role="status" className="status" data-case-tone={statusTone[selected.status]}>{statusLabels[selected.status]}</p>
           {selected.reason && <p>{selected.reason}</p>}
           <div className="catalog-images">{[
             { id: selected.current_image_id, label: "Current listing image" },

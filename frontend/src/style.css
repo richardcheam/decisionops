@@ -99,9 +99,9 @@ body { margin: 0; }
 }
 [data-theme] .status::before, [data-theme] .tag::before { content: ""; width: 6px; height: 6px; border-radius: var(--radius-pill); background: currentColor; flex: none; }
 [data-theme] .count { padding: 2px var(--space-2); }
-[data-theme] .status.awaiting_review, [data-theme] .status.needs_review, [data-theme] .status.escalated { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
-[data-theme] .status.approved, [data-theme] .status.executed { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
-[data-theme] .status.blocked, [data-theme] .status.rejected { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+[data-theme] .status[data-case-tone="warning"], [data-theme] .status.awaiting_review, [data-theme] .status.needs_review, [data-theme] .status.escalated { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+[data-theme] .status[data-case-tone="ok"], [data-theme] .status.approved, [data-theme] .status.executed { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+[data-theme] .status[data-case-tone="urgent"], [data-theme] .status.blocked, [data-theme] .status.rejected { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
 [data-theme] .tag-live { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 [data-theme] .tag-live::before, [data-theme] .step-live .step-mark { animation: do-pulse 1.4s ease-in-out infinite; }
 @keyframes do-pulse { 50% { opacity: 0.25; } }

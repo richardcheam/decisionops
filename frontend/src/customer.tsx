@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import './customer.css';
 import { orderNumber, orderDetails, currency, customerOrderReferences, internalOrderReferences } from './customer-account-data';
 import { SupportChatWidget } from './support-chat-widget';
-import { returnCustomerUpdate, returnItemName, returnReason, returnStatusLabels, type ReturnCase, type ReturnEligibility } from './return-data';
+import { returnCustomerUpdate, returnItemName, returnReason, returnStatusLabels, returnStatusTone, type ReturnCase, type ReturnEligibility } from './return-data';
 
 type CustomerSession = { customer_id: string; display_name: string; store_id: string; role: 'customer' };
 type Parcel = { shipment_id: string; status?: string; promised_at?: string };
@@ -22,12 +22,13 @@ const accountTabs = { orders: 'My orders', returns: 'Returns & refunds', cases: 
 type AccountTab = keyof typeof accountTabs;
 
 function statusOf(order: CustomerOrder) {
-  if (order.id === 'RETURN-EXPIRED') return 'Return window closed';
+  if (order.id === 'RETURN-EXPIRED') return { label: 'Return window closed', tone: 'warning' };
   const statuses = order.parcels.map(parcel => parcel.status);
-  if (statuses.length && statuses.every(status => status === 'delivered')) return 'Delivered';
-  if (statuses.some(status => status === 'lost')) return 'Needs attention';
-  if (statuses.some(status => status === 'in_transit' || status === 'shipped')) return 'Shipped';
-  return 'Processing';
+  if (statuses.length && statuses.every(status => status === 'delivered')) return { label: 'Delivered', tone: 'ok' };
+  if (statuses.some(status => status === 'lost')) return { label: 'Needs attention', tone: 'urgent' };
+  if (statuses.some(status => status === 'unknown')) return { label: 'Tracking needs review', tone: 'warning' };
+  if (statuses.some(status => status === 'in_transit' || status === 'shipped')) return { label: 'Shipped', tone: 'neutral' };
+  return { label: 'Processing', tone: 'neutral' };
 }
 
 class CustomerRequestError extends Error {
@@ -270,7 +271,7 @@ export function CustomerPortal() {
   const returnCards = conversation?.returns?.map(update =>
     <article className="account-case" key={update.id}>
       <div><h3>{returnItemName(update.variant_id)}</h3><p>Order {orderNumber(update.order_id)} · Return {update.id}</p></div>
-      <span className="account-badge">{returnStatusLabels[update.status]}</span>
+      <span className="account-badge" data-case-tone={returnStatusTone[update.status]}>{returnStatusLabels[update.status]}</span>
       <p><strong>Latest update</strong> · {returnCustomerUpdate(update.status)}</p>
       {update.authorization_id && <p>Authorization {update.authorization_id}</p>}
     </article>);
@@ -315,7 +316,7 @@ export function CustomerPortal() {
               const data = orderDetails(order.id);
               return <article className="account-order" key={order.id}>
                 <div className="account-order-meta"><div><h3>Order {orderNumber(order.id)}</h3>{data && <p>Placed {data.date}</p>}</div>
-                  <span className="account-badge">{statusOf(order)}</span></div>
+                  <span className="account-badge" data-case-tone={statusOf(order).tone}>{statusOf(order).label}</span></div>
                 <div className="account-order-row">
                   <div className="account-items">{data?.items.map((item, index) => <div key={index} className="account-item">
                     {item.image ? <img src={item.image} alt="" width="56" height="56" /> : <span className="account-item-placeholder" aria-hidden="true">LP</span>}<span>{item.name}</span>
@@ -332,7 +333,7 @@ export function CustomerPortal() {
             <h2>Order {orderNumber(detail.id)}</h2>
             <div className="account-order">
               <div className="account-order-meta"><span>{detailData ? 'Placed ' + detailData.date : 'Order items'}</span>
-                <span className="account-badge">{statusOf(detail)}</span></div>
+                <span className="account-badge" data-case-tone={statusOf(detail).tone}>{statusOf(detail).label}</span></div>
               {detailData?.items.map((item, index) => <div className="account-detail-item account-item" key={index}>
                 {item.image ? <img src={item.image} alt="" width="56" height="56" /> : <span className="account-item-placeholder" aria-hidden="true">LP</span>}
                 <span>{item.name}</span><strong>{currency.format(item.price)}</strong>
@@ -362,7 +363,7 @@ export function CustomerPortal() {
             <h2>Returns &amp; refunds</h2>
             {returnOrders.length > 0 && <div className="account-order"><h3>Check a return</h3>
               {returnOrders.map(order => <div className="account-return-row" key={order.id}>
-                <span>Order {orderNumber(order.id)} · {statusOf(order)}</span>
+                <span>Order {orderNumber(order.id)} · {statusOf(order).label}</span>
                 <button type="button" aria-label={'Return an item from ' + orderNumber(order.id)}
                   onClick={() => openSupport(order, 'Can I return an item?')}>Return an item</button>
               </div>)}
@@ -374,7 +375,7 @@ export function CustomerPortal() {
             {!conversation?.cases.length && !conversation?.returns?.length && <p>No cases yet.</p>}
             {conversation?.cases.map(update => <article className="account-case" key={update.case_id}>
               <div><h3>Missing parcel</h3><p>Case {update.case_id} · Order {orderNumber(update.order_id)}</p></div>
-              <span className="account-badge">{update.replacement_created ? 'Replacement created' : update.status === 'received' ? 'Received' : 'In review'}</span>
+              <span className="account-badge" data-case-tone={update.replacement_created ? "ok" : "warning"}>{update.replacement_created ? 'Replacement created' : update.status === 'received' ? 'Received' : 'In review'}</span>
               <p><strong>Latest update</strong> · {update.text}</p>
             </article>)}
             {returnCards}
