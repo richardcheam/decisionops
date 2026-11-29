@@ -100,7 +100,7 @@ export function CasePanel({
             onCreateReplacement={onCreateReplacement} />;
 
   return (
-    <section className="casepanel" id="staff-case" data-testid="selected-case" tabIndex={-1} aria-label="Selected case">
+    <section className="casepanel" id="staff-case" data-testid="selected-case" data-case-id={active?.id} tabIndex={-1} aria-label="Selected case">
       {!hasSelection ? (
         <div className="empty card">
           <h2>No case matches this view</h2>
@@ -160,8 +160,6 @@ export function CasePanel({
             <ol className="timeline">{active.delivery.carrier_events.map(event => <li key={event.id} data-case-tone={event.status === "lost" ? "urgent" : !event.verified ? "warning" : undefined}>
               <strong>{event.status.replaceAll("_", " ")} · {event.verified ? "Verified record" : "Unverified record"}</strong>
               <p>Event <time dateTime={event.event_at}>{formatCaseTime(event.event_at)}</time> · Received <time dateTime={event.received_at}>{formatCaseTime(event.received_at)}</time></p>
-              <p>Source: {event.source} · Event ID: {event.external_id} · Record: {event.id}</p>
-              <details><summary>Original simulated carrier event</summary><pre>{JSON.stringify(event.original, null, 2)}</pre></details>
             </li>)}</ol>
           </details>}
           <section className="card">
@@ -262,20 +260,15 @@ export function CasePanel({
               </button>
             </section>
           )}
-          <details className="card">
-            <summary>Technical details</summary>
-            {active.shipment_investigation && <p>{active.shipment_investigation.mode === "llm" ? "Local LLM specialists" : active.shipment_investigation.mode === "mock_specialists" ? "Simulated specialists" : active.shipment_investigation.mode === "simulated_decisions" ? "Simulated Decisions responses" : "Rules investigation"}</p>}
-            <pre>{JSON.stringify(active, null, 2)}</pre>
-          </details>
           <section className="card">
             <h2>Activity log</h2>
 
             <ol className="staff-activity">
-              {active.events?.map((event) => (
+              {active.events?.filter(event => events[event.kind]).map((event) => (
                 <li key={event.id}>
                   <time dateTime={event.created_at}>{formatCaseTime(event.created_at)}</time>
                   <div>
-                    <strong>{events[event.kind] || event.kind}</strong>
+                    <strong>{events[event.kind]}</strong>
                     {event.kind === "customer_report_received" && typeof event.details.message === "string" && <p>{event.details.message}</p>}
                     {typeof event.details.actor === "string" && <p>{event.details.actor}</p>}
                   </div>
@@ -309,7 +302,7 @@ export function CaseRecommendation({
   if (!replacementVerified && pending) {
     nextStepMessage = "We are checking the order. You can leave this page and return later.";
   } else if (!replacementVerified && evidenceNeedsRefresh) {
-    nextStepMessage = "Saved evidence needs an explicit investigation refresh before approval or execution.";
+    nextStepMessage = "The information has changed. Check the order again before approving or creating a replacement.";
   }
 
   return (
@@ -318,7 +311,6 @@ export function CaseRecommendation({
               <p className="staff-kicker">Proposal · needs your decision</p>
               <h2>Replace {formatCaseItems(active.proposal.document.request.items)}</h2>
               <p>Set aside a replacement for this order after confirmation. Nothing is created yet.</p>
-              {!compact && <p className="staff-hash">{active.proposal.id} · gen {active.generation} · sha {active.proposal.content_hash}</p>}
             </> : <><h2>{compact ? "Proposed action" : "Recommended next step"}</h2><p>{nextStepMessage}</p></>}
             <div className="actions">
               {!compact && canStartDeliveryInvestigation && (
@@ -371,7 +363,7 @@ export function CaseRecommendation({
             </div>
             {mayApprove && active.status === "awaiting_review" && !evidenceNeedsRefresh && <p className="muted">You confirm creation in a second step.</p>}
             {!mayApprove && ["awaiting_review", "approved"].includes(active.status) &&
-              <p className="muted">An approver must review the exact proposal and separately confirm execution.</p>}
+              <p className="muted">An approver must review this replacement and confirm its creation separately.</p>}
           </section>
   );
 }

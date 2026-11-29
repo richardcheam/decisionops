@@ -55,15 +55,15 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   const lyon = (await (await request.get('/api/exceptions', { headers })).json()).find((r: { order_id: string }) => r.order_id === 'LYON');
   expect(lyon).toBeTruthy();
   await page.getByRole('log').getByRole('button', { name: `Open #FR-10482 · ${lyon.shipment_id}`, exact: true }).last().click();
-  await expect(page.getByTestId('selected-case')).toContainText(lyon.case_id);
+  await expect(page.getByTestId('selected-case')).toHaveAttribute('data-case-id', lyon.case_id);
   const fixed = await ask(page, 'Fix this');
   expect(fixed.selected_case_id).toBe(lyon.case_id);
   await expect(page.getByText('Investigation complete. Replacement proposal ready for your review.')).toBeVisible({ timeout: 60_000 });
-  const branches = page.getByRole('region', { name: 'Specialist branches', exact: true });
+  const branches = page.getByRole('region', { name: 'Investigation checks', exact: true });
   await expect(branches.getByRole('heading', { name: 'shipment specialist', exact: true })).toBeVisible();
   await expect(branches.getByRole('heading', { name: 'order specialist', exact: true })).toBeVisible();
-  await page.getByText('Evidence source', { exact: true }).first().click();
-  await expect(page.getByText('Observation:', { exact: false }).first()).toBeVisible();
+  await expect(branches.getByText('Payment', { exact: true })).toBeVisible();
+  await expect(page.getByText('Technical details', { exact: true })).toHaveCount(0);
   const detail = async () => (await request.get('/api/cases/' + lyon.case_id, { headers })).json();
   const before = await detail();
   expect(before.approval).toBeNull();
@@ -76,7 +76,7 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
     await helper.getByLabel('Password',{exact:true}).fill(process.env.COMMERCE_HELPER_PASSWORD!);
     await helper.getByRole('button',{name:'Sign in',exact:true}).click();
     await helper.getByRole('region',{name:'Delivery cases'}).getByRole('button').filter({hasText:'#FR-10482'}).click();
-    await expect(helper.getByText('An approver must review the exact proposal and separately confirm execution.',{exact:true})).toBeVisible();
+    await expect(helper.getByText('An approver must review this replacement and confirm its creation separately.',{exact:true})).toBeVisible();
     await expect(helper.getByRole('button',{name:'Approve replacement',exact:true})).toHaveCount(0);
     await expect(helper.getByRole('button',{name:'Create replacement',exact:true})).toHaveCount(0);
   } finally { await helperContext.close(); }
@@ -85,10 +85,13 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   expect((await detail()).generation).toBe(before.generation);
   await page.getByTestId('staff-conversation').getByRole('button', { name: 'Approve', exact: true }).click();
   const approval = page.getByRole('dialog');
-  await expect(approval.getByText('Proposal ' + before.proposal.id, { exact: false })).toBeVisible();
-  await expect(approval.getByText('Content hash ' + before.proposal.content_hash, { exact: false })).toBeVisible();
+  await expect(approval).not.toContainText(before.proposal.content_hash);
+  const approvalRequest = page.waitForRequest(row => row.url().endsWith('/review') && row.method() === 'POST');
   await expect(page.getByRole('button', { name: 'Create replacement', exact: true })).toHaveCount(0);
   await approval.getByRole('button', { name: 'Confirm approval', exact: true }).click();
+  expect((await approvalRequest).postDataJSON()).toMatchObject({
+    proposal_id: before.proposal.id, generation: before.generation, content_hash: before.proposal.content_hash,
+   });
   await expect(page.getByRole('button', { name: 'Create replacement', exact: true })).toBeEnabled();
   expect((await detail()).operation).toBeNull();
   const approved = await detail();
@@ -98,7 +101,7 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   await page.getByRole('button', { name: 'Confirm replacement', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Replacement confirmed', exact: true })).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: 'artifacts/delivery-results/verified-delivery-workspace.png', fullPage: true });
-  await expect(page.getByText('Historical investigation. The replacement is verified by its execution record.', {exact:true})).toBeVisible();
+  await expect(page.getByText('These checks are complete. The replacement was created and confirmed.', {exact:true})).toBeVisible();
   await expect(page.getByRole('region',{name:'Recommended next step'})).not.toContainText('refresh');
   const saved = await detail();
   expect(saved.operation.status).toBe('verified');
@@ -133,7 +136,8 @@ test('queue selection is independent per browser session and split order asks fo
     await page.getByText('Parcel timeline', { exact: true }).click();
     const timeline = page.getByLabel('Carrier timeline', { exact: true });
     await expect(timeline).toContainText('Conflicting verified loss and delivery records require review.');
-    await expect(timeline).toContainText('conflicting-delivery');
+    await expect(timeline).toContainText('delivered · Verified record');
+    await expect(timeline).toContainText('lost · Verified record');
     await expect(timeline).toContainText('Received');
   } finally {
     await otherContext.close();
@@ -186,12 +190,12 @@ test('rules refresh preserves historical findings and a superseded dialog cannot
   expect(current.proposal.id).not.toBe(before.proposal.id);
   expect(current.shipment_investigation.historical).toBe(true);
   expect(current.shipment_investigation.evidence_current).toBe(false);
-  await expect(page.getByText('Historical investigation from an earlier case generation. Current order checks and the proposal below govern this case.',{exact:true})).toBeVisible();
+  await expect(page.getByText('These checks are from an earlier review. Use the latest order checks and proposal.',{exact:true})).toBeVisible();
   const reply=await ask(page,"What's still missing?");
   expect(reply.evidence_current).toBe(true);expect(reply.proposal_id).toBe(current.proposal.id);
   await page.getByRole('button',{name:'Approve replacement',exact:true}).click();
   const oldApproval=page.getByRole('dialog');
-  await expect(oldApproval).toContainText(current.proposal.id);
+  await expect(oldApproval).not.toContainText(current.proposal.id);
   const queued=await request.post('/api/cases/'+id+'/investigate',{headers,data:{}});
   expect(queued.status()).toBe(202);
   await expect.poll(async()=> (await detail()).generation,{timeout:30_000}).toBeGreaterThan(current.generation);
@@ -200,14 +204,21 @@ test('rules refresh preserves historical findings and a superseded dialog cannot
   expect(refreshed.proposal.id).not.toBe(current.proposal.id);
   const attempted=page.waitForResponse(response=>response.url().endsWith('/api/cases/'+id+'/review') && response.request().method()==='POST');
   await oldApproval.getByRole('button',{name:'Confirm approval',exact:true}).click();
-  expect((await attempted).status()).toBe(409);
+  const rejected = await attempted;
+  expect(rejected.status()).toBe(409);
+  expect(rejected.request().postDataJSON()).toMatchObject({
+    proposal_id: current.proposal.id, generation: current.generation,
+  });
   await expect(page.getByRole('alert')).toBeVisible();
   expect((await detail()).approval).toBeNull();
   expect((await detail()).operation).toBeNull();
   await page.getByRole('button',{name:'Refresh case',exact:true}).click();
   await page.getByRole('button',{name:'Approve replacement',exact:true}).click();
-  await expect(page.getByRole('dialog')).toContainText(refreshed.proposal.id);
+  const freshApproval = page.waitForRequest(row => row.url().endsWith('/review') && row.method() === 'POST');
   await page.getByRole('button',{name:'Confirm approval',exact:true}).click();
+  expect((await freshApproval).postDataJSON()).toMatchObject({
+    proposal_id: refreshed.proposal.id, generation: refreshed.generation,
+  });
   await expect(page.getByRole('button',{name:'Create replacement',exact:true})).toBeEnabled();
   const approved=await detail();
   await ask(page,'status');

@@ -92,7 +92,7 @@ export function StaffWorkspace() {
     if (!response.ok)
       throw new StaffRequestError(
         response.status === 503 && data?.detail === "Local assistant unavailable. Check the model and try again."
-          ? "Local assistant unavailable. Check the model and try again."
+          ? "The assistant is temporarily unavailable. Try again shortly."
           : response.status === 403 && data?.detail === "Origin is not permitted"
           ? "This address is not enabled for the demo. Use the demo address in the setup instructions."
           : response.status === 401
@@ -468,7 +468,6 @@ export function StaffWorkspace() {
                 : "Create this replacement?"}
             </h2>
             <p>{formatCaseItems(confirm.items)}</p>
-            <details className="approval-binding" open><summary>Approval binding</summary><p>Proposal {confirm.proposalId}<br/>Case {confirm.caseId} · Generation {confirm.generation}<br/>Content hash {confirm.hash}</p></details>
             <p className="muted">
               {confirm.action === "approve"
                 ? "Approve the items and quantities shown above. You will still need to choose Create replacement to set the items aside."

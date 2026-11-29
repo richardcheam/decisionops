@@ -17,17 +17,17 @@ function investigationStatus(
   investigation: Investigation, needsRefresh: boolean, replacementVerified: boolean,
 ) {
   if (replacementVerified) {
-    return "Historical investigation. The replacement is verified by its execution record.";
+    return "These checks are complete. The replacement was created and confirmed.";
   }
   if (investigation.historical) {
-    return "Historical investigation from an earlier case generation. Current order checks and the proposal below govern this case.";
+    return "These checks are from an earlier review. Use the latest order checks and proposal.";
   }
   if (investigation.state === "active") {
     return "Investigation in progress. You can refresh or return later.";
   }
   if (investigation.state === "proposed") {
     return needsRefresh
-      ? "Investigation complete. Refresh the evidence before reviewing the replacement."
+      ? "Investigation complete. Check the order again before reviewing the replacement."
       : "Investigation complete. Replacement proposal ready for your review.";
   }
   return investigation.blockers.length
@@ -36,14 +36,12 @@ function investigationStatus(
 }
 
 function SpecialistTracks({ investigation }: { investigation: Investigation }) {
-  const { specialists, steps, evidence } = investigation;
+  const { specialists, evidence } = investigation;
   if (!specialists?.length) return null;
 
-  const decisionsAndReads = steps.filter(step => step.kind === "specialist_decision" ||
-    (step.kind === "specialist_read_result" && step.data.specialist));
   return (
-    <section aria-label="Specialist branches" className="specialists">
-      <h3>Specialist branches</h3>
+    <section aria-label="Investigation checks" className="specialists">
+      <h3>Investigation checks</h3>
       <div className="tracks">
         {specialists.map(branch => {
           const running = investigation.state === "active" && branch.state === "pending" && !investigation.historical;
@@ -53,7 +51,7 @@ function SpecialistTracks({ investigation }: { investigation: Investigation }) {
             .map(row => row.tool));
           const tools = [...new Set(branch.tools)];
           const label = branch.name.replaceAll("_", " ");
-          const state = branch.state.replaceAll("_", " ");
+          const state = branch.state === "pending" ? "Waiting" : branch.state === "complete" ? "Finished" : "Review needed";
           return (
             <div key={branch.name} className={"track track-" + branch.name} data-live={running}>
               <div className="track-head">
@@ -68,8 +66,8 @@ function SpecialistTracks({ investigation }: { investigation: Investigation }) {
                   return (
                     <li key={tool} className={"step " + (finding?.value === false ? "step-failed" : completed ? "step-done" : "step-wait")}>
                       <span className="step-mark" aria-hidden="true">{glyph}</span>
-                      <span>{toolLabels[tool] || tool}<code>{tool}</code></span>
-                      <em>{completed ? "read" : "not read"}</em>
+                      <span>{toolLabels[tool] || "Additional check"}</span>
+                      <em>{completed ? "Checked" : "Not checked"}</em>
                     </li>
                   );
                 })}
@@ -80,34 +78,10 @@ function SpecialistTracks({ investigation }: { investigation: Investigation }) {
                   </li>
                 )}
               </ol>
-              <p>Branch status: {state}</p>
-              {tools.length > 0 && <p>Assigned reads: {tools.map(tool => toolLabels[tool] || tool).join(", ")}</p>}
-              {branch.reason && <p>Branch outcome: {branch.reason.replaceAll("_", " ")}</p>}
-              <p>{branch.observations.length} saved observations</p>
             </div>
           );
         })}
       </div>
-      <details>
-        <summary>Specialist decisions and read results</summary>
-        <ol className="timeline">
-          {decisionsAndReads.map(step => {
-            const { specialist, chosen_action, tool, status, reason } = step.data;
-            const toolId = tool || chosen_action?.tool;
-            return (
-              <li key={step.sequence}>
-                <strong>{(specialist || "Specialist").replaceAll("_", " ")}</strong>
-                {step.kind === "specialist_decision" ? ": Decision choice" : ": Read result"}
-                {chosen_action?.kind && <span> · {chosen_action.kind.replaceAll("_", " ")}</span>}
-                {toolId && <span> · {toolLabels[toolId] || toolId}</span>}
-                {status && <span> · {status.replaceAll("_", " ")}</span>}
-                {reason && <p>{reason.replaceAll("_", " ")}</p>}
-                <time>{formatCaseTime(step.created_at)}</time>
-              </li>
-            );
-          })}
-        </ol>
-      </details>
     </section>
   );
 }
@@ -118,25 +92,16 @@ function EvidenceList({ evidence, needsRefresh }: { evidence: Investigation["evi
       {evidence.map((row, index) => {
         const current = row.applicability === "current";
         let finding = "Needs information";
-        if (needsRefresh) finding = "Not current: refresh required";
-        else if (!current) finding = "Not current: " + row.applicability.replaceAll("_", " ");
+        if (needsRefresh) finding = "Check again";
+        else if (!current) finding = "Check again";
         else if (row.value === true) finding = "Confirmed";
         else if (row.value === false) finding = "Not met";
 
         const { source } = row;
         return (
           <li key={source?.observation_id || index} data-value={needsRefresh || !current ? "unknown" : String(row.value)}>
-            <strong>{toolLabels[row.tool] || row.tool}</strong>: {finding}
+            <strong>{toolLabels[row.tool] || "Additional check"}</strong>: {finding}
             <time>Checked {formatCaseTime(row.observed_at)}{row.expires_at ? " · Valid until " + formatCaseTime(row.expires_at) : ""}</time>
-            {source && (
-              <details>
-                <summary>Evidence source</summary>
-                <p>Declared record scope: {source.tables.join(", ")}. Order {source.order_id}; shipment {source.shipment_id}.</p>
-                <p>This investigation consulted database records, not browser pages.</p>
-                <p>Observation: {source.observation_id}<br />Version: {source.version}</p>
-                {row.reason && <p>Evidence limitation: {row.reason.replaceAll("_", " ")}</p>}
-              </details>
-            )}
           </li>
         );
       })}
@@ -161,7 +126,6 @@ export function InvestigationPanel({
   evidenceNeedsRefresh, replacementVerified,
 }: Props) {
   const reportTooLong = new TextEncoder().encode(report).length > 2000;
-  const continuation = investigation?.steps.filter(step => step.kind === "deterministic_continuation") ?? [];
   const hasInvalidEvidence = !investigation?.historical && investigation?.evidence.some(row =>
     ["expired", "dependency_changed", "future_timestamp", "conflicting_active_contents"].includes(row.applicability));
 
@@ -193,7 +157,7 @@ export function InvestigationPanel({
       {investigation && (
         <div aria-live="polite">
           {evidenceNeedsRefresh && !replacementVerified && (
-            <p role="status" className="error">Saved evidence expired or source records changed. Start an explicit investigation refresh before relying on these findings.</p>
+            <p role="status" className="error">The information may have changed. Check the order again before using these findings.</p>
           )}
           <p role="status" className="investigation-status"
             data-state={replacementVerified || investigation.historical ? "historical" : investigation.state}>
@@ -203,24 +167,9 @@ export function InvestigationPanel({
           {hasInvalidEvidence && (
             <p role="status" className="error">Saved findings include expired, changed or conflicting evidence. Refresh the investigation before treating these findings as current.</p>
           )}
-          {!!investigation.planned_checks?.length && (
-            <p className="investigation-meta">Investigation outline: {investigation.planned_checks.join(" → ")}</p>
-          )}
           <p className="investigation-meta">Saved report: {investigation.report}</p>
           <p className="investigation-meta">{investigation.unknowns.length} checks still unknown</p>
           <EvidenceList evidence={investigation.evidence} needsRefresh={evidenceNeedsRefresh} />
-          {continuation.length > 0 && (
-            <details>
-              <summary>Why evidence gathering continued</summary>
-              {continuation.map(step => (
-                <p key={step.sequence}>Evidence continuation: the application selected {toolLabels[step.data.chosen_action?.tool || ""] || "the next read"} after a missing-information review choice. This was not a model choice.</p>
-              ))}
-            </details>
-          )}
-          {investigation.steps.filter(step => step.kind === "continuation_unavailable").map(step => (
-            <p key={step.sequence}>Could not continue gathering evidence: {step.data.reason?.replaceAll("_", " ")}.</p>
-          ))}
-          {investigation.reason && <p>Review outcome: {investigation.reason.replaceAll("_", " ")}</p>}
         </div>
       )}
     </section>

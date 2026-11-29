@@ -9,7 +9,6 @@ type CatalogCase = {
   current_image_id: string;
   proposed_image_id: string | null;
   proposal_hash: string | null;
-  evidence: Record<string, unknown>;
   receipt: { saved_image_id: string; listing_version: number } | null;
 };
 
@@ -45,8 +44,8 @@ function casePath(id: string) {
   return "/api/catalog/" + encodeURIComponent(id);
 }
 
-function ListingImage({ path, auth, label, imageId }: {
-  path: string; auth: string; label: string; imageId: string;
+function ListingImage({ path, auth, label }: {
+  path: string; auth: string; label: string;
 }) {
   const [image, setImage] = useState("");
   const [error, setError] = useState(false);
@@ -86,16 +85,8 @@ function ListingImage({ path, auth, label, imageId }: {
 
   return <figure>
     {image ? <img src={image} alt={label} /> : <p>{error ? "Image unavailable" : "Loading image…"}</p>}
-    <figcaption>{label} · {imageId}</figcaption>
+    <figcaption>{label}</figcaption>
   </figure>;
-}
-
-function showEvidence(value: unknown): string {
-  if (value == null) return "Unknown";
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (Array.isArray(value)) return value.length ? value.map(showEvidence).join(", ") : "None";
-  if (typeof value === "object") return JSON.stringify(value);
-  return String(value);
 }
 
 export function CatalogWorkspace({ request, auth, mayApprove }: {
@@ -193,19 +184,13 @@ export function CatalogWorkspace({ request, auth, mayApprove }: {
           <h2>{selected.title}</h2>
           <p>{selected.sku}</p>
           <p role="status" className="status" data-case-tone={statusTone[selected.status]}>{statusLabels[selected.status]}</p>
-          {selected.reason && <p>{selected.reason}</p>}
+          {selected.reason && <p>{selected.reason.replaceAll("SKU mapping", "catalog records").replaceAll("image mappings", "image records").replaceAll("SKU", "product variant").replaceAll("listing version", "listing")}</p>}
           <div className="catalog-images">{[
             { id: selected.current_image_id, label: "Current listing image" },
             { id: selected.proposed_image_id, label: "Proposed listing image" },
-          ].map(({ id, label }) => id ? <ListingImage key={selected.id + ":" + label + ":" + id} auth={auth} label={label} imageId={id}
+          ].map(({ id, label }) => id ? <ListingImage key={selected.id + ":" + label + ":" + id} auth={auth} label={label}
             path={casePath(selected.id) + "/images/" + encodeURIComponent(id)} /> : null)}</div>
-          {selected.evidence && Object.keys(selected.evidence).length > 0 && <>
-            <h3>Evidence</h3>
-            <dl className="return-evidence">{Object.entries(selected.evidence).map(([key, value]) => <div key={key} className="catalog-evidence-row">
-              <dt>{key.replaceAll("_", " ")}</dt><dd>{showEvidence(value)}</dd>
-            </div>)}</dl>
-          </>}
-          {selected.receipt && <p>Verified saved image {selected.receipt.saved_image_id} · Listing version {selected.receipt.listing_version}</p>}
+          {selected.receipt && <p>The shop confirmed the new image is saved.</p>}
           {["open", "review", "current"].includes(selected.status) &&
             <button type="button" className="primary" disabled={busy} onClick={() => void perform(async () => {
               update(await request<CatalogCase>(casePath(selected.id) + "/investigate", {}));
@@ -221,8 +206,11 @@ export function CatalogWorkspace({ request, auth, mayApprove }: {
       <section className="modal card" role="dialog" aria-modal="true" aria-labelledby="catalog-confirm-title">
         <h2 id="catalog-confirm-title">{confirmation.action === "approve" ? "Approve this image change?" : "Relink this listing image?"}</h2>
         <p>SKU {confirmation.sku}</p>
-        <p>{confirmation.current} → {confirmation.proposed}</p>
-        <details className="approval-binding" open><summary>Approval binding</summary><p>Case {confirmation.id}<br />Content hash {confirmation.hash}</p></details>
+        <div className="catalog-images">
+          {[[confirmation.current, "Current listing image"], [confirmation.proposed, "Proposed listing image"]].map(([image, label]) =>
+            image && <ListingImage key={label} auth={auth} label={label}
+              path={casePath(confirmation.id) + "/images/" + encodeURIComponent(image)} />)}
+        </div>
         <div className="modal-actions">
           <button type="button" className="quiet" disabled={busy} onClick={() => setConfirmation(null)}>Cancel</button>
           <button type="button" className="primary" disabled={busy} onClick={() => void confirmAction(confirmation)}>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, type ReactNode } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import './support-chat.css';
 
 export function ChatIcon({ send = false }: { send?: boolean }) {
@@ -14,17 +14,27 @@ type ChatProps = {
   onOpen?: () => void;
   onClose: () => void;
   conversationId?: string;
-  entries: { message: string; reply: string; reference?: string; extra?: ReactNode }[];
+  entries: { id?: string; message: string; reply?: string; reference?: string; extra?: ReactNode;
+    fresh?: boolean; retry?: () => void; retryDisabled?: boolean }[];
   message: string;
   setMessage: (text: string) => void;
   onSend: (event: React.FormEvent) => void;
   busy: boolean;
-  typing: boolean;
+  typing?: boolean;
+  pendingRequestId?: string;
+  waitingForReply?: boolean;
   context?: string;
   removeContext: () => void;
   suggestions: { label: string; action: () => void }[];
   children?: ReactNode;
 };
+
+function revealWords(text: string) {
+  const parts = text.split(/(\s+)/);
+  const interval = Math.min(20, 950 / Math.ceil(parts.length / 2));
+  return parts.map((part, index) => index % 2 ? part : <span className="support-word" key={index}
+    style={{ animationDelay: Math.floor(index / 2) * interval + 'ms' }}>{part}</span>);
+}
 
 export function SupportChatWidget(props: ChatProps) {
   const staff = props.variant === 'staff';
@@ -33,18 +43,46 @@ export function SupportChatWidget(props: ChatProps) {
   const composer = useRef<HTMLTextAreaElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
+  const nearBottom = useRef(true);
+  const [newMessage, setNewMessage] = useState(false);
+  const [visibleTyping, setVisibleTyping] = useState<string | null>(null);
+  const pendingId = props.pendingRequestId ?? (props.typing ? 'staff' : undefined);
+  const typing = Boolean(pendingId && pendingId === visibleTyping);
+  const replyCount = props.entries.filter(entry => entry.reply).length;
+  const seen = useRef({ id: props.conversationId, count: replyCount });
+
   useEffect(() => {
-    if (props.open) composer.current?.focus();
+    if (!pendingId) return;
+    const timer = window.setTimeout(() => setVisibleTyping(pendingId), 300);
+    return () => { window.clearTimeout(timer); setVisibleTyping(null); };
+  }, [pendingId]);
+  useEffect(() => {
+    if (props.open) composer.current?.focus({ preventScroll: true });
     else if (wasOpen.current) {
       if (staff) props.restoreFocus?.();
       else launcher.current?.focus();
     }
     wasOpen.current = props.open;
   }, [props.open]);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const log = transcript.current;
+    if (seen.current.id !== props.conversationId) {
+      nearBottom.current = true;
+      setNewMessage(false);
+      seen.current = { id: props.conversationId, count: replyCount };
+    }
+    if (!props.open || !log) return;
+    if (nearBottom.current) log.scrollTop = log.scrollHeight;
+    else if (replyCount > seen.current.count) setNewMessage(true);
+    seen.current.count = replyCount;
+  }, [props.open, props.conversationId, props.entries.length, replyCount, typing]);
+
+  function jumpToLatest() {
     const log = transcript.current;
     if (log) log.scrollTop = log.scrollHeight;
-  }, [props.open, props.entries.length, props.typing]);
+    nearBottom.current = true;
+    setNewMessage(false);
+  }
   useEffect(() => {
     const input = composer.current;
     if (input) {
@@ -61,6 +99,15 @@ export function SupportChatWidget(props: ChatProps) {
     return () => window.removeEventListener('keydown', escape);
   }, [props.open, props.onClose]);
 
+  function submit(event: React.FormEvent) {
+    if (props.busy || !props.message.trim()) {
+      event.preventDefault();
+      return;
+    }
+    props.onSend(event);
+    composer.current?.focus({ preventScroll: true });
+  }
+
   return <div className={staff ? "support-widget staff-support" : "support-widget"}>
     {!staff && <button type="button" className="support-launcher" ref={launcher} aria-label="Open shop support"
       aria-expanded={props.open} aria-controls="support-chat" hidden={props.open} title="Need help?"
@@ -76,22 +123,36 @@ export function SupportChatWidget(props: ChatProps) {
       {props.context && <div className="support-context">{staff ? props.context : "About order " + props.context}
         {(!staff || props.context !== "Whole workspace") && <button type="button" aria-label={staff ? "Remove case context" : "Remove order context"} onClick={props.removeContext}>×</button>}
       </div>}
-      <div className="support-log" ref={transcript} role="log" aria-label="Conversation messages">
+      <div className="support-log" ref={transcript} role="log" aria-label="Conversation messages"
+        aria-live="polite" aria-relevant="additions" onScroll={event => {
+          const log = event.currentTarget;
+          nearBottom.current = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+          if (nearBottom.current) setNewMessage(false);
+        }}>
         {props.entries.length === 0 && <p className="support-reply">{staff ? "Ask about deliveries or the selected case." : "Hi! How can I help you today?"}</p>}
-        {props.entries.map((entry, index) => <React.Fragment key={index}>
-          <p className="support-said">{entry.message}</p>
-          <p className="support-reply">{entry.reply}{entry.reference && <small>Case reference: {entry.reference}</small>}</p>
-          {staff && <small className="staff-chat-sources">Sources · —</small>}
+        {props.entries.map((entry, index) => <React.Fragment key={entry.id ?? index}>
+          <p className={"support-said" + (entry.fresh ? " support-new" : "")}>{entry.message}</p>
+          {entry.retry && <button type="button" className="support-retry" disabled={props.busy || entry.retryDisabled}
+            title={entry.retryDisabled ? "Select the original order and parcel to retry" : undefined}
+            onClick={() => { entry.retry?.(); composer.current?.focus({ preventScroll: true }); }}>Not sent · Retry</button>}
+          {entry.reply && <p className={"support-reply" + (entry.fresh ? " support-new" : "")}>
+            {entry.fresh ? revealWords(entry.reply) : entry.reply}
+            {entry.reference && <small>Case reference: {entry.reference}</small>}
+          </p>}
           {entry.extra}
         </React.Fragment>)}
-        {props.typing && <p className="support-reply support-typing" role="status">{label} is typing<span aria-hidden="true">…</span></p>}
+        {typing && <div className="support-reply support-typing">
+          <span className="support-sr">{label} is typing</span>
+          <span className="support-dots" aria-hidden="true"><i /><i /><i /></span>
+        </div>}
       </div>
+      {newMessage && <button type="button" className="support-jump" onClick={jumpToLatest}>New message ↓</button>}
       {props.children && <div className="support-tools">{props.children}</div>}
       {props.suggestions.length > 0 && <div className="support-chips">
         {props.suggestions.map(({ label, action }) => <button type="button" key={label} disabled={props.busy}
-          onClick={() => { action(); composer.current?.focus(); }}>{label}</button>)}
+          onClick={() => { action(); composer.current?.focus({ preventScroll: true }); }}>{label}</button>)}
       </div>}
-      <form className="support-composer" onSubmit={props.onSend}>
+      <form className="support-composer" onSubmit={submit}>
         <textarea ref={composer} aria-label={staff ? "Message" : "Your message"} placeholder="Write a message…" rows={1}
           value={props.message} maxLength={2000} onChange={event => props.setMessage(event.target.value)}
           onKeyDown={event => {
@@ -99,7 +160,9 @@ export function SupportChatWidget(props: ChatProps) {
             event.preventDefault();
             event.currentTarget.form?.requestSubmit();
           }} />
-        <button aria-label="Send message" type="submit" disabled={props.busy || !props.message.trim()}><ChatIcon send /></button>
+        <span title={props.waitingForReply ? "Wait for the reply…" : undefined}>
+          <button aria-label="Send message" type="submit" disabled={props.busy || !props.message.trim()}><ChatIcon send /></button>
+        </span>
       </form>
     </aside>
   </div>;

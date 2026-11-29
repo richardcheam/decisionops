@@ -110,7 +110,7 @@ test('customer Lyon report reaches the same staff case and original conversation
     await queue.getByRole('button').filter({ hasText: '#FR-10482' }).click();
     await expect(staff.getByRole('region', { name: 'Selected case', exact: true })
       .getByRole('heading', { name: '#FR-10482', exact: true })).toBeInViewport();
-    await expect(staff.getByTestId('selected-case')).toContainText(filed.case_id);
+    await expect(staff.getByTestId('selected-case')).toHaveAttribute('data-case-id', filed.case_id);
     await expect(staff.getByRole('heading', { name: 'Activity log', exact: true }).locator('..')).toContainText('My parcel never arrived. Please report it missing.');
     await staffAsk(staff, 'Which parcels are late?');
     await expect(staff.getByRole('log')).toContainText('overdue parcels in the exception queue');
@@ -122,12 +122,11 @@ test('customer Lyon report reaches the same staff case and original conversation
     expect((await started).ok()).toBeTruthy();
     await runtimeProbe('interrupt');
     await expect(staff.getByText('Investigation complete. Replacement proposal ready for your review.')).toBeVisible({ timeout: process.env.COMMERCE_RUNTIME ? 90_000 : 60_000 });
-    const branches = staff.getByRole('region', { name: 'Specialist branches' });
+    const branches = staff.getByRole('region', { name: 'Investigation checks' });
     await expect(branches.getByRole('heading', { name: 'order specialist' })).toBeVisible();
     await expect(branches.getByRole('heading', { name: 'shipment specialist' })).toBeVisible();
-    await branches.getByText('Specialist decisions and read results', { exact: true }).click();
-    await expect(branches.getByText('Decision choice', { exact: false }).first()).toBeVisible();
-    await expect(branches.getByText('Read result', { exact: false }).first()).toBeVisible();
+    await expect(branches.getByText('Payment', { exact: true })).toBeVisible();
+    await expect(branches.getByText('Carrier loss confirmation', { exact: true })).toBeVisible();
     const headers = auth(staffUsername, staffPassword);
     const before = await (await request.get('/api/cases/' + filed.case_id, { headers })).json();
     expect(before.approval).toBeNull();
@@ -138,9 +137,12 @@ test('customer Lyon report reaches the same staff case and original conversation
     expect(afterStatus.generation).toBe(before.generation);
     await staff.getByRole('button', { name: 'Approve replacement', exact: true }).click();
     const approval = staff.getByRole('dialog');
-    await expect(approval).toContainText(before.proposal.id);
-    await expect(approval).toContainText(before.proposal.content_hash);
+    await expect(approval).not.toContainText(before.proposal.content_hash);
+    const approvalRequest = staff.waitForRequest(row => row.url().endsWith('/review') && row.method() === 'POST');
     await approval.getByRole('button', { name: 'Confirm approval', exact: true }).click();
+    expect((await approvalRequest).postDataJSON()).toMatchObject({
+      proposal_id: before.proposal.id, generation: before.generation, content_hash: before.proposal.content_hash,
+     });
     expect((await (await request.get('/api/cases/' + filed.case_id, { headers })).json()).operation).toBeNull();
     const awaitingView = await (await request.get('/customer-api/conversations/' + conversationID, { headers: auth('camille', camillePassword) })).json();
     expect(awaitingView.cases.find((row: { case_id: string }) => row.case_id === filed.case_id).replacement_created).toBe(false);
@@ -430,15 +432,16 @@ if (compactDemo) {
     await expect(selected.getByAltText('Proposed listing image')).toBeVisible();
     await selected.getByRole('button', { name: 'Approve image change' }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toContainText('tote-red');
-    await expect(dialog).toContainText('tote-blue');
+    await expect(dialog.getByAltText('Current listing image')).toBeVisible();
+    await expect(dialog.getByAltText('Proposed listing image')).toBeVisible();
+    await expect(dialog).not.toContainText('Content hash');
     await dialog.getByRole('button', { name: 'Confirm approval' }).click();
     const headers = auth(staffUsername, staffPassword);
     const approved = await (await request.get('/api/catalog/TOTE-BLUE', { headers })).json();
     expect(approved.current_image_id).toBe('tote-red');
     await selected.getByRole('button', { name: 'Relink image' }).click();
     await dialog.getByRole('button', { name: 'Confirm relink' }).click();
-    await expect(selected).toContainText('Verified saved image tote-blue');
+    await expect(selected).toContainText('The shop confirmed the new image is saved.');
     const approvedBody = { proposal_hash: approved.proposal_hash };
     const replay = await request.post('/api/catalog/TOTE-BLUE/confirm', { headers, data: approvedBody });
     expect(replay.ok()).toBeTruthy();

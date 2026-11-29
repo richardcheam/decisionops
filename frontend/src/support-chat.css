@@ -49,3 +49,21 @@
   .support-composer { margin-bottom: max(12px, env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { .support-panel { animation: none; } }
+
+.support-sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.support-dots { display: flex; gap: 4px; padding-block: 5px; }
+.support-dots i { width: 6px; height: 6px; border-radius: 50%; background: #6e6e73; animation: support-dots 1.2s infinite; }
+.support-dots i:nth-child(2) { animation-delay: .15s; }
+.support-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes support-dots { 0%, 60%, 100% { opacity: .45; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+@keyframes support-pulse { 0%, 60%, 100% { opacity: .6; } 30% { opacity: 1; } }
+.support-new { animation: support-new .15s ease-out; }
+@keyframes support-new { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.support-word { animation: support-word 40ms ease-out both; }
+@keyframes support-word { from { opacity: 0; } to { opacity: 1; } }
+.support-widget .support-retry { align-self: flex-end; color: var(--ink); font-size: 13px; padding: 3px 8px; }
+.support-widget .support-jump { align-self: center; border-radius: 999px; font-size: 13px; padding: 4px 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .support-dots i { animation-name: support-pulse; }
+  .support-new,.support-word { animation: none; }
+}
