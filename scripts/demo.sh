@@ -10,6 +10,26 @@ export COMMERCE_DEMO_ORIGIN="http://127.0.0.1:$COMMERCE_DEMO_PORT,http://localho
 app=(docker compose --env-file /dev/null -p "$project" -f compose.yaml)
 origin="http://127.0.0.1:$COMMERCE_DEMO_PORT"
 
+stage() {
+  printf '\n==> %s\n' "$1"
+}
+
+warm_model() {
+  "${app[@]}" run --rm --no-deps -T --entrypoint python api - \
+    "$COMMERCE_OLLAMA_URL" "$COMMERCE_LLM_MODEL" <<'PYTHON'
+import json
+import sys
+from urllib.request import Request, urlopen
+
+url, model = sys.argv[1:]
+payload = json.dumps({"model": model, "messages": [], "stream": False}).encode()
+with urlopen(Request(url + "/api/chat", data=payload,
+                     headers={"Content-Type": "application/json"}), timeout=35) as response:
+    if not json.load(response).get("done"):
+        raise SystemExit("Ollama did not finish loading the model")
+PYTHON
+}
+
 health() {
   curl --noproxy '*' --fail --silent --show-error --retry 5 --retry-delay 1 --max-time 5 "$origin/health"
   echo
@@ -29,6 +49,7 @@ start_demo() {
 
   local model_backend=""
   if [[ "$COMMERCE_DEMO_MODE" == llm ]]; then
+    stage "Checking local Ollama and the model"
     export COMMERCE_LLM_MODEL="${COMMERCE_LLM_MODEL:-qwen35-local:2b}"
     if [[ -n "${COMMERCE_OLLAMA_MODEL_DIR:-}" ]]; then
       if [[ ! -d "$COMMERCE_OLLAMA_MODEL_DIR" ]]; then
@@ -49,9 +70,13 @@ start_demo() {
     fi
   fi
 
+  stage "Building the application"
   "${app[@]}" build --pull=false init frontend
+  stage "Starting PostgreSQL and waiting for readiness"
+  "${app[@]}" up -d --wait --wait-timeout 60 database
+  stage "PostgreSQL ready"
   if [[ "$model_backend" == host ]]; then
-    "${app[@]}" up -d --wait --wait-timeout 60 database
+    stage "Starting the Ollama relay"
     read -r COMMERCE_OLLAMA_BRIDGE_ADDRESS COMMERCE_OLLAMA_BRIDGE_SUBNET < <(
       docker network inspect "${project}_default" --format '{{range .IPAM.Config}}{{.Gateway}} {{.Subnet}}{{end}}'
     )
@@ -60,14 +85,49 @@ start_demo() {
     app+=(--profile host-llm)
     "${app[@]}" up -d --wait --wait-timeout 60 ollama-host
   elif [[ "$model_backend" == container ]]; then
+    stage "Starting the demo Ollama server"
     export COMMERCE_OLLAMA_URL=http://ollama:11434
     app+=(--profile llm)
     "${app[@]}" up -d --wait --wait-timeout 60 ollama
-    "${app[@]}" exec -T ollama ollama show "$COMMERCE_LLM_MODEL" >/dev/null
   fi
-  "${app[@]}" up -d --no-build --wait --wait-timeout 100
+  if [[ -n "$model_backend" ]]; then
+    stage "Loading $COMMERCE_LLM_MODEL and waiting for Ollama"
+    warm_model
+    stage "Ollama model ready"
+  else
+    stage "Ollama skipped ($COMMERCE_DEMO_MODE mode)"
+  fi
+  stage "Preparing the database and starting the API and agents"
+  "${app[@]}" up -d --no-build --wait --wait-timeout 100 api worker staff-investigator
+  stage "API and agent workers started"
+  stage "Starting the web application and waiting for readiness"
+  "${app[@]}" up -d --no-build --no-deps --wait --wait-timeout 60 frontend
   health
+  stage "DecisionOps ready"
   printf 'Customer  %s/customer\nStaff     %s/staff\n' "$origin" "$origin"
+}
+
+stop_demo() {
+  local relay model="" remaining
+  stage "Stopping the web application, agents, database and Ollama services"
+  relay=$("${app[@]}" --profile host-llm ps -q ollama-host)
+  if [[ -n "$relay" ]]; then
+    model=$(docker exec "$relay" printenv COMMERCE_LLM_MODEL 2>/dev/null) || model=""
+  fi
+  "${app[@]}" --profile llm --profile host-llm down "$@"
+  if [[ -n "$model" ]]; then
+    remaining=$(docker ps -q --filter label=com.docker.compose.service=ollama-host)
+    if [[ -n "$remaining" ]]; then
+      stage "Another Ollama relay is running; leaving the shared model loaded"
+    else
+      stage "Unloading $model from host Ollama"
+      if ! OLLAMA_HOST=127.0.0.1:11434 ollama stop "$model"; then
+        printf 'Could not unload %s from host Ollama.\n' "$model" >&2
+        return 1
+      fi
+    fi
+  fi
+  stage "DecisionOps stopped; demo web port released"
 }
 
 case "$command_name" in
@@ -75,12 +135,12 @@ case "$command_name" in
   build) "${app[@]}" build --pull=false init frontend ;;
   health) health ;;
   db) "${app[@]}" exec database psql -U database -d database ;;
-  stop) "${app[@]}" --profile llm --profile host-llm down ;;
+  stop) stop_demo ;;
   reset)
     if [[ "${COMMERCE_DEMO_RESET:-}" != "$project" ]]; then
       echo "Set COMMERCE_DEMO_RESET=$project to delete only that fictional database." >&2
       exit 2
     fi
-    "${app[@]}" --profile llm --profile host-llm down -v ;;
+    stop_demo -v ;;
   *) echo 'Usage: bash scripts/demo.sh [stop|db|health]' >&2; exit 2 ;;
 esac
