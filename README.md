@@ -26,29 +26,19 @@ Staff approval and confirmation are separate actions in the app.
 
 ## Run the demo
 
-The demo uses **live inference in local Ollama** with fictional shop records
-and carrier events. Use Docker with Compose v2.24.4 or later. Before starting,
-[check your installed model and its location](docs/LOCAL_MODEL.md#start-ollama-on-the-host).
-The local demo password is `12345` for all four fictional accounts.
-
-One shop runs the delivery, returns, and catalog workflows on the same app and
-PostgreSQL database. The first launch seeds the shop. Restarting keeps your work.
+With Docker and local Ollama running, start the shop from the checkout:
 
 ```bash
-export COMMERCE_DEMO_MODE=llm
-export COMMERCE_LLM_MODEL=qwen35-local:2b  # use the exact tag from ollama list
-export COMMERCE_OLLAMA_MODEL_DIR='/absolute/path/to/ollama/models'
-bash scripts/demo.sh build
-bash scripts/demo.sh start
-bash scripts/demo.sh health
+bash scripts/demo.sh
 ```
 
-Look for `"mode":"local_llm"` in the health response. This Compose path needs
-a local Ollama image and a readable model directory. If your system Ollama owns
-the model files, follow the [host setup](docs/LOCAL_MODEL.md#run-the-app).
+The script builds and starts the shop, checks readiness, and prints both links.
+It uses live local inference with `qwen35-local:2b` by default. See the
+[Ollama guide](docs/LOCAL_MODEL.md) for first-time setup or a different model.
+The shop records and carrier events are fictional. Restarting keeps your data.
 
-Open the SQL console with `bash scripts/demo.sh db`. Run `\dt` to list the tables
-and `\q` to exit.
+Sign in as `camille` on the customer side or `visitor` on the staff side.
+Both use `12345`.
 
 ### Walk through Lyon
 
@@ -56,10 +46,10 @@ and `\q` to exit.
    Under **My orders**, open **#FR-10482**, choose **Report a problem**,
    then send the draft in **Shop support**. Keep the case reference.
 2. In a separate browser profile, open the [staff workspace](http://127.0.0.1:8133/staff)
-   and sign in as `visitor`. Open **LYON** in the **Exception queue** and
+   and sign in as `visitor`. Open **#FR-10482** in **Cases** and
    match the case reference.
 3. Choose **Investigate case**. Watch the order and shipment specialists check
-   the records. You can ask “What’s still missing?” while the case is open.
+   the records. Use **Ask about this case** to ask “What’s still missing?” in the assistant.
 4. Review the proposal for one canvas tote. Choose **Approve replacement → Confirm approval**.
    Then choose **Create replacement → Confirm replacement** to set aside one item.
 5. Look for **Replacement confirmed** in the staff workspace and the result in
@@ -85,9 +75,5 @@ Both use the staff workspace you already opened.
 | See how rules and Ollama performed | [Local model benchmark](docs/LOCAL_BENCHMARK.md) |
 | See the catalog image results | [Catalog benchmark](docs/CATALOG_BENCHMARK.md) |
 
-Repeatable browser tests use `COMMERCE_DEMO_MODE=mock-specialists` and check the
-replacement record and stock reservation in PostgreSQL. The [demo guide](docs/PORTFOLIO_DEMO.md#run-the-browser-smoke-test)
-shows how to run those tests.
-
-The customer can also ask what they ordered or how to get help with returns,
-refunds and address changes. Shop staff handle those requests.
+See the [maintainer index](docs/ARCHIVE.md) for the SQL console, reset, deployment,
+and model-free verification.

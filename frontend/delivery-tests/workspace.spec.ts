@@ -14,6 +14,8 @@ async function login(page: Page, path='/') {
 }
 
 async function ask(page: Page, message: string) {
+  const launcher = page.getByRole('button', { name: /Ask assistant/ });
+  if (await launcher.getAttribute('aria-expanded') === 'false') await launcher.click();
   await page.getByLabel('Message', { exact: true }).fill(message);
   const reply = page.waitForResponse(r => /\/api\/conversations\/[^/]+\/messages$/.test(r.url()) && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
@@ -29,10 +31,9 @@ test('staff can sign in from a bookmark for a case that no longer exists', async
   await usernameInput.fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password!);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Exception queue', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Delivery cases', exact: true })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('That case link is no longer available');
-  await expect(page.getByTestId('selected-case')).toHaveText('No case selected');
-  await expect(page).toHaveURL('/staff');
+  await expect(page.getByTestId('selected-case').getByRole('heading').first()).toBeVisible();
 });
 
 test('delivery questions expose computed totals and explicit links; Lyon investigation needs exact approval then confirmation', async ({ page, request, browser }) => {
@@ -53,7 +54,7 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   expect(problems.case_links.length).toBeGreaterThan(0);
   const lyon = (await (await request.get('/api/exceptions', { headers })).json()).find((r: { order_id: string }) => r.order_id === 'LYON');
   expect(lyon).toBeTruthy();
-  await page.getByRole('log').getByRole('button', { name: `Open ${lyon.order_id} · ${lyon.shipment_id}`, exact: true }).last().click();
+  await page.getByRole('log').getByRole('button', { name: `Open #FR-10482 · ${lyon.shipment_id}`, exact: true }).last().click();
   await expect(page.getByTestId('selected-case')).toContainText(lyon.case_id);
   const fixed = await ask(page, 'Fix this');
   expect(fixed.selected_case_id).toBe(lyon.case_id);
@@ -74,7 +75,7 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
     await helper.getByLabel('Username',{exact:true}).fill('staff');
     await helper.getByLabel('Password',{exact:true}).fill(process.env.COMMERCE_HELPER_PASSWORD!);
     await helper.getByRole('button',{name:'Sign in',exact:true}).click();
-    await helper.getByRole('region',{name:'Exception queue'}).getByRole('button').filter({hasText:'LYON'}).click();
+    await helper.getByRole('region',{name:'Delivery cases'}).getByRole('button').filter({hasText:'#FR-10482'}).click();
     await expect(helper.getByText('An approver must review the exact proposal and separately confirm execution.',{exact:true})).toBeVisible();
     await expect(helper.getByRole('button',{name:'Approve replacement',exact:true})).toHaveCount(0);
     await expect(helper.getByRole('button',{name:'Create replacement',exact:true})).toHaveCount(0);
@@ -82,7 +83,7 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   await ask(page, "What's still missing?");
   expect((await detail()).proposal.id).toBe(before.proposal.id);
   expect((await detail()).generation).toBe(before.generation);
-  await page.getByRole('button', { name: 'Approve replacement', exact: true }).click();
+  await page.getByTestId('staff-conversation').getByRole('button', { name: 'Approve', exact: true }).click();
   const approval = page.getByRole('dialog');
   await expect(approval.getByText('Proposal ' + before.proposal.id, { exact: false })).toBeVisible();
   await expect(approval.getByText('Content hash ' + before.proposal.content_hash, { exact: false })).toBeVisible();
@@ -98,7 +99,7 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   await expect(page.getByRole('heading', { name: 'Replacement confirmed', exact: true })).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: 'artifacts/delivery-results/verified-delivery-workspace.png', fullPage: true });
   await expect(page.getByText('Historical investigation. The replacement is verified by its execution record.', {exact:true})).toBeVisible();
-  await expect(page.getByRole('region',{name:'Next step'})).not.toContainText('refresh');
+  await expect(page.getByRole('region',{name:'Recommended next step'})).not.toContainText('refresh');
   const saved = await detail();
   expect(saved.operation.status).toBe('verified');
   expect(saved.events.filter((e: {kind: string}) => e.kind === 'executed')).toHaveLength(1);
@@ -112,10 +113,13 @@ test('queue selection is independent per browser session and split order asks fo
   const other = await otherContext.newPage();
   try {
     await login(other);
-    const queue = page.getByRole('region', { name: 'Exception queue', exact: true });
-    await queue.getByRole('button', { name: /^OVERDUE / }).click();
-    await expect(page.getByTestId('selected-case')).toContainText('OVERDUE');
-    await expect(other.getByTestId('selected-case')).toContainText('No case selected');
+    const queue = page.getByRole('region', { name: 'Delivery cases', exact: true });
+    await queue.getByRole('button', { name: /^#FR-10486/ }).click();
+    await expect(page.getByTestId('selected-case')).toContainText('#FR-10486');
+    await expect(other.getByTestId('selected-case')).not.toContainText('#FR-10486');
+    await other.getByRole('button', { name: /Ask assistant/ }).click();
+    await other.getByRole('button', { name: 'Remove case context' }).click();
+    await expect(other.getByTestId('staff-conversation')).toContainText('Whole workspace');
     const reply = await ask(other, 'Fix this');
     expect(reply.selected_case_id).toBeNull();
     const ambiguous = await ask(other, 'Fix order SPLIT');
@@ -124,9 +128,9 @@ test('queue selection is independent per browser session and split order asks fo
     const alternatives=await ask(other,'Fix LYON or OVERDUE');
     expect(alternatives.intent).toBe('clarify');expect(alternatives.selected_case_id).toBeNull();
     expect(new Set(alternatives.case_links.map((r:{order_id:string})=>r.order_id))).toEqual(new Set(['LYON','OVERDUE']));
-    await expect(other.getByTestId('selected-case')).toContainText('No case selected');
-    await queue.getByRole('button').filter({ hasText: 'CONFLICT' }).click();
-    await page.getByText('Carrier updates', { exact: true }).click();
+    await expect(other.getByTestId('staff-conversation')).toContainText('Whole workspace');
+    await queue.getByRole('button').filter({ hasText: '#FR-10479' }).click();
+    await page.getByText('Parcel timeline', { exact: true }).click();
     const timeline = page.getByLabel('Carrier timeline', { exact: true });
     await expect(timeline).toContainText('Conflicting verified loss and delivery records require review.');
     await expect(timeline).toContainText('conflicting-delivery');
@@ -150,7 +154,8 @@ test('staff can read the workspace but cannot approve or execute or use another 
     await expect(page.getByRole('region',{name:'Delivery overview'})).toBeVisible();
     const rows=await (await request.get('/api/cases',{headers})).json();
     const lyon=rows.find((r:{order_id:string})=>r.order_id==='LYON');
-    await page.getByRole('button').filter({hasText:'LYON'}).first().click();
+    await page.getByRole('button', {name:'All',exact:true}).click();
+    await page.getByRole('button').filter({hasText:'#FR-10482'}).first().click();
     await expect(page.getByRole('button',{name:'Approve replacement',exact:true})).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Create replacement',exact:true})).toHaveCount(0);
     expect((await request.post('/api/cases/'+lyon.id+'/execute',{headers:staffHeaders,data:{operation_id:'forbidden'}})).status()).toBe(403);
@@ -243,10 +248,10 @@ for (const scenario of [
 
 test('staff cannot switch cases while an order check is pending', async ({ page }) => {
   await login(page);
-  const queue = page.getByRole('region', { name: 'Exception queue', exact: true });
-  await queue.getByRole('button', { name: /^OVERDUE / }).click();
+  const queue = page.getByRole('region', { name: 'Delivery cases', exact: true });
+  await queue.getByRole('button', { name: /^#FR-10486/ }).click();
   const selection = page.getByTestId('selected-case');
-  await expect(selection).toContainText('OVERDUE');
+  await expect(selection).toContainText('#FR-10486');
   let release!: () => void;
   let entered!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
@@ -259,9 +264,73 @@ test('staff cannot switch cases while an order check is pending', async ({ page 
   try {
     await page.getByRole('button', { name: 'Investigate case', exact: true }).click();
     await intercepted;
-    await expect(queue.getByRole('button').filter({ hasText: 'CONFLICT' })).toBeDisabled();
-    await expect(selection).toContainText('OVERDUE');
+    await expect(queue.getByRole('button').filter({ hasText: '#FR-10479' })).toBeDisabled();
+    await expect(selection).toContainText('#FR-10486');
   } finally {
     release();
   }
+});
+
+test('deliveries has one case list and a responsive keyboard-accessible assistant', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await login(page, '/staff');
+  const cases = page.getByRole('region', { name: 'Delivery cases' });
+  const detail = page.getByRole('region', { name: 'Selected case' });
+  const chat = page.getByTestId('staff-conversation');
+  const launcher = page.getByRole('button', { name: /Ask assistant/ });
+  const screenshots = process.env.STAFF_SCREENSHOTS;
+  await expect(page.getByRole('region', { name: 'Delivery cases' })).toHaveCount(1);
+  await expect(detail.getByRole('heading', { name: /^#FR-/ }).first()).toBeVisible();
+  await expect(chat).toBeHidden();
+  const search = page.getByRole('searchbox', { name: 'Search order, parcel or customer' });
+  await search.fill('#FR-10479');
+  await expect(cases.locator('.staff-case-rows button')).toHaveCount(1);
+  await expect(detail.getByRole('heading', { name: '#FR-10479' })).toBeVisible();
+  await search.clear();
+  const conflict = cases.getByRole('button', { name: /^#FR-10479/ });
+  await conflict.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(conflict).not.toBeFocused();
+  await conflict.click();
+  await expect(detail.getByRole('heading', { name: '#FR-10479' })).toBeVisible();
+  await expect(conflict).toBeEnabled();
+  if (screenshots) await page.screenshot({ path: screenshots + '/deliveries-closed.png', animations: 'disabled' });
+
+  await page.keyboard.press('Control+j');
+  await expect(chat.getByRole('textbox', { name: 'Message' })).toBeFocused();
+  await expect(chat).toContainText('Case #FR-10479');
+  const content = (await detail.boundingBox())!;
+  const assistant = (await chat.boundingBox())!;
+  expect(content.x + content.width).toBeLessThanOrEqual(assistant.x);
+  if (screenshots) await page.screenshot({ path: screenshots + '/deliveries-assistant.png', animations: 'disabled' });
+  await chat.getByRole('button', { name: 'Remove case context' }).click();
+  await expect(chat).toContainText('Whole workspace');
+  await expect(detail.getByRole('heading', { name: '#FR-10479' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(launcher).toBeFocused();
+
+  await page.setViewportSize({ width: 1080, height: 900 });
+  await expect(cases).toBeVisible();
+  await expect(detail).toBeVisible();
+  await detail.getByRole('button', { name: 'Ask about this case' }).click();
+  await expect(chat).toBeVisible();
+  expect(await chat.evaluate(element => getComputedStyle(element).position)).toBe('fixed');
+  if (screenshots) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: screenshots + '/deliveries-1080.png', animations: 'disabled' });
+  }
+  await chat.getByRole('button', { name: 'Close chat' }).click();
+  await page.setViewportSize({ width: 760, height: 900 });
+  await page.getByRole('button', { name: '← Back to cases' }).click();
+  await expect(cases).toBeVisible();
+  await expect(detail).toBeHidden();
+  await conflict.click();
+  await expect(cases).toBeHidden();
+  await expect(detail).toBeVisible();
+  await detail.getByText('Parcel timeline', { exact: true }).click();
+  if (screenshots) await page.screenshot({ path: screenshots + '/deliveries-narrow.png', animations: 'disabled' });
+  await detail.getByRole('button', { name: 'Ask about this case' }).click();
+  await expect(chat).toContainText('Case #FR-10479');
+  await chat.getByRole('button', { name: 'Close chat' }).click();
+  await expect(detail).toBeVisible();
 });

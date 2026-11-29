@@ -38,7 +38,7 @@ class LocalModel:
         if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,127}', model) or model.lower().endswith((':cloud', '-cloud')):
             raise ValueError('Set COMMERCE_LLM_MODEL to an installed local Ollama model')
         url = urlsplit(endpoint)
-        if (url.scheme != 'http' or url.hostname not in ('127.0.0.1', 'localhost', '::1', 'ollama')
+        if (url.scheme != 'http' or url.hostname not in ('127.0.0.1', 'localhost', '::1', 'ollama', 'ollama-host')
                 or url.username is not None or url.password is not None or url.path not in ('', '/')
                 or url.query or url.fragment):
             raise ValueError('COMMERCE_OLLAMA_URL must be a local Ollama origin')
