@@ -22,6 +22,7 @@ export type Case = {
     items: Record<string, number>;
   };
   updated_at: string;
+  created_at?: string;
   delivery?: {
     city: string; promised_at: string | null; dispatch_origin: string;
     carrier_events: {id: string; source: string; external_id: string; event_at: string; received_at: string; status: string; verified: boolean; original: Record<string, unknown>}[];
@@ -83,8 +84,9 @@ export function formatCaseTime(value: string) {
     timeZone: "Europe/Paris",
   });
 }
+export function itemName(variant: string) { return productNames[variant] || variant; }
 export function formatCaseItems(value: Record<string, number>) {
   return Object.entries(value)
-    .map(([variant, qty]) => `${productNames[variant] || variant} × ${qty}`)
+    .map(([variant, qty]) => `${itemName(variant)} × ${qty}`)
     .join(", ");
 }

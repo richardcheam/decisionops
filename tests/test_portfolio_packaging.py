@@ -26,8 +26,8 @@ class PortfolioPackagingTests(unittest.TestCase):
         self.assertNotIn('env_file:',text)
         readme=(ROOT/'README.md').read_text()
         self.assertNotIn('../stage5-correction',readme)
-        self.assertIn('bash scripts/demo.sh build',readme)
-        self.assertIn('COMMERCE_DEMO_MODE=mock-specialists',readme)
+        self.assertIn('\nbash scripts/demo.sh\n',readme)
+        self.assertNotIn('bash scripts/demo.sh build',readme)
     def test_console_uses_database_service_without_credentials_in_command(self):
         import tempfile
 
@@ -49,6 +49,13 @@ class PortfolioPackagingTests(unittest.TestCase):
                     env={'PATH':os.defpath,'COMMERCE_DEMO_PASSWORD':password,'COMMERCE_DEMO_MODE':mode},capture_output=True,text=True,timeout=3)
                 self.assertEqual(result.returncode,2)
                 self.assertNotIn('command not found',result.stderr)
+
+    def test_default_launch_validates_a_live_model_before_docker(self):
+        result = subprocess.run(['bash', str(ROOT / 'scripts/demo.sh')],
+            env={'PATH': os.defpath, 'COMMERCE_OLLAMA_MODEL_DIR': '/missing-local-ollama-model-directory'},
+            capture_output=True, text=True, timeout=3)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('existing Ollama model directory', result.stderr)
 
     def test_backup_revision_matches_source_and_rejects_stale_or_newer_schemas(self):
         from scripts.commerce_schema_contract import source_revision,validate_restored_revisions

@@ -5,7 +5,9 @@ x-logging: &bounded_logs
   options: {max-size: 10m, max-file: "3"}
 x-local-model: &local_model
   COMMERCE_LLM_MODEL: ${COMMERCE_LLM_MODEL:-}
-  COMMERCE_OLLAMA_URL: http://ollama:11434
+  COMMERCE_OLLAMA_URL: ${COMMERCE_OLLAMA_URL:-http://ollama:11434}
+x-ollama-host: &ollama_host
+  ollama-host: ${COMMERCE_OLLAMA_BRIDGE_ADDRESS:-127.0.0.1}
 services:
   ollama:
     profiles: [llm]
@@ -22,6 +24,25 @@ services:
       interval: 3s
       timeout: 5s
       retries: 20
+  ollama-host:
+    profiles: [host-llm]
+    image: decisionops-demo-api:local
+    logging: *bounded_logs
+    network_mode: host
+    command: [python, -B, -m, decisionops.commerce.ollama_bridge]
+    environment:
+      COMMERCE_OLLAMA_BRIDGE_ADDRESS: ${COMMERCE_OLLAMA_BRIDGE_ADDRESS:-}
+      COMMERCE_OLLAMA_BRIDGE_SUBNET: ${COMMERCE_OLLAMA_BRIDGE_SUBNET:-}
+      COMMERCE_LLM_MODEL: ${COMMERCE_LLM_MODEL:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, -c, "import os, urllib.request; urllib.request.urlopen('http://' + os.environ['COMMERCE_OLLAMA_BRIDGE_ADDRESS'] + ':11435/api/version', timeout=3)"]
+      interval: 2s
+      timeout: 4s
+      retries: 15
   database:
     image: ${COMMERCE_PORTFOLIO_POSTGRES_IMAGE:-postgres:16.15-bookworm@sha256:0ea6700a3b4f0ae6ce746519073558aed4d88a79d8d07622a9a644946c7319c4}
     logging: *bounded_logs
@@ -53,6 +74,7 @@ services:
     restart: 'no'
     mem_limit: 384m
   api:
+    extra_hosts: *ollama_host
     image: decisionops-demo-api:local
     logging: *bounded_logs
     environment:
@@ -92,6 +114,7 @@ services:
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
   staff-investigator:
+    extra_hosts: *ollama_host
     image: decisionops-demo-api:local
     logging: *bounded_logs
     environment:

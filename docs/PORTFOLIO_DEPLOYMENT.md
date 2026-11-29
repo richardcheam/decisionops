@@ -2,7 +2,7 @@
 
 This packages the existing React/FastAPI application, its PostgreSQL database and
 both background workers. The shop, customers, orders and carrier data are fictional.
-The default works without a model key or tracing credentials. No command here
+The interactive demo uses local Ollama without a model key or tracing credentials. No command here
 requires publishing a repository, sending traces or connecting a real carrier.
 
 ## Compose launch
@@ -10,7 +10,7 @@ requires publishing a repository, sending traces or connecting a real carrier.
 Use the [README quickstart](../README.md#run-the-demo). The init container
 migrates PostgreSQL, seeds the three fictional cases and sets up checkpoints
 before the API and workers start. Nginx forwards both `/api/` and
-`/customer-api/`. Check health with `bash scripts/demo.sh health`.
+`/customer-api/`. The launcher prints readiness after startup.
 
 `bash scripts/demo.sh stop` keeps the database volume. Use the
 [fictional demo reset](ARCHIVE.md#reset-the-fictional-compose-demo) to rehearse

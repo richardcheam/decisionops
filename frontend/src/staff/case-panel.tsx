@@ -1,5 +1,6 @@
 import type { FormEvent } from "react";
-import { caseStatusLabels, formatCaseItems, formatCaseTime, type Case } from "./case-data";
+import { caseStatusLabels, formatCaseItems, formatCaseTime, itemName, type Case } from "./case-data";
+import { orderNumber } from "../customer-account-data";
 import { InvestigationPanel } from "./investigation-panel";
 
 const requirements: Record<string, string> = {
@@ -63,6 +64,9 @@ function nextStep(value: Case) {
 
 type Props = {
   active: Case | null;
+  caseTag?: { label: string; tone: string };
+  onAsk: () => void;
+  orderItems?: { variant_id: string; quantity: number }[];
   hasSelection: boolean;
   busy: boolean;
   mayApprove: boolean;
@@ -81,27 +85,26 @@ type Props = {
 };
 
 export function CasePanel({
-  active, hasSelection, busy, mayApprove, evidenceNeedsRefresh, report, reason,
+  active, caseTag, onAsk, orderItems, hasSelection, busy, mayApprove, evidenceNeedsRefresh, report, reason,
   onStartInvestigation, onCheckOrder, onApprove, onDecline, onCreateReplacement,
   onReportChange, onSubmitReport, onReasonChange, onEscalate,
 }: Props) {
   const pending = active?.latest_job && ["queued", "running"].includes(active.latest_job.status);
   const locked = busy || Boolean(pending);
   const replacementVerified = active?.operation?.status === "verified";
-  const canStartDeliveryInvestigation = Boolean(active?.delivery && active.status === "open");
-  let nextStepMessage = active ? nextStep(active) : "";
-  if (!replacementVerified && pending) {
-    nextStepMessage = "We are checking the order. You can leave this page and return later.";
-  } else if (!replacementVerified && evidenceNeedsRefresh) {
-    nextStepMessage = "Saved evidence needs an explicit investigation refresh before approval or execution.";
-  }
+
+  const initialCheck = active?.status === "open" && !active.proposal;
+  const recommendation = active && <CaseRecommendation active={active} busy={busy} mayApprove={mayApprove}
+            evidenceNeedsRefresh={evidenceNeedsRefresh} onStartInvestigation={onStartInvestigation}
+            onCheckOrder={onCheckOrder} onApprove={onApprove} onDecline={onDecline}
+            onCreateReplacement={onCreateReplacement} />;
 
   return (
-    <section className="casepanel" id="staff-case" tabIndex={-1} aria-label="Selected case">
+    <section className="casepanel" id="staff-case" data-testid="selected-case" tabIndex={-1} aria-label="Selected case">
       {!hasSelection ? (
         <div className="empty card">
-          <h2>Select a case</h2>
-          <p className="muted">Open an exception to see the parcel and its next step.</p>
+          <h2>No case matches this view</h2>
+          <p className="muted">Change the filters to see another case.</p>
         </div>
       ) : !active ? (
         <div className="card">Loading case…</div>
@@ -109,74 +112,21 @@ export function CasePanel({
         <>
           <section className="card caseheader">
             <div>
-              <h2>{active.request.order_id}</h2>
-              <p>{active.delivery ? `${active.delivery.dispatch_origin} → ${active.delivery.city}` : active.request.shipment_id}</p>
-              <p className="muted">{formatCaseItems(active.request.items)}</p>
+              <p className="staff-kicker">Case · {active.delivery ? "missing parcel" : "order check"}</p>
+              <h2>{orderNumber(active.request.order_id)}</h2>
+              <p className="staff-case-items-title">{formatCaseItems(active.request.items)}</p>
+              <p className="muted">— · — · {active.delivery ? `${active.delivery.dispatch_origin} → ${active.delivery.city}` : "—"} · Opened {active.created_at ? formatCaseTime(active.created_at) + " Paris time" : "—"}</p>
             </div>
-            <span className={"status " + active.status}>
-              {active.operation && active.operation.status !== "verified"
-                ? "Needs confirmation"
-                : caseStatusLabels[active.status] || "Needs review"}
-            </span>
-          </section>
-          <section className="card next-step" aria-label="Next step">
-            <h2>Next step</h2>
-            <p>{nextStepMessage}</p>
-            <div className="actions">
-              {canStartDeliveryInvestigation && (
-                <button className="primary" disabled={locked}
-                  onClick={onStartInvestigation}>
-                  Investigate case
-                </button>
-              )}
-              {!canStartDeliveryInvestigation && active.status !== "executed" && <button
-                className={active.proposal && !evidenceNeedsRefresh ? "quiet" : "primary"}
-                disabled={locked}
-                onClick={() => onCheckOrder(active.id)}
-              >
-                {pending
-                  ? "Checking…"
-                  : active.generation
-                    ? "Check again"
-                    : "Check order"}
-              </button>}
-              {mayApprove && active.status === "awaiting_review" && (
-                <>
-                  <button
-                    className="primary"
-                    disabled={locked || evidenceNeedsRefresh}
-                    onClick={onApprove}
-                  >
-                    Approve replacement
-                  </button>
-                  <button
-                    className="quiet danger"
-                    disabled={locked}
-                    onClick={onDecline}
-                  >
-                    Decline replacement
-                  </button>
-                </>
-              )}
-              {mayApprove && active.status === "approved" && (
-                <button
-                  className="primary"
-                  disabled={locked || evidenceNeedsRefresh}
-                  onClick={onCreateReplacement}
-                >
-                  Create replacement
-                </button>
-              )}
-              {pending && (
-                <span className="muted" role="status">
-                  {active.latest_job?.status === "queued"
-                    ? "Your order check will start shortly"
-                    : "Checking order information"}
-                </span>
-              )}
+            <div className="staff-case-header-actions">
+              <span className={"status " + active.status} data-case-tone={caseTag?.tone}>{caseTag?.label ?? caseStatusLabels[active.status]}</span>
+              <button type="button" className="quiet" onClick={onAsk}>Ask about this case</button>
+              <button type="button" aria-label="Copy case ID" title="Copy case ID" onClick={event => {
+                const button = event.currentTarget;
+                void navigator.clipboard.writeText(active.id).then(() => { button.textContent = "✓"; }).catch(() => {});
+              }}>⧉</button>
             </div>
-            {!mayApprove && ["awaiting_review", "approved"].includes(active.status) && <p className="muted">An approver must review the exact proposal and separately confirm execution.</p>}
           </section>
+          {initialCheck && recommendation}
           {active.latest_job?.status === "failed" && (
             <div role="alert" className="error">
               We could not finish checking this order. Try checking again.
@@ -204,16 +154,23 @@ export function CasePanel({
             </section>
           )}
           {active.delivery && <details className="card" aria-label="Carrier timeline">
-            <summary>Carrier updates</summary>
+            <summary>Parcel timeline</summary>
             <p>{active.delivery.dispatch_origin} → {active.delivery.city}. {active.delivery.promised_at ? "Promised " + formatCaseTime(active.delivery.promised_at) : "Delivery promise unknown"}.</p>
             {active.delivery.carrier_events.some(event => event.verified && event.status === "lost") && active.delivery.carrier_events.some(event => event.verified && event.status === "delivered") && <p className="error">Conflicting verified loss and delivery records require review.</p>}
-            <ol className="timeline">{active.delivery.carrier_events.map(event => <li key={event.id}>
+            <ol className="timeline">{active.delivery.carrier_events.map(event => <li key={event.id} data-case-tone={event.status === "lost" ? "urgent" : !event.verified ? "warning" : undefined}>
               <strong>{event.status.replaceAll("_", " ")} · {event.verified ? "Verified record" : "Unverified record"}</strong>
               <p>Event <time dateTime={event.event_at}>{formatCaseTime(event.event_at)}</time> · Received <time dateTime={event.received_at}>{formatCaseTime(event.received_at)}</time></p>
               <p>Source: {event.source} · Event ID: {event.external_id} · Record: {event.id}</p>
               <details><summary>Original simulated carrier event</summary><pre>{JSON.stringify(event.original, null, 2)}</pre></details>
             </li>)}</ol>
           </details>}
+          <section className="card">
+            <h2>{orderItems ? "Items in the order" : "Items in this case"}</h2>
+            <ul className="staff-order-items">{(orderItems?.map(line => [line.variant_id, line.quantity] as const)
+              ?? Object.entries(active.request.items)).map(([item, quantity]) =>
+              <li key={item}>{item === "canvas-tote" && <img src="/account/tote.webp" width="48" height="48" alt="" />}
+                <span>{itemName(item)}</span><span>Qty {quantity}</span></li>)}</ul>
+          </section>
           <InvestigationPanel
             caseStatus={active.status}
             hasDelivery={Boolean(active.delivery)}
@@ -225,17 +182,16 @@ export function CasePanel({
             evidenceNeedsRefresh={evidenceNeedsRefresh}
             replacementVerified={replacementVerified}
           />
-          {active.assessment && !replacementVerified && (
+          {!replacementVerified && (
             <section className="card">
               <div className="sectionhead">
-                <h2>Order checks</h2>
+                <h2>Conditions</h2>
                 <span className="muted">
-                  {evidenceNeedsRefresh ? Object.keys(requirements).length : active.assessment.decision.unknowns.length} not
-                  confirmed
+                  {!active.assessment || evidenceNeedsRefresh ? "—" : Object.keys(requirements).filter(key => active.assessment?.facts[key] === true).length} of {Object.keys(requirements).length} met · checked by the coordinator
                 </span>
               </div>
               {(() => {
-                const values = Object.keys(requirements).map(key => evidenceNeedsRefresh ? null : active.assessment!.facts[key]);
+                const values = Object.keys(requirements).map(key => evidenceNeedsRefresh ? null : active.assessment?.facts[key]);
                 const met = values.filter(value => value === true).length;
                 return <div className="meter" role="img" aria-label={`${met} of ${values.length} conditions confirmed`}>
                   {values.map((value, i) => <span key={i} className={value === true ? "met" : value === false ? "unmet" : "unknown"} />)}
@@ -243,8 +199,8 @@ export function CasePanel({
               })()}
               <div className="requirements">
                 {Object.entries(requirements).map(([key, label]) => {
-                  const value = evidenceNeedsRefresh ? null : active.assessment!.facts[key];
-                  const evidence = active.assessment!.read_tools.find(
+                  const value = evidenceNeedsRefresh ? null : active.assessment?.facts[key];
+                  const evidence = active.assessment?.read_tools.find(
                     (row) => row.requirement === key,
                   );
                   return (
@@ -283,43 +239,7 @@ export function CasePanel({
               </div>
             </section>
           )}
-          {active.proposal && (
-            <section className="card proposal">
-              <p className="eyebrow">Suggested replacement</p>
-              <h2>
-                Replace{" "}
-                {Object.values(active.request.items).reduce(
-                  (sum, quantity) => sum + quantity,
-                  0,
-                )}{" "}
-                item(s)
-              </h2>
-              <p>{formatCaseItems(active.proposal.document.request.items)}</p>
-              <p className="muted compact">
-                We will check the order and stock again before creating
-                this replacement. If anything changes, you will need to
-                review it again.
-              </p>
-              <p className="gate" aria-label="Approval steps">
-                {active.status === "executed" ? <><s>1 Approve</s>→<s>2 Create</s></> : active.status === "approved" ? <><s>1 Approve</s>→<b>2 Create</b></> : <><b>1 Approve</b>→<span>2 Create</span></>}
-              </p>
-            </section>
-          )}
-          <section className="card">
-            <h2>Case history</h2>
-            <details className="case-reference"><summary>Case reference</summary><p>{active.id}<br />Parcel {active.request.shipment_id}</p></details>
-            <ol className="timeline">
-              {active.events?.map((event) => (
-                <li key={event.id}>
-                  <div>
-                    <strong>{events[event.kind] || event.kind}</strong>
-                    {event.kind === "customer_report_received" && typeof event.details.message === "string" && <p>{event.details.message}</p>}
-                    <time>{formatCaseTime(event.created_at)}</time>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </section>
+          {!initialCheck && recommendation}
           {active.status !== "executed" && (
             <section className="card">
               <h2>Ask a manager</h2>
@@ -347,8 +267,111 @@ export function CasePanel({
             {active.shipment_investigation && <p>{active.shipment_investigation.mode === "llm" ? "Local LLM specialists" : active.shipment_investigation.mode === "mock_specialists" ? "Simulated specialists" : active.shipment_investigation.mode === "simulated_decisions" ? "Simulated Decisions responses" : "Rules investigation"}</p>}
             <pre>{JSON.stringify(active, null, 2)}</pre>
           </details>
+          <section className="card">
+            <h2>Activity log</h2>
+
+            <ol className="staff-activity">
+              {active.events?.map((event) => (
+                <li key={event.id}>
+                  <time dateTime={event.created_at}>{formatCaseTime(event.created_at)}</time>
+                  <div>
+                    <strong>{events[event.kind] || event.kind}</strong>
+                    {event.kind === "customer_report_received" && typeof event.details.message === "string" && <p>{event.details.message}</p>}
+                    {typeof event.details.actor === "string" && <p>{event.details.actor}</p>}
+                  </div>
+                </li>
+              ))}
+              {active.status === "awaiting_review" && <li className="staff-awaiting"><span>Now</span><div>Waiting for an approver{mayApprove ? " · You can approve" : ""}</div></li>}
+            </ol>
+          </section>
         </>
       )}
     </section>
+  );
+}
+
+
+export function CaseRecommendation({
+  active, busy, mayApprove, evidenceNeedsRefresh, onStartInvestigation,
+  onCheckOrder, onApprove, onDecline, onCreateReplacement, compact = false,
+}: Pick<Props, "busy" | "mayApprove" | "evidenceNeedsRefresh" | "onStartInvestigation" |
+  "onCheckOrder" | "onApprove" | "onDecline" | "onCreateReplacement"> & { active: Case; compact?: boolean }) {
+  const pending = active.latest_job && ["queued", "running"].includes(active.latest_job.status);
+  const locked = busy || Boolean(pending);
+  const replacementVerified = active.operation?.status === "verified";
+  const canStartDeliveryInvestigation = Boolean(active.delivery && active.status === "open");
+  const carrierEvents = active.delivery?.carrier_events ?? [];
+  const carrierConflict = carrierEvents.some(event => event.verified && event.status === "lost") &&
+    carrierEvents.some(event => event.verified && event.status === "delivered");
+  let nextStepMessage = active.status === "open" && carrierConflict
+    ? "Check the conflicting carrier records before promising a replacement."
+    : nextStep(active);
+  if (!replacementVerified && pending) {
+    nextStepMessage = "We are checking the order. You can leave this page and return later.";
+  } else if (!replacementVerified && evidenceNeedsRefresh) {
+    nextStepMessage = "Saved evidence needs an explicit investigation refresh before approval or execution.";
+  }
+
+  return (
+          <section className="card next-step" aria-label="Recommended next step">
+            {active.proposal && !evidenceNeedsRefresh && active.status === "awaiting_review" ? <>
+              <p className="staff-kicker">Proposal · needs your decision</p>
+              <h2>Replace {formatCaseItems(active.proposal.document.request.items)}</h2>
+              <p>Set aside a replacement for this order after confirmation. Nothing is created yet.</p>
+              {!compact && <p className="staff-hash">{active.proposal.id} · gen {active.generation} · sha {active.proposal.content_hash}</p>}
+            </> : <><h2>{compact ? "Proposed action" : "Recommended next step"}</h2><p>{nextStepMessage}</p></>}
+            <div className="actions">
+              {!compact && canStartDeliveryInvestigation && (
+                <button className="primary" disabled={locked}
+                  onClick={onStartInvestigation}>
+                  Investigate case
+                </button>
+              )}
+              {!compact && !canStartDeliveryInvestigation && active.status !== "executed" && <button
+                className={active.proposal && !evidenceNeedsRefresh ? "quiet" : "primary"}
+                disabled={locked}
+                onClick={() => onCheckOrder(active.id)}
+              >
+                {pending
+                  ? "Checking…"
+                  : active.generation
+                    ? "Check again"
+                    : "Check order"}
+              </button>}
+              {mayApprove && active.status === "awaiting_review" && (
+                <>
+                  <button
+                    className={compact ? "quiet" : "primary"}
+                    disabled={locked || evidenceNeedsRefresh}
+                    onClick={onApprove}
+                  >
+                    {compact ? "Approve" : "Approve replacement"}
+                  </button>
+                  <button
+                    className="quiet danger"
+                    disabled={locked}
+                    onClick={onDecline}
+                  >
+                    {compact ? "Reject" : "Decline replacement"}
+                  </button>
+                </>
+              )}
+              {!compact && mayApprove && active.status === "approved" && (
+                <button
+                  className="primary"
+                  disabled={locked || evidenceNeedsRefresh}
+                  onClick={onCreateReplacement}
+                >
+                  Create replacement
+                </button>
+              )}
+              {pending && <span className="muted" role="status">
+                {active.latest_job?.status === "queued" ? "Your order check will start shortly" : "Checking order information"}
+              </span>}
+            </div>
+            {mayApprove && active.status === "awaiting_review" && !evidenceNeedsRefresh && <p className="muted">You confirm creation in a second step.</p>}
+            {!mayApprove && ["awaiting_review", "approved"].includes(active.status) &&
+              <p className="muted">An approver must review the exact proposal and separately confirm execution.</p>}
+          </section>
   );
 }

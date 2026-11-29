@@ -1,4 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from "react";
+import { orderNumber, customerOrderReferences, internalOrderReferences } from "./customer-account-data";
+import { SupportChatWidget } from "./support-chat-widget";
+import { caseStatusLabels, formatCaseItems, type Case } from "./staff/case-data";
 
 export type CaseLink = { case_id: string; order_id: string; shipment_id: string };
 export type DeliveryReport = {
@@ -7,141 +10,228 @@ export type DeliveryReport = {
   case_links: CaseLink[];
   semantics: { completed: string; open: string; overdue: string };
 };
-type Exception = CaseLink & {
-  city: string; triggers: string[]; carrier_status: string;
-};
+type Exception = CaseLink & { city: string; triggers: string[]; carrier_status: string; promised_at: string };
 export type ChatReply = {
   intent: string; text: string; selected_case_id: string | null;
   report?: DeliveryReport; case_links?: CaseLink[]; evidence_current?: boolean; case_generation?: number;
 };
-type Message = { id: string; speaker: 'You' | 'Assistant'; text: string; links?: CaseLink[] };
+type Message = { id: string; message: string; reply: string; links?: CaseLink[]; caseId?: string | null };
 type Props = {
-  children: React.ReactNode;
+  children: (tag?: {label: string; tone: string}) => React.ReactNode;
   conversationId: string;
   request: <T>(path: string, body?: unknown) => Promise<T>;
+  cases: Case[];
+  orders: { id: string; shipments: { id: string }[] }[];
   selected: string;
-  selectedOrder?: string;
+  chatCase: string | null;
+  chatOpen: boolean;
+  search: string;
+  proposal: React.ReactNode;
   disabled: boolean;
+  onCloseChat: () => void;
+  onClearContext: () => Promise<void>;
   onSelect: (id: string) => Promise<void>;
+  onOpenOrder: (id: string, shipment: string) => Promise<void>;
   onMessage: (message: string, requestId: string) => Promise<ChatReply>;
 };
-const stamp = (value: string) => new Date(value).toLocaleString('en-GB', { timeZone: 'Europe/Paris', dateStyle: 'medium', timeStyle: 'short' });
-const plain = (value: string) => value.replaceAll('_', ' ');
+const resolved = new Set(["executed", "rejected"]);
+const day = (value: string) => new Date(value).toLocaleDateString("en-GB", { timeZone: "Europe/Paris", day: "numeric", month: "short" });
+const time = (value: string) => new Date(value).toLocaleTimeString("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
+const includes = (value: string, query: string) => value.toLocaleLowerCase().includes(query);
 
-export function DeliveryWorkspace({ conversationId, request, selected, selectedOrder, disabled, onSelect, onMessage, children }: Props) {
+function badge(row: Case, parcel?: Exception) {
+  if (resolved.has(row.status)) return {label: "Resolved", tone: "ok"};
+  if (parcel?.triggers.includes("carrier_conflict")) return {label: "Carrier conflict", tone: "warning"};
+  if (parcel?.carrier_status === "lost") return {label: "Lost", tone: "urgent"};
+  if (row.status === "blocked" || row.latest_job?.status === "failed") return {label: "Replacement unavailable", tone: "urgent"};
+  if (parcel?.triggers.includes("overdue")) return {label: "Overdue", tone: "warning"};
+  if (parcel?.carrier_status === "in_transit") return {label: "In transit", tone: "neutral"};
+  return { label: caseStatusLabels[row.status] ?? row.status, tone: "warning" };
+}
+
+export function DeliveryWorkspace({
+  conversationId, request, cases, orders, selected, chatCase, chatOpen, search, proposal,
+  disabled, onSelect, onMessage, onOpenOrder, onCloseChat, onClearContext, children,
+}: Props) {
   const [report, setReport] = useState<DeliveryReport | null>(null);
   const [queue, setQueue] = useState<Exception[]>([]);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
-  const transcript = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const log = transcript.current;
-    if (log) log.scrollTop = log.scrollHeight;
-  }, [messages.length]);
+  const [filter, setFilter] = useState("action");
+  const [mobileDetail, setMobileDetail] = useState(() => Boolean(window.location.hash));
+  const list = useRef<HTMLUListElement>(null);
   const messageFlight = useRef(false);
-  const latestRequest = useRef(request);
-  latestRequest.current = request;
+  const lastAutoScope = useRef("");
+  const requestRef = useRef(request);
+  requestRef.current = request;
+  const queueById = new Map(queue.map(row => [row.case_id, row]));
+  const rows = cases.map(row => {
+    const parcel = queueById.get(row.id);
+    return { row, parcel, badge: badge(row, parcel), customer: "—",
+      city: parcel?.city ?? row.delivery?.city };
+  }).sort((a, b) => Number(!a.parcel) - Number(!b.parcel) ||
+    (a.parcel?.promised_at ?? "").localeCompare(b.parcel?.promised_at ?? ""));
+  const query = search.trim().toLocaleLowerCase();
+  const matches = rows.filter(({row, parcel, customer}) =>
+    (filter === "all" || (filter === "resolved" && resolved.has(row.status)) ||
+      (filter === "action" && !resolved.has(row.status)) ||
+      (filter === "open" && Boolean(parcel) && !resolved.has(row.status)) ||
+      (filter === "overdue" && parcel?.triggers.includes("overdue")) ||
+      (filter === "exceptions" && Boolean(parcel)) ||
+      (filter === "delivered" && parcel?.carrier_status === "delivered")) &&
+    (!query || [row.id, row.request.order_id, orderNumber(row.request.order_id), row.request.shipment_id, customer].some(value => includes(value, query))));
+  const linkedOrders = new Set(cases.map(row => row.request.order_id));
+  const newOrders = query ? orders.filter(order => !linkedOrders.has(order.id) &&
+    [order.id, orderNumber(order.id), ...order.shipments.map(shipment => shipment.id)]
+      .some(value => includes(value, query))) : [];
+  const chatRow = rows.find(entry => entry.row.id === chatCase);
+  const currentMatch = matches.some(({row}) => row.id === selected);
+  const first = matches[0]?.row.id;
+  const scope = JSON.stringify([filter, query]);
+
   useEffect(() => {
     let disposed = false;
     async function load() {
       try {
         const [summary, exceptions] = await Promise.all([
-          latestRequest.current<DeliveryReport>('/api/deliveries'),
-          latestRequest.current<Exception[]>('/api/exceptions'),
+          requestRef.current<DeliveryReport>("/api/deliveries"),
+          requestRef.current<Exception[]>("/api/exceptions"),
         ]);
-        if (!disposed) { setReport(summary); setQueue(exceptions); setError(''); }
-      } catch (e) {
-        if (!disposed) setError((e as Error).message);
+        if (!disposed) { setReport(summary); setQueue(exceptions); }
+      } catch (failure) {
+        if (!disposed) setError((failure as Error).message);
       }
     }
     void load();
     const timer = window.setInterval(() => void load(), 5000);
     return () => { disposed = true; window.clearInterval(timer); };
   }, [conversationId]);
+
+  useEffect(() => {
+    if (!report || disabled || sending || !first || lastAutoScope.current === scope) return;
+    const initial = !lastAutoScope.current;
+    lastAutoScope.current = scope;
+    if (currentMatch || (initial && selected)) return;
+    void onSelect(first).catch(failure => setError((failure as Error).message));
+  }, [report, disabled, sending, first, currentMatch, selected, scope]);
+
   async function choose(id: string) {
-    setError('');
+    setError("");
     try {
       await onSelect(id);
-      if (window.matchMedia('(max-width: 760px)').matches) {
-        document.getElementById('staff-case')?.focus();
-      }
-    } catch (e) { setError((e as Error).message); }
+      setMobileDetail(true);
+      document.getElementById("staff-case")?.focus();
+    } catch (failure) { setError((failure as Error).message); }
   }
+
   async function send(event: React.FormEvent) {
     event.preventDefault();
-    const message = draft.trim();
-    if (!message || disabled || messageFlight.current) return;
+    const raw = draft.trim();
+    if (!raw || disabled || messageFlight.current) return;
+    const message = internalOrderReferences(raw);
+    if (message === null) { setError("Check the order number and try again."); return; }
     messageFlight.current = true;
     setSending(true);
-    setError('');
-    const id = crypto.randomUUID();
-    setMessages(rows => [...rows, { id, speaker: 'You', text: message }]);
-    setDraft('');
+    setError("");
+    setDraft("");
     try {
+      const id = crypto.randomUUID();
       const reply = await onMessage(message, id);
-      setMessages(rows => [...rows, { id: id + '-reply', speaker: 'Assistant', text: reply.text, links: reply.case_links || reply.report?.case_links }]);
+      setMessages(rows => [...rows, {id, message: raw, reply: customerOrderReferences(reply.text),
+        links: reply.case_links || reply.report?.case_links, caseId: reply.selected_case_id}]);
       if (reply.report) setReport(reply.report);
-    } catch (e) {
-      setError((e as Error).message);
-      setDraft(message);
+    } catch (failure) {
+      setError((failure as Error).message);
+      setDraft(raw);
     } finally { messageFlight.current = false; setSending(false); }
   }
-  const parcelsPerOrder = new Map<string, number>();
-  for (const row of queue) parcelsPerOrder.set(row.order_id, (parcelsPerOrder.get(row.order_id) ?? 0) + 1);
 
-  return <>
-    {error && <p role="alert" className="error workspace-error">{error}</p>}
-    <section className="delivery-overview" aria-label="Delivery overview">
-      {!report ? <p role="status">Loading delivery totals…</p> : <>
-        <dl className="delivery-metrics">
-          <div><dt>Delivered this week</dt><dd>{report.completed}</dd></div>
-          <div><dt>Open parcels</dt><dd>{report.open}</dd></div>
-          <div><dt>Overdue parcels</dt><dd>{report.overdue}</dd></div>
-          <div><dt>Exceptions</dt><dd>{report.exceptions}</dd></div>
-        </dl>
-        <div className="report-period"><span>Paris time · <time data-testid="report-start" dateTime={report.start}>{stamp(report.start)}</time>–<time data-testid="report-end" dateTime={report.end}>{stamp(report.end)}</time></span><span>Updated <time data-testid="report-freshness" dateTime={report.as_of}>{stamp(report.as_of)}</time></span></div>
-        <details className="report-details">
-          <summary>Report details</summary>
-          <p className="muted">Times use {report.timezone}. The end time is exclusive.</p>
-          <ul className="report-definitions">
-            <li>{report.semantics.completed}</li>
-            <li>{report.semantics.open}</li>
-            <li>{report.semantics.overdue}</li>
-          </ul>
-          <div className="case-links">{report.case_links.map(link => <button key={link.case_id} disabled={disabled} onClick={() => void choose(link.case_id)}>Open {link.order_id} · {link.shipment_id}</button>)}</div>
-        </details>
-      </>}
-    </section>
-    <section className="card delivery-queue" aria-label="Exception queue">
-      <div className="sectionhead"><h2>Exception queue</h2><span className="count">{queue.length}</span></div>
-      {!queue.length ? <p className="muted">No exceptions.</p> : <ul className="queue-list">
-        {queue.map(row => <li key={row.case_id}>
-          <button type="button" disabled={disabled} aria-pressed={row.case_id === selected} onClick={() => void choose(row.case_id)}>
-            <strong>{row.order_id}</strong>
-            {(parcelsPerOrder.get(row.order_id) ?? 0) > 1 && <small>{row.shipment_id}</small>}
-            <span>{row.city} · {plain(row.carrier_status)}</span>
-            <span className="status" data-case-tone={row.carrier_status === 'lost' ? 'urgent' : 'warning'}>
-              {row.triggers.map(plain).join(' · ')}
-            </span>
-          </button>
-        </li>)}
-      </ul>}
-    </section>
-    {children}
-    <section className="card delivery-chat" aria-label="Workspace chat">
-      <h2>Assistant</h2>
-      <p data-testid="selected-case" className="selection-summary">{selected ? <><strong>{selectedOrder || 'Selected case'}</strong><small>{selected}</small></> : 'No case selected'}</p>
-      <div ref={transcript} role="log" aria-label="Conversation" aria-live="polite" className="conversation">
-        {messages.map(row => <div key={row.id} className={'chat-message ' + (row.speaker === 'You' ? 'from-staff' : '')}><strong>{row.speaker}</strong><p>{row.text}</p>{!!row.links?.length && <div className="case-links">{row.links.map(link => <button key={link.case_id} disabled={disabled} onClick={() => void choose(link.case_id)}>Open {link.order_id} · {link.shipment_id}</button>)}</div>}</div>)}
+  function setListFilter(value: string) {
+    setFilter(value); setMobileDetail(false);
+  }
+
+  const tabs = [["action", "Needs action"], ["all", "All"], ["resolved", "Resolved"]];
+  const metrics = report ? [
+    {key: "delivered", label: "Delivered this week", count: report.completed},
+    {key: "open", label: "Open parcels", count: report.open},
+    {key: "overdue", label: "Overdue", count: report.overdue},
+    {key: "exceptions", label: "Exceptions", count: report.exceptions},
+  ] : [];
+  const lastMessage = messages.at(-1);
+  const prompts = chatCase
+    ? [["Summarize this case", "What is the status of this case?"], ["What should I do next?", "What’s still missing?"], ["Draft a reply to the customer", "Can you draft a reply to the customer about this case?"]]
+    : [["How many parcels arrived this week?", "How many parcels arrived this week?"], ["Which cases are most urgent?", "Which parcels are overdue?"]];
+
+  return <div className={"staff-delivery-layout" + (chatOpen ? " assistant-open" : "")}>
+    <div className="staff-delivery-content">
+
+      {error && !chatOpen && <p role="alert" className="error">{error}</p>}
+      <section className="staff-overview" aria-label="Delivery overview">
+        <div className="staff-report-heading"><h1>Deliveries</h1>
+        {!report ? <p role="status">Loading delivery totals…</p> : <>
+          <div className="staff-report">
+            <span><time data-testid="report-start" dateTime={report.start}>{day(report.start)}</time>–<time data-testid="report-end" dateTime={report.end}>{day(report.end)}</time> · Paris time · Updated <time data-testid="report-freshness" dateTime={report.as_of}>{time(report.as_of)}</time></span>
+            <details><summary>How these are counted</summary><div className="staff-report-popover"><p>Times use {report.timezone}. The end time is exclusive.</p>
+              <ul>{Object.values(report.semantics).map(text => <li key={text}>{text}</li>)}</ul></div>
+            </details>
+          </div>
+        </>}
+        </div>
+          <div className="staff-metrics">{metrics.map(metric => <button key={metric.key} type="button"
+            aria-pressed={filter === metric.key} className={metric.key === "overdue" ? "metric-warning" : ""}
+            onClick={() => setListFilter(filter === metric.key ? "action" : metric.key)}>
+            <span>{metric.label}</span><strong>{metric.count}</strong>
+          </button>)}</div>
+      </section>
+      <div className={"staff-case-grid" + (mobileDetail ? " detail-open" : "")}>
+        <section className="card staff-case-list" aria-label="Delivery cases">
+          <div className="staff-queue-heading"><h2>Exception queue</h2><span className="count">{matches.length}</span></div>
+          <div className="staff-case-tabs" aria-label="Case views">{tabs.map(([key,label]) => <button type="button" key={key}
+            aria-pressed={filter === key} onClick={() => setListFilter(key)}>{label}</button>)}</div>
+          {metrics.some(metric => metric.key === filter) && <p className="staff-active-filter">Showing {metrics.find(metric => metric.key === filter)?.label.toLocaleLowerCase()} cases</p>}
+          {!matches.length && !newOrders.length && <p className="staff-empty">{!query && filter === "action" ? "No exceptions — all parcels on track." : "No cases match these filters."}</p>}
+          <ul className="staff-case-rows" ref={list}>{matches.map(({row, parcel, badge:tag, customer, city:location}) => {
+            const age = parcel && report ? Math.max(0, Math.floor((Date.parse(report.as_of)-Date.parse(parcel.promised_at))/86_400_000)) : 0;
+            return <li key={row.id}><button type="button" aria-pressed={row.id === selected}
+              disabled={disabled} onClick={() => void choose(row.id)} onKeyDown={event => {
+                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                event.preventDefault();
+                const buttons = Array.from(list.current?.querySelectorAll("button:not(:disabled)") ?? []) as HTMLButtonElement[];
+                buttons[buttons.indexOf(event.currentTarget) + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
+              }}>
+              <span className="staff-row-title"><strong>{orderNumber(row.request.order_id)}</strong><span className="status" data-case-tone={tag.tone}><span aria-hidden="true">{tag.tone === "urgent" ? "×" : tag.tone === "ok" ? "✓" : tag.tone === "warning" ? "?" : "·"}</span> {tag.label}</span></span>
+              <span>{customer} · {formatCaseItems(row.request.items)}</span>
+              <span className="staff-row-meta">{location ?? "—"} · {row.status === "awaiting_review" ? "ready to approve" : age ? age + (age === 1 ? " day overdue" : " days overdue") : tag.label.toLocaleLowerCase()}</span>
+            </button></li>;
+          })}</ul>
+          <p className="staff-queue-hint">↑ ↓ to move · Enter to open</p>
+          {newOrders.map(order => <div className="staff-order-result" key={order.id}>
+            <strong>{orderNumber(order.id)} · —</strong>
+            {order.shipments.map((shipment, index) => <button key={shipment.id} disabled={disabled} type="button"
+              onClick={() => { setMobileDetail(true); void onOpenOrder(order.id, shipment.id); }}>
+              {order.shipments.length === 1 ? "Open order case" : "Open case for parcel " + (index+1)}
+            </button>)}
+          </div>)}
+        </section>
+        <div className="staff-case-detail">
+          <button type="button" className="staff-detail-back quiet" onClick={() => {setMobileDetail(false); requestAnimationFrame(() => list.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus());}}>← Back to cases</button>
+          {!first && !mobileDetail && !(selected && lastAutoScope.current === scope) ? <div className="card staff-empty">No case to show for these filters.</div> : children(rows.find(entry => entry.row.id === selected)?.badge)}
+        </div>
       </div>
-      <form onSubmit={event => void send(event)}>
-        <label htmlFor="workspace-message">Message</label>
-        <textarea id="workspace-message" value={draft} onChange={event => setDraft(event.target.value)} maxLength={1000} rows={2} required disabled={disabled || sending} placeholder={selected ? 'What’s still missing?' : 'How many parcels arrived this week?'} />
-        <button className="primary" disabled={disabled || sending || !draft.trim()}>Send message</button>
-        {sending && <span className="muted" role="status"> Checking…</span>}
-      </form>
-    </section>
-  </>;
+    </div>
+    <SupportChatWidget variant="staff" open={chatOpen} onClose={onCloseChat}
+      restoreFocus={() => document.getElementById("staff-ask")?.focus()} conversationId={conversationId}
+      entries={messages.map(entry => ({message: entry.message, reply: entry.reply,
+        extra: entry.links?.length ? <div className="case-links">{entry.links.map(link => <button type="button" key={link.case_id}
+          disabled={disabled} onClick={() => void choose(link.case_id)}>Open {orderNumber(link.order_id)} · {link.shipment_id}</button>)}</div> : undefined}))}
+      message={draft} setMessage={setDraft} onSend={event => void send(event)} busy={disabled || sending} typing={sending}
+      context={chatRow ? `Case ${orderNumber(chatRow.row.request.order_id)}` : "Whole workspace"}
+      removeContext={() => void onClearContext().catch(failure => setError((failure as Error).message))}
+      suggestions={prompts.map(([label,message]) => ({label,action:() => setDraft(message)}))}>
+      {error && <p role="alert" className="support-notice">{error}</p>}
+      {proposal && chatCase === selected && lastMessage?.caseId === selected && proposal}
+    </SupportChatWidget>
+  </div>;
 }

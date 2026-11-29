@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { DeliveryWorkspace, type ChatReply } from "../delivery-workspace";
-import { caseStatusLabels, formatCaseItems, formatCaseTime, type Case } from "./case-data";
-import { CasePanel } from "./case-panel";
+import { formatCaseItems, type Case } from "./case-data";
+import { CasePanel, CaseRecommendation } from "./case-panel";
 import { CatalogWorkspace } from "./catalog-workspace";
 import { ReturnWorkspace } from "./return-workspace";
+import "./operations.css";
 
 type Order = {
   id: string;
@@ -37,7 +38,11 @@ export function StaffWorkspace() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
-  const [orderId, setOrderId] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [store, setStore] = useState("");
+  const [search, setSearch] = useState("");
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatCase, setChatCase] = useState<string | null>(null);
   const [cases, setCases] = useState<Case[]>([]);
   const [selected, setSelected] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("case") || "");
   const [report, setReport] = useState("");
@@ -48,6 +53,17 @@ export function StaffWorkspace() {
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
+  useEffect(() => {
+    if (!auth || view !== "deliveries") return;
+    function shortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "j") {
+        event.preventDefault();
+        setChatOpen(value => !value);
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [auth, view]);
   async function request<T>(
     path: string,
     body?: unknown,
@@ -130,11 +146,12 @@ export function StaffWorkspace() {
     setBusy(true);
     try {
       const authorization = "Basic " + btoa(username + ":" + password);
-      const session = await request<{role?: "staff" | "approver"}>("/api/session", undefined, authorization);
+      const session = await request<{role?: "staff" | "approver"; store_id?: string; display_name?: string; username?: string}>("/api/session", undefined, authorization);
       const conversation = await request<{id: string}>("/api/conversations", {}, authorization);
       if (selected) {
         try {
           await request("/api/conversations/" + conversation.id + "/select", { case_id: selected }, authorization);
+          setChatCase(selected);
         } catch (failure) {
           if (!(failure instanceof StaffRequestError) || failure.status !== 404) throw failure;
           setSelected("");
@@ -142,6 +159,8 @@ export function StaffWorkspace() {
         }
       }
       setRole(session.role || "approver");
+      setDisplayName(session.display_name || session.username || username);
+      setStore(session.store_id === "demo-store" ? "Maison Paris" : session.store_id || "Store unavailable");
       setConversationId(conversation.id);
       const loaded = await request<Order[]>(
         "/api/orders",
@@ -149,7 +168,6 @@ export function StaffWorkspace() {
         authorization,
       );
       setOrders(loaded);
-      setOrderId(loaded[0]?.id || "");
       setPassword("");
       setAuth(authorization);
     } catch (e) {
@@ -171,8 +189,7 @@ export function StaffWorkspace() {
       setBusy(false);
     }
   }
-  async function openCase(event: React.FormEvent) {
-    event.preventDefault();
+  async function openCase(orderId: string, shipment: string) {
     const order = orders.find((row) => row.id === orderId);
     if (!order) return;
     setBusy(true);
@@ -180,7 +197,7 @@ export function StaffWorkspace() {
     try {
       const result = await request<Case>("/api/cases", {
         order_id: order.id,
-        shipment_id: order.shipments[0]?.id || "",
+        shipment_id: shipment,
         items: Object.fromEntries(
           order.lines.map((line) => [line.variant_id, line.quantity]),
         ),
@@ -188,6 +205,7 @@ export function StaffWorkspace() {
       await request("/api/conversations/" + conversationId + "/select", {case_id: result.id});
       setStaleEvidence(null);
       setSelected(result.id);
+      setChatCase(result.id);
       setActive(result);
       await request("/api/cases/" + result.id + "/investigate", {});
       await refresh(result.id);
@@ -198,7 +216,7 @@ export function StaffWorkspace() {
     }
   }
   async function selectCase(id: string) {
-    if (selectionFlight.current || busy || confirm) return;
+    if (selectionFlight.current || busy || confirm || (id === selected && id === active?.id && id === chatCase)) return;
     selectionFlight.current = true;
     setBusy(true);
     setError("");
@@ -206,6 +224,7 @@ export function StaffWorkspace() {
       const binding = await request<{selected_case_id: string}>("/api/conversations/" + conversationId + "/select", {case_id: id});
       setStaleEvidence(null);
       setSelected(binding.selected_case_id);
+      setChatCase(binding.selected_case_id);
       setActive(null);
       setReport("");
       await refresh(binding.selected_case_id);
@@ -217,11 +236,31 @@ export function StaffWorkspace() {
     try {
       const reply = await request<ChatReply>("/api/conversations/" + conversationId + "/messages", {message, request_id: requestId});
       const id = reply.selected_case_id || "";
-      if (id !== selected) { setSelected(id); setActive(null); setReport(""); setStaleEvidence(null); }
+      setChatCase(id || null);
+      if (id && id !== selected) { setSelected(id); setActive(null); setReport(""); setStaleEvidence(null); }
       if (reply.evidence_current !== undefined) setStaleEvidence(reply.evidence_current === false && typeof reply.case_generation === 'number' ? {caseId:id,generation:reply.case_generation} : null);
       if (id) await refresh(id);
       return reply;
     } finally { setBusy(false); }
+  }
+  async function setAssistantContext(caseId: string | null) {
+    if (busy || confirm || selectionFlight.current) return false;
+    selectionFlight.current = true;
+    setBusy(true);
+    try {
+      await request("/api/conversations/" + conversationId + "/select", { case_id: caseId });
+      setChatCase(caseId);
+      return true;
+    } finally {
+      selectionFlight.current = false;
+      setBusy(false);
+    }
+  }
+  async function askAboutCase() {
+    if (!selected) return;
+    try {
+      if (await setAssistantContext(selected)) setChatOpen(true);
+    } catch (failure) { setError((failure as Error).message); }
   }
   async function investigateShipment(event: React.FormEvent) {
     event.preventDefault();
@@ -239,6 +278,23 @@ export function StaffWorkspace() {
   }
   const historicalInvestigation = active?.shipment_investigation?.historical === true;
   const evidenceNeedsRefresh = Boolean(staleEvidence && staleEvidence.caseId === active?.id && staleEvidence.generation === active?.generation) || (!historicalInvestigation && active?.shipment_investigation?.evidence_current === false);
+  async function startInvestigation() {
+    if (!active || busy || selectionFlight.current) return;
+    try {
+      if (chatCase !== active.id) {
+        selectionFlight.current = true;
+        setBusy(true);
+        await request("/api/conversations/" + conversationId + "/select", { case_id: active.id });
+        setChatCase(active.id);
+      }
+      await sendMessage("Fix this", crypto.randomUUID());
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      selectionFlight.current = false;
+      setBusy(false);
+    }
+  }
   function confirmation(action: "approve" | "execute") {
     if (!active?.proposal) return;
     setConfirm({
@@ -321,38 +377,28 @@ export function StaffWorkspace() {
     );
   return (
     <>
-      <header className="topbar">
-        <div className="brand">
-          <strong>DecisionOps</strong>
-        </div>
-        <div className="header-right">
-          {active?.shipment_investigation?.state === "active" && !active.shipment_investigation.historical && <span className="tag tag-live" role="status">Specialists running</span>}
-          <button type="button" className="quiet" disabled={busy || Boolean(confirm)}
-            onClick={() => setView(view === "returns" ? "deliveries" : "returns")}>
-            {view === "returns" ? "Deliveries" : "Return cases"}
-          </button>
-          <button type="button" className="quiet" disabled={busy || Boolean(confirm)}
-            onClick={() => setView(view === "catalog" ? "deliveries" : "catalog")}>
-            {view === "catalog" ? "Deliveries" : "Catalog"}
-          </button>
+      <header className="staff-operations-top">
+        <a className="staff-brand" href="/staff">DecisionOps</a>
+        <nav aria-label="Staff navigation">
+          {([["deliveries", "Deliveries"], ["returns", "Return cases"], ["catalog", "Catalog"]] as const).map(([target, label]) =>
+            <button type="button" key={target} aria-current={view === target ? "page" : undefined}
+              disabled={Boolean(confirm)} onClick={() => setView(target)}>{label}</button>)}
           <a href="/customer">Customer help</a>
-          <span className="badge">Demo store · {role === "approver" ? "Approver" : "Staff"}</span>
-          <button
-            className="quiet"
-            onClick={() => {
-              setAuth("");
-              setView("deliveries");
-              setConversationId("");
-              setRole("staff");
-              setActive(null);
-              setSelected("");
-              setCases([]);
-              setError("");
-              setConfirm(null);
-            }}
-          >
-            Sign out
-          </button>
+        </nav>
+        <div className="staff-toolbar">
+          {view === "deliveries" && <>
+            <input type="search" aria-label="Search order, parcel or customer" placeholder="Search order, parcel or customer…"
+              value={search} onChange={event => setSearch(event.target.value)} />
+            <button type="button" id="staff-ask" aria-controls="staff-support-chat" aria-expanded={chatOpen}
+              onClick={() => setChatOpen(value => !value)}><span aria-hidden="true">✦</span> Ask assistant <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"}J</kbd></button>
+          </>}
+          <details className="staff-user-menu"><summary><span className="staff-avatar" aria-hidden="true">{displayName.charAt(0).toUpperCase()}</span><span><strong>{displayName}</strong><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small></span>{store === "Maison Paris" && <span className="staff-demo-tag">Demo store</span>}</summary>
+            <button type="button" onClick={() => {
+              setAuth(""); setView("deliveries"); setConversationId(""); setRole("staff");
+              setActive(null); setSelected(""); setCases([]); setError(""); setConfirm(null);
+              setChatOpen(false); setChatCase(null); setSearch("");
+            }}>Sign out</button>
+          </details>
         </div>
       </header>
       {view === "catalog" ? <main className="workspace">
@@ -361,8 +407,7 @@ export function StaffWorkspace() {
       </main> : view === "returns" ? <main className="workspace">
         <div className="pageintro"><h1>Returns</h1></div>
         <ReturnWorkspace request={request} mayApprove={role === "approver"} />
-      </main> : <main className="workspace delivery-dashboard">
-        <div className="pageintro"><h1>Deliveries</h1></div>
+      </main> : <main className="staff-operations">
         {error && (
           <div role="alert" className="error workspace-error">
             {error}
@@ -378,16 +423,26 @@ export function StaffWorkspace() {
             </button>
           </div>
         )}
-        <DeliveryWorkspace key={conversationId} conversationId={conversationId} request={request} selected={selected} selectedOrder={active?.request.order_id} disabled={busy || Boolean(confirm)} onSelect={selectCase} onMessage={sendMessage}>
-          <CasePanel
+        <DeliveryWorkspace key={conversationId} conversationId={conversationId} request={request}
+          cases={cases} orders={orders} selected={selected} chatCase={chatCase} chatOpen={chatOpen} search={search}
+          disabled={busy || Boolean(confirm)} onSelect={selectCase} onMessage={sendMessage} onOpenOrder={openCase}
+          onClearContext={async () => { await setAssistantContext(null); }} onCloseChat={() => setChatOpen(false)}
+          proposal={active?.proposal && active.status === "awaiting_review" && <CaseRecommendation
+            compact active={active} busy={busy || Boolean(confirm)} mayApprove={role === "approver"}
+            evidenceNeedsRefresh={evidenceNeedsRefresh} onStartInvestigation={() => {}} onCheckOrder={() => {}}
+            onApprove={() => confirmation("approve")} onDecline={() => void review("reject")} onCreateReplacement={() => {}} />}>
+          {caseTag => <CasePanel
+            caseTag={caseTag}
             active={active}
+            orderItems={orders.find(order => order.id === active?.request.order_id)?.lines}
+            onAsk={() => void askAboutCase()}
             hasSelection={Boolean(selected)}
             busy={busy}
             mayApprove={role === "approver"}
             evidenceNeedsRefresh={evidenceNeedsRefresh}
             report={report}
             reason={reason}
-            onStartInvestigation={() => void sendMessage("Fix this", crypto.randomUUID()).catch(e => setError((e as Error).message))}
+            onStartInvestigation={() => void startInvestigation()}
             onCheckOrder={id => void perform(() => request("/api/cases/" + id + "/investigate", {}))}
             onApprove={() => confirmation("approve")}
             onDecline={() => void review("reject")}
@@ -396,72 +451,8 @@ export function StaffWorkspace() {
             onSubmitReport={investigateShipment}
             onReasonChange={setReason}
             onEscalate={(id, reason) => void perform(() => request("/api/cases/" + id + "/escalate", { reason }))}
-          />
+          />}
         </DeliveryWorkspace>
-          <aside className="order-lookup">
-            <section className="card">
-              <h2>Check an order</h2>
-              <form onSubmit={openCase}>
-                <label>
-                  Order
-                  <select
-                    aria-label="Order"
-                    value={orderId}
-                    onChange={(event) => setOrderId(event.target.value)}
-                  >
-                    {orders.map((order) => (
-                      <option key={order.id} value={order.id}>
-                        {order.id}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p className="selection-summary">
-                  {formatCaseItems(
-                    Object.fromEntries(
-                      (
-                        orders.find((order) => order.id === orderId)?.lines ||
-                        []
-                      ).map((line) => [line.variant_id, line.quantity]),
-                    ),
-                  )}
-                </p>
-                <button className="primary full" disabled={busy || !orderId}>
-                  Start review
-                </button>
-              </form>
-            </section>
-            <section className="card inbox">
-              <div className="sectionhead">
-                <h2>All cases</h2>
-                <span className="count">{cases.length}</span>
-              </div>
-              {cases.length === 0 ? (
-                <p className="muted">No cases yet. Select an order to start.</p>
-              ) : (
-                <ul>
-                  {cases.map((row) => (
-                    <li key={row.id}>
-                      <button
-                        disabled={busy || Boolean(confirm)}
-                        aria-pressed={row.id === selected}
-                        className={
-                          "case-row " + (row.id === selected ? "selected" : "")
-                        }
-                        onClick={() => void selectCase(row.id).catch(e => setError((e as Error).message))}
-                      >
-                        <strong>{row.request.order_id}</strong>
-                        <span className={"status " + row.status}>
-                          {caseStatusLabels[row.status] || row.status}
-                        </span>
-                        <small>{formatCaseTime(row.updated_at)}</small>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </aside>
       </main>}
       {confirm && active && (
         <div className="modal-backdrop">

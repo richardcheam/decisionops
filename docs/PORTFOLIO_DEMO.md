@@ -16,14 +16,14 @@ what to look for at each step.
 | Step | What to show |
 |---|---|
 | Report | Camille opens **#FR-10482** under **My orders**, chooses **Report a problem**, and sends the draft in **Shop support**. The case reference ties the report to that parcel. |
-| Investigate | Staff open the matching case in the **Exception queue**. Show **Case history** and **Carrier updates**, then choose **Investigate case** and look at both branches under **Investigation**. |
+| Investigate | Staff open the matching case in **Cases**. Show **Activity log** and **Parcel timeline**, then choose **Investigate case** and look at both branches under **Investigation**. |
 | Approve | Show the exact item and quantity. **Approve replacement** opens a dialog with the proposal ID, generation and content hash under **Approval binding**. Choose **Confirm approval**. |
 | Create | Choose **Create replacement**, then **Confirm replacement**. **Replacement confirmed** means the record was created and the item set aside. |
 | Follow up | Read the update in Camille’s **My cases**. Reload and sign back in as Camille if prompted. The original conversation shows the confirmed result. |
 
-For Lille, open **OVERDUE** and show that the parcel is still in transit.
-For Saint-Denis, open **CONFLICT** and show the conflicting carrier records
-under **Carrier updates**. Both cases illustrate why staff should wait for better
+For Lille, open **#FR-10486** and show that the parcel is still in transit.
+For Saint-Denis, open **#FR-10479** and show the conflicting carrier records
+under **Parcel timeline**. Both cases illustrate why staff should wait for better
 evidence before promising a replacement.
 
 Other questions to try include “What did I order?” in customer chat and “Which

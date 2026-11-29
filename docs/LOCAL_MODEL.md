@@ -36,66 +36,19 @@ and finishes in under 4.5 seconds. If the 1.7B model is too slow or
 uses too much memory, repeat with `qwen3:0.6b` (about 523 MB).
 [Model sizes](https://ollama.com/library/qwen3/tags)
 
-## Run the app
+## Run the demo
 
-Use a disposable PostgreSQL database. This example uses Docker for PostgreSQL and
-runs Ollama and the app directly on your machine. Run it from the checkout.
+On Linux, the [demo command](../README.md#run-the-demo) reuses Ollama on
+`127.0.0.1:11434`. It checks the model before starting the shop. The API and
+investigator reach Ollama through a relay bound to the private Docker bridge
+and limited to the selected local model.
+The launcher prints `local_llm` when the shop API is ready.
 
-```bash
-docker run -d --name decisionops-local-model-db -p 127.0.0.1:55480:5432 \
-  -e POSTGRES_DB=decisionops_demo -e POSTGRES_USER=demo \
-  -e POSTGRES_PASSWORD=fictional-local-database postgres:16
-docker exec decisionops-local-model-db pg_isready -U demo -d decisionops_demo
-```
-
-Repeat the readiness check until PostgreSQL accepts connections. In the app shell:
-
-```bash
-export COMMERCE_DATABASE_URL='postgresql+psycopg://demo:fictional-local-database@127.0.0.1:55480/decisionops_demo'
-export COMMERCE_LLM_MODEL=qwen35-local:2b
-export COMMERCE_STAFF_USERNAME=operator
-export COMMERCE_STAFF_PASSWORD=fictional-manager-demo-only
-export COMMERCE_CUSTOMER_CAMILLE_PASSWORD=fictional-camille-demo-only
-export COMMERCE_CUSTOMER_ALEX_PASSWORD=fictional-alex-demo-only
-
-uv sync --locked --only-group commerce
-npm --prefix frontend ci
-npm --prefix frontend run build
-.venv/bin/alembic upgrade head
-.venv/bin/python -B -m decisionops.commerce.portfolio_seed
-.venv/bin/python -B -m decisionops.commerce.worker setup
-.venv/bin/python -B scripts/commerce_delivery_local.py --mode llm --port 8155
-```
-
-From another terminal, run `curl --fail http://127.0.0.1:8155/health`.
-Staff can sign in as `operator`. Use `camille` for the customer view of Lyon.
-
-The health response should say `local_llm`. Sign in at
-[Customer](http://127.0.0.1:8155/customer) or [Staff](http://127.0.0.1:8155/staff).
-Open Lyon and ask staff to investigate. Check that it proposes a replacement only
-after the records support one. Then try Lille and Saint-Denis and check that
-neither gets a replacement proposal. Creation still takes staff approval and a
-separate confirmation.
-
-## Use the Compose launcher
-
-If you already have a local Ollama image and model files, you can run the whole
-stack in Docker. The [quickstart](../README.md#run-the-demo) uses the local demo
-password `12345`. Point the launcher at the existing model directory.
-
-```bash
-export COMMERCE_DEMO_MODE=llm
-export COMMERCE_LLM_MODEL=qwen35-local:2b
-export COMMERCE_OLLAMA_MODEL_DIR='/absolute/path/to/ollama/models'
-bash scripts/demo.sh build
-bash scripts/demo.sh start
-bash scripts/demo.sh health
-```
-
-Set `COMMERCE_OLLAMA_IMAGE` if your local image uses a tag other than
-`ollama/ollama:latest`. Compose mounts the model files read-only, disables Ollama
-cloud features, and checks that the specified model is installed. Sign in as
-`visitor` on the [staff page](http://127.0.0.1:8133/staff).
+Set `COMMERCE_LLM_MODEL` if you installed a different text-model tag.
+For Docker-managed Ollama, set `COMMERCE_OLLAMA_MODEL_DIR` to a readable
+directory with the model files before using the same command. This mode needs
+a local `ollama/ollama:latest` image or a tag set by `COMMERCE_OLLAMA_IMAGE`.
+Compose mounts the model files read-only and disables Ollama cloud features.
 
 ## What the checks cover
 
