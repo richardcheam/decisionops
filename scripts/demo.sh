@@ -51,6 +51,17 @@ health() {
   echo
 }
 
+start_service() {
+  local service="$1" label="$2" timeout="$3"
+  shift 3
+  stage "Starting $label"
+  if ! "${app[@]}" up -d --no-build --wait --wait-timeout "$timeout" "$@" "$service"; then
+    printf '%s did not start. Check the Docker output above.\n' "$label" >&2
+    return 1
+  fi
+  printf '    %s\n' "$label running"
+}
+
 start_demo() {
   local demo_password="${COMMERCE_DEMO_PASSWORD:-12345}"
   if [[ "$demo_password" != 12345 ]] && ((${#demo_password}<16)); then
@@ -113,9 +124,16 @@ start_demo() {
   else
     stage "Ollama skipped ($COMMERCE_DEMO_MODE mode)"
   fi
-  stage "Preparing the database and starting the API and agents"
-  "${app[@]}" up -d --no-build --wait --wait-timeout 100 api worker staff-investigator
-  stage "API and agent workers started"
+  stage "Preparing the database and starting the API"
+  "${app[@]}" up -d --no-build --wait --wait-timeout 100 api
+  printf '    API ready · Customer assistant and Staff assistant available (%s)\n' "$COMMERCE_DEMO_MODE"
+  start_service worker "Job worker" 60 --no-deps
+  start_service staff-investigator "Investigation worker" 60 --no-deps
+  if [[ "$COMMERCE_DEMO_MODE" == rules ]]; then
+    printf '    Coordinator will use the rules workflow when staff investigate a case.\n'
+  else
+    printf '    Coordinator, Order specialist and Shipment specialist run when staff investigate a case.\n'
+  fi
   stage "Starting the web application and waiting for readiness"
   "${app[@]}" up -d --no-build --no-deps --wait --wait-timeout 60 frontend
   health
