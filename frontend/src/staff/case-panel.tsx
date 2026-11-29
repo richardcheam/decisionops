@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CaseStatusTag, caseStatusLabels, formatCaseItems, formatCaseTime, type Case } from "./case-data";
 import { orderNumber } from "../customer-account-data";
 
@@ -63,6 +63,7 @@ function nextStep(value: Case) {
 
 type Props = {
   active: Case | null;
+  customerName?: string | null;
   caseTag?: { label: string; tone: string };
   onAsk: () => void;
   hasSelection: boolean;
@@ -82,15 +83,18 @@ type Props = {
   onEscalate: (caseId: string, reason: string) => void;
 };
 
-function carrierConflict(active: Case) {
-  const records = active.delivery?.carrier_events.filter(event => event.verified) ?? [];
-  return records.some(event => event.status === "lost") && records.some(event => event.status === "delivered");
+function terminalConflict(active: Case) {
+  const records = (active.delivery?.carrier_events ?? []).filter(event => event.verified)
+    .sort((a, b) => Date.parse(b.event_at) - Date.parse(a.event_at));
+  const lost = records.find(event => event.status === "lost");
+  const delivered = records.find(event => event.status === "delivered");
+  return lost && delivered ? { lost, delivered } : null;
 }
 
 function conditionReason(active: Case, key: string, value: boolean | null | undefined, stale: boolean) {
   if (value === true) return "Met";
 
-  if (key === "loss_confirmed" && carrierConflict(active)) return "Missing information · The carrier reports both loss and delivery.";
+  if (key === "loss_confirmed" && terminalConflict(active)) return "Missing information · The carrier reports both loss and delivery.";
   if (value === false) return "Not met · " + failedChecks[key];
   if (value === undefined) return "Not checked yet";
   if (key === "loss_confirmed") {
@@ -154,40 +158,31 @@ const carrierLabels: Record<string, string> = {
   shipped: "Shipped", dispatched: "Dispatched", unknown: "Tracking status unknown",
 };
 
-function timelineTime(timestamp: string) {
-  const date = new Date(timestamp);
-  const timeZone = "Europe/Paris";
-  const year = new Intl.DateTimeFormat("en-GB", { year: "numeric", timeZone });
-  const day = date.toLocaleDateString("en-GB", {
-    day: "numeric", month: "short", timeZone,
-    ...(year.format(date) === year.format(new Date()) ? {} : { year: "numeric" }),
-  });
-  return day + ", " + date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone });
-}
-
 function CaseTimeline({ active }: { active: Case }) {
   const [expanded, setExpanded] = useState(false);
+  const pair = terminalConflict(active);
+  const conflicts = new Set(pair ? [pair.lost.id, pair.delivered.id] : []);
   const rows = [
     ...(active.delivery?.carrier_events ?? []).map(event => ({
       id: event.id, at: event.event_at, source: "Carrier", label: carrierLabels[event.status] ?? "Tracking updated",
-      note: event.verified ? "Verified record" : "Unverified record", quote: "",
+      note: event.verified ? "Verified record" : "Unverified record", quote: "", conflict: conflicts.has(event.id),
     })),
     ...(active.events ?? []).filter(event => events[event.kind]).map(event => ({
       id: event.id, at: event.created_at,
       source: event.kind === "customer_report_received" ? "Customer" :
         ["reviewed", "escalated", "staff_investigation_requested"].includes(event.kind) ? "Staff" : "Coordinator",
-      label: events[event.kind], note: "",
+      label: events[event.kind], note: "", conflict: false,
       quote: event.kind === "customer_report_received" && typeof event.details.message === "string" ? event.details.message : "",
     })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 
   return <section className="card staff-case-timeline" aria-labelledby="staff-timeline-title">
     <h2 id="staff-timeline-title">Timeline</h2>
-    {carrierConflict(active) && <p className="error">The carrier reports both loss and delivery. Check with the carrier before promising a replacement.</p>}
     {rows.length === 0 && <p className="muted">No updates yet.</p>}
     <ol>{rows.slice(0, expanded ? undefined : 5).map(row => <li key={row.source + row.id}>
-      <time dateTime={row.at}>{timelineTime(row.at)}</time>
+      <time dateTime={row.at}>{formatCaseTime(row.at)}</time>
       <div><span className="staff-timeline-source">{row.source}</span> <strong>{row.label}</strong>
+        {row.conflict && <span className="staff-conflict-tag">Conflict</span>}
         {row.note && <small>{row.note}</small>}
         {row.quote && <blockquote>{row.quote}</blockquote>}
       </div>
@@ -198,11 +193,32 @@ function CaseTimeline({ active }: { active: Case }) {
   </section>;
 }
 
+function CopyCaseId({ caseId }: { caseId: string }) {
+  const [message, setMessage] = useState("");
+  const hide = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(hide.current), []);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(caseId);
+      setMessage("Copied");
+    } catch {
+      setMessage("Could not copy");
+    }
+    window.clearTimeout(hide.current);
+    hide.current = window.setTimeout(() => setMessage(""), 1800);
+  }
+  return <div className="staff-copy-control">
+    <button type="button" className="staff-copy-case quiet" aria-label="Copy case ID"
+      title="Copy case ID" onClick={() => void copy()}>⧉</button>
+    <span className="staff-copy-toast" role="status">{message}</span>
+  </div>;
+}
+
 export function CasePanel(props: Props) {
-  const { active, caseTag, onAsk, hasSelection, busy, evidenceNeedsRefresh } = props;
+  const { active, caseTag, customerName, onAsk, hasSelection, busy, evidenceNeedsRefresh } = props;
   const escalation = useRef<HTMLDialogElement>(null);
   const metadata = active ? [
-    "Customer unknown",
+    customerName || "Customer unknown",
     active.delivery && [active.delivery.dispatch_origin, active.delivery.city].filter(Boolean).join(" → "),
     active.created_at && "Opened " + formatCaseTime(active.created_at),
   ].filter(Boolean).join(" · ") : "";
@@ -219,10 +235,7 @@ export function CasePanel(props: Props) {
         <div className="staff-case-header-actions">
           <CaseStatusTag {...(caseTag ?? { label: caseStatusLabels[active.status] ?? "Needs review", tone: "neutral" })} />
           <button type="button" className="quiet staff-ask-case" onClick={onAsk}>Ask about this case</button>
-          <button type="button" className="staff-copy-case quiet" aria-label="Copy case ID" title="Copy case ID" onClick={event => {
-            const button = event.currentTarget;
-            void navigator.clipboard.writeText(active.id).then(() => { button.textContent = "✓"; }).catch(() => {});
-          }}>⧉</button>
+          <CopyCaseId key={active.id} caseId={active.id} />
         </div>
       </section>
       <div className="staff-case-zones">
@@ -258,10 +271,10 @@ export function CasePanel(props: Props) {
 
 export function CaseRecommendation({
   active, busy, mayApprove, evidenceNeedsRefresh, onStartInvestigation, onCheckOrder, onApprove, onDecline,
-  onCreateReplacement, compact = false, report, onReportChange, onSubmitReport, onEscalate,
+  onCreateReplacement, compact = false, caseTag, report, onReportChange, onSubmitReport, onEscalate,
 }: Pick<Props, "busy" | "mayApprove" | "evidenceNeedsRefresh" | "onStartInvestigation" |
   "onCheckOrder" | "onApprove" | "onDecline" | "onCreateReplacement"> &
-  Partial<Pick<Props, "report" | "onReportChange" | "onSubmitReport">> &
+  Partial<Pick<Props, "caseTag" | "report" | "onReportChange" | "onSubmitReport">> &
   { active: Case; compact?: boolean; onEscalate?: () => void }) {
   const pending = ["queued", "running"].includes(active.latest_job?.status ?? "");
   const locked = busy || pending;
@@ -272,17 +285,28 @@ export function CaseRecommendation({
   const blockers = Object.entries(requirements)
     .filter(([key]) => active.assessment && active.assessment.facts[key] !== true).map(([, label]) => label);
   const complete = active.operation?.status === "verified";
+  const conflict = !compact && (initial || blocked) && caseTag?.label === "Carrier conflict";
+  const pair = conflict ? terminalConflict(active) : null;
+  const overdue = initial && caseTag?.label === "Overdue";
+  const lost = initial && caseTag?.label === "Lost";
   const headline = ready ? "Replace " + formatCaseItems(active.proposal!.document.request.items) :
     complete ? "Replacement confirmed" : active.status === "executed" ? "Replacement needs confirmation" :
     active.status === "approved" ? "Replacement approved" :
-    pending ? "Checking the order" : initial ? "Next step: check the evidence" : "Can’t propose a fix yet";
+    pending ? "Checking the order" : conflict ? "Carriers disagree on this parcel" :
+    overdue ? "This parcel is overdue" : lost ? "The carrier marked this parcel lost" :
+    initial ? "Next step: check the evidence" : "Can’t propose a fix yet";
   const guidance = ready ? "Nothing is created yet." :
     pending ? "You can leave this page and come back when the checks finish." :
+    pair ? "Carrier marked it lost on " + formatCaseTime(pair.lost.event_at) +
+      ", but also shows a delivery. Check with the carrier before promising a replacement." :
+    conflict ? "The carrier’s tracking records disagree. Check with the carrier before promising a replacement." :
+    overdue ? "The parcel is past its promised delivery date. Check the latest tracking before deciding what to do." :
+    lost ? "Check the order and stock before offering a replacement." :
     evidenceNeedsRefresh && (active.proposal || active.status === "approved")
       ? "Check the latest information before approving or creating a replacement." :
     active.latest_job?.status === "failed" ? "We couldn’t finish the checks. Try again or ask your manager." :
     nextStep(active);
-  const nextAction = blocked && (carrierConflict(active) ||
+  const nextAction = blocked && !conflict && (terminalConflict(active) ||
     (active.delivery && active.assessment?.facts.loss_confirmed === null))
     ? "Ask the carrier for a tracking update or proof of delivery." : "";
 
@@ -295,25 +319,19 @@ export function CaseRecommendation({
       {!compact && (initial || blocked || pending || evidenceNeedsRefresh) && active.status !== "executed" &&
         <button type="button" className="primary" disabled={locked}
           onClick={canInvestigate ? onStartInvestigation : () => onCheckOrder(active.id)}>
-          {pending ? "Checking…" : initial ? "Investigate shipment" : "Check again"}
+          {pending ? "Checking…" : initial || conflict ? "Investigate shipment" : "Check again"}
         </button>}
       {mayApprove && active.status === "awaiting_review" && <>
         <button type="button" className={compact || !ready ? "quiet" : "primary"} disabled={locked || !ready} onClick={onApprove}>
           {compact ? "Approve" : "Approve replacement"}
         </button>
         {!compact && ready && <button type="button" className="quiet" disabled title="Editing a proposal is not available. Check the order again to prepare a new proposal.">Edit</button>}
-        <button type="button" className="quiet danger" disabled={locked} onClick={onDecline}>Reject</button>
+        <button type="button" className="quiet" disabled={locked} onClick={onDecline}>Reject</button>
       </>}
       {!compact && mayApprove && active.status === "approved" &&
         <button type="button" className={evidenceNeedsRefresh ? "quiet" : "primary"} disabled={locked || evidenceNeedsRefresh}
           onClick={onCreateReplacement}>Create replacement</button>}
     </div>
-    {ready && !compact && <details className="staff-proposal-reference">
-      <summary>Proposal reference · {active.proposal!.content_hash.slice(0, 12)}</summary><p>{active.proposal!.content_hash}</p>
-    </details>}
-    {ready && mayApprove && <p className="muted">You confirm creation in a second step.</p>}
-    {!mayApprove && ["awaiting_review", "approved"].includes(active.status) &&
-      <p className="muted">An approver must review this replacement and confirm its creation separately.</p>}
     {!compact && report !== undefined && (initial || blocked) && <details className="staff-investigation-note">
       <summary>Add a note for the investigation</summary>
       <form onSubmit={onSubmitReport}>
@@ -324,6 +342,12 @@ export function CaseRecommendation({
         </button>
       </form>
     </details>}
+    {ready && !compact && <details className="staff-proposal-reference">
+      <summary>Proposal reference · {active.proposal!.content_hash.slice(0, 12)}</summary><p>{active.proposal!.content_hash}</p>
+    </details>}
+    {ready && mayApprove && <p className="muted">You confirm creation in a second step.</p>}
+    {!mayApprove && ["awaiting_review", "approved"].includes(active.status) &&
+      <p className="muted">An approver must review this replacement and confirm its creation separately.</p>}
     {!compact && <button type="button" className="quiet staff-escalate-link" disabled={locked || active.status === "executed"}
       onClick={onEscalate}>Escalate to manager</button>}
   </section>;

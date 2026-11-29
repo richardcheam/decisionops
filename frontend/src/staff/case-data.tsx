@@ -1,3 +1,5 @@
+import { productName } from "../customer-account-data";
+
 type Evidence = {
   requirement: string;
   value: boolean | null;
@@ -72,19 +74,24 @@ export const caseStatusLabels: Record<string, string> = {
 };
 // Display labels for known variants; requests still use exact IDs.
 const productNames: Record<string, string> = {
-  "canvas-tote": "Canvas tote",
-  "demo-tote": "Canvas tote",
   "shirt-blue-M": "Blue shirt · Size M",
   "shirt-red-M": "Red shirt · Size M",
 };
-export function formatCaseTime(value: string) {
-  return new Date(value).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Europe/Paris",
+const paris = "Europe/Paris";
+const year = new Intl.DateTimeFormat("en-GB", { year: "numeric", timeZone: paris });
+export function formatCaseDate(value: string) {
+  const date = new Date(value);
+  return date.toLocaleDateString("en-GB", {
+    timeZone: paris, day: "numeric", month: "short",
+    ...(year.format(date) === year.format(new Date()) ? {} : { year: "numeric" }),
   });
 }
-export function itemName(variant: string) { return productNames[variant] || variant; }
+export function formatCaseTime(value: string) {
+  return formatCaseDate(value) + ", " + new Date(value).toLocaleTimeString("en-GB", {
+    timeZone: paris, hour: "2-digit", minute: "2-digit",
+  });
+}
+export function itemName(variant: string) { return productName(variant) ?? productNames[variant] ?? variant; }
 export function formatCaseItems(value: Record<string, number>) {
   return Object.entries(value)
     .map(([variant, qty]) => `${itemName(variant)} × ${qty}`)

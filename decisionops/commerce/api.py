@@ -255,10 +255,18 @@ def create_app(engine=None,*,password=None,username=None,store_id=None,origins=N
     def orders():
         with transaction(True) as connection:
             result=[]
-            for row in connection.execute(sa.select(db.orders).where(db.orders.c.store_id==store_id).order_by(db.orders.c.id).limit(100)).mappings():
+            customer_names = db.customer_orders.join(db.customers, sa.and_(
+                db.customer_orders.c.customer_id == db.customers.c.id,
+                db.customer_orders.c.store_id == db.customers.c.store_id,
+            ))
+            query = sa.select(db.orders, db.customers.c.display_name.label('customer_name')).select_from(
+                db.orders.outerjoin(customer_names, sa.and_(db.orders.c.id == db.customer_orders.c.order_id,
+                                                           db.orders.c.store_id == db.customer_orders.c.store_id)),
+            ).where(db.orders.c.store_id == store_id).order_by(db.orders.c.id).limit(100)
+            for row in connection.execute(query).mappings():
                 lines=[dict(item) for item in connection.execute(sa.select(db.order_lines).where(db.order_lines.c.order_id==row['id'])).mappings()]
                 shipments=[dict(item) for item in connection.execute(sa.select(db.shipments).where(db.shipments.c.order_id==row['id'])).mappings()]
-                result.append({'id':row['id'],'currency':row['currency'],'lines':lines,'shipments':shipments})
+                result.append({'id':row['id'],'currency':row['currency'],'customer_name':row['customer_name'],'lines':lines,'shipments':shipments})
         return result
 
     @router.get('/cases')

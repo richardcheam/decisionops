@@ -3,7 +3,7 @@ import { orderNumber, customerOrderReferences, internalOrderReferences } from ".
 import type { ChatUpdate } from "./chat-stream";
 import { InvestigationProgress } from "./staff/investigation-panel";
 import { SupportChatWidget } from "./support-chat-widget";
-import { caseStatusLabels, CaseStatusTag, formatCaseItems, type Case } from "./staff/case-data";
+import { caseStatusLabels, CaseStatusTag, formatCaseDate, formatCaseItems, formatCaseTime, type Case } from "./staff/case-data";
 
 export type CaseLink = { case_id: string; order_id: string; shipment_id: string };
 export type DeliveryReport = {
@@ -23,7 +23,7 @@ type Props = {
   conversationId: string;
   request: <T>(path: string, body?: unknown) => Promise<T>;
   cases: Case[];
-  orders: { id: string; shipments: { id: string }[] }[];
+  orders: { id: string; customer_name?: string | null; shipments: { id: string }[] }[];
   selected: string;
   chatCase: string | null;
   chatOpen: boolean;
@@ -38,8 +38,6 @@ type Props = {
   onMessage: (message: string, requestId: string, update?: (event: ChatUpdate) => void) => Promise<ChatReply>;
 };
 const resolved = new Set(["executed", "rejected"]);
-const day = (value: string) => new Date(value).toLocaleDateString("en-GB", { timeZone: "Europe/Paris", day: "numeric", month: "short" });
-const time = (value: string) => new Date(value).toLocaleTimeString("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
 const includes = (value: string, query: string) => value.toLocaleLowerCase().includes(query);
 
 function badge(row: Case, parcel?: Exception) {
@@ -71,24 +69,25 @@ export function DeliveryWorkspace({
   const requestRef = useRef(request);
   requestRef.current = request;
   const queueById = new Map(queue.map(row => [row.case_id, row]));
+  const orderNames = new Map(orders.map(order => [order.id, order.customer_name]));
   const rows = cases.map(row => {
     const parcel = queueById.get(row.id);
-    return { row, parcel, badge: badge(row, parcel),
+    return { row, parcel, badge: badge(row, parcel), customer: orderNames.get(row.request.order_id),
       city: parcel?.city ?? row.delivery?.city };
   }).sort((a, b) => Number(!a.parcel) - Number(!b.parcel) ||
     (a.parcel?.promised_at ?? "").localeCompare(b.parcel?.promised_at ?? ""));
   const query = search.trim().toLocaleLowerCase();
-  const matches = rows.filter(({row, parcel}) =>
+  const matches = rows.filter(({row, parcel, customer}) =>
     (filter === "all" || (filter === "resolved" && resolved.has(row.status)) ||
       (filter === "action" && !resolved.has(row.status)) ||
       (filter === "open" && Boolean(parcel) && !resolved.has(row.status)) ||
       (filter === "overdue" && parcel?.triggers.includes("overdue")) ||
       (filter === "exceptions" && Boolean(parcel)) ||
       (filter === "delivered" && parcel?.carrier_status === "delivered")) &&
-    (!query || [row.id, row.request.order_id, orderNumber(row.request.order_id), row.request.shipment_id].some(value => includes(value, query))));
+    (!query || [row.id, row.request.order_id, orderNumber(row.request.order_id), row.request.shipment_id, customer ?? ""].some(value => includes(value, query))));
   const linkedOrders = new Set(cases.map(row => row.request.order_id));
   const newOrders = query ? orders.filter(order => !linkedOrders.has(order.id) &&
-    [order.id, orderNumber(order.id), ...order.shipments.map(shipment => shipment.id)]
+    [order.id, orderNumber(order.id), order.customer_name ?? "", ...order.shipments.map(shipment => shipment.id)]
       .some(value => includes(value, query))) : [];
   const chatRow = rows.find(entry => entry.row.id === chatCase);
   const currentMatch = matches.some(({row}) => row.id === selected);
@@ -214,7 +213,7 @@ export function DeliveryWorkspace({
         <div className="staff-report-heading"><h1>Deliveries</h1>
         {!report ? <p role="status">Loading delivery totals…</p> : <>
           <div className="staff-report">
-            <span><time data-testid="report-start" dateTime={report.start}>{day(report.start)}</time>–<time data-testid="report-end" dateTime={report.end}>{day(report.end)}</time> · Paris time · Updated <time data-testid="report-freshness" dateTime={report.as_of}>{time(report.as_of)}</time></span>
+            <span><time data-testid="report-start" dateTime={report.start}>{formatCaseDate(report.start)}</time>–<time data-testid="report-end" dateTime={report.end}>{formatCaseDate(report.end)}</time> · Paris time · Updated <time data-testid="report-freshness" dateTime={report.as_of}>{formatCaseTime(report.as_of)}</time></span>
             <details ref={reportDetails}><summary>How these are counted</summary>
               <div className="staff-report-popover">
                 <p><strong>Delivered this week:</strong> Parcels with a confirmed delivery between Monday and Sunday (Paris time).</p>
@@ -238,7 +237,7 @@ export function DeliveryWorkspace({
             aria-pressed={filter === key} onClick={() => setListFilter(key)}>{label}</button>)}</div>
           {metrics.some(metric => metric.key === filter) && <p className="staff-active-filter">Showing {metrics.find(metric => metric.key === filter)?.label.toLocaleLowerCase()} cases</p>}
           {!matches.length && !newOrders.length && <p className="staff-empty">{!query && filter === "action" ? "No exceptions — all parcels on track." : "No cases match these filters."}</p>}
-          <ul className="staff-case-rows" ref={list}>{matches.map(({row, parcel, badge:tag, city:location}) => {
+          <ul className="staff-case-rows" ref={list}>{matches.map(({row, parcel, badge:tag, customer, city:location}) => {
             const age = parcel && report ? Math.max(0, Math.floor((Date.parse(report.as_of)-Date.parse(parcel.promised_at))/86_400_000)) : 0;
             return <li key={row.id}><button type="button" aria-pressed={row.id === selected}
               disabled={disabled} onClick={() => void choose(row.id)} onKeyDown={event => {
@@ -248,7 +247,7 @@ export function DeliveryWorkspace({
                 buttons[buttons.indexOf(event.currentTarget) + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
               }}>
               <span className="staff-row-title"><strong>{orderNumber(row.request.order_id)}</strong><CaseStatusTag {...tag} /></span>
-              <span>{formatCaseItems(row.request.items)}</span>
+              <span>{[customer, formatCaseItems(row.request.items)].filter(Boolean).join(" · ")}</span>
               <span className="staff-row-meta">{[location, row.status === "awaiting_review" ? "Ready to approve" : age ? age + (age === 1 ? " day overdue" : " days overdue") : tag.label].filter(Boolean).join(" · ")}</span>
             </button></li>;
           })}</ul>

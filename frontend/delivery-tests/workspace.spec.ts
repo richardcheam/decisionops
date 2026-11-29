@@ -154,7 +154,7 @@ test('queue selection is independent per browser session and split order asks fo
     await expect(other.getByTestId('staff-conversation')).toContainText('Whole workspace');
     await queue.getByRole('button').filter({ hasText: '#FR-10479' }).click();
     const timeline = page.getByRole('region', { name: 'Timeline', exact: true });
-    await expect(timeline).toContainText('The carrier reports both loss and delivery.');
+    await expect(timeline.getByText('Conflict', { exact: true })).toHaveCount(2);
     await expect(timeline).toContainText('Delivered');
     await expect(timeline).toContainText('Marked lost by carrier');
     await page.getByRole('button', { name: 'Escalate to manager' }).click();
@@ -320,7 +320,7 @@ test('deliveries has one case list and a responsive keyboard-accessible assistan
   await expect(page.getByRole('region', { name: 'Delivery cases' })).toHaveCount(1);
   await expect(detail.getByRole('heading', { name: /^#FR-/ }).first()).toBeVisible();
   await expect(chat).toBeHidden();
-  const search = page.getByRole('searchbox', { name: 'Search order or parcel' });
+  const search = page.getByRole('searchbox', { name: 'Search order, parcel or customer' });
   await search.fill('#FR-10479');
   await expect(cases.locator('.staff-case-rows button')).toHaveCount(1);
   await expect(detail.getByRole('heading', { name: '#FR-10479' })).toBeVisible();

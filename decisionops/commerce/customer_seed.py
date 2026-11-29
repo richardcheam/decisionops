@@ -1,4 +1,4 @@
-"""Two fictional customers with different orders; no credentials in business data."""
+"""Fictional customers with different orders; no credentials in business data."""
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 from . import schema as db
@@ -9,11 +9,17 @@ OWNERS = {
     'alex': ('Alex Bernard', ('FLIGHT','OVERDUE','OUTAGE','REPLACED','SAINTDENIS')),
 }
 
-def seed(engine, *, order_ids=None):
+def seed(engine, *, order_ids=None, distinct_conflict_owner=False):
+    owners = OWNERS
+    if distinct_conflict_owner:
+        name, orders = OWNERS['camille']
+        owners = {**OWNERS, 'camille': (name, tuple(order for order in orders if order != 'CONFLICT')),
+                  'chloe': ('Chloé Laurent', ('CONFLICT',))}
+
     with engine.begin() as c:
         available = set(c.execute(sa.select(db.orders.c.id).where(
             db.orders.c.store_id == 'demo-store')).scalars())
-        for identity,(name,orders) in OWNERS.items():
+        for identity,(name,orders) in owners.items():
             c.execute(insert(db.customers).values(id=identity,store_id='demo-store',display_name=name).on_conflict_do_nothing())
             for order in orders:
                 if order_ids is not None and order not in order_ids:

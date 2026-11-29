@@ -86,6 +86,46 @@ async function captureDecision(page: Page, state: string, button: string) {
   if (assistantWasOpen) await assistant.click();
 }
 
+test('the polished queue shows each distinct demo case and a copied case ID', async ({ page, context }, info) => {
+  test.skip(!compactDemo, 'Distinct names and products belong to the compact demo.');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await staffLogin(page);
+  const queue = page.getByRole('region', { name: 'Delivery cases' });
+  const tabs = queue.getByLabel('Case views');
+  await expect(tabs).toHaveCSS('display', 'grid');
+  const widths = await tabs.getByRole('button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().width));
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
+  const selected = page.getByTestId('selected-case');
+  const decision = selected.getByRole('region', { name: 'Recommended next step' });
+  for (const [city, order, customer, item] of [
+    ['lyon', '#FR-10482', 'Camille Martin', 'Canvas tote'],
+    ['lille', '#FR-10486', 'Alex Bernard', 'Linen shirt'],
+    ['saint-denis', '#FR-10479', 'Chloé Laurent', 'Leather pouch'],
+  ]) {
+    const row = queue.getByRole('button', { name: new RegExp('^' + order) });
+    await expect(row).toContainText(customer + ' · ' + item);
+    await row.click();
+    await expect(selected.getByRole('heading', { name: order, exact: true })).toBeVisible();
+    await expect(selected.locator('.caseheader')).toContainText(customer);
+    const primary = decision.locator('button.primary');
+    await expect(primary).toHaveCount(1);
+    await expect(primary).toHaveCSS('background-color', 'rgb(0, 113, 227)');
+    await expect(primary).toHaveCSS('color', 'rgb(255, 255, 255)');
+    if (city === 'saint-denis') {
+      const timeline = selected.getByRole('region', { name: 'Timeline' });
+      await expect(timeline.getByText('Conflict', { exact: true })).toHaveCount(2);
+      const lostDate = await timeline.getByRole('listitem').filter({ hasText: 'Marked lost by carrier' }).locator('time').innerText();
+      await expect(decision).toContainText('Carrier marked it lost on ' + lostDate + ', but also shows a delivery.');
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: info.outputPath(city + '.png') });
+  }
+  await selected.getByRole('button', { name: 'Copy case ID' }).click();
+  await expect(selected.getByText('Copied', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await selected.getAttribute('data-case-id'));
+});
+
 test('customer Lyon report reaches the same staff case and original conversation shows only verified replacement', async ({ browser, request }) => {
   if (process.env.COMMERCE_RUNTIME) test.setTimeout(180_000);
   const customerContext = await browser.newContext();
@@ -132,7 +172,7 @@ test('customer Lyon report reaches the same staff case and original conversation
       await customer.getByRole('button', { name: 'My orders', exact: true }).click();
       const orders = customer.getByRole('region', { name: 'Your orders' });
       await expect(orders.getByRole('button', { name: 'Open order #FR-10491', exact: true })).toBeVisible();
-      await expect(orders.getByRole('button', { name: 'Open order #FR-10479', exact: true })).toBeVisible();
+      await expect(orders.getByRole('button', { name: 'Open order #FR-10479', exact: true })).toHaveCount(0);
     }
     await queue.getByRole('button').filter({ hasText: '#FR-10482' }).click();
     await expect(staff.getByRole('region', { name: 'Selected case', exact: true })
@@ -204,7 +244,7 @@ for (const scenario of [
   },
   {
     order: 'CONFLICT', city: 'Saint-Denis',
-    carrier: 'The carrier reports both loss and delivery. Check with the carrier before promising a replacement.',
+    carrier: 'Marked lost by carrier',
   },
 ]) {
   test(`${scenario.city} carrier evidence leaves the case for staff without a replacement`, async ({ page, request }) => {
@@ -218,9 +258,11 @@ for (const scenario of [
 
     await selected.getByRole('button', { name: 'Investigate shipment', exact: true }).click();
     const decision = selected.getByRole('region', { name: 'Recommended next step' });
-    await expect(decision.getByRole('heading', { name: 'Can’t propose a fix yet' })).toBeVisible({ timeout: 60_000 });
+    const heading = scenario.order === 'CONFLICT' ? 'Carriers disagree on this parcel' : 'Can’t propose a fix yet';
+    await expect(decision.getByRole('heading', { name: heading })).toBeVisible({ timeout: 60_000 });
     await expect(selected.getByRole('region', { name: 'Conditions' })).toContainText('Carrier confirms loss');
-    await expect(decision).toContainText('Ask the carrier for a tracking update or proof of delivery.');
+    await expect(decision).toContainText(scenario.order === 'CONFLICT' ? 'Check with the carrier before promising a replacement.' :
+      'Ask the carrier for a tracking update or proof of delivery.');
     if (scenario.order === 'OVERDUE') await captureDecision(page, 'blocked', 'Check again');
     await expect(selected.getByRole('button', { name: 'Approve replacement', exact: true })).toHaveCount(0);
     await expect(selected.getByRole('button', { name: 'Create replacement', exact: true })).toHaveCount(0);

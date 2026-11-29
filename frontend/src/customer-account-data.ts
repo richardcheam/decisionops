@@ -1,6 +1,14 @@
 // Presentation data for the fictional shop. The order API supplies ownership and parcel status.
 const tote = { name: 'Canvas tote', image: '/account/tote.webp', price: 29 };
 const pouch = { name: 'Leather pouch', image: '', price: 29 };
+const products: Record<string, { name: string; image: string }> = {
+  'canvas-tote': tote, 'demo-tote': tote, 'leather-pouch': pouch,
+  'linen-shirt': { name: 'Linen shirt', image: '' },
+};
+export type AccountOrderLine = { variant_id: string; quantity: number; unit_price_minor: number };
+export function productName(variant: string) {
+  return products[variant]?.name;
+}
 const records: Record<string, { number: number; date: string }> = {
   LYON: { number: 10482, date: '12 Nov' },
   CONFLICT: { number: 10479, date: '10 Nov' },
@@ -19,8 +27,12 @@ const records: Record<string, { number: number; date: string }> = {
 export function orderNumber(id: string) {
   return records[id] ? '#FR-' + records[id].number : id;
 }
-export function orderDetails(id: string) {
-  const items = id === 'RETURN' ? [tote, pouch] : id === 'SPLIT' ? [tote, tote] : [tote];
+export function orderDetails(id: string, lines?: AccountOrderLine[]) {
+  const items = lines ? lines.flatMap(line => Array.from({ length: line.quantity }, () => ({
+    name: productName(line.variant_id) ?? line.variant_id.replaceAll('-', ' '),
+    image: products[line.variant_id]?.image ?? '',
+    price: line.unit_price_minor / 100,
+  }))) : id === 'RETURN' ? [tote, pouch] : id === 'SPLIT' ? [tote, tote] : [tote];
   return records[id] ? { ...records[id], items, total: items.reduce((sum, item) => sum + item.price, 0) } : null;
 }
 export const currency = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });

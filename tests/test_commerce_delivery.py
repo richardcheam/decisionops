@@ -70,11 +70,14 @@ class DeliveryTests(unittest.TestCase):
             owners = set(c.execute(sa.select(db.customer_orders.c.customer_id,
                                              db.customer_orders.c.order_id)))
             self.assertEqual(owners, {
-                ('camille', 'LYON'), ('alex', 'OVERDUE'), ('camille', 'CONFLICT'),
+                ('camille', 'LYON'), ('alex', 'OVERDUE'), ('chloe', 'CONFLICT'),
                 ('camille', 'RETURN'), ('camille', 'RETURN-EXPIRED'),
             })
+            variants = dict(c.execute(sa.select(db.order_lines.c.order_id, db.order_lines.c.variant_id)
+                                      .where(db.order_lines.c.order_id.in_(expected))).all())
+            self.assertEqual(variants, {'LYON': 'canvas-tote', 'OVERDUE': 'linen-shirt', 'CONFLICT': 'leather-pouch'})
             decisions = {row['order_id']: read_assessment(c, AssessmentRequest(
-                row['order_id'], row['shipment_id'], {'canvas-tote': 1}), NOW)['decision']['status']
+                row['order_id'], row['shipment_id'], {variants[row['order_id']]: 1}), NOW)['decision']['status']
                 for row in cases}
             self.assertEqual(decisions['LYON'], 'eligible_to_propose')
             self.assertNotEqual(decisions['OVERDUE'], 'eligible_to_propose')

@@ -10,6 +10,7 @@ import "./operations.css";
 
 type Order = {
   id: string;
+  customer_name?: string | null;
   lines: { variant_id: string; quantity: number }[];
   shipments: { id: string }[];
 };
@@ -405,7 +406,7 @@ export function StaffWorkspace() {
         </nav>
         <div className="staff-toolbar">
           {view === "deliveries" && <>
-            <input type="search" aria-label="Search order or parcel" placeholder="Search order or parcel…"
+            <input type="search" aria-label="Search order, parcel or customer" placeholder="Search order, parcel or customer…"
               value={search} onChange={event => setSearch(event.target.value)} />
             <AssistantToggle id="staff-ask" panelId="staff-support-chat" open={chatOpen} toggle={() => setChatOpen(value => !value)} />
           </>}
@@ -452,6 +453,7 @@ export function StaffWorkspace() {
           {caseTag => <CasePanel
             caseTag={caseTag}
             active={active}
+            customerName={orders.find(order => order.id === active?.request.order_id)?.customer_name}
             onAsk={() => void askAboutCase()}
             hasSelection={Boolean(selected)}
             busy={busy}

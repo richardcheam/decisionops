@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './customer.css';
-import { orderNumber, orderDetails, currency, customerOrderReferences, internalOrderReferences } from './customer-account-data';
+import { orderNumber, orderDetails, currency, customerOrderReferences, internalOrderReferences, type AccountOrderLine } from './customer-account-data';
 import { readChatReply, type ChatUpdate } from './chat-stream';
 import { AssistantToggle, SupportChatWidget } from './support-chat-widget';
 import { returnCustomerUpdate, returnItemName, returnReason, returnStatusLabels, returnStatusTone, type ReturnCase, type ReturnEligibility } from './return-data';
 
 type CustomerSession = { customer_id: string; display_name: string; store_id: string; role: 'customer' };
 type Parcel = { shipment_id: string; status?: string; promised_at?: string };
-type CustomerOrder = { id: string; parcels: Parcel[] };
+type CustomerOrder = { id: string; parcels: Parcel[]; lines?: AccountOrderLine[] };
 type CustomerReply = { intent: string; text: string; case_id?: string; parcels?: Parcel[]; return_order_id?: string };
 type CaseUpdate = { case_id: string; order_id: string; shipment_id: string; status: string; text: string; replacement_created: boolean; shipped: boolean };
 type CustomerConversation = {
@@ -294,7 +294,7 @@ export function CustomerPortal() {
   const detail = orders.find(order => order.id === detailId);
   const selected = orders.find(order => order.id === contextId);
   const splitPending = selected && selected.parcels.length > 1 && !conversation?.selected_shipment_id;
-  const detailData = detail && orderDetails(detail.id);
+  const detailData = detail && orderDetails(detail.id, detail.lines);
   const returnOrders = orders.filter(order => order.id === 'RETURN' || order.id === 'RETURN-EXPIRED');
   const needsAttachment = Boolean(detached && conversation?.selected_order_id) ||
     Boolean(contextId && conversation?.selected_order_id !== contextId);
@@ -395,13 +395,13 @@ export function CustomerPortal() {
             <h2>My orders</h2>
             {!orders.length && <p>No orders are linked to this account.</p>}
             {[...orders].sort((a, b) => (orderDetails(b.id)?.number ?? 0) - (orderDetails(a.id)?.number ?? 0)).map(order => {
-              const data = orderDetails(order.id);
+              const data = orderDetails(order.id, order.lines);
               return <article className="account-order" key={order.id}>
                 <div className="account-order-meta"><div><h3>Order {orderNumber(order.id)}</h3>{data && <p>Placed {data.date}</p>}</div>
                   <span className="account-badge" data-case-tone={statusOf(order).tone}>{statusOf(order).label}</span></div>
                 <div className="account-order-row">
                   <div className="account-items">{data?.items.map((item, index) => <div key={index} className="account-item">
-                    {item.image ? <img src={item.image} alt="" width="56" height="56" /> : <span className="account-item-placeholder" aria-hidden="true">LP</span>}<span>{item.name}</span>
+                    {item.image ? <img src={item.image} alt="" width="56" height="56" /> : <span className="account-item-placeholder" aria-hidden="true">{item.name.split(" ").slice(0, 2).map(word => word.charAt(0)).join("").toUpperCase()}</span>}<span>{item.name}</span>
                   </div>)}</div>
                   <div className="account-total">{data && <strong>{currency.format(data.total)}</strong>}
                     <button type="button" aria-label={'Open order ' + orderNumber(order.id)} onClick={() => openOrder(order)}>View order</button>
@@ -417,7 +417,7 @@ export function CustomerPortal() {
               <div className="account-order-meta"><span>{detailData ? 'Placed ' + detailData.date : 'Order items'}</span>
                 <span className="account-badge" data-case-tone={statusOf(detail).tone}>{statusOf(detail).label}</span></div>
               {detailData?.items.map((item, index) => <div className="account-detail-item account-item" key={index}>
-                {item.image ? <img src={item.image} alt="" width="56" height="56" /> : <span className="account-item-placeholder" aria-hidden="true">LP</span>}
+                {item.image ? <img src={item.image} alt="" width="56" height="56" /> : <span className="account-item-placeholder" aria-hidden="true">{item.name.split(" ").slice(0, 2).map(word => word.charAt(0)).join("").toUpperCase()}</span>}
                 <span>{item.name}</span><strong>{currency.format(item.price)}</strong>
               </div>)}
               {detailData && <p className="account-detail-total">Total <strong>{currency.format(detailData.total)}</strong></p>}
