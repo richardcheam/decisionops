@@ -16,8 +16,8 @@ what to look for at each step.
 | Step | What to show |
 |---|---|
 | Report | Camille opens **#FR-10482** under **My orders**, chooses **Report a problem**, and sends the draft in **Shop support**. The case reference ties the report to that parcel. |
-| Investigate | Staff open the matching case in **Cases**. Show **Activity log** and **Parcel timeline**, then choose **Investigate case** and look at both branches under **Investigation**. |
-| Approve | Show the exact item and quantity. **Approve replacement** opens a dialog with the proposal ID, generation and content hash under **Approval binding**. Choose **Confirm approval**. |
+| Investigate | Staff open the matching case in **Cases**. Show **Activity log** and **Parcel timeline**, then choose **Investigate case**. Open **Ask about this case** to see which checks have finished. |
+| Approve | Show the exact item and quantity. **Approve replacement** opens a dialog showing the items and quantities. Choose **Confirm approval**. |
 | Create | Choose **Create replacement**, then **Confirm replacement**. **Replacement confirmed** means the record was created and the item set aside. |
 | Follow up | Read the update in Camille’s **My cases**. Reload and sign back in as Camille if prompted. The original conversation shows the confirmed result. |
 

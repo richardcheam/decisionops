@@ -2,13 +2,13 @@
 import hmac
 import os
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import Field
 from . import customer, returns
 
 
-def install(app,*,transaction,mutation,StrictBody,ConversationMessage,store_id,staff_names,valid_password,accounts=None,router=None,demo_clock=None):
+def install(app,*,transaction,mutation,StrictBody,ConversationMessage,store_id,staff_names,valid_password,accounts=None,router=None,demo_clock=None,narrator=None):
     configured=dict(accounts or {})
     for name in ('camille','alex'):
         password=os.environ.get('COMMERCE_CUSTOMER_'+name.upper()+'_PASSWORD')
@@ -64,8 +64,16 @@ def install(app,*,transaction,mutation,StrictBody,ConversationMessage,store_id,s
     def select(conversation_id: str,body: Selection,identity: str=Depends(principal)):
         return run(lambda c:customer.select(c,conversation_id,identity,store_id,body.order_id,body.shipment_id))
     @api.post('/conversations/{conversation_id}/messages',dependencies=[Depends(mutation)])
-    def message(conversation_id: str,body: ConversationMessage,identity: str=Depends(principal)):
-        return run(lambda c:customer.message(c,conversation_id,identity,store_id,body.message,body.request_id,router))
+    def message(conversation_id: str,body: ConversationMessage,request: Request,identity: str=Depends(principal)):
+        from .chat_stream import CONTENT_TYPE, stream_reply
+
+        def reply():
+            return run(lambda c:customer.message(c,conversation_id,identity,store_id,body.message,body.request_id,router))
+
+        if CONTENT_TYPE in request.headers.get('accept', ''):
+            run(lambda c:customer.owned_conversation(c,conversation_id,identity,store_id),True)
+            return stream_reply(reply, narrator=narrator, progress='Checking how I can help')
+        return reply()
     @api.get('/returns/eligibility')
     def return_eligibility(order_id: str, variant_id: str | None = None, identity: str=Depends(principal)):
         return run(lambda c:returns.eligibility(c,identity,store_id,order_id,variant_id,

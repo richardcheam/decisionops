@@ -64,7 +64,7 @@
 .staff-user-menu summary { display: flex; align-items: center; gap: 8px; list-style: none; }
 [data-theme] .staff-user-menu small { font-size: 13px; }
 .staff-avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-raised); }
-.staff-demo-tag,.staff-kicker,.staff-hash { font: 500 13px/1.5 var(--font-mono); color: var(--ink-muted); }
+.staff-demo-tag,.staff-kicker { font: 500 13px/1.5 var(--font-mono); color: var(--ink-muted); }
 .staff-demo-tag { border-radius: 999px; background: var(--panel-sunken); padding: 2px 8px; }
 [data-theme] .staff-delivery-layout {
   grid-template-columns: minmax(0,1fr);
@@ -95,7 +95,6 @@
 .staff-case-items-title { font-size: 18px; font-weight: 600; }
 .staff-case-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 [data-theme] .staff-operations .next-step { background: var(--panel); border: 1px solid var(--line-strong); }
-[data-theme] .staff-operations .staff-hash { background: var(--panel-sunken); padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
 [data-theme] .staff-delivery-layout.assistant-open { grid-template-columns: minmax(0,1fr) 360px; }
 .staff-delivery-layout > .staff-support { grid-column: 2; grid-row: 2; top: 16px; }
 [data-theme] .staff-support .support-panel { min-height: 510px; height: min(730px, calc(100dvh - 32px)); border: 0; border-radius: var(--product-radius); }
@@ -126,7 +125,6 @@
   .staff-operations .tracks { grid-template-columns: minmax(0,1fr); }
 }
 
-.staff-chat-sources { color: var(--ink-muted); font: 12px/1.5 var(--font-mono); }
 .staff-activity { list-style: none; padding: 0; }
 .staff-activity li { display: grid; grid-template-columns: minmax(100px,145px) minmax(0,1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .staff-activity time, .staff-awaiting > span { font: 12px/1.5 var(--font-mono); color: var(--ink-muted); }
@@ -150,4 +148,28 @@
 }
 @media (max-width: 760px) {
   [data-theme] .staff-case-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The customer composer owns one focus ring, including when the send action is focused. */
+[data-theme] .customer-portal .support-composer:focus-within {
+  outline: 2px solid #0071e3;
+  outline-offset: 1px;
+}
+[data-theme] .customer-portal .support-composer textarea {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+[data-theme] .customer-portal .support-composer button:disabled {
+  background: #f5f5f7;
+  color: #d2d2d7;
+  opacity: 1;
+}
+[data-theme] .customer-portal .support-composer button:enabled {
+  background: #0071e3;
+  color: white;
+}
+[data-theme] .customer-portal .support-composer button:focus-visible {
+  outline: none;
+  box-shadow: none;
 }

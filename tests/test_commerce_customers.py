@@ -46,6 +46,24 @@ class CustomerTests(unittest.TestCase):
         import uuid
         return client.post('/customer-api/conversations/'+identity+'/messages',json={'message':message,'request_id':key or uuid.uuid4().hex},auth=(owner,'fictional-'+owner+'-test-only'))
 
+    def test_greeting_is_a_short_reply_even_with_the_model_router(self):
+        from decisionops.commerce.role_actions import ModelActionAdapter
+
+        calls = []
+        def route(request):
+            calls.append(request)
+            return {'kind': 'help'}
+
+        client = self.fixture(ModelActionAdapter(route, fallback=False).customer())
+        auth = ('camille', 'fictional-camille-test-only')
+        identity = client.post('/customer-api/conversations', json={}, auth=auth).json()['id']
+        welcome = self.say(client, identity, 'What can you help me with?').json()
+        greeting = self.say(client, identity, 'Hi!').json()
+        self.assertEqual(greeting['intent'], 'help')
+        self.assertIn('How can I help today?', greeting['text'])
+        self.assertNotEqual(welcome['text'], greeting['text'])
+        self.assertEqual(len(calls), 1)
+
     def test_shop_guidance_and_order_summary_use_owned_data(self):
         client=self.fixture()
         auth=('camille','fictional-camille-test-only')
@@ -79,6 +97,28 @@ class CustomerTests(unittest.TestCase):
         for endpoint,body in [('review',{'generation':1,'proposal_id':'guess','content_hash':'0'*64,'decision':'approve'}),('execute',{'operation_id':'guess'})]:
             self.assertEqual(client.post('/api/cases/'+case+'/'+endpoint,json=body,auth=('helper','fictional-helper-test-only')).status_code,403)
         self.assertEqual(client.get('/customer-api/orders',auth=('operator','fictional-staff-test-only')).status_code,401)
+
+    def test_streamed_report_replays_through_json_and_checks_conversation_ownership(self):
+        import json
+
+        client = self.fixture()
+        identity = self.conversation(client)
+        auth = ('camille', 'fictional-camille-test-only')
+        path = f'/customer-api/conversations/{identity}/messages'
+        headers = {'Accept': 'text/event-stream'}
+        body = {'message': 'My parcel never arrived.', 'request_id': 'STREAM-REPORT'}
+        denied = client.post(path, auth=('alex', 'fictional-alex-test-only'), headers=headers, json=body)
+        self.assertEqual(denied.status_code, 404)
+        response = client.post(path, auth=auth, headers=headers, json=body)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.headers['content-type'].startswith('text/event-stream'))
+        frames = response.text.split('\n\n')
+        self.assertTrue(frames[0].startswith('event: progress\n'))
+        reply = json.loads(next(frame.split('\ndata: ', 1)[1] for frame in frames if frame.startswith('event: reply')))
+        self.assertTrue(reply['case_id'])
+        self.assertEqual(client.post(path, auth=auth, json=body).json(), reply)
+        saved = client.get(f'/customer-api/conversations/{identity}', auth=auth).json()['messages']
+        self.assertEqual(len(saved), 1)
 
     def test_reports_reuse_overdue_case_and_replay_preserves_distinct_records(self):
         from decisionops.commerce import schema as db

@@ -4,14 +4,18 @@ import http.client
 import json
 import os
 import re
+from time import monotonic
 from urllib.parse import urlsplit
 
 ROUTE_INSTRUCTIONS = {
     'customer': (
-        'Classify a shop support message. Choose report_nonreceipt only for a clear request or '
+        'You route messages for the online shop’s customer support assistant. It helps signed-in '
+        'customers find their orders, track parcels, report missing parcels, check case updates, '
+        'and get help with returns, refunds, or order changes. Choose the action that matches what '
+        'the customer wants, even if they start with a greeting. Choose report_nonreceipt only for a clear request or '
         'statement that a parcel did not arrive. Use delivery_status for tracking, case_status '
         'for a filed case, order_summary for contents, the *_help actions for shop guidance, '
-        'help for a greeting or a capabilities question, and clarify for ambiguity or unrelated topics.'
+        'help for a greeting on its own or a capabilities question, and clarify for ambiguity or unrelated topics.'
     ),
     'staff': (
         'Classify a staff message. Choose investigate only when asked to start checking a case, '
@@ -92,6 +96,49 @@ class LocalModel:
         return self._choose(
             ROUTE_INSTRUCTIONS[request['role']], request, 'kind', request['allowed_actions'], timeout=4.5,
         )
+
+    def introduction(self):
+        """Stream a short greeting for the public help menu without case data."""
+        payload = {
+            'model': self.model, 'stream': True, 'think': False,
+            'messages': [
+                {'role': 'system', 'content': 'You are the friendly support assistant for an online shop. '
+                 'Write one short welcoming sentence. Do not make promises or list services.'},
+                {'role': 'user', 'content': 'Write a welcome before the support options.'},
+            ],
+            'options': {'temperature': 0, 'num_predict': 24},
+        }
+        deadline = monotonic() + 6
+        connection = http.client.HTTPConnection(self.host, self.port, timeout=4)
+        try:
+            connection.request('POST', '/api/chat', json.dumps(payload), {'Content-Type': 'application/json'})
+            with connection.getresponse() as response:
+                if response.status != 200:
+                    raise ValueError('Local model returned an error')
+                total = 0
+                for _ in range(64):
+                    if monotonic() >= deadline:
+                        break
+                    line = response.readline(4097)
+                    if not line or len(line) > 4096:
+                        break
+                    record = json.loads(line)
+                    if not isinstance(record, dict):
+                        break
+                    message = record.get('message')
+                    text = message.get('content', '') if isinstance(message, dict) else ''
+                    if not isinstance(text, str) or total + len(text) > 240:
+                        break
+                    if text:
+                        total += len(text)
+                        yield text
+                    if record.get('done') is True:
+                        return
+        except http.client.HTTPException as error:
+            raise ValueError('Local model stream interrupted') from error
+        finally:
+            connection.close()
+        raise ValueError('Local model stream was incomplete')
 
     def specialist(self, request, *, timeout_ms, cancel):
         if cancel is not None and cancel.is_set():

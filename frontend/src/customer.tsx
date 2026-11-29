@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './customer.css';
 import { orderNumber, orderDetails, currency, customerOrderReferences, internalOrderReferences } from './customer-account-data';
+import { readChatReply, type ChatUpdate } from './chat-stream';
 import { SupportChatWidget } from './support-chat-widget';
 import { returnCustomerUpdate, returnItemName, returnReason, returnStatusLabels, returnStatusTone, type ReturnCase, type ReturnEligibility } from './return-data';
 
@@ -17,6 +18,8 @@ type CustomerConversation = {
   cases: CaseUpdate[];
   returns?: ReturnCase[];
 };
+
+type DraftTurn = { id: string; message: string; text: string; conversationId: string; orderId: string | null; shipmentId: string | null; historyLength: number };
 
 const accountTabs = { orders: 'My orders', returns: 'Returns & refunds', cases: 'My cases', account: 'Account details' };
 type AccountTab = keyof typeof accountTabs;
@@ -54,15 +57,21 @@ export function CustomerPortal() {
   const [chatOpen, setChatOpen] = useState(false);
   const [contextId, setContextId] = useState<string | null>(null);
   const [detached, setDetached] = useState(false);
-  const [typing, setTyping] = useState(false);
+  const [pending, setPending] = useState<DraftTurn | null>(null);
+  const [failed, setFailed] = useState<DraftTurn[]>([]);
+  const [freshReply, setFreshReply] = useState<{ conversationId: string; index: number; message: string } | null>(null);
+  const [progress, setProgress] = useState('');
+  const [partial, setPartial] = useState('');
+  const [welcomes, setWelcomes] = useState<Record<string, string>>({});
+  const sendFlight = useRef<string | null>(null);
 
-  async function request<T>(path: string, credentials: string, body?: object): Promise<T> {
+  async function request<T>(path: string, credentials: string, body?: object, timeout = 10_000, update?: (event: ChatUpdate) => void): Promise<T> {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 10_000);
+    const timer = window.setTimeout(() => controller.abort(), timeout);
     try {
       const response = await fetch('/customer-api' + path, {
         method: body === undefined ? 'GET' : 'POST',
-        headers: { Authorization: credentials, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+        headers: { Authorization: credentials, ...(update ? { Accept: 'text/event-stream' } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: controller.signal,
         cache: 'no-store',
@@ -81,7 +90,7 @@ export function CustomerPortal() {
         }
         throw new CustomerRequestError('We could not finish that request. Please try again.', response.status);
       }
-      return await response.json() as T;
+      return update ? await readChatReply<T>(response, update) : await response.json() as T;
     } finally { window.clearTimeout(timer); }
   }
 
@@ -136,6 +145,12 @@ export function CustomerPortal() {
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [auth, conversation?.id, busy]);
 
+  useEffect(() => {
+    if (!freshReply) return;
+    const timer = window.setTimeout(() => setFreshReply(null), 1_000);
+    return () => window.clearTimeout(timer);
+  }, [freshReply]);
+
   async function select(order: CustomerOrder, parcel: string | null) {
     if (!auth || !conversation || busy) return;
     const login = currentLogin.current;
@@ -148,31 +163,75 @@ export function CustomerPortal() {
     finally { if (login === currentLogin.current) setBusy(false); }
   }
 
-  async function send(event: React.FormEvent) {
+  function send(event: React.FormEvent) {
     event.preventDefault();
-    if (!auth || !conversation || busy || !message.trim()) return;
-    if (needsAttachment) return;
-    const text = internalOrderReferences(message.trim());
+    const draft = message.trim();
+    if (!auth || !conversation || busy || sendFlight.current || needsAttachment || !draft) return;
+    const text = internalOrderReferences(draft);
     if (text === null) {
       setError('That order number is not available. Check the number in My orders.');
       return;
     }
+    setMessage('');
+    void sendTurn({
+      id: crypto.randomUUID(), message: draft, text, conversationId: conversation.id,
+      orderId: conversation.selected_order_id, shipmentId: conversation.selected_shipment_id, historyLength: conversation.messages.length,
+    });
+  }
+
+  function canRetry(turn: DraftTurn) {
+    return !needsAttachment && conversation?.id === turn.conversationId &&
+      conversation.selected_order_id === turn.orderId && conversation.selected_shipment_id === turn.shipmentId;
+  }
+
+  async function sendTurn(turn: DraftTurn) {
+    if (!auth || !conversation || busy || sendFlight.current || !canRetry(turn)) return;
     const login = currentLogin.current;
-    setBusy(true); setTyping(true); setError(''); setReturnCheck(null);
+    const path = '/conversations/' + encodeURIComponent(turn.conversationId);
+    sendFlight.current = turn.id;
+    setPending(turn); setPartial(''); setProgress('');
+    setFailed(previous => previous.filter(row => row.id !== turn.id));
+    setBusy(true); setError(''); setReturnCheck(null);
+    let sent = false;
+    let welcome = '';
     try {
-      const reply = await request<CustomerReply>('/conversations/' + conversation.id + '/messages', auth,
-        { message: text, request_id: crypto.randomUUID() });
+      const reply = await request<CustomerReply>(path + '/messages', auth,
+        { message: turn.text, request_id: turn.id }, 30_000, event => {
+          if (sendFlight.current !== turn.id) return;
+          if (event.kind === 'progress') setProgress(event.text);
+          else if (event.kind === 'text') setPartial(text => text + event.text);
+          else welcome = event.text;
+        });
       if (login !== currentLogin.current) return;
-      const next = await request<CustomerConversation>('/conversations/' + conversation.id, auth);
-      if (login !== currentLogin.current) return;
-      setMessage(''); setConversation(next);
-      setContextId(next.selected_order_id);
-      const returnOrder = reply.return_order_id;
-      if (reply.intent === 'returns_help' && returnOrder) {
-        await loadReturnEligibility(returnOrder, null, auth, login);
+      sent = true;
+      setPending(previous => previous?.id === turn.id ? null : previous);
+      const recorded = conversation.messages[turn.historyLength];
+      if (recorded?.message !== turn.text || recorded.response.text !== reply.text ||
+          recorded.response.intent !== reply.intent || recorded.response.case_id !== reply.case_id) {
+        if (welcome) setWelcomes(previous => ({ ...previous, [turn.conversationId + ':' + conversation.messages.length]: welcome }));
+        setFreshReply({ conversationId: turn.conversationId, index: conversation.messages.length, message: turn.text });
+        setConversation({ ...conversation, messages: [...conversation.messages, { message: turn.text, response: reply }] });
       }
-    } catch (failure) { if (login === currentLogin.current) setError(failure instanceof Error ? failure.message : 'Message failed.'); }
-    finally { if (login === currentLogin.current) { setBusy(false); setTyping(false); } }
+
+      // The reply is already visible. Refresh case and order details separately.
+      const next = await request<CustomerConversation>(path, auth);
+      if (login !== currentLogin.current) return;
+      setConversation(next);
+      setContextId(next.selected_order_id);
+      if (reply.intent === 'returns_help' && reply.return_order_id) {
+        await loadReturnEligibility(reply.return_order_id, null, auth, login);
+      }
+    } catch {
+      if (login !== currentLogin.current) return;
+      if (sent) setError('Your message was sent. We could not refresh the details. Please try again shortly.');
+      else setFailed(previous => [...previous, turn]);
+    } finally {
+      if (sendFlight.current === turn.id) {
+        sendFlight.current = null;
+        setPending(previous => previous?.id === turn.id ? null : previous);
+        setBusy(false); setProgress(''); setPartial('');
+      }
+    }
   }
 
   async function loadReturnEligibility(orderId: string, variantId: string | null, credentials: string, login: number) {
@@ -227,7 +286,8 @@ export function CustomerPortal() {
   function signOut() {
     ++currentLogin.current;
     setAuth(null); setSession(null); setConversation(null); setOrders([]); setReturnCheck(null); setMessage(''); setPassword(''); setError(''); setNotice(''); setBusy(false);
-    setTab('orders'); setDetailId(null); setChatOpen(false); setContextId(null); setDetached(false); setTyping(false);
+    setTab('orders'); setDetailId(null); setChatOpen(false); setContextId(null); setDetached(false);
+    sendFlight.current = null; setPending(null); setFailed([]); setFreshReply(null); setWelcomes({}); setPartial(''); setProgress('');
   }
 
 
@@ -262,7 +322,7 @@ export function CustomerPortal() {
     if (chatOpen && !busy) openSupport(order);
   }
 
-  const suggestions = !conversation?.messages.length && !needsAttachment ? [
+  const suggestions = !conversation?.messages.length && !pending && !failed.length && !needsAttachment ? [
     { label: 'Track a parcel', action: () => setMessage('What is my delivery status?') },
     { label: 'Report a missing parcel', action: () => setMessage('My parcel never arrived. Please report it missing.') },
     { label: 'Check return eligibility', action: () => setMessage('Can I return an item?') },
@@ -387,9 +447,21 @@ export function CustomerPortal() {
         </div>
       </main>
       <SupportChatWidget open={chatOpen} onOpen={() => openSupport(tab === 'orders' && !detached ? detail : undefined)}
-        onClose={() => setChatOpen(false)} conversationId={conversation?.id}
-        entries={conversation?.messages.map(entry => ({ message: customerOrderReferences(entry.message), reply: customerOrderReferences(entry.response.text), reference: entry.response.case_id })) ?? []}
-        message={message} setMessage={setMessage} onSend={send} busy={busy || needsAttachment} typing={typing}
+        onClose={() => { setChatOpen(false); setFreshReply(null); }} conversationId={conversation?.id}
+        entries={[
+          ...(conversation?.messages.map((entry, index) => ({
+            message: customerOrderReferences(entry.message), reply: customerOrderReferences(entry.response.text),
+            reference: entry.response.case_id, welcome: welcomes[conversation.id + ':' + index],
+            fresh: freshReply !== null && freshReply.conversationId === conversation.id &&
+              freshReply.index === index && freshReply.message === entry.message,
+          })) ?? []),
+          ...failed.filter(row => row.conversationId === conversation?.id).map(row => ({
+            id: row.id, message: row.message, retry: () => void sendTurn(row), retryDisabled: !canRetry(row),
+          })),
+          ...(pending ? [{ message: pending.message, fresh: true }] : []),
+        ]}
+        message={message} setMessage={setMessage} onSend={send} busy={busy || needsAttachment}
+        pendingRequestId={pending?.id} progress={pending ? progress : ''} partialReply={pending ? partial : ''} waitingForReply={Boolean(sendFlight.current)}
         context={selected ? orderNumber(selected.id) : undefined} removeContext={removeContext} suggestions={suggestions}>
         {error && <div className="support-notice" role="alert">{error}</div>}
         {needsAttachment && <div className="support-notice">

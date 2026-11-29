@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { formatCaseTime } from "./case-data";
 import { returnItemName, returnReason, returnStatusLabels, returnStatusTone, type ReturnCase } from "../return-data";
 
 type StaffReturn = ReturnCase & {
@@ -15,16 +16,15 @@ const evidenceLabels: Record<string, string> = {
   window_days: "Policy window in days",
   item_eligible: "Item eligible",
   history_complete: "Return and refund records complete",
-  prior_return: "Previous return",
-  prior_refund: "Previous refund",
+  refund_count: "Previous refunds",
+  ordered_quantity: "Quantity ordered",
 };
 
-function displayEvidence(value: unknown): string {
-  if (value == null) return "Missing";
+function displayEvidence(value: unknown, field: string): string {
   if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (Array.isArray(value)) return value.length ? value.map(displayEvidence).join(", ") : "None";
-  if (typeof value === "object") return JSON.stringify(value);
-  return String(value);
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string") return field === "delivered_at" || field === "deadline" ? formatCaseTime(value) : value;
+  return "Unavailable";
 }
 
 export function ReturnWorkspace({ request, mayApprove }: { request: ReturnRequest; mayApprove: boolean }) {
@@ -124,8 +124,8 @@ export function ReturnWorkspace({ request, mayApprove }: { request: ReturnReques
           <p role="status" className="status" data-case-tone={returnStatusTone[selected.status]}>{returnStatusLabels[selected.status]}</p>
           {returnReason(selected.reason) && <p>{returnReason(selected.reason)}</p>}
           {selected.evidence && <dl className="return-evidence">
-            {Object.entries(selected.evidence).map(([field, value]) =>
-              <React.Fragment key={field}><dt>{evidenceLabels[field] ?? field.replaceAll("_", " ")}</dt><dd>{displayEvidence(value)}</dd></React.Fragment>
+            {Object.entries(selected.evidence).filter(([field]) => Object.hasOwn(evidenceLabels, field)).map(([field, value]) =>
+              <React.Fragment key={field}><dt>{evidenceLabels[field]}</dt><dd>{displayEvidence(value, field)}</dd></React.Fragment>
             )}
           </dl>}
           {selected.authorization_id && <p>Authorization {selected.authorization_id}</p>}
@@ -145,8 +145,7 @@ export function ReturnWorkspace({ request, mayApprove }: { request: ReturnReques
       <section className="modal card" role="dialog" aria-modal="true" aria-labelledby="return-confirm-title">
         <h2 id="return-confirm-title">{confirmation.action === "approve" ? "Approve this return proposal?" : "Authorize this return?"}</h2>
         <p>{confirmation.order} · One item · {confirmation.item}</p>
-        <details className="approval-binding" open><summary>Approval binding</summary><p>Return {confirmation.id}<br />Content hash {confirmation.hash}</p></details>
-        <p className="muted">{confirmation.action === "approve" ? "Approval allows a separate authorization step." : "Confirmation checks the latest evidence and creates the return authorization."}</p>
+        <p className="muted">{confirmation.action === "approve" ? "Approval allows a separate authorization step." : "We’ll check the latest order details before authorizing this return."}</p>
         <div className="modal-actions">
           <button type="button" className="quiet" disabled={busy} onClick={() => setConfirmation(null)}>Cancel</button>
           <button type="button" className="primary" disabled={busy} onClick={() => void confirmAction(confirmation)}>
