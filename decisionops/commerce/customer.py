@@ -7,10 +7,22 @@ from .role_actions import CustomerAction, DemoCustomerRouter, clear_report_inten
 
 
 CUSTOMER_HELP = (
-    'I can show what you ordered, help you track a parcel, report it missing, '
-    'or check an existing case. I can also explain who can help with returns, '
-    'refunds, and order changes. Try “What did I order?” or “How do I return an item?”'
+    'I’m the shop’s support assistant. I can help you track a parcel, report it missing, '
+    'check a case, or get started with a return. I can also point you to help with refunds '
+    'and order changes. What would you like to do?'
 )
+CUSTOMER_CLARIFY = 'What are you trying to do? For example, you can ask “Where is my parcel?” or “Can I return an item?”'
+
+
+def _social_reply(message):
+    text = ' '.join(message.casefold().split()).strip(' .!?')
+    if re.fullmatch(r'hi(?: there)?|hello(?: there)?|hey|good (?:morning|afternoon|evening)', text):
+        return 'Hi! I’m your shop support assistant. How can I help today?'
+    if text in ('thanks', 'thank you', 'thanks a lot'):
+        return 'You’re welcome! Let me know if you need anything else.'
+    return None
+
+
 SHOP_GUIDANCE = {
     'help': CUSTOMER_HELP,
     'returns_help': (
@@ -161,8 +173,11 @@ def message(c,identity,customer,store,text,request_id,router=None):
         if not conflict:order_id=target['order_id'];shipment_id=target['shipment_id']
     ambiguous = len(references)>1 or len(explicit_parcels)>1 or len(case_rows)>1 or conflict
     model_only = getattr(router, 'model_only', False)
+    social_reply = _social_reply(text)
     if ambiguous:
         default_action = CustomerAction('clarify')
+    elif social_reply:
+        default_action = CustomerAction('help')
     elif model_only:
         default_action = router.choose(text)
     else:
@@ -170,6 +185,8 @@ def message(c,identity,customer,store,text,request_id,router=None):
     if ambiguous:
         c.execute(db.customer_conversations.update().where(db.customer_conversations.c.id==identity).values(selected_order_id=None,selected_shipment_id=None))
         result={'intent':'clarify','text':'Which order and parcel do you mean? Please select one.'}
+    elif social_reply:
+        result = {'intent': 'help', 'text': social_reply}
     elif default_action.kind in SHOP_GUIDANCE:
         result={'intent':default_action.kind,'text':SHOP_GUIDANCE[default_action.kind]}
         if default_action.kind == 'returns_help':
@@ -192,7 +209,7 @@ def message(c,identity,customer,store,text,request_id,router=None):
             if references and found['order_id']!=order_id:raise LookupError('Parcel not found')
             order_id=found['order_id'];shipment_id=found['shipment_id']
         if not order_id:
-            result={'intent':'clarify','text':'Select an order first. ' + CUSTOMER_HELP if model_only else CUSTOMER_HELP}
+            result={'intent':'clarify','text':CUSTOMER_CLARIFY if default_action.kind == 'clarify' else 'Choose an order and I’ll check it for you.'}
         else:
             owned_order(c,customer,store,order_id)
             choices=order(c,customer,store,order_id)['parcels']
@@ -237,7 +254,7 @@ def message(c,identity,customer,store,text,request_id,router=None):
                 elif action.kind in SHOP_GUIDANCE:
                     result={'intent':action.kind,'text':SHOP_GUIDANCE[action.kind]}
                 else:
-                    result={'intent':'clarify','text':CUSTOMER_HELP}
+                    result={'intent':'clarify','text':CUSTOMER_CLARIFY}
     c.execute(db.customer_messages.insert().values(conversation_id=identity,request_id=request_id,message=text,
         response=result,created_at=clock(c)))
     return result

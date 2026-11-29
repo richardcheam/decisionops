@@ -46,6 +46,24 @@ class CustomerTests(unittest.TestCase):
         import uuid
         return client.post('/customer-api/conversations/'+identity+'/messages',json={'message':message,'request_id':key or uuid.uuid4().hex},auth=(owner,'fictional-'+owner+'-test-only'))
 
+    def test_greeting_is_a_short_reply_even_with_the_model_router(self):
+        from decisionops.commerce.role_actions import ModelActionAdapter
+
+        calls = []
+        def route(request):
+            calls.append(request)
+            return {'kind': 'help'}
+
+        client = self.fixture(ModelActionAdapter(route, fallback=False).customer())
+        auth = ('camille', 'fictional-camille-test-only')
+        identity = client.post('/customer-api/conversations', json={}, auth=auth).json()['id']
+        welcome = self.say(client, identity, 'What can you help me with?').json()
+        greeting = self.say(client, identity, 'Hi!').json()
+        self.assertEqual(greeting['intent'], 'help')
+        self.assertIn('How can I help today?', greeting['text'])
+        self.assertNotEqual(welcome['text'], greeting['text'])
+        self.assertEqual(len(calls), 1)
+
     def test_shop_guidance_and_order_summary_use_owned_data(self):
         client=self.fixture()
         auth=('camille','fictional-camille-test-only')

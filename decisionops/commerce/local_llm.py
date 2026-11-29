@@ -8,10 +8,13 @@ from urllib.parse import urlsplit
 
 ROUTE_INSTRUCTIONS = {
     'customer': (
-        'Classify a shop support message. Choose report_nonreceipt only for a clear request or '
+        'You route messages for the online shop’s customer support assistant. It helps signed-in '
+        'customers find their orders, track parcels, report missing parcels, check case updates, '
+        'and get help with returns, refunds, or order changes. Choose the action that matches what '
+        'the customer wants, even if they start with a greeting. Choose report_nonreceipt only for a clear request or '
         'statement that a parcel did not arrive. Use delivery_status for tracking, case_status '
         'for a filed case, order_summary for contents, the *_help actions for shop guidance, '
-        'help for a greeting or a capabilities question, and clarify for ambiguity or unrelated topics.'
+        'help for a greeting on its own or a capabilities question, and clarify for ambiguity or unrelated topics.'
     ),
     'staff': (
         'Classify a staff message. Choose investigate only when asked to start checking a case, '
