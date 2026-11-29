@@ -114,6 +114,7 @@ class PilotIdentityTests(PilotIdentityFixture, TestCase):
         response = self.accept(other, token, '')
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual([row['role'] for row in response.json()['stores']], ['staff', 'approver'])
+        self.assertEqual(response.json()['accepted_store_id'], 'shop-a')
         self.assertEqual(self.login(self.client(), self.other).status_code, 200)
 
     def test_login_attempts_remain_bounded_across_clients(self):

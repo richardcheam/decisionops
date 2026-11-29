@@ -293,7 +293,8 @@ class Identity:
             ).on_conflict_do_nothing())
             connection.execute(invites.update().where(invites.c.token_hash == token_hash)
                                .values(used_at=clock(connection)))
-            return self._new_session(connection, request, response, user)
+            return {**self._new_session(connection, request, response, user),
+                    'accepted_store_id': invite['store_id']}
 
 
 def install_identity(app: FastAPI, engine, *, origin: str) -> Identity:

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 type Store = { id: string; name: string; role: "staff" | "approver" };
-type Session = { email: string; stores: Store[] };
+type Session = { email: string; stores: Store[]; accepted_store_id?: string };
 type Connection = { shop: string | null; connected: boolean };
 type Line = { fulfillment_line_id: string; title: string; quantity: number; eligible: boolean; reason: string };
 type Order = { order_id: string; name: string; lines: Line[] };
@@ -274,11 +274,14 @@ export function ShopifyWorkspace() {
     setBusy(true);
     setError("");
     try {
-      setSession(accepting && invite
+      const next = accepting && invite
         ? await pilot<Session>("/invites/accept", { token: invite, password })
-        : await pilot<Session>("/login", { email, password }));
-      if (accepting) setInvite(null);
-      else if (invite) setAccepting(true);
+        : await pilot<Session>("/login", { email, password });
+      setSession(next);
+      if (accepting) {
+        setInvite(null);
+        if (next.accepted_store_id) setStoreId(next.accepted_store_id);
+      } else if (invite) setAccepting(true);
     } catch (failure) { setError((failure as Error).message); }
     finally { setPassword(""); setBusy(false); }
   }

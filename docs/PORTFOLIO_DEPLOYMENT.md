@@ -208,3 +208,37 @@ For acceptance, use separate clean browser sessions for the approver and
 support agent. Match the verified reference in DecisionOps to the same return
 in Shopify Admin. Mocked tests and the fictional demo cannot establish that
 result.
+
+### Proposed AWS pilot
+
+Use Europe (Paris), `eu-west-3`. Run the reviewed app and web images on one
+Linux `t3.small` EC2 instance with an encrypted 20 GiB gp3 volume. Put a dedicated,
+encrypted PostgreSQL 16 `db.t4g.micro` Single-AZ RDS instance with 20 GiB gp3 in
+private subnets. Admit database connections only from the app security group,
+with RDS certificate verification. Use SSM for administration and a scoped
+instance role for AWS Secrets Manager. The pilot uses the same app and web
+images. Hosted bootstrap runs migrations and creates the first merchant account.
+
+Use one HTTPS hostname on the instance's Elastic IP. Public access serves the
+exact Shopify callback and uninstall webhook routes. Staff reach `/pilot`,
+its assets, and merchant endpoints over WireGuard using the same hostname, so
+the callback can use the approver's signed-in cookie. Throttle public hooks and
+limit sign-in and invitation acceptance by trusted client address. Keep raw
+credentials, callback queries, cookies and customer data out of ingress logs.
+
+At 730 hours per month, the estimate is **about $41/month before tax and
+credits**. Allow **$45–50/month** for light usage. The estimate includes EC2,
+RDS, storage, IPv4, four secrets, a DNS zone, and about 2 GB in private ECR.
+Domain registration and unusual transfer or backup volume are extra.
+[Paris EC2 pricing](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/eu-west-3/index.json) ·
+[Paris RDS pricing](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/eu-west-3/index.json) ·
+[IPv4 pricing](https://aws.amazon.com/vpc/pricing/) ·
+[Secrets Manager pricing](https://aws.amazon.com/secrets-manager/pricing/)
+
+To tear down, reconcile outstanding returns and uninstall the Shopify app while
+the webhook is reachable. Revoke access and DNS. Destroy EC2, the Elastic IP,
+volumes, RDS, secrets, images and log groups, retaining only explicitly approved
+backups. A retained backup needs its token encryption key and a deletion date.
+Check billing for leftover resources.
+
+Provisioning and hosted acceptance are pending local product and budget approval.
