@@ -19,7 +19,7 @@ async function openChat(page: Page, initialCount = 0) {
   await page.getByLabel('Customer username').fill('camille');
   await page.getByLabel('Password', { exact: true }).fill('fixture-only');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.getByRole('button', { name: 'Open shop support' }).click();
+  await page.getByRole('button', { name: 'Ask assistant' }).click();
   return {
     history, input: page.getByLabel('Your message'), send: page.getByRole('button', { name: 'Send message' }),
     log: page.getByRole('log'), dots: page.locator('.support-typing'),
@@ -74,7 +74,7 @@ test('the draft appears immediately and a reply replaces the dots without losing
   await expect(log.getByText('I can check your return.')).toBeVisible();
   expect(requests).toBe(2);
   await input.press('Escape');
-  await expect(page.getByRole('button', { name: 'Open shop support' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Ask assistant' })).toBeFocused();
 });
 
 test('an error and a 30-second timeout keep the bubble and retry reuses the request ID', async ({ page }, info) => {

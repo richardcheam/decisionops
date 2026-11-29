@@ -34,8 +34,8 @@ async function staffLogin(page: Page) {
   await expect(page.getByRole('region', { name: 'Delivery cases', exact: true })).toBeVisible();
 }
 async function openSupport(page: Page) {
-  const launcher = page.getByRole('button', { name: 'Open shop support' });
-  if (await launcher.isVisible()) await launcher.click();
+  const launcher = page.getByRole('button', { name: 'Ask assistant' });
+  if (await launcher.getAttribute('aria-expanded') === 'false') await launcher.click();
 }
 async function openCustomerOrder(page: Page, number: string) {
   const button = page.getByRole('button', { name: 'Open order ' + number, exact: true });
@@ -487,18 +487,18 @@ if (compactDemo) {
 test('account orders stay usable with support open and the mobile panel fills the viewport', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await customerLogin(page);
-  const launcher = page.getByRole('button', { name: 'Open shop support' });
+  const launcher = page.getByRole('button', { name: 'Ask assistant' });
   const panel = page.getByTestId('customer-conversation');
   const input = page.getByRole('textbox', { name: 'Your message' });
   const screenshots = process.env.ACCOUNT_SCREENSHOTS;
   await expect(panel).toBeHidden();
   if (screenshots) await page.screenshot({ path: screenshots + '/account-collapsed.png' });
-  await launcher.click();
+  await page.keyboard.press('Control+j');
   await expect(input).toBeFocused();
   const desktop = (await panel.boundingBox())!;
-  expect(desktop.width).toBeCloseTo(380);
-  expect(desktop.height).toBeCloseTo(560);
-  expect(1440 - desktop.x - desktop.width).toBeCloseTo(24);
+  expect(desktop.width).toBeCloseTo(360);
+  expect(desktop.height).toBeGreaterThan(500);
+  await expect(panel).toHaveCSS('position', 'relative');
   const order = (await page.getByRole('button', { name: 'Open order #FR-10482' }).boundingBox())!;
   expect(order.x + order.width).toBeLessThan(desktop.x);
   if (screenshots) await page.screenshot({ path: screenshots + '/account-chat-open.png', animations: 'disabled' });
@@ -509,12 +509,19 @@ test('account orders stay usable with support open and the mobile panel fills th
   await expect(panel.getByRole('log')).toContainText('track a parcel');
   await page.getByRole('button', { name: 'Account details', exact: true }).first().click();
   await expect(page.getByRole('region', { name: 'Account details' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Minimize chat' }).click();
+  await panel.getByRole('button', { name: 'Close chat' }).click();
   await expect(launcher).toBeFocused();
   await launcher.click();
   await expect(panel.getByRole('log')).toContainText('track a parcel');
   await input.press('Escape');
   await expect(launcher).toBeFocused();
+
+  await page.setViewportSize({ width: 1080, height: 900 });
+  await launcher.click();
+  await expect(panel).toHaveCSS('position', 'fixed');
+  expect((await panel.boundingBox())!.width).toBeCloseTo(360);
+  if (screenshots) await page.screenshot({ path: screenshots + '/account-chat-drawer.png', animations: 'disabled' });
+  await panel.getByRole('button', { name: 'Close chat' }).click();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await openCustomerOrder(page, '#FR-10482');

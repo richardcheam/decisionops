@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import './customer.css';
 import { orderNumber, orderDetails, currency, customerOrderReferences, internalOrderReferences } from './customer-account-data';
 import { readChatReply, type ChatUpdate } from './chat-stream';
-import { SupportChatWidget } from './support-chat-widget';
+import { AssistantToggle, SupportChatWidget } from './support-chat-widget';
 import { returnCustomerUpdate, returnItemName, returnReason, returnStatusLabels, returnStatusTone, type ReturnCase, type ReturnEligibility } from './return-data';
 
 type CustomerSession = { customer_id: string; display_name: string; store_id: string; role: 'customer' };
@@ -322,6 +322,27 @@ export function CustomerPortal() {
     if (chatOpen && !busy) openSupport(order);
   }
 
+  function toggleAssistant() {
+    if (chatOpen) {
+      setChatOpen(false);
+      setFreshReply(null);
+    } else {
+      openSupport(tab === 'orders' && !detached ? detail : undefined);
+    }
+  }
+
+  useEffect(() => {
+    if (!session) return;
+    function shortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'j') {
+        event.preventDefault();
+        toggleAssistant();
+      }
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [session, chatOpen, tab, detached, detailId, busy, conversation?.selected_order_id]);
+
   const suggestions = !conversation?.messages.length && !pending && !failed.length && !needsAttachment ? [
     { label: 'Track a parcel', action: () => setMessage('What is my delivery status?') },
     { label: 'Report a missing parcel', action: () => setMessage('My parcel never arrived. Please report it missing.') },
@@ -341,6 +362,7 @@ export function CustomerPortal() {
       <div className="account-top-inner">
         <a className="account-brand" href="/customer"><span aria-hidden="true">M</span> Maison Paris</a>
         {session && <div className="account-profile">
+          <AssistantToggle id="customer-ask" panelId="support-chat" open={chatOpen} toggle={toggleAssistant} />
           <details><summary>Signed in as <strong>{session.display_name}</strong></summary>
             <button type="button" onClick={() => setTab('account')}>Account details</button>
           </details>
@@ -356,7 +378,7 @@ export function CustomerPortal() {
         <label>Password<input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required disabled={busy} /></label>
         <button className="account-primary" disabled={busy} type="submit">{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
-    </main> : <>
+    </main> : <div className={"account-assistant-layout" + (chatOpen ? " assistant-open" : "")}>
       <main className="account-shell">
         <div className="account-title"><h1>My account</h1></div>
         <nav className="account-nav" aria-label="Account navigation">
@@ -446,7 +468,7 @@ export function CustomerPortal() {
           </section>}
         </div>
       </main>
-      <SupportChatWidget open={chatOpen} onOpen={() => openSupport(tab === 'orders' && !detached ? detail : undefined)}
+      <SupportChatWidget open={chatOpen} restoreFocus={() => document.getElementById('customer-ask')?.focus()}
         onClose={() => { setChatOpen(false); setFreshReply(null); }} conversationId={conversation?.id}
         entries={[
           ...(conversation?.messages.map((entry, index) => ({
@@ -503,6 +525,6 @@ export function CustomerPortal() {
                 </button>}
             </section>}
       </SupportChatWidget>
-    </>}
+    </div>}
   </div>;
 }

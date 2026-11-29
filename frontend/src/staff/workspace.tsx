@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { readChatReply, type ChatUpdate } from "../chat-stream";
+import { AssistantToggle } from "../support-chat-widget";
 import { DeliveryWorkspace, type ChatReply } from "../delivery-workspace";
 import { formatCaseItems, type Case } from "./case-data";
 import { CasePanel, CaseRecommendation } from "./case-panel";
@@ -406,8 +407,7 @@ export function StaffWorkspace() {
           {view === "deliveries" && <>
             <input type="search" aria-label="Search order or parcel" placeholder="Search order or parcel…"
               value={search} onChange={event => setSearch(event.target.value)} />
-            <button type="button" id="staff-ask" aria-controls="staff-support-chat" aria-expanded={chatOpen}
-              onClick={() => setChatOpen(value => !value)}><span aria-hidden="true">✦</span> Ask assistant <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"}J</kbd></button>
+            <AssistantToggle id="staff-ask" panelId="staff-support-chat" open={chatOpen} toggle={() => setChatOpen(value => !value)} />
           </>}
           <details className="staff-user-menu"><summary><span className="staff-avatar" aria-hidden="true">{displayName.charAt(0).toUpperCase()}</span><span><strong>{displayName}</strong><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small></span>{store === "Maison Paris" && <span className="staff-demo-tag">Demo store</span>}</summary>
             <button type="button" onClick={() => {

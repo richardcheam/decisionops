@@ -1,17 +1,24 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import './support-chat.css';
 
-export function ChatIcon({ send = false }: { send?: boolean }) {
-  return send
-    ? <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m21 3-7 18-4-7-7-4 18-7ZM21 3 10 14" strokeLinecap="round" strokeLinejoin="round" /></svg>
-    : <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.5-.7L4 20l.9-4A8.5 8.5 0 1 1 20.5 11.5Z" strokeLinejoin="round" /><path d="M8 11.5h8" strokeLinecap="round" /></svg>;
+function SendIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <path d="m21 3-7 18-4-7-7-4 18-7ZM21 3 10 14" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>;
+}
+
+export function AssistantToggle({ id, panelId, open, toggle }: {
+  id: string; panelId: string; open: boolean; toggle: () => void;
+}) {
+  return <button className="assistant-toggle" id={id} type="button" aria-controls={panelId} aria-expanded={open} onClick={toggle}>
+    <span aria-hidden="true">✦</span> Ask assistant <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"}J</kbd>
+  </button>;
 }
 
 type ChatProps = {
   variant?: 'staff' | 'customer';
   restoreFocus?: () => void;
   open: boolean;
-  onOpen?: () => void;
   onClose: () => void;
   conversationId?: string;
   entries: { id?: string; message: string; reply?: string; reference?: string; extra?: ReactNode;
@@ -41,7 +48,6 @@ function revealWords(text: string) {
 export function SupportChatWidget(props: ChatProps) {
   const staff = props.variant === 'staff';
   const label = staff ? 'Assistant' : 'Shop support';
-  const launcher = useRef<HTMLButtonElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
@@ -60,10 +66,7 @@ export function SupportChatWidget(props: ChatProps) {
   }, [pendingId]);
   useEffect(() => {
     if (props.open) composer.current?.focus({ preventScroll: true });
-    else if (wasOpen.current) {
-      if (staff) props.restoreFocus?.();
-      else launcher.current?.focus();
-    }
+    else if (wasOpen.current) props.restoreFocus?.();
     wasOpen.current = props.open;
   }, [props.open]);
   useLayoutEffect(() => {
@@ -110,16 +113,12 @@ export function SupportChatWidget(props: ChatProps) {
     composer.current?.focus({ preventScroll: true });
   }
 
-  return <div className={staff ? "support-widget staff-support" : "support-widget"}>
-    {!staff && <button type="button" className="support-launcher" ref={launcher} aria-label="Open shop support"
-      aria-expanded={props.open} aria-controls="support-chat" hidden={props.open} title="Need help?"
-      onClick={props.onOpen}><ChatIcon /></button>}
+  return <div className={staff ? "support-widget assistant-panel staff-support" : "support-widget assistant-panel account-support"} hidden={!props.open}>
     <aside id={staff ? "staff-support-chat" : "support-chat"} className="support-panel" aria-label={label}
       data-testid={staff ? "staff-conversation" : "customer-conversation"} data-conversation-id={props.conversationId} hidden={!props.open}>
       <header className="support-header">
-        <span className="support-avatar"><ChatIcon /></span>
-        <div><h2>{label}</h2>{!staff && <span className="support-online">Online</span>}</div>
-        {!staff && <button type="button" className="support-minimize" aria-label="Minimize chat" onClick={props.onClose}>−</button>}
+        <span className="support-avatar" aria-hidden="true" />
+        <div><h2>{label}</h2></div>
         <button type="button" aria-label="Close chat" onClick={props.onClose}>×</button>
       </header>
       {props.context && <div className="support-context">{staff ? props.context : "About order " + props.context}
@@ -165,7 +164,7 @@ export function SupportChatWidget(props: ChatProps) {
             event.currentTarget.form?.requestSubmit();
           }} />
         <span title={props.waitingForReply ? "Wait for the reply…" : undefined}>
-          <button aria-label="Send message" type="submit" disabled={props.busy || !props.message.trim()}><ChatIcon send /></button>
+          <button aria-label="Send message" type="submit" disabled={props.busy || !props.message.trim()}><SendIcon /></button>
         </span>
       </form>
     </aside>
