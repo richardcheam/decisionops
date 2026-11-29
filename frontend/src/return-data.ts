@@ -33,6 +33,15 @@ export const returnStatusLabels: Record<ReturnCase["status"], string> = {
   authorized: "Return authorized",
 };
 
+export const returnStatusTone: Record<ReturnCase["status"], string> = {
+  requested: "neutral",
+  review: "warning",
+  ineligible: "urgent",
+  proposed: "warning",
+  approved: "ok",
+  authorized: "ok",
+};
+
 export function returnCustomerUpdate(status: ReturnCase["status"]) {
   switch (status) {
     case "authorized": return "The shop authorized your return.";

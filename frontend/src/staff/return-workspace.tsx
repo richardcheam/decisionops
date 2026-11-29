@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { returnItemName, returnReason, returnStatusLabels, type ReturnCase } from "../return-data";
+import { returnItemName, returnReason, returnStatusLabels, returnStatusTone, type ReturnCase } from "../return-data";
 
 type StaffReturn = ReturnCase & {
   proposal_hash?: string | null;
@@ -113,7 +113,7 @@ export function ReturnWorkspace({ request, mayApprove }: { request: ReturnReques
               aria-pressed={selected?.id === row.id} disabled={busy || Boolean(confirmation)}
               onClick={() => void perform(async () => setSelected(await request<StaffReturn>(path(row.id))))}>
               <strong>{row.order_id} · {returnItemName(row.variant_id)}</strong>
-              <span>{returnStatusLabels[row.status]}</span>
+              <span className="status" data-case-tone={returnStatusTone[row.status]}>{returnStatusLabels[row.status]}</span>
             </button>
           </li>)}</ul>}
       </section>
@@ -121,7 +121,7 @@ export function ReturnWorkspace({ request, mayApprove }: { request: ReturnReques
         {selected ? <>
           <h2>{selected.order_id}</h2>
           <p className="muted">Return {selected.id} · One item · {returnItemName(selected.variant_id)}</p>
-          <p role="status">{returnStatusLabels[selected.status]}</p>
+          <p role="status" className="status" data-case-tone={returnStatusTone[selected.status]}>{returnStatusLabels[selected.status]}</p>
           {returnReason(selected.reason) && <p>{returnReason(selected.reason)}</p>}
           {selected.evidence && <dl className="return-evidence">
             {Object.entries(selected.evidence).map(([field, value]) =>
