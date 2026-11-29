@@ -14,11 +14,11 @@ what to look for at each step.
 
 | Step | What to show |
 |---|---|
-| Report | Camille opens **LYON** under **Your orders**, chooses **Report a missing parcel**, and sends the message. The case reference ties the report to that parcel. |
+| Report | Camille opens **#FR-10482** under **My orders**, chooses **Report a problem**, and sends the draft in **Shop support**. The case reference ties the report to that parcel. |
 | Investigate | Staff open the matching case in the **Exception queue**. Show **Case history** and **Carrier updates**, then choose **Investigate case** and look at both branches under **Investigation**. |
 | Approve | Show the exact item and quantity. **Approve replacement** opens a dialog with the proposal ID, generation and content hash under **Approval binding**. Choose **Confirm approval**. |
 | Create | Choose **Create replacement**, then **Confirm replacement**. **Replacement confirmed** means the record was created and the item set aside. |
-| Follow up | Read the update in Camille’s **Your case updates**. Reload and sign back in as Camille if prompted. The original conversation shows the confirmed result. |
+| Follow up | Read the update in Camille’s **My cases**. Reload and sign back in as Camille if prompted. The original conversation shows the confirmed result. |
 
 For Lille, open **OVERDUE** and show that the parcel is still in transit.
 For Saint-Denis, open **CONFLICT** and show the conflicting carrier records
@@ -60,7 +60,7 @@ container version of the checks.
 Use the same quickstart and sign in as Camille and the staff approver in
 separate browser profiles.
 
-1. Open **RETURN** in Camille’s orders and choose **Check return eligibility**.
+1. Open **#FR-10491** in Camille’s orders, choose **Return an item**, and send the draft.
    Select **Canvas tote** under **Return item**, then choose **Start return**.
    Keep the case reference. The other item is final sale.
 2. In the staff workspace, open the matching case under **Return cases** and
@@ -68,11 +68,11 @@ separate browser profiles.
    **Approve return**, then **Confirm return approval**. Next choose
    **Authorize return**, then **Confirm return authorization**.
 3. Return to Camille's original conversation and find the authorization in
-   **Your case updates**. The recorded result authorizes one return. It makes
+   **My cases**. The recorded result authorizes one return. It makes
    no refund and reserves no stock.
 
-For an ineligible case, check the tote in **RETURN-EXPIRED**. Its delivery
-falls outside the 30-day window. For clarification, ask about **RETURN**
+For an ineligible case, check the tote in **#FR-10358**. Its delivery
+falls outside the 30-day window. For clarification, ask about **#FR-10491**
 before choosing an item. The customer sees the choices and the app waits for
 an exact selection and an explicit request.
 

@@ -47,8 +47,8 @@ and `\q` to exit.
 ### Walk through Lyon
 
 1. Open [Customer help](http://127.0.0.1:8133/customer) and sign in as `camille`.
-   Under **Your orders**, open **LYON**, choose **Report a missing parcel**,
-   then **Send message**. Keep the case reference.
+   Under **My orders**, open **#FR-10482**, choose **Report a problem**,
+   then send the draft in **Shop support**. Keep the case reference.
 2. In a separate browser profile, open the [staff workspace](http://127.0.0.1:8133/staff)
    and sign in as `visitor`. Open **LYON** in the **Exception queue** and
    match the case reference.
@@ -56,8 +56,8 @@ and `\q` to exit.
    the records. You can ask “What’s still missing?” while the case is open.
 4. Review the proposal for one canvas tote. Choose **Approve replacement → Confirm approval**.
    Then choose **Create replacement → Confirm replacement** to set aside one item.
-5. Look for **Replacement confirmed** in the staff workspace and the result under
-   **Your case updates** in Camille’s original conversation. The replacement was
+5. Look for **Replacement confirmed** in the staff workspace and the result in
+   **My cases** on Camille’s account. The replacement was
    created and stock was reserved. Shipping is a separate step.
 
 The delivery queue has two other cases.
