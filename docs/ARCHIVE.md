@@ -4,6 +4,12 @@
   Kubernetes, worker restart, rollback and database restore.
 - [Commerce runbook](commerce/RUNBOOK.md) covers database setup and local checks.
 
+## Local shop maintenance
+
+- Open PostgreSQL with `bash scripts/demo.sh db`. Use `\dt` to list tables.
+- Stop the shop with `bash scripts/demo.sh stop`. The volume keeps your data.
+- Check readiness with `bash scripts/demo.sh health`.
+
 ## Reset the fictional Compose demo
 
 This removes the demo’s PostgreSQL volume, including saved cases, messages and
@@ -15,7 +21,7 @@ such as `LYON` into a fresh volume.
 
 ```bash
 COMMERCE_DEMO_RESET=decisionops bash scripts/demo.sh reset
-bash scripts/demo.sh start
+bash scripts/demo.sh
 ```
 
 ## Project history
