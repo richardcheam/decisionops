@@ -484,3 +484,6 @@ body { margin: 0; }
   overflow-wrap: anywhere;
   margin-block: .75rem;
 }
+
+[data-theme] .pilot-confirmation { color: var(--ink); background: var(--panel); }
+[data-theme] .pilot-confirmation::backdrop { background: var(--scrim); }

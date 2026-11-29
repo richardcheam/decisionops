@@ -111,7 +111,7 @@ test("mocked Shopify pilot UI keeps proposal, approval and confirmation separate
     await expect(support.getByRole("button", { name: "Approve return proposal" })).toHaveCount(0);
 
     await manager.getByRole("button", { name: "Refresh return cases" }).click();
-    await manager.getByRole("button", { name: /pilot-return-1/ }).click();
+    await manager.getByRole("button", { name: /Blue tote.*Proposed/ }).click();
     await manager.getByRole("button", { name: "Approve return proposal" }).click();
     await expect(manager.getByRole("dialog")).toContainText(row.fulfillment_line_id);
     await manager.getByRole("button", { name: "Confirm approval" }).click();

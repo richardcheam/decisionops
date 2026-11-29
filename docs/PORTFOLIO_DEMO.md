@@ -102,7 +102,7 @@ support-agent invitation. Share the one-time link privately.
 
 In a separate support-agent session, accept the invitation, open a case for an
 exact fulfillment line, and submit its return proposal. Back in the approver
-session, approve that proposal and separately confirm creation. A verified
+session, choose **Refresh return cases**, approve the exact item and quantity, and separately confirm creation. A verified
 state includes the Shopify return reference. Match it to the order and return
 in Shopify Admin. If the write outcome is uncertain, use **Check Shopify for a
 saved return**. That action reads Shopify and does not issue another creation.

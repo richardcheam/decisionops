@@ -102,7 +102,7 @@ def create_app(engine=None,*,password=None,username=None,store_id=None,origins=N
     if not pilot_origin and (not valid_password(password) or not 1 <= len(username) <= 128):
         raise ValueError('Configure a staff password of at least 16 characters and a bounded username before startup')
     accounts={username:{'password':password,'role':'approver'}}
-    staff_accounts=dict(staff_accounts or {})
+    staff_accounts=dict(staff_accounts or {}) if not pilot_origin else {}
     helper_password=os.environ.get('COMMERCE_HELPER_PASSWORD') if not pilot_origin else None
     if helper_password:staff_accounts.setdefault('staff',{'password':helper_password,'role':'staff'})
     for name,account in staff_accounts.items():

@@ -156,7 +156,7 @@ class ShopifyPilotTests(PilotIdentityFixture, TestCase):
         self.assertEqual(self.post(manager, path + "/confirm", binding)["status"], "needs_review")
         self.assertEqual(self.post(manager, path + "/confirm", binding)["status"], "needs_review")
         self.remote.visible = True
-        result = self.post(manager, path + "/reconcile")
+        result = self.post(manager, path + "/confirm", binding)
         self.assertEqual(result["status"], "verified")
         self.assertEqual(result["external_return_id"], RETURN)
         self.assertEqual(self.remote.create_count, 1)
@@ -199,3 +199,30 @@ class ShopifyPilotTests(PilotIdentityFixture, TestCase):
         self.assertTrue(manager.get(status).json()["connected"])
         self.assertEqual(manager.post(webhook, content=payload, headers=retry_headers).status_code, 204)
         self.assertFalse(manager.get(status).json()["connected"])
+
+    def test_pilot_app_does_not_mount_demo_routes(self):
+        import base64
+        from unittest.mock import patch
+
+        from fastapi.testclient import TestClient
+
+        from decisionops.commerce.api import create_app
+
+        configuration = {
+            "COMMERCE_PILOT_ORIGIN": self.origin,
+            "COMMERCE_SHOPIFY_CLIENT_ID": "local-client",
+            "COMMERCE_SHOPIFY_CLIENT_SECRET": "local-secret",
+            "COMMERCE_SHOPIFY_TOKEN_KEY": base64.urlsafe_b64encode(b"x" * 32).decode(),
+            "COMMERCE_SHOPIFY_DEV_SHOPS": SHOP,
+            "COMMERCE_LOCAL_DEMO_PASSWORDS": "1",
+            "COMMERCE_STAFF_USERNAME": "visitor",
+            "COMMERCE_STAFF_PASSWORD": "12345",
+        }
+        with patch.dict(os.environ, configuration):
+            app = create_app(engine=self.engine)
+            with TestClient(app, base_url=self.origin) as client:
+                self.assertEqual(client.get("/health").json()["mode"], "shopify_development_pilot")
+                self.assertEqual(client.get("/api/session", auth=("visitor", "12345")).status_code, 404)
+                self.assertEqual(client.get("/customer-api/session", auth=("camille", "12345")).status_code, 404)
+                self.assertEqual(client.get("/pilot-api/session", auth=("visitor", "12345")).status_code, 401)
+                self.assertEqual(self.login(client).status_code, 200)

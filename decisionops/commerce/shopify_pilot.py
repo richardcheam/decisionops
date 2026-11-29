@@ -389,7 +389,7 @@ class ShopifyPilot:
         if previous["proposal_hash"] != proposal_hash:
             raise ValueError("Confirm the exact approved proposal")
         if previous["dispatch_marker"] is not None:
-            return _case_view(previous)
+            return self.reconcile(store, case_id)
         if previous["status"] != "approved" or previous["approved_by"] is None:
             raise ValueError("Manager approval is required before confirmation")
         remote, shop = self.remote(store)
