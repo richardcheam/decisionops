@@ -26,7 +26,9 @@ Staff approval and confirmation are separate actions in the app.
 
 ## Run the demo
 
-With Docker and local Ollama running, start the shop from the checkout:
+With Docker and local Ollama running, copy `.env.example` to `.env` once if
+you want to keep configuration in a file. Edit the settings as needed, then
+start the shop from the checkout:
 
 ```bash
 bash scripts/demo.sh

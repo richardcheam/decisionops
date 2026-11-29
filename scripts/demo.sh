@@ -3,6 +3,22 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Read only local demo settings. Treat values as text and keep shell overrides.
+if [[ -f .env ]]; then
+  while IFS='=' read -r key value || [[ -n "$key" ]]; do
+    case "$key" in
+      COMMERCE_DEMO_PROJECT|COMMERCE_DEMO_PORT|COMMERCE_DEMO_MODE|COMMERCE_DEMO_PASSWORD|\
+      COMMERCE_HELPER_PASSWORD|COMMERCE_CUSTOMER_CAMILLE_PASSWORD|COMMERCE_CUSTOMER_ALEX_PASSWORD|\
+      COMMERCE_LLM_MODEL|COMMERCE_OLLAMA_MODEL_DIR|COMMERCE_OLLAMA_IMAGE)
+        if [[ ! -v "$key" ]]; then
+          value=${value%$'\r'}
+          export "$key=$value"
+        fi
+        ;;
+    esac
+  done < .env
+fi
+
 command_name="${1:-start}"
 project="${COMMERCE_DEMO_PROJECT:-decisionops}"
 export COMMERCE_DEMO_PORT="${COMMERCE_DEMO_PORT:-8133}"

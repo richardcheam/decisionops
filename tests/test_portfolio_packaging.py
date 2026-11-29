@@ -56,6 +56,33 @@ class PortfolioPackagingTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn('existing Ollama model directory', result.stderr)
 
+    def test_launcher_loads_local_settings_as_literal_text(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            script = root / 'scripts' / 'demo.sh'
+            script.parent.mkdir()
+            script.write_text((ROOT / 'scripts/demo.sh').read_text())
+            (root / '.env').write_text(
+                'COMMERCE_DEMO_PORT=18400\n'
+                'COMMERCE_DEMO_PASSWORD=$(touch executed)\n'
+                'UNRELATED_SECRET=ignore-me\n'
+            )
+            curl = root / 'curl'
+            curl.write_text(
+                '#!/bin/sh\nprintf "%s\\n" "$*" "$COMMERCE_DEMO_PASSWORD" "${UNRELATED_SECRET-unset}"\n'
+            )
+            curl.chmod(0o755)
+            env = {'PATH': temp + os.pathsep + os.defpath}
+            for override, expected in (({}, '18400'), ({'COMMERCE_DEMO_PORT': '18401'}, '18401')):
+                with self.subTest(expected=expected):
+                    result = subprocess.run(['bash', str(script), 'health'],
+                                            env=env | override, capture_output=True,
+                                            text=True, timeout=3)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(f'http://127.0.0.1:{expected}/health', result.stdout)
+                    self.assertIn('$(touch executed)\nunset', result.stdout)
+                    self.assertFalse((root / 'executed').exists())
+
     def test_stop_unloads_the_demo_model_only_after_teardown_and_without_a_shared_relay(self):
         with tempfile.TemporaryDirectory() as temp:
             docker = Path(temp) / 'docker'
