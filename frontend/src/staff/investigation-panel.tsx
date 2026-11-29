@@ -175,3 +175,19 @@ export function InvestigationPanel({
     </section>
   );
 }
+
+export function InvestigationProgress({ investigation }: { investigation: Investigation }) {
+  if (investigation.historical) return null;
+  const checked = [...new Set(investigation.evidence
+    .filter(row => row.applicability === "current" && Object.hasOwn(toolLabels, row.tool))
+    .map(row => toolLabels[row.tool]))];
+  const message = investigation.state === "active"
+    ? "Checking the order and parcel"
+    : investigation.state === "proposed"
+      ? "Replacement proposal ready for review"
+      : "Checks finished. Review the case for the next step.";
+  return <div className="support-notice" role="status" aria-label="Investigation progress">
+    <strong>{message}</strong>
+    {checked.length > 0 && <p>Checked: {checked.join(", ")}</p>}
+  </div>;
+}

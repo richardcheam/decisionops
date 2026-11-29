@@ -1,3 +1,4 @@
+import { chatResponse, observeChatResponses } from '../test-support/chat-response';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { test, expect, Page } from '@playwright/test';
@@ -42,13 +43,14 @@ async function openCustomerOrder(page: Page, number: string) {
   await button.click();
 }
 async function customerAsk(page: Page, message: string) {
+  await observeChatResponses(page);
   await openSupport(page);
   await page.getByLabel('Your message', { exact: true }).fill(message);
   const reply = page.waitForResponse(r => /\/customer-api\/conversations\/[^/]+\/messages$/.test(r.url()) && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
   const response = await reply;
   expect(response.ok()).toBeTruthy();
-  return response.json();
+  return chatResponse(page, response);
 }
 async function staffAsk(page: Page, message: string) {
   const launcher = page.getByRole('button', { name: /Ask assistant/ });
@@ -84,7 +86,7 @@ test('customer Lyon report reaches the same staff case and original conversation
     await customer.getByRole('button', { name: 'Send message', exact: true }).click();
     const reply = await report;
     expect(reply.ok()).toBeTruthy();
-    const filed = await reply.json();
+    const filed = await chatResponse(customer, reply);
     expect(filed.case_id).toBeTruthy();
     const conversationID = await customer.getByTestId('customer-conversation').getAttribute('data-conversation-id');
     await customer.getByRole('button', { name: 'My cases', exact: true }).click();
@@ -122,6 +124,8 @@ test('customer Lyon report reaches the same staff case and original conversation
     expect((await started).ok()).toBeTruthy();
     await runtimeProbe('interrupt');
     await expect(staff.getByText('Investigation complete. Replacement proposal ready for your review.')).toBeVisible({ timeout: process.env.COMMERCE_RUNTIME ? 90_000 : 60_000 });
+    await expect(staff.getByLabel('Investigation progress')).toContainText('Replacement proposal ready for review');
+    await expect(staff.getByLabel('Investigation progress')).toContainText('Checked:');
     const branches = staff.getByRole('region', { name: 'Investigation checks' });
     await expect(branches.getByRole('heading', { name: 'order specialist' })).toBeVisible();
     await expect(branches.getByRole('heading', { name: 'shipment specialist' })).toBeVisible();

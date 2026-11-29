@@ -1,3 +1,4 @@
+import { chatResponse, observeChatResponses } from '../test-support/chat-response';
 import { test, expect, Page } from '@playwright/test';
 
 const username = process.env.COMMERCE_STAFF_USERNAME || 'operator';
@@ -14,6 +15,7 @@ async function login(page: Page, path='/') {
 }
 
 async function ask(page: Page, message: string) {
+  await observeChatResponses(page);
   const launcher = page.getByRole('button', { name: /Ask assistant/ });
   if (await launcher.getAttribute('aria-expanded') === 'false') await launcher.click();
   await page.getByLabel('Message', { exact: true }).fill(message);
@@ -21,7 +23,7 @@ async function ask(page: Page, message: string) {
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
   const response = await reply;
   expect(response.ok()).toBeTruthy();
-  return response.json();
+  return chatResponse(page, response);
 }
 
 test('staff can sign in from a bookmark for a case that no longer exists', async ({ page }) => {

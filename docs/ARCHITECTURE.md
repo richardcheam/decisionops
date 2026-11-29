@@ -48,6 +48,14 @@ flowchart TD
 | `llm` | The interactive demo. One local Ollama model can select actions for both chats and both specialists. The app checks each choice against the role’s allowed actions. An unavailable model produces a chat error or sends the investigation to staff review. |
 | `mock-decisions` | An API and test mode that simulates decision responses. The Compose launcher exposes the other three modes. |
 
+The browser requests server-sent chat events from the existing message URLs.
+JSON clients still receive the original reply. Chat shows when a request starts,
+and the staff assistant displays checks as the investigator saves them. In local
+LLM mode, general customer help can stream a short Ollama-written welcome. The
+welcome is displayed in the current browser session. The saved answer, order
+facts, and approval and execution messages come from Commerce. Model tokens
+never grant authority or expose the model's reasoning.
+
 A model call selects an action. A read fetches evidence, and Commerce decides
 eligibility from that evidence. This means a single case can involve chat
 decisions, specialist choices, and application-driven reads or rechecks. The

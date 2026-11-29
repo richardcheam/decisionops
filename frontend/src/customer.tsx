@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './customer.css';
 import { orderNumber, orderDetails, currency, customerOrderReferences, internalOrderReferences } from './customer-account-data';
+import { readChatReply, type ChatUpdate } from './chat-stream';
 import { SupportChatWidget } from './support-chat-widget';
 import { returnCustomerUpdate, returnItemName, returnReason, returnStatusLabels, returnStatusTone, type ReturnCase, type ReturnEligibility } from './return-data';
 
@@ -59,15 +60,18 @@ export function CustomerPortal() {
   const [pending, setPending] = useState<DraftTurn | null>(null);
   const [failed, setFailed] = useState<DraftTurn[]>([]);
   const [freshReply, setFreshReply] = useState<{ conversationId: string; index: number; message: string } | null>(null);
+  const [progress, setProgress] = useState('');
+  const [partial, setPartial] = useState('');
+  const [welcomes, setWelcomes] = useState<Record<string, string>>({});
   const sendFlight = useRef<string | null>(null);
 
-  async function request<T>(path: string, credentials: string, body?: object, timeout = 10_000): Promise<T> {
+  async function request<T>(path: string, credentials: string, body?: object, timeout = 10_000, update?: (event: ChatUpdate) => void): Promise<T> {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), timeout);
     try {
       const response = await fetch('/customer-api' + path, {
         method: body === undefined ? 'GET' : 'POST',
-        headers: { Authorization: credentials, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+        headers: { Authorization: credentials, ...(update ? { Accept: 'text/event-stream' } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: controller.signal,
         cache: 'no-store',
@@ -86,7 +90,7 @@ export function CustomerPortal() {
         }
         throw new CustomerRequestError('We could not finish that request. Please try again.', response.status);
       }
-      return await response.json() as T;
+      return update ? await readChatReply<T>(response, update) : await response.json() as T;
     } finally { window.clearTimeout(timer); }
   }
 
@@ -185,19 +189,26 @@ export function CustomerPortal() {
     const login = currentLogin.current;
     const path = '/conversations/' + encodeURIComponent(turn.conversationId);
     sendFlight.current = turn.id;
-    setPending(turn);
+    setPending(turn); setPartial(''); setProgress('');
     setFailed(previous => previous.filter(row => row.id !== turn.id));
     setBusy(true); setError(''); setReturnCheck(null);
     let sent = false;
+    let welcome = '';
     try {
       const reply = await request<CustomerReply>(path + '/messages', auth,
-        { message: turn.text, request_id: turn.id }, 30_000);
+        { message: turn.text, request_id: turn.id }, 30_000, event => {
+          if (sendFlight.current !== turn.id) return;
+          if (event.kind === 'progress') setProgress(event.text);
+          else if (event.kind === 'text') setPartial(text => text + event.text);
+          else welcome = event.text;
+        });
       if (login !== currentLogin.current) return;
       sent = true;
       setPending(previous => previous?.id === turn.id ? null : previous);
       const recorded = conversation.messages[turn.historyLength];
       if (recorded?.message !== turn.text || recorded.response.text !== reply.text ||
           recorded.response.intent !== reply.intent || recorded.response.case_id !== reply.case_id) {
+        if (welcome) setWelcomes(previous => ({ ...previous, [turn.conversationId + ':' + conversation.messages.length]: welcome }));
         setFreshReply({ conversationId: turn.conversationId, index: conversation.messages.length, message: turn.text });
         setConversation({ ...conversation, messages: [...conversation.messages, { message: turn.text, response: reply }] });
       }
@@ -218,7 +229,7 @@ export function CustomerPortal() {
       if (sendFlight.current === turn.id) {
         sendFlight.current = null;
         setPending(previous => previous?.id === turn.id ? null : previous);
-        setBusy(false);
+        setBusy(false); setProgress(''); setPartial('');
       }
     }
   }
@@ -276,7 +287,7 @@ export function CustomerPortal() {
     ++currentLogin.current;
     setAuth(null); setSession(null); setConversation(null); setOrders([]); setReturnCheck(null); setMessage(''); setPassword(''); setError(''); setNotice(''); setBusy(false);
     setTab('orders'); setDetailId(null); setChatOpen(false); setContextId(null); setDetached(false);
-    sendFlight.current = null; setPending(null); setFailed([]); setFreshReply(null);
+    sendFlight.current = null; setPending(null); setFailed([]); setFreshReply(null); setWelcomes({}); setPartial(''); setProgress('');
   }
 
 
@@ -440,7 +451,7 @@ export function CustomerPortal() {
         entries={[
           ...(conversation?.messages.map((entry, index) => ({
             message: customerOrderReferences(entry.message), reply: customerOrderReferences(entry.response.text),
-            reference: entry.response.case_id,
+            reference: entry.response.case_id, welcome: welcomes[conversation.id + ':' + index],
             fresh: freshReply !== null && freshReply.conversationId === conversation.id &&
               freshReply.index === index && freshReply.message === entry.message,
           })) ?? []),
@@ -450,7 +461,7 @@ export function CustomerPortal() {
           ...(pending ? [{ message: pending.message, fresh: true }] : []),
         ]}
         message={message} setMessage={setMessage} onSend={send} busy={busy || needsAttachment}
-        pendingRequestId={pending?.id} waitingForReply={Boolean(sendFlight.current)}
+        pendingRequestId={pending?.id} progress={pending ? progress : ''} partialReply={pending ? partial : ''} waitingForReply={Boolean(sendFlight.current)}
         context={selected ? orderNumber(selected.id) : undefined} removeContext={removeContext} suggestions={suggestions}>
         {error && <div className="support-notice" role="alert">{error}</div>}
         {needsAttachment && <div className="support-notice">

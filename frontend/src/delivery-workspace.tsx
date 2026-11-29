@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { orderNumber, customerOrderReferences, internalOrderReferences } from "./customer-account-data";
+import type { ChatUpdate } from "./chat-stream";
+import { InvestigationProgress } from "./staff/investigation-panel";
 import { SupportChatWidget } from "./support-chat-widget";
 import { caseStatusLabels, formatCaseItems, type Case } from "./staff/case-data";
 
@@ -27,12 +29,13 @@ type Props = {
   chatOpen: boolean;
   search: string;
   proposal: React.ReactNode;
+  investigation?: Case["shipment_investigation"];
   disabled: boolean;
   onCloseChat: () => void;
   onClearContext: () => Promise<void>;
   onSelect: (id: string) => Promise<void>;
   onOpenOrder: (id: string, shipment: string) => Promise<void>;
-  onMessage: (message: string, requestId: string) => Promise<ChatReply>;
+  onMessage: (message: string, requestId: string, update?: (event: ChatUpdate) => void) => Promise<ChatReply>;
 };
 const resolved = new Set(["executed", "rejected"]);
 const day = (value: string) => new Date(value).toLocaleDateString("en-GB", { timeZone: "Europe/Paris", day: "numeric", month: "short" });
@@ -51,7 +54,7 @@ function badge(row: Case, parcel?: Exception) {
 
 export function DeliveryWorkspace({
   conversationId, request, cases, orders, selected, chatCase, chatOpen, search, proposal,
-  disabled, onSelect, onMessage, onOpenOrder, onCloseChat, onClearContext, children,
+  disabled, onSelect, onMessage, investigation, onOpenOrder, onCloseChat, onClearContext, children,
 }: Props) {
   const [report, setReport] = useState<DeliveryReport | null>(null);
   const [queue, setQueue] = useState<Exception[]>([]);
@@ -126,6 +129,9 @@ export function DeliveryWorkspace({
     } catch (failure) { setError((failure as Error).message); }
   }
 
+  const [progress, setProgress] = useState("");
+  const [pendingMessage, setPendingMessage] = useState("");
+
   async function send(event: React.FormEvent) {
     event.preventDefault();
     const raw = draft.trim();
@@ -136,16 +142,20 @@ export function DeliveryWorkspace({
     setSending(true);
     setError("");
     setDraft("");
+    setPendingMessage(raw);
+    setProgress("");
     try {
       const id = crypto.randomUUID();
-      const reply = await onMessage(message, id);
+      const reply = await onMessage(message, id, update => {
+        if (update.kind === "progress") setProgress(update.text);
+      });
       setMessages(rows => [...rows, {id, message: raw, reply: customerOrderReferences(reply.text),
         links: reply.case_links || reply.report?.case_links, caseId: reply.selected_case_id}]);
       if (reply.report) setReport(reply.report);
     } catch (failure) {
       setError((failure as Error).message);
       setDraft(raw);
-    } finally { messageFlight.current = false; setSending(false); }
+    } finally { messageFlight.current = false; setSending(false); setProgress(""); setPendingMessage(""); }
   }
 
   function setListFilter(value: string) {
@@ -223,14 +233,15 @@ export function DeliveryWorkspace({
     </div>
     <SupportChatWidget variant="staff" open={chatOpen} onClose={onCloseChat}
       restoreFocus={() => document.getElementById("staff-ask")?.focus()} conversationId={conversationId}
-      entries={messages.map(entry => ({message: entry.message, reply: entry.reply,
+      entries={[...messages.map(entry => ({message: entry.message, reply: entry.reply,
         extra: entry.links?.length ? <div className="case-links">{entry.links.map(link => <button type="button" key={link.case_id}
-          disabled={disabled} onClick={() => void choose(link.case_id)}>Open {orderNumber(link.order_id)} · {link.shipment_id}</button>)}</div> : undefined}))}
-      message={draft} setMessage={setDraft} onSend={event => void send(event)} busy={disabled || sending} typing={sending}
+          disabled={disabled} onClick={() => void choose(link.case_id)}>Open {orderNumber(link.order_id)} · {link.shipment_id}</button>)}</div> : undefined})), ...(pendingMessage ? [{message: pendingMessage, fresh: true}] : [])]}
+      message={draft} setMessage={setDraft} onSend={event => void send(event)} busy={disabled || sending} typing={sending} progress={progress}
       context={chatRow ? `Case ${orderNumber(chatRow.row.request.order_id)}` : "Whole workspace"}
       removeContext={() => void onClearContext().catch(failure => setError((failure as Error).message))}
       suggestions={prompts.map(([label,message]) => ({label,action:() => setDraft(message)}))}>
       {error && <p role="alert" className="support-notice">{error}</p>}
+      {investigation && <InvestigationProgress investigation={investigation} />}
       {proposal && chatCase === selected && lastMessage?.caseId === selected && proposal}
     </SupportChatWidget>
   </div>;

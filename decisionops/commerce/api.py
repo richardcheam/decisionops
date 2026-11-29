@@ -75,6 +75,7 @@ def create_app(engine=None,*,password=None,username=None,store_id=None,origins=N
     from .staff_investigations import MODES
     staff_investigation_mode=staff_investigation_mode or os.environ.get('COMMERCE_STAFF_INVESTIGATION_MODE','rules')
     if staff_investigation_mode not in MODES:raise ValueError('Unknown staff investigation mode')
+    model = None
     model_name = None
     if staff_investigation_mode == 'llm':
         if any(adapter is not None for adapter in (action_adapter, conversation_router, customer_router)):
@@ -217,9 +218,9 @@ def create_app(engine=None,*,password=None,username=None,store_id=None,origins=N
         from .conversations import create
         with transaction() as c:return create(c,actor,store_id)
 
-    def conversation_owned(c,identity,actor):
+    def conversation_owned(c,identity,actor,*,lock=True):
         from .conversations import owned
-        found=owned(c,identity,actor,store_id)
+        found=owned(c,identity,actor,store_id,lock=lock)
         if found is None:raise HTTPException(404,'Conversation not found')
         return found
 
@@ -232,13 +233,23 @@ def create_app(engine=None,*,password=None,username=None,store_id=None,origins=N
             return select(c,conversation,body.case_id)
 
     @router.post('/conversations/{identity}/messages',dependencies=[Depends(mutation)])
-    def conversation_message(identity: str,body: ConversationMessage,actor: str=Depends(staff)):
+    def conversation_message(identity: str,body: ConversationMessage,request: Request,actor: str=Depends(staff)):
+        from .chat_stream import CONTENT_TYPE, stream_reply
         from .conversations import message
-        with transaction() as c:
-            conversation=conversation_owned(c,identity,actor)
-            if conversation['selected_case_id']:authorize_case(c,conversation['selected_case_id'])
-            return message(c,engine,conversation,body.message,body.request_id,staff_investigation_mode,
-                router=conversation_router,now=demo_clock() if demo_clock else None,model=model_name)
+
+        def reply():
+            with transaction() as c:
+                conversation = conversation_owned(c, identity, actor)
+                if conversation['selected_case_id']:
+                    authorize_case(c, conversation['selected_case_id'])
+                return message(c,engine,conversation,body.message,body.request_id,staff_investigation_mode,
+                    router=conversation_router,now=demo_clock() if demo_clock else None,model=model_name)
+
+        if CONTENT_TYPE in request.headers.get('accept', ''):
+            with transaction(True) as c:
+                conversation_owned(c, identity, actor, lock=False)
+            return stream_reply(reply, progress='Checking your delivery question')
+        return reply()
 
     @router.get('/orders')
     def orders():
@@ -423,7 +434,8 @@ def create_app(engine=None,*,password=None,username=None,store_id=None,origins=N
     from .customer_api import install as install_customer_api
     install_customer_api(app,transaction=transaction,mutation=mutation,StrictBody=StrictBody,
         ConversationMessage=ConversationMessage,store_id=store_id,staff_names=set(accounts),
-        accounts=customer_accounts,router=customer_router,valid_password=valid_password,demo_clock=demo_clock)
+        accounts=customer_accounts,router=customer_router,valid_password=valid_password,demo_clock=demo_clock,
+        narrator=model.introduction if model else None)
     web_dist=os.environ.get('COMMERCE_WEB_DIST')
     if web_dist:
         from fastapi.staticfiles import StaticFiles

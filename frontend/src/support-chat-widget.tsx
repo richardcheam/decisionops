@@ -15,7 +15,7 @@ type ChatProps = {
   onClose: () => void;
   conversationId?: string;
   entries: { id?: string; message: string; reply?: string; reference?: string; extra?: ReactNode;
-    fresh?: boolean; retry?: () => void; retryDisabled?: boolean }[];
+    fresh?: boolean; welcome?: string; retry?: () => void; retryDisabled?: boolean }[];
   message: string;
   setMessage: (text: string) => void;
   onSend: (event: React.FormEvent) => void;
@@ -23,6 +23,8 @@ type ChatProps = {
   typing?: boolean;
   pendingRequestId?: string;
   waitingForReply?: boolean;
+  progress?: string;
+  partialReply?: string;
   context?: string;
   removeContext: () => void;
   suggestions: { label: string; action: () => void }[];
@@ -47,7 +49,7 @@ export function SupportChatWidget(props: ChatProps) {
   const [newMessage, setNewMessage] = useState(false);
   const [visibleTyping, setVisibleTyping] = useState<string | null>(null);
   const pendingId = props.pendingRequestId ?? (props.typing ? 'staff' : undefined);
-  const typing = Boolean(pendingId && pendingId === visibleTyping);
+  const typing = Boolean(pendingId && pendingId === visibleTyping && !props.progress && !props.partialReply);
   const replyCount = props.entries.filter(entry => entry.reply).length;
   const seen = useRef({ id: props.conversationId, count: replyCount });
 
@@ -75,7 +77,7 @@ export function SupportChatWidget(props: ChatProps) {
     if (nearBottom.current) log.scrollTop = log.scrollHeight;
     else if (replyCount > seen.current.count) setNewMessage(true);
     seen.current.count = replyCount;
-  }, [props.open, props.conversationId, props.entries.length, replyCount, typing]);
+  }, [props.open, props.conversationId, props.entries.length, replyCount, typing, props.progress, props.partialReply]);
 
   function jumpToLatest() {
     const log = transcript.current;
@@ -136,11 +138,13 @@ export function SupportChatWidget(props: ChatProps) {
             title={entry.retryDisabled ? "Select the original order and parcel to retry" : undefined}
             onClick={() => { entry.retry?.(); composer.current?.focus({ preventScroll: true }); }}>Not sent · Retry</button>}
           {entry.reply && <p className={"support-reply" + (entry.fresh ? " support-new" : "")}>
-            {entry.fresh ? revealWords(entry.reply) : entry.reply}
+            {entry.welcome && <>{entry.welcome}{' '}</>}{entry.fresh && !entry.welcome ? revealWords(entry.reply) : entry.reply}
             {entry.reference && <small>Case reference: {entry.reference}</small>}
           </p>}
           {entry.extra}
         </React.Fragment>)}
+        {props.progress && !props.partialReply && <p className="support-reply">{props.progress}…</p>}
+        {props.partialReply && <p className="support-reply" aria-hidden="true">{props.partialReply}</p>}
         {typing && <div className="support-reply support-typing">
           <span className="support-sr">{label} is typing</span>
           <span className="support-dots" aria-hidden="true"><i /><i /><i /></span>

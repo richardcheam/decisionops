@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { readChatReply, type ChatUpdate } from "../chat-stream";
 import { DeliveryWorkspace, type ChatReply } from "../delivery-workspace";
 import { formatCaseItems, type Case } from "./case-data";
 import { CasePanel, CaseRecommendation } from "./case-panel";
@@ -68,6 +69,7 @@ export function StaffWorkspace() {
     path: string,
     body?: unknown,
     authorization = auth,
+    update?: (event: ChatUpdate) => void,
   ): Promise<T> {
     let response: Response;
     try {
@@ -77,6 +79,7 @@ export function StaffWorkspace() {
         cache: "no-store",
         headers: {
           Authorization: authorization,
+          ...(update ? { Accept: "text/event-stream" } : {}),
           "Content-Type": "application/json",
         },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -86,6 +89,7 @@ export function StaffWorkspace() {
         "We cannot reach the store right now. Try again in a moment. If it continues, ask your manager for help.",
       );
     }
+    if (response.ok && update) return await readChatReply<T>(response, update);
     if (!response.headers.get("Content-Type")?.includes("application/json"))
       throw new Error("The store is temporarily unavailable. Try again in a moment. If it continues, ask your manager for help.");
     const data = await response.json();
@@ -230,11 +234,11 @@ export function StaffWorkspace() {
       await refresh(binding.selected_case_id);
     } finally { selectionFlight.current = false; setBusy(false); }
   }
-  async function sendMessage(message: string, requestId: string): Promise<ChatReply> {
+  async function sendMessage(message: string, requestId: string, update?: (event: ChatUpdate) => void): Promise<ChatReply> {
     setBusy(true);
     setError("");
     try {
-      const reply = await request<ChatReply>("/api/conversations/" + conversationId + "/messages", {message, request_id: requestId});
+      const reply = await request<ChatReply>("/api/conversations/" + conversationId + "/messages", {message, request_id: requestId}, auth, update);
       const id = reply.selected_case_id || "";
       setChatCase(id || null);
       if (id && id !== selected) { setSelected(id); setActive(null); setReport(""); setStaleEvidence(null); }
@@ -425,6 +429,7 @@ export function StaffWorkspace() {
         )}
         <DeliveryWorkspace key={conversationId} conversationId={conversationId} request={request}
           cases={cases} orders={orders} selected={selected} chatCase={chatCase} chatOpen={chatOpen} search={search}
+          investigation={active?.id === chatCase ? active?.shipment_investigation : undefined}
           disabled={busy || Boolean(confirm)} onSelect={selectCase} onMessage={sendMessage} onOpenOrder={openCase}
           onClearContext={async () => { await setAssistantContext(null); }} onCloseChat={() => setChatOpen(false)}
           proposal={active?.proposal && active.status === "awaiting_review" && <CaseRecommendation

@@ -31,13 +31,15 @@ def serve(address, subnet, model):
                 return
 
             body = None
+            streaming = False
             if self.command == "POST":
                 try:
                     body = self.rfile.read(int(length))
                     request = json.loads(body)
-                    if not isinstance(request, dict) or request.get("model") != model or request.get("stream") is not False:
+                    if not isinstance(request, dict) or request.get("model") != model or type(request.get("stream")) is not bool:
                         self.send_error(403)
                         return
+                    streaming = request["stream"]
                 except (OSError, ValueError):
                     self.send_error(400)
                     return
@@ -46,6 +48,22 @@ def serve(address, subnet, model):
             try:
                 upstream.request(self.command, self.path, body=body, headers={"Content-Type": "application/json"})
                 reply = upstream.getresponse()
+                if streaming and reply.status == 200:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/x-ndjson")
+                    self.end_headers()
+                    remaining = MAX_RESPONSE
+                    try:
+                        while remaining:
+                            line = reply.readline(min(remaining, 4097))
+                            if not line or len(line) > 4096:
+                                break
+                            remaining -= len(line)
+                            self.wfile.write(line)
+                            self.wfile.flush()
+                    except (OSError, HTTPException):
+                        pass
+                    return
                 content = reply.read(MAX_RESPONSE + 1)
                 if len(content) > MAX_RESPONSE:
                     raise ValueError("Ollama response is too large")

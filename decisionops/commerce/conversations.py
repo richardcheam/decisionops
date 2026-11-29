@@ -48,9 +48,11 @@ def create(c,actor,store_id):
     c.execute(db.conversations.insert().values(id=identity,actor=actor,store_id=store_id,created_at=clock(c)))
     return {'id':identity,'selected_case_id':None}
 
-def owned(c,identity,actor,store_id):
-    row=c.execute(sa.select(db.conversations).where(sa.and_(db.conversations.c.id==identity,
-        db.conversations.c.actor==actor,db.conversations.c.store_id==store_id)).with_for_update()).mappings().one_or_none()
+def owned(c, identity, actor, store_id, *, lock=True):
+    query = sa.select(db.conversations).where(
+        db.conversations.c.id == identity, db.conversations.c.actor == actor, db.conversations.c.store_id == store_id,
+    )
+    row = c.execute(query.with_for_update() if lock else query).mappings().one_or_none()
     return dict(row) if row else None
 
 def authorized_case(c,case_id,store_id):

@@ -98,6 +98,28 @@ class CustomerTests(unittest.TestCase):
             self.assertEqual(client.post('/api/cases/'+case+'/'+endpoint,json=body,auth=('helper','fictional-helper-test-only')).status_code,403)
         self.assertEqual(client.get('/customer-api/orders',auth=('operator','fictional-staff-test-only')).status_code,401)
 
+    def test_streamed_report_replays_through_json_and_checks_conversation_ownership(self):
+        import json
+
+        client = self.fixture()
+        identity = self.conversation(client)
+        auth = ('camille', 'fictional-camille-test-only')
+        path = f'/customer-api/conversations/{identity}/messages'
+        headers = {'Accept': 'text/event-stream'}
+        body = {'message': 'My parcel never arrived.', 'request_id': 'STREAM-REPORT'}
+        denied = client.post(path, auth=('alex', 'fictional-alex-test-only'), headers=headers, json=body)
+        self.assertEqual(denied.status_code, 404)
+        response = client.post(path, auth=auth, headers=headers, json=body)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.headers['content-type'].startswith('text/event-stream'))
+        frames = response.text.split('\n\n')
+        self.assertTrue(frames[0].startswith('event: progress\n'))
+        reply = json.loads(next(frame.split('\ndata: ', 1)[1] for frame in frames if frame.startswith('event: reply')))
+        self.assertTrue(reply['case_id'])
+        self.assertEqual(client.post(path, auth=auth, json=body).json(), reply)
+        saved = client.get(f'/customer-api/conversations/{identity}', auth=auth).json()['messages']
+        self.assertEqual(len(saved), 1)
+
     def test_reports_reuse_overdue_case_and_replay_preserves_distinct_records(self):
         from decisionops.commerce import schema as db
         import sqlalchemy as sa
