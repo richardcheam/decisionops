@@ -92,3 +92,37 @@ and the listing keeps its current image.
 
 The check runs as part of the same app. See the
 [catalog benchmark](CATALOG_BENCHMARK.md) for the comparison.
+
+## Shopify development-store returns
+
+Once the [hosted pilot](PORTFOLIO_DEPLOYMENT.md#hosted-shopify-development-pilot)
+is configured, open its `/pilot` URL. As approver, connect the designated
+Shopify development shop, resync its fictional delivered orders, and create a
+support-agent invitation. Share the one-time link privately.
+
+In a separate support-agent session, accept the invitation, open a case for an
+exact fulfillment line, and submit its return proposal. Back in the approver
+session, choose **Refresh return cases**, approve the exact item and quantity, and separately confirm creation. A verified
+state includes the Shopify return reference. Match it to the order and return
+in Shopify Admin. If the write outcome is uncertain, use **Check Shopify for a
+saved return**. That action reads Shopify and does not issue another creation.
+
+### Verify the pilot locally with a Shopify stub
+
+With the [browser test prerequisites](#run-the-browser-smoke-test), a disposable
+PostgreSQL connection, and OpenSSL available, run:
+
+```bash
+.venv/bin/python -B scripts/commerce_shopify_browser.py
+```
+
+The runner starts the real API and frontend over ephemeral loopback HTTPS.
+In separate browser sessions, a manager connects the stub shop and invites
+support, support proposes one item, and the manager approves and separately
+confirms. The stub accepts the write and simulates losing the response.
+The retry and read-back verify the original return in PostgreSQL. The runner
+asserts one external create call and removes its test schema when done.
+
+The ordinary UI-only mock uses Playwright responses for the entire pilot API.
+The stub-backed check above exercises real merchant authentication, tenant
+routes, Shopify transport and PostgreSQL. Neither sends requests to a shop.
