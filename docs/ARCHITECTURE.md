@@ -43,9 +43,9 @@ flowchart TD
 
 | Mode | What selects actions |
 |---|---|
-| `mock-specialists` | The README quickstart. Built-in chat routers and simulated specialist choices run without a model. |
+| `mock-specialists` | Used by the repeatable browser tests. Built-in chat routers and simulated specialist choices run without a model. |
 | `rules` | The launcher default when no mode is set. Built-in chat routers and a fixed investigation policy. |
-| `llm` | One local Ollama model can select actions for both chats and both specialists. The app checks each choice against the role’s allowed actions. An unavailable model produces a chat error or sends the investigation to staff review. |
+| `llm` | The interactive demo. One local Ollama model can select actions for both chats and both specialists. The app checks each choice against the role’s allowed actions. An unavailable model produces a chat error or sends the investigation to staff review. |
 | `mock-decisions` | An API and test mode that simulates decision responses. The Compose launcher exposes the other three modes. |
 
 A model call selects an action. A read fetches evidence, and Commerce decides

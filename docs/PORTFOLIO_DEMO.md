@@ -1,11 +1,12 @@
 # Run and present the DecisionOps demo
 
 Start with the [README quickstart](../README.md#run-the-demo). It starts the fictional
-shop with simulated specialist choices and zero model calls. The same launch
-includes delivery, returns, and catalog checks. Use separate browser
+shop with live local Ollama calls and fictional orders and carrier events.
+The same launch includes delivery, returns, and catalog checks. Verify
+`local_llm` in the health response before presenting. Use separate browser
 profiles for customer and staff. On Docker, sign in as `camille` for Lyon and
 `visitor` for staff approval. The optional `staff` account can investigate.
-For a real local model, follow the [Ollama guide](LOCAL_MODEL.md).
+For model setup and the preflight, see the [Ollama guide](LOCAL_MODEL.md).
 
 ## Present it in five minutes
 
@@ -39,7 +40,8 @@ deployment and recovery procedures.
 ## Run the browser smoke test
 
 With the locked Commerce Python profile, frontend dependencies, Node 24 and a
-disposable PostgreSQL database, run from the checkout:
+disposable PostgreSQL database, run from the checkout. This regression path
+uses simulated choices for repeatability:
 
 ```bash
 uv sync --locked --only-group commerce

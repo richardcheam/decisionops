@@ -16,16 +16,19 @@ Otherwise run this in its own terminal:
 OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_CONTEXT_LENGTH=4096 ollama serve
 ```
 
-In a second terminal, from the DecisionOps checkout:
+In a second terminal, from the DecisionOps checkout, run `ollama list` and use
+an installed text model. The pilot laptop already has `qwen35-local:2b` with
+model ID `806d46073db0`. A fresh Ollama install can pull `qwen3:1.7b` before
+running the same check.
 
 ```bash
-ollama pull qwen3:1.7b
-export COMMERCE_LLM_MODEL=qwen3:1.7b
+ollama list
+export COMMERCE_LLM_MODEL=qwen35-local:2b  # change to the tag installed on your machine
 python3 scripts/check_local_model.py
 ollama ps
 ```
 
-The download is about 1.4 GB. In `ollama ps`, the **PROCESSOR** column shows whether
+The optional `qwen3:1.7b` download is about 1.4 GB. In `ollama ps`, the **PROCESSOR** column shows whether
 Ollama is using the GPU. The check prints warmup time separately, then checks three
 chat actions and one specialist decision using the same transport as the app.
 The script marks a decision as passing only if it matches the expected action
@@ -49,7 +52,7 @@ Repeat the readiness check until PostgreSQL accepts connections. In the app shel
 
 ```bash
 export COMMERCE_DATABASE_URL='postgresql+psycopg://demo:fictional-local-database@127.0.0.1:55480/decisionops_demo'
-export COMMERCE_LLM_MODEL=qwen3:1.7b
+export COMMERCE_LLM_MODEL=qwen35-local:2b
 export COMMERCE_STAFF_USERNAME=operator
 export COMMERCE_STAFF_PASSWORD=fictional-manager-demo-only
 export COMMERCE_CUSTOMER_CAMILLE_PASSWORD=fictional-camille-demo-only
@@ -82,7 +85,7 @@ password `12345`. Point the launcher at the existing model directory.
 
 ```bash
 export COMMERCE_DEMO_MODE=llm
-export COMMERCE_LLM_MODEL=qwen3:1.7b
+export COMMERCE_LLM_MODEL=qwen35-local:2b
 export COMMERCE_OLLAMA_MODEL_DIR='/absolute/path/to/ollama/models'
 bash scripts/demo.sh build
 bash scripts/demo.sh start
@@ -97,8 +100,12 @@ cloud features, and checks that the specified model is installed. Sign in as
 ## What the checks cover
 
 The [automated tests](../tests/test_commerce_local_llm.py) exercise the Ollama
-protocol with a local stub. Running the model check above measures your machine's
-response time and checks the expected actions for those examples. Live-model accuracy and latency still need to be measured on the target hardware.
+protocol with a local stub. With `qwen35-local:2b` on the pilot laptop, Ollama reported
+100% GPU and a 4,096-token context. One preflight got the staff delivery
+question, customer order summary, and payment read right. It routed “How do I
+return an item?” to general support. A live customer order-summary request
+also passed through the running app. Use the preflight to check your model and
+phrasing before a walkthrough. [Benchmark results](LOCAL_BENCHMARK.md)
 
 ## Where to make changes
 
