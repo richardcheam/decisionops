@@ -61,7 +61,6 @@ export function DeliveryWorkspace({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [filter, setFilter] = useState("action");
-  const [mobileDetail, setMobileDetail] = useState(() => Boolean(window.location.hash));
   const reportDetails = useRef<HTMLDetailsElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const messageFlight = useRef(false);
@@ -145,7 +144,6 @@ export function DeliveryWorkspace({
     setError("");
     try {
       await onSelect(id);
-      setMobileDetail(true);
       requestAnimationFrame(() => {
         const panel = document.getElementById("staff-case");
         panel?.focus({ preventScroll: true });
@@ -161,36 +159,34 @@ export function DeliveryWorkspace({
   }
 
   const [progress, setProgress] = useState("");
-  const [pendingMessage, setPendingMessage] = useState("");
+  const [partial, setPartial] = useState("");
+  const [pendingMessage, setPendingMessage] = useState<{ id: string; text: string; failed?: boolean } | null>(null);
 
-  async function send(event: React.FormEvent) {
-    event.preventDefault();
-    const raw = draft.trim();
+  async function send(raw: string, retryId?: string) {
     if (!raw || disabled || messageFlight.current) return;
     const message = internalOrderReferences(raw);
     if (message === null) { setError("Check the order number and try again."); return; }
     messageFlight.current = true;
     setSending(true);
     setError("");
-    setDraft("");
-    setPendingMessage(raw);
+    if (!retryId) setDraft("");
+    const id = retryId ?? crypto.randomUUID();
+    setPendingMessage({ id, text: raw });
+    setPartial("");
     setProgress("");
     try {
-      const id = crypto.randomUUID();
       const reply = await onMessage(message, id, update => {
         if (update.kind === "progress") setProgress(update.text);
+        else if (update.kind === "text") setPartial(text => text + update.text);
       });
       setMessages(rows => [...rows, {id, message: raw, reply: customerOrderReferences(reply.text),
         links: reply.case_links || reply.report?.case_links, caseId: reply.selected_case_id}]);
+      setPendingMessage(null);
       if (reply.report) setReport(reply.report);
     } catch (failure) {
       setError((failure as Error).message);
-      setDraft(raw);
-    } finally { messageFlight.current = false; setSending(false); setProgress(""); setPendingMessage(""); }
-  }
-
-  function setListFilter(value: string) {
-    setFilter(value); setMobileDetail(false);
+      setPendingMessage({ id, text: raw, failed: true });
+    } finally { messageFlight.current = false; setSending(false); setProgress(""); setPartial(""); }
   }
 
   const tabs = [["action", "Needs action"], ["all", "All"], ["resolved", "Resolved"]];
@@ -226,15 +222,17 @@ export function DeliveryWorkspace({
         </div>
           <div className="staff-metrics">{metrics.map(metric => <button key={metric.key} type="button"
             aria-pressed={filter === metric.key} className={metric.key === "overdue" ? "metric-warning" : ""}
-            onClick={() => setListFilter(filter === metric.key ? "action" : metric.key)}>
+            onClick={() => setFilter(filter === metric.key ? "action" : metric.key)}>
             <span>{metric.label}</span><strong>{metric.count}</strong>
           </button>)}</div>
       </section>
-      <div className={"staff-case-grid" + (mobileDetail ? " detail-open" : "")}>
+      <div className="staff-case-grid">
         <section className="card staff-case-list" aria-label="Delivery cases">
           <div className="staff-queue-heading"><h2>Exception queue</h2><span className="count">{matches.length}</span></div>
           <div className="staff-case-tabs" aria-label="Case views">{tabs.map(([key,label]) => <button type="button" key={key}
-            aria-pressed={filter === key} onClick={() => setListFilter(key)}>{label}</button>)}</div>
+            aria-pressed={filter === key} onClick={() => setFilter(key)}>{key === "action" ? <>
+              <span className="staff-tab-full">{label}</span><span className="staff-tab-short">To do</span>
+            </> : label}</button>)}</div>
           {metrics.some(metric => metric.key === filter) && <p className="staff-active-filter">Showing {metrics.find(metric => metric.key === filter)?.label.toLocaleLowerCase()} cases</p>}
           {!matches.length && !newOrders.length && <p className="staff-empty">{!query && filter === "action" ? "No exceptions — all parcels on track." : "No cases match these filters."}</p>}
           <ul className="staff-case-rows" ref={list}>{matches.map(({row, parcel, badge:tag, customer, city:location}) => {
@@ -255,23 +253,24 @@ export function DeliveryWorkspace({
           {newOrders.map(order => <div className="staff-order-result" key={order.id}>
             <strong>{orderNumber(order.id)}</strong>
             {order.shipments.map((shipment, index) => <button key={shipment.id} disabled={disabled} type="button"
-              onClick={() => { setMobileDetail(true); void onOpenOrder(order.id, shipment.id); }}>
+              onClick={() => void onOpenOrder(order.id, shipment.id)}>
               {order.shipments.length === 1 ? "Open order case" : "Open case for parcel " + (index+1)}
             </button>)}
           </div>)}
         </section>
         <div className="staff-case-detail">
-          <button type="button" className="staff-detail-back quiet" onClick={() => {setMobileDetail(false); requestAnimationFrame(() => list.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus());}}>← Back to cases</button>
-          {!first && !mobileDetail && !(selected && lastAutoScope.current === scope) ? <div className="card staff-empty">No case to show for these filters.</div> : children(rows.find(entry => entry.row.id === selected)?.badge)}
+          {!first && !(selected && lastAutoScope.current === scope) ? <div className="card staff-empty">No case to show for these filters.</div> : children(rows.find(entry => entry.row.id === selected)?.badge)}
         </div>
       </div>
     </div>
     <SupportChatWidget variant="staff" open={chatOpen} onClose={onCloseChat}
       restoreFocus={() => document.getElementById("staff-ask")?.focus()} conversationId={conversationId}
-      entries={[...messages.map(entry => ({message: entry.message, reply: entry.reply,
+      entries={[...messages.map(entry => ({id: entry.id, message: entry.message, reply: entry.reply,
         extra: entry.links?.length ? <div className="case-links">{entry.links.map(link => <button type="button" key={link.case_id}
-          disabled={disabled} onClick={() => void choose(link.case_id)}>Open {orderNumber(link.order_id)} · {link.shipment_id}</button>)}</div> : undefined})), ...(pendingMessage ? [{message: pendingMessage, fresh: true}] : [])]}
-      message={draft} setMessage={setDraft} onSend={event => void send(event)} busy={disabled || sending} typing={sending} progress={progress}
+          disabled={disabled} onClick={() => void choose(link.case_id)}>Open {orderNumber(link.order_id)} · {link.shipment_id}</button>)}</div> : undefined})), ...(pendingMessage ? [{id: pendingMessage.id, message: pendingMessage.text, fresh: sending,
+          retry: pendingMessage.failed ? () => void send(pendingMessage.text, pendingMessage.id) : undefined}] : [])]}
+      message={draft} setMessage={setDraft} onSend={event => { event.preventDefault(); void send(draft.trim()); }} busy={disabled || sending}
+      pendingRequestId={sending ? pendingMessage?.id : undefined} progress={progress} partialReply={partial} waitingForReply={sending}
       context={chatRow ? `Case ${orderNumber(chatRow.row.request.order_id)}` : "Whole workspace"}
       removeContext={() => void onClearContext().catch(failure => setError((failure as Error).message))}
       suggestions={prompts.map(([label,message]) => ({label,action:() => setDraft(message)}))}>

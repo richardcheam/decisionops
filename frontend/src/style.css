@@ -151,7 +151,6 @@ body { margin: 0; }
 .delivery-queue { grid-area: queue; min-width: 0; position: sticky; top: 84px; }
 .casepanel { grid-area: case; min-width: 0; scroll-margin-top: 84px; display: grid; gap: var(--space-4); }
 .delivery-chat { grid-area: chat; min-width: 0; position: sticky; top: 84px; }
-.order-lookup { grid-area: lookup; display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: var(--space-6); max-width: 1040px; }
 
 /* ---------- panels ---------- */
 [data-theme] .card {
@@ -374,7 +373,6 @@ body { margin: 0; }
 [data-theme] .empty h2 { font-size: 28px; line-height: 34px; }
 
 /* ---------- order lookup ---------- */
-[data-theme] .order-lookup .selection-summary { font-family: var(--font-mono); font-size: 13px; margin: 0 0 var(--space-4); }
 
 /* ---------- sign in ---------- */
 [data-theme] .login { max-width: 440px; margin: 12vh auto; padding: var(--space-6); }
@@ -415,7 +413,6 @@ body { margin: 0; }
   .delivery-dashboard { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "error" "overview" "queue" "case" "chat" "lookup"; }
   .delivery-queue { position: static; }
   [data-theme] .queue-list { max-height: 235px; }
-  .order-lookup { grid-template-columns: minmax(0, 1fr); }
   [data-theme] .delivery-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   [data-theme] .delivery-metrics > div:nth-child(3) { border-left: 0; }
   [data-theme] .delivery-metrics > div:nth-child(n + 3) { border-top: 1px solid var(--line); }

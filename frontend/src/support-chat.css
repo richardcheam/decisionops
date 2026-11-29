@@ -25,7 +25,6 @@
 .support-log .support-reply { align-self: flex-start; background: #eef2ef; }
 .support-log .support-said { align-self: flex-end; background: var(--shop-green); color: white; }
 .support-log small { display: block; margin-top: 4px; }
-.support-log .support-typing { color: var(--shop-muted); }
 .support-tools { max-height: 40%; overflow-y: auto; }
 .support-tools:empty { display: none; }
 .support-notice,.customer-parcels { margin: 6px 12px; padding: 10px; border-radius: 10px; background: #f0f4f1; font-size: 13px; }
@@ -77,4 +76,38 @@
 @media (prefers-reduced-motion: reduce) {
   .support-dots i { animation-name: support-pulse; }
   .support-new,.support-word { animation: none; }
+}
+
+.support-history { display: flex; flex-direction: column; gap: inherit; }
+.support-working { display: flex; align-items: center; gap: 8px; }
+.support-widget .support-log .support-working { color: #6e6e73; }
+.support-dots { flex: none; }
+.support-stage { display: grid; min-width: 0; }
+.support-stage > span { grid-area: 1 / 1; }
+.support-stage-in { animation: support-word 150ms ease-out both; }
+.support-stage-out { animation: support-word 150ms ease-in reverse both; }
+.support-shimmer {
+  background: linear-gradient(110deg, #6e6e73 20%, #1d1d1f 50%, #6e6e73 80%) 100% 50% / 240% 100%;
+  background-clip: text; color: transparent; animation: support-shimmer 1.6s linear infinite;
+}
+@keyframes support-shimmer { to { background-position-x: 0%; } }
+.support-caret {
+  display: inline-block; width: 2px; height: 1em; margin-inline-start: 2px;
+  vertical-align: -.12em; background: currentColor; animation: support-caret 1s step-end infinite;
+}
+@keyframes support-caret { 50% { opacity: 0; } }
+.support-case-reference { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.support-widget .support-case-reference button { border-radius: 999px; padding: 3px 9px; font-size: 12px; }
+.support-investigation-active { display: flex; align-items: center; gap: 8px; }
+.support-investigation-active::before {
+  content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%;
+  background: var(--accent, currentColor); animation: do-pulse 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .support-stage-in, .support-shimmer, .support-caret, .support-investigation-active::before { animation: none; }
+  .support-stage-out { display: none; }
+  .support-shimmer { background: none; color: inherit; }
+}
+@media (forced-colors: active) {
+  .support-shimmer { background: none; color: inherit; }
 }

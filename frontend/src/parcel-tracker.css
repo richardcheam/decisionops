@@ -64,3 +64,5 @@
   .parcel-tracker .parcel-tracker-steps > li { font-size: 12px; line-height: 1.3; text-wrap: balance; }
 }
 @media (prefers-reduced-motion: reduce) { .parcel-tracker-track > [data-animate] { animation: none; } }
+
+.parcel-tracker[data-tone="lost"] .parcel-tracker-steps > li[aria-current="step"] { color: var(--parcel-color); }

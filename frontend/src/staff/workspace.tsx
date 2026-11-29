@@ -250,15 +250,19 @@ export function StaffWorkspace() {
   async function sendMessage(message: string, requestId: string, update?: (event: ChatUpdate) => void): Promise<ChatReply> {
     setBusy(true);
     setError("");
+    let refreshing = false;
     try {
       const reply = await request<ChatReply>("/api/conversations/" + conversationId + "/messages", {message, request_id: requestId}, auth, update);
       const id = reply.selected_case_id || "";
       setChatCase(id || null);
       if (id && id !== selected) { setSelected(id); setActive(null); setReport(""); setStaleEvidence(null); }
       if (reply.evidence_current !== undefined) setStaleEvidence(reply.evidence_current === false && typeof reply.case_generation === 'number' ? {caseId:id,generation:reply.case_generation} : null);
-      if (id) await refresh(id);
+      if (id) {
+        refreshing = true;
+        void refresh(id).catch(failure => setError((failure as Error).message)).finally(() => setBusy(false));
+      }
       return reply;
-    } finally { setBusy(false); }
+    } finally { if (!refreshing) setBusy(false); }
   }
   async function setAssistantContext(caseId: string | null) {
     if (busy || confirm || selectionFlight.current) return false;

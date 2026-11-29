@@ -75,7 +75,7 @@ async function captureDecision(page: Page, state: string, button: string) {
     await expect(panel.getByRole('region', { name: 'Recommended next step' }).locator('button.primary')).toHaveCount(1);
     const queue = page.getByRole('region', { name: 'Delivery cases' });
     await expect(queue).toHaveCSS('position', 'sticky');
-    await expect(queue).toHaveCSS('min-width', '320px');
+    await expect(queue).toHaveCSS('min-width', '0px');
     const evidence = (await panel.locator('.staff-case-evidence').boundingBox())!;
     const decision = (await panel.locator('.staff-case-decision').boundingBox())!;
     if (width === 1440) expect(decision.x).toBeGreaterThan(evidence.x);
@@ -94,8 +94,9 @@ test('the polished queue shows each distinct demo case and a copied case ID', as
   const queue = page.getByRole('region', { name: 'Delivery cases' });
   const tabs = queue.getByLabel('Case views');
   await expect(tabs).toHaveCSS('display', 'grid');
-  const widths = await tabs.getByRole('button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().width));
-  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
+  const tabsFit = await tabs.getByRole('button').evaluateAll(buttons =>
+    buttons.every(button => button.scrollWidth <= button.clientWidth));
+  expect(tabsFit).toBe(true);
   const selected = page.getByTestId('selected-case');
   const decision = selected.getByRole('region', { name: 'Recommended next step' });
   for (const [city, order, customer, item] of [

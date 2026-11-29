@@ -361,11 +361,10 @@ test('deliveries has one case list and a responsive keyboard-accessible assistan
   }
   await chat.getByRole('button', { name: 'Close chat' }).click();
   await page.setViewportSize({ width: 760, height: 900 });
-  await page.getByRole('button', { name: '← Back to cases' }).click();
   await expect(cases).toBeVisible();
-  await expect(detail).toBeHidden();
+  await expect(detail).toBeVisible();
   await conflict.click();
-  await expect(cases).toBeHidden();
+  await expect(cases).toBeVisible();
   await expect(detail).toBeVisible();
   await expect(detail.getByRole('region', { name: 'Timeline' })).toBeVisible();
   if (screenshots) await page.screenshot({ path: screenshots + '/deliveries-narrow.png', animations: 'disabled' });
@@ -373,4 +372,85 @@ test('deliveries has one case list and a responsive keyboard-accessible assistan
   await expect(chat).toContainText('Case #FR-10479');
   await chat.getByRole('button', { name: 'Close chat' }).click();
   await expect(detail).toBeVisible();
+});
+
+test('the staff assistant shows progress and partial text in the shared chat', async ({ page }) => {
+  await login(page);
+  await page.evaluate(() => {
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      if (typeof input !== 'string' || !input.endsWith('/messages')) return originalFetch(input, init);
+      return new Response(new ReadableStream({
+        start(controller) {
+          Object.assign(window, {
+            pushStaffChatEvent(kind: string, payload: unknown) {
+              controller.enqueue(new TextEncoder().encode('event: ' + kind + '\ndata: ' + JSON.stringify(payload) + '\n\n'));
+            },
+          });
+        },
+      }), { headers: { 'Content-Type': 'text/event-stream' } });
+    };
+  });
+  const push = (kind: string, payload: unknown) => page.evaluate(([kind, payload]) => {
+    (window as unknown as { pushStaffChatEvent: (kind: string, payload: unknown) => void }).pushStaffChatEvent(kind, payload);
+  }, [kind, payload] as const);
+  await page.getByRole('button', { name: /Ask assistant/ }).click();
+  const panel = page.getByTestId('staff-conversation');
+  await panel.getByLabel('Message', { exact: true }).fill('hi');
+  await panel.getByRole('button', { name: 'Send message' }).click();
+  await expect(panel.locator('.support-working .support-dots')).toBeVisible();
+  await push('progress', 'Checking how I can help');
+  await expect(panel.locator('.support-shimmer')).toHaveText('Checking how I can help');
+  await push('text', 'I can help');
+  await expect(panel.locator('.support-caret')).toBeVisible();
+  await push('reply', { intent: 'help', text: 'I can help with deliveries.', selected_case_id: null });
+  await expect(panel.getByRole('log')).toContainText('I can help with deliveries.');
+  await expect(panel.locator('.support-working, .support-caret')).toHaveCount(0);
+});
+
+test('queue and case keep a 24px gap as the available width changes', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 960 });
+  await login(page, '/staff');
+  const grid = page.locator('.staff-case-grid');
+  const snapshots = process.env.STAFF_SCREENSHOTS;
+  const widths = [1600, 1440, 1360, 1350, 1100, 1081, 1080, 1000, 999, 900, 760, 673, 651, 650, 390, 380];
+  for (const assistantOpen of [false, true]) {
+    if (assistantOpen) await page.getByRole('button', { name: /Ask assistant/ }).click();
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 960 });
+      const layout = await grid.evaluate(node => {
+        const queue = node.querySelector('.staff-case-list')!;
+        const detail = node.querySelector('.staff-case-detail')!;
+        const tabs = node.querySelector('.staff-case-tabs')!;
+        const a = queue.getBoundingClientRect();
+        const b = detail.getBoundingClientRect();
+        const horizontal = b.x > a.x;
+        return {
+          horizontal, gap: horizontal ? b.left - a.right : b.top - a.bottom,
+          caseWidth: b.width, pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+          tabsOverflow: tabs.scrollWidth > tabs.clientWidth,
+          tabsFit: Array.from(tabs.querySelectorAll('button')).every(button => button.scrollWidth <= button.clientWidth),
+        };
+      });
+      const label = width + 'px, assistant ' + (assistantOpen ? 'open' : 'closed');
+      expect(layout.gap, label).toBeCloseTo(24, 0);
+      expect(layout.pageOverflow, label).toBeLessThanOrEqual(0);
+      expect(layout.tabsOverflow, label).toBe(false);
+      expect(layout.tabsFit, label).toBe(true);
+      if (width < 1000) expect(layout.horizontal, label).toBe(false);
+      if (assistantOpen && layout.horizontal) expect(layout.caseWidth, label).toBeGreaterThanOrEqual(520);
+      if (snapshots && !assistantOpen && [1440, 1100, 900, 390].includes(width)) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: snapshots + '/queue-' + width + '.png', fullPage: true, animations: 'disabled' });
+      }
+    }
+  }
+  await page.getByRole('button', { name: 'Close chat' }).click();
+  const queue = page.locator('.staff-case-list');
+  const setQueueWidth = (width: string) => queue.evaluate((node, value) => { (node as HTMLElement).style.width = value; }, width);
+  await setQueueWidth('300px');
+  await expect(page.getByRole('button', { name: 'Needs action', exact: true })).toBeVisible();
+  await setQueueWidth('299px');
+  await expect(page.getByRole('button', { name: 'To do', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Needs action', exact: true })).toHaveCount(0);
 });

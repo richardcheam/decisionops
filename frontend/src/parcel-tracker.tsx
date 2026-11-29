@@ -135,7 +135,7 @@ export function ParcelTracker({ parcel, size, action }: {
     </div>
     <ol className="parcel-tracker-steps" aria-label="Delivery steps">
       {steps.map((label, index) => <li key={label} aria-current={view.step === index ? "step" : undefined}
-        data-skipped={view.tone === "lost" && view.step !== null && index > view.step ? true : undefined}>{label}</li>)}
+        data-skipped={view.tone === "lost" && view.step !== null && index > view.step ? true : undefined}>{view.tone === "lost" && view.step === index ? "Marked lost" : label}</li>)}
     </ol>
     <span className="support-sr">{view.step === null ? view.status :
       "Step " + (view.step + 1) + " of 4: " + view.status.replace(" · ", ", ")}</span>

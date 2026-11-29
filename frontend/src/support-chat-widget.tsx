@@ -27,7 +27,6 @@ type ChatProps = {
   setMessage: (text: string) => void;
   onSend: (event: React.FormEvent) => void;
   busy: boolean;
-  typing?: boolean;
   pendingRequestId?: string;
   waitingForReply?: boolean;
   progress?: string;
@@ -45,6 +44,50 @@ function revealWords(text: string) {
     style={{ animationDelay: Math.floor(index / 2) * interval + 'ms' }}>{part}</span>);
 }
 
+function WorkingBubble({ label, progress }: { label: string; progress: string }) {
+  const [previous, setPrevious] = useState("");
+  const lastStage = useRef(progress);
+  useLayoutEffect(() => {
+    if (lastStage.current === progress) return;
+    setPrevious(lastStage.current);
+    lastStage.current = progress;
+    const timer = window.setTimeout(() => setPrevious(""), 150);
+    return () => window.clearTimeout(timer);
+  }, [progress]);
+
+  return <div className="support-reply support-working" role="status">
+    <span className="support-sr">{label} is working{progress ? ": " + progress : ""}</span>
+    <span className="support-dots" aria-hidden="true"><i /><i /><i /></span>
+    {progress && <span className="support-stage" aria-hidden="true">
+      {previous && <span className="support-stage-out">{previous}</span>}
+      <span key={progress} className="support-stage-in"><span className="support-shimmer">{progress}</span></span>
+    </span>}
+  </div>;
+}
+
+function CaseReference({ reference }: { reference: string }) {
+  const [notice, setNotice] = useState("");
+  const short = reference.replace(/^CASE-/i, "").slice(0, 8).toUpperCase();
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(reference);
+      setNotice("Copied");
+    } catch {
+      setNotice("Could not copy");
+    }
+  }
+  return <div className="support-case-reference">
+    <button type="button" aria-label={`Copy case reference ${short}`} onClick={() => void copy()}>
+      Case {short} <span aria-hidden="true">⧉</span>
+    </button>
+    <span role="status">{notice}</span>
+  </div>;
+}
+
+function replyText(text: string, reference?: string) {
+  return reference ? text.replace(`Your case reference is ${reference}. `, "").replaceAll(reference, "this case") : text;
+}
+
 export function SupportChatWidget(props: ChatProps) {
   const staff = props.variant === 'staff';
   const label = staff ? 'Assistant' : 'Shop support';
@@ -54,8 +97,9 @@ export function SupportChatWidget(props: ChatProps) {
   const nearBottom = useRef(true);
   const [newMessage, setNewMessage] = useState(false);
   const [visibleTyping, setVisibleTyping] = useState<string | null>(null);
-  const pendingId = props.pendingRequestId ?? (props.typing ? 'staff' : undefined);
-  const typing = Boolean(pendingId && pendingId === visibleTyping && !props.progress && !props.partialReply);
+  const pendingId = props.pendingRequestId;
+  const progress = props.progress?.replace(/(?:…|\.{3})\s*$/, "").trim() ?? "";
+  const typing = Boolean(pendingId && !props.partialReply && (progress || pendingId === visibleTyping));
   const replyCount = props.entries.filter(entry => entry.reply).length;
   const seen = useRef({ id: props.conversationId, count: replyCount });
 
@@ -137,31 +181,28 @@ export function SupportChatWidget(props: ChatProps) {
       {props.context && <div className="support-context">{staff ? props.context : "About order " + props.context}
         {(!staff || props.context !== "Whole workspace") && <button type="button" aria-label={staff ? "Remove case context" : "Remove order context"} onClick={props.removeContext}>×</button>}
       </div>}
-      <div className="support-log" ref={transcript} role="log" aria-label="Conversation messages"
-        aria-live="polite" aria-relevant="additions" onScroll={event => {
+      <div className="support-log" ref={transcript} onScroll={event => {
           const log = event.currentTarget;
           nearBottom.current = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
           if (nearBottom.current) setNewMessage(false);
         }}>
-        {props.entries.length === 0 && <p className="support-reply">{staff ? "Ask about deliveries or the selected case." : "Hi! How can I help you today?"}</p>}
-        {props.entries.map((entry, index) => <React.Fragment key={entry.id ?? index}>
-          <p className={"support-said" + (entry.fresh ? " support-new" : "")}>{entry.message}</p>
-          {entry.retry && <button type="button" className="support-retry" disabled={props.busy || entry.retryDisabled}
-            title={entry.retryDisabled ? "Select the original order and parcel to retry" : undefined}
-            onClick={() => { entry.retry?.(); composer.current?.focus({ preventScroll: true }); }}>Not sent · Retry</button>}
-          {entry.reply && <div className={"support-reply" + (entry.fresh ? " support-new" : "")}>
-            {entry.welcome && <>{entry.welcome}{' '}</>}{entry.fresh && !entry.welcome ? revealWords(entry.reply) : entry.reply}
-            {entry.reference && <small>Case reference: {entry.reference}</small>}
-            {entry.replyExtra}
-          </div>}
-          {entry.extra}
-        </React.Fragment>)}
-        {props.progress && !props.partialReply && <p className="support-reply">{props.progress}…</p>}
-        {props.partialReply && <p className="support-reply" aria-hidden="true">{props.partialReply}</p>}
-        {typing && <div className="support-reply support-typing">
-          <span className="support-sr">{label} is typing</span>
-          <span className="support-dots" aria-hidden="true"><i /><i /><i /></span>
-        </div>}
+        <div className="support-history" role="log" aria-label="Conversation messages" aria-relevant="additions">
+          {props.entries.length === 0 && <p className="support-reply">{staff ? "Ask about deliveries or the selected case." : "Hi! How can I help you today?"}</p>}
+          {props.entries.map((entry, index) => <React.Fragment key={entry.id ?? index}>
+            <p className={"support-said" + (entry.fresh ? " support-new" : "")}>{entry.message}</p>
+            {entry.retry && <button type="button" className="support-retry" disabled={props.busy || entry.retryDisabled}
+              title={entry.retryDisabled ? "Select the original order and parcel to retry" : undefined}
+              onClick={() => { entry.retry?.(); composer.current?.focus({ preventScroll: true }); }}>Not sent · Retry</button>}
+            {entry.reply && <div className={"support-reply" + (entry.fresh ? " support-new" : "")}>
+              {entry.welcome && <>{entry.welcome}{' '}</>}{entry.fresh && !entry.welcome ? revealWords(replyText(entry.reply, entry.reference)) : replyText(entry.reply, entry.reference)}
+              {entry.reference && <CaseReference reference={entry.reference} />}
+              {entry.replyExtra}
+            </div>}
+            {entry.extra}
+          </React.Fragment>)}
+        </div>
+        {typing && <WorkingBubble label={label} progress={progress} />}
+        {props.partialReply && <p className="support-reply" aria-live="off">{props.partialReply}<span className="support-caret" aria-hidden="true" /></p>}
       </div>
       {newMessage && <button type="button" className="support-jump" onClick={jumpToLatest}>New message ↓</button>}
       {props.children && <div className="support-tools">{props.children}</div>}

@@ -33,7 +33,7 @@ const scenarios = [
   { name: 'out-for-delivery', parcel: () => ({ status: 'out_for_delivery', promised_at: future() }), state: 'progress', step: 'Out for delivery', summary: 'Out for delivery' },
   { name: 'overdue', parcel: () => ({ status: 'in_transit', promised_at: past() }), state: 'warning', step: 'In transit', summary: 'In transit · 1 day late' },
   { name: 'conflict', parcel: () => ({ status: 'unknown', carrier_events: [carrier('delivered'), carrier('lost')] }), state: 'warning', step: 'Delivered', summary: 'Carriers disagree' },
-  { name: 'lost', parcel: () => ({ status: 'lost', carrier_events: [carrier('lost')] }), state: 'lost', step: 'In transit', summary: 'Marked lost' },
+  { name: 'lost', parcel: () => ({ status: 'lost', carrier_events: [carrier('lost')] }), state: 'lost', step: 'Marked lost', summary: 'Marked lost' },
   { name: 'delivered', parcel: () => ({ status: 'delivered', carrier_events: [carrier('delivered')] }), state: 'delivered', step: 'Delivered', summary: 'Delivered' },
   { name: 'unknown', parcel: () => ({ status: 'unknown' }), state: 'unknown', step: null, summary: 'Tracking update unavailable' },
 ];
