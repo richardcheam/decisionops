@@ -30,6 +30,8 @@ class StaffRequestError extends Error {
 }
 
 export function StaffWorkspace() {
+  const topBar = useRef<HTMLElement>(null);
+  const staffMain = useRef<HTMLElement>(null);
   const [auth, setAuth] = useState("");
   const [view, setView] = useState<"deliveries" | "returns" | "catalog">("deliveries");
   const [role, setRole] = useState<"staff" | "approver">("staff");
@@ -65,6 +67,17 @@ export function StaffWorkspace() {
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, [auth, view]);
+  useEffect(() => {
+    const header = topBar.current;
+    const main = staffMain.current;
+    if (!header || !main) return;
+    const observer = new ResizeObserver(() => {
+      main.style.setProperty("--staff-header-offset", header.getBoundingClientRect().height + 8 + "px");
+    });
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [auth, view]);
+
   async function request<T>(
     path: string,
     body?: unknown,
@@ -163,7 +176,7 @@ export function StaffWorkspace() {
         }
       }
       setRole(session.role || "approver");
-      setDisplayName(session.display_name || session.username || username);
+      setDisplayName(session.display_name?.trim() || "Staff member");
       setStore(session.store_id === "demo-store" ? "Maison Paris" : session.store_id || "Store unavailable");
       setConversationId(conversation.id);
       const loaded = await request<Order[]>(
@@ -381,7 +394,7 @@ export function StaffWorkspace() {
     );
   return (
     <>
-      <header className="staff-operations-top">
+      <header className="staff-operations-top" ref={topBar}>
         <a className="staff-brand" href="/staff">DecisionOps</a>
         <nav aria-label="Staff navigation">
           {([["deliveries", "Deliveries"], ["returns", "Return cases"], ["catalog", "Catalog"]] as const).map(([target, label]) =>
@@ -391,7 +404,7 @@ export function StaffWorkspace() {
         </nav>
         <div className="staff-toolbar">
           {view === "deliveries" && <>
-            <input type="search" aria-label="Search order, parcel or customer" placeholder="Search order, parcel or customer…"
+            <input type="search" aria-label="Search order or parcel" placeholder="Search order or parcel…"
               value={search} onChange={event => setSearch(event.target.value)} />
             <button type="button" id="staff-ask" aria-controls="staff-support-chat" aria-expanded={chatOpen}
               onClick={() => setChatOpen(value => !value)}><span aria-hidden="true">✦</span> Ask assistant <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"}J</kbd></button>
@@ -411,7 +424,7 @@ export function StaffWorkspace() {
       </main> : view === "returns" ? <main className="workspace">
         <div className="pageintro"><h1>Returns</h1></div>
         <ReturnWorkspace request={request} mayApprove={role === "approver"} />
-      </main> : <main className="staff-operations">
+      </main> : <main className="staff-operations" ref={staffMain}>
         {error && (
           <div role="alert" className="error workspace-error">
             {error}
@@ -439,7 +452,6 @@ export function StaffWorkspace() {
           {caseTag => <CasePanel
             caseTag={caseTag}
             active={active}
-            orderItems={orders.find(order => order.id === active?.request.order_id)?.lines}
             onAsk={() => void askAboutCase()}
             hasSelection={Boolean(selected)}
             busy={busy}

@@ -52,7 +52,7 @@ Both use `12345`.
 2. In a separate browser profile, open the [staff workspace](http://127.0.0.1:8133/staff)
    and sign in as `visitor`. Open **#FR-10482** in **Cases** and
    match the case reference.
-3. Choose **Investigate case**. Watch the order and shipment specialists check
+3. Choose **Investigate shipment**. Watch the order and shipment specialists check
    the records. Use **Ask about this case** to ask “What’s still missing?” in the assistant.
 4. Review the proposal for one canvas tote. Choose **Approve replacement → Confirm approval**.
    Then choose **Create replacement → Confirm replacement** to set aside one item.

@@ -61,6 +61,31 @@ async function staffAsk(page: Page, message: string) {
   expect((await reply).ok()).toBeTruthy();
 }
 
+async function captureDecision(page: Page, state: string, button: string) {
+  const previous = page.viewportSize();
+  const panel = page.getByTestId('selected-case');
+  const action = panel.getByRole('button', { name: button, exact: true });
+  const assistant = page.getByRole('button', { name: /Ask assistant/ });
+  const assistantWasOpen = await assistant.getAttribute('aria-expanded') === 'true';
+  if (assistantWasOpen) await assistant.click();
+  for (const width of [1440, 1100]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(action).toBeInViewport({ ratio: 1 });
+    await expect(panel.getByRole('region', { name: 'Recommended next step' }).locator('button.primary')).toHaveCount(1);
+    const queue = page.getByRole('region', { name: 'Delivery cases' });
+    await expect(queue).toHaveCSS('position', 'sticky');
+    await expect(queue).toHaveCSS('min-width', '320px');
+    const evidence = (await panel.locator('.staff-case-evidence').boundingBox())!;
+    const decision = (await panel.locator('.staff-case-decision').boundingBox())!;
+    if (width === 1440) expect(decision.x).toBeGreaterThan(evidence.x);
+    else expect(decision.y).toBeLessThan(evidence.y);
+    await page.screenshot({ path: `artifacts/customer-results/${state}-${width}.png` });
+  }
+  if (previous) await page.setViewportSize(previous);
+  if (assistantWasOpen) await assistant.click();
+}
+
 test('customer Lyon report reaches the same staff case and original conversation shows only verified replacement', async ({ browser, request }) => {
   if (process.env.COMMERCE_RUNTIME) test.setTimeout(180_000);
   const customerContext = await browser.newContext();
@@ -113,24 +138,24 @@ test('customer Lyon report reaches the same staff case and original conversation
     await expect(staff.getByRole('region', { name: 'Selected case', exact: true })
       .getByRole('heading', { name: '#FR-10482', exact: true })).toBeInViewport();
     await expect(staff.getByTestId('selected-case')).toHaveAttribute('data-case-id', filed.case_id);
-    await expect(staff.getByRole('heading', { name: 'Activity log', exact: true }).locator('..')).toContainText('My parcel never arrived. Please report it missing.');
+    await expect(staff.getByRole('heading', { name: 'Timeline', exact: true }).locator('..')).toContainText('My parcel never arrived. Please report it missing.');
     await staffAsk(staff, 'Which parcels are late?');
     await expect(staff.getByRole('log')).toContainText('overdue parcels in the exception queue');
     await runtimeProbe('pause');
-    const investigate = staff.getByRole('button', { name: 'Investigate case', exact: true });
+    const investigate = staff.getByRole('button', { name: 'Investigate shipment', exact: true });
     await expect(investigate).toBeVisible();
+    await captureDecision(staff, 'not-investigated', 'Investigate shipment');
     const started = staff.waitForResponse(response => /\/api\/conversations\/[^/]+\/messages$/.test(response.url()) && response.request().method() === 'POST');
     await investigate.click();
     expect((await started).ok()).toBeTruthy();
     await runtimeProbe('interrupt');
-    await expect(staff.getByText('Investigation complete. Replacement proposal ready for your review.')).toBeVisible({ timeout: process.env.COMMERCE_RUNTIME ? 90_000 : 60_000 });
+    await expect(staff.getByRole('button', { name: 'Approve replacement', exact: true })).toBeVisible({ timeout: process.env.COMMERCE_RUNTIME ? 90_000 : 60_000 });
     await expect(staff.getByLabel('Investigation progress')).toContainText('Replacement proposal ready for review');
     await expect(staff.getByLabel('Investigation progress')).toContainText('Checked:');
-    const branches = staff.getByRole('region', { name: 'Investigation checks' });
-    await expect(branches.getByRole('heading', { name: 'order specialist' })).toBeVisible();
-    await expect(branches.getByRole('heading', { name: 'shipment specialist' })).toBeVisible();
-    await expect(branches.getByText('Payment', { exact: true })).toBeVisible();
-    await expect(branches.getByText('Carrier loss confirmation', { exact: true })).toBeVisible();
+    const conditions = staff.getByRole('region', { name: 'Conditions' });
+    await expect(conditions.getByText('7 of 7 met')).toBeVisible();
+    await expect(conditions.getByText('7 met · show')).toBeVisible();
+    await captureDecision(staff, 'ready-to-approve', 'Approve replacement');
     const headers = auth(staffUsername, staffPassword);
     const before = await (await request.get('/api/cases/' + filed.case_id, { headers })).json();
     expect(before.approval).toBeNull();
@@ -175,11 +200,11 @@ test('customer Lyon report reaches the same staff case and original conversation
 for (const scenario of [
   {
     order: 'OVERDUE', city: 'Lille',
-    carrier: 'in transit · Verified record',
+    carrier: 'In transit',
   },
   {
     order: 'CONFLICT', city: 'Saint-Denis',
-    carrier: 'Conflicting verified loss and delivery records require review.',
+    carrier: 'The carrier reports both loss and delivery. Check with the carrier before promising a replacement.',
   },
 ]) {
   test(`${scenario.city} carrier evidence leaves the case for staff without a replacement`, async ({ page, request }) => {
@@ -189,13 +214,14 @@ for (const scenario of [
     const selected = page.getByRole('region', { name: 'Selected case', exact: true });
     await expect(selected.getByRole('heading', { name: scenario.order === "OVERDUE" ? "#FR-10486" : "#FR-10479", exact: true })).toBeVisible();
     await expect(selected).toContainText(scenario.city);
-    await selected.getByText('Parcel timeline', { exact: true }).click();
-    await expect(selected.getByLabel('Carrier timeline')).toContainText(scenario.carrier);
+    await expect(selected.getByRole('region', { name: 'Timeline' })).toContainText(scenario.carrier);
 
-    await selected.getByRole('button', { name: 'Investigate case', exact: true }).click();
-    const investigation = selected.getByRole('region', { name: 'Shipment investigation' });
-    await expect(investigation.getByText(/^Investigation finished\./)).toBeVisible({ timeout: 60_000 });
-    await expect(selected.getByText('We need an up-to-date confirmation from the carrier that the parcel is lost.')).toBeVisible();
+    await selected.getByRole('button', { name: 'Investigate shipment', exact: true }).click();
+    const decision = selected.getByRole('region', { name: 'Recommended next step' });
+    await expect(decision.getByRole('heading', { name: 'Can’t propose a fix yet' })).toBeVisible({ timeout: 60_000 });
+    await expect(selected.getByRole('region', { name: 'Conditions' })).toContainText('Carrier confirms loss');
+    await expect(decision).toContainText('Ask the carrier for a tracking update or proof of delivery.');
+    if (scenario.order === 'OVERDUE') await captureDecision(page, 'blocked', 'Check again');
     await expect(selected.getByRole('button', { name: 'Approve replacement', exact: true })).toHaveCount(0);
     await expect(selected.getByRole('button', { name: 'Create replacement', exact: true })).toHaveCount(0);
 

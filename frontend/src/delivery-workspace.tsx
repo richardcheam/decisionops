@@ -3,7 +3,7 @@ import { orderNumber, customerOrderReferences, internalOrderReferences } from ".
 import type { ChatUpdate } from "./chat-stream";
 import { InvestigationProgress } from "./staff/investigation-panel";
 import { SupportChatWidget } from "./support-chat-widget";
-import { caseStatusLabels, formatCaseItems, type Case } from "./staff/case-data";
+import { caseStatusLabels, CaseStatusTag, formatCaseItems, type Case } from "./staff/case-data";
 
 export type CaseLink = { case_id: string; order_id: string; shipment_id: string };
 export type DeliveryReport = {
@@ -64,6 +64,7 @@ export function DeliveryWorkspace({
   const [sending, setSending] = useState(false);
   const [filter, setFilter] = useState("action");
   const [mobileDetail, setMobileDetail] = useState(() => Boolean(window.location.hash));
+  const reportDetails = useRef<HTMLDetailsElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const messageFlight = useRef(false);
   const lastAutoScope = useRef("");
@@ -72,19 +73,19 @@ export function DeliveryWorkspace({
   const queueById = new Map(queue.map(row => [row.case_id, row]));
   const rows = cases.map(row => {
     const parcel = queueById.get(row.id);
-    return { row, parcel, badge: badge(row, parcel), customer: "—",
+    return { row, parcel, badge: badge(row, parcel),
       city: parcel?.city ?? row.delivery?.city };
   }).sort((a, b) => Number(!a.parcel) - Number(!b.parcel) ||
     (a.parcel?.promised_at ?? "").localeCompare(b.parcel?.promised_at ?? ""));
   const query = search.trim().toLocaleLowerCase();
-  const matches = rows.filter(({row, parcel, customer}) =>
+  const matches = rows.filter(({row, parcel}) =>
     (filter === "all" || (filter === "resolved" && resolved.has(row.status)) ||
       (filter === "action" && !resolved.has(row.status)) ||
       (filter === "open" && Boolean(parcel) && !resolved.has(row.status)) ||
       (filter === "overdue" && parcel?.triggers.includes("overdue")) ||
       (filter === "exceptions" && Boolean(parcel)) ||
       (filter === "delivered" && parcel?.carrier_status === "delivered")) &&
-    (!query || [row.id, row.request.order_id, orderNumber(row.request.order_id), row.request.shipment_id, customer].some(value => includes(value, query))));
+    (!query || [row.id, row.request.order_id, orderNumber(row.request.order_id), row.request.shipment_id].some(value => includes(value, query))));
   const linkedOrders = new Set(cases.map(row => row.request.order_id));
   const newOrders = query ? orders.filter(order => !linkedOrders.has(order.id) &&
     [order.id, orderNumber(order.id), ...order.shipments.map(shipment => shipment.id)]
@@ -93,6 +94,27 @@ export function DeliveryWorkspace({
   const currentMatch = matches.some(({row}) => row.id === selected);
   const first = matches[0]?.row.id;
   const scope = JSON.stringify([filter, query]);
+
+  useEffect(() => {
+    function dismiss(event: PointerEvent | KeyboardEvent) {
+      const details = reportDetails.current;
+      if (!details?.open) return;
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        details.open = false;
+        details.querySelector("summary")?.focus();
+      } else if (event.target instanceof Node && !details.contains(event.target)) {
+        details.open = false;
+      }
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("keydown", dismiss);
+    };
+  }, []);
 
   useEffect(() => {
     let disposed = false;
@@ -125,7 +147,17 @@ export function DeliveryWorkspace({
     try {
       await onSelect(id);
       setMobileDetail(true);
-      document.getElementById("staff-case")?.focus();
+      requestAnimationFrame(() => {
+        const panel = document.getElementById("staff-case");
+        panel?.focus({ preventScroll: true });
+        const heading = panel?.querySelector(".caseheader");
+        const topBar = document.querySelector(".staff-operations-top");
+        const headerBottom = topBar?.getBoundingClientRect().bottom ?? 0;
+        const top = heading?.getBoundingClientRect().top;
+        if (top !== undefined && (top < headerBottom || top > window.innerHeight - 160)) {
+          panel?.scrollIntoView({ block: "start" });
+        }
+      });
     } catch (failure) { setError((failure as Error).message); }
   }
 
@@ -183,8 +215,12 @@ export function DeliveryWorkspace({
         {!report ? <p role="status">Loading delivery totals…</p> : <>
           <div className="staff-report">
             <span><time data-testid="report-start" dateTime={report.start}>{day(report.start)}</time>–<time data-testid="report-end" dateTime={report.end}>{day(report.end)}</time> · Paris time · Updated <time data-testid="report-freshness" dateTime={report.as_of}>{time(report.as_of)}</time></span>
-            <details><summary>How these are counted</summary><div className="staff-report-popover"><p>Times use {report.timezone}. The end time is exclusive.</p>
-              <ul>{Object.values(report.semantics).map(text => <li key={text}>{text}</li>)}</ul></div>
+            <details ref={reportDetails}><summary>How these are counted</summary>
+              <div className="staff-report-popover">
+                <p><strong>Delivered this week:</strong> Parcels with a confirmed delivery between Monday and Sunday (Paris time).</p>
+                <p><strong>Open:</strong> Shipped parcels not yet confirmed delivered.</p>
+                <p><strong>Overdue:</strong> Open parcels past their promised delivery date. Overdue doesn’t mean lost.</p>
+              </div>
             </details>
           </div>
         </>}
@@ -202,7 +238,7 @@ export function DeliveryWorkspace({
             aria-pressed={filter === key} onClick={() => setListFilter(key)}>{label}</button>)}</div>
           {metrics.some(metric => metric.key === filter) && <p className="staff-active-filter">Showing {metrics.find(metric => metric.key === filter)?.label.toLocaleLowerCase()} cases</p>}
           {!matches.length && !newOrders.length && <p className="staff-empty">{!query && filter === "action" ? "No exceptions — all parcels on track." : "No cases match these filters."}</p>}
-          <ul className="staff-case-rows" ref={list}>{matches.map(({row, parcel, badge:tag, customer, city:location}) => {
+          <ul className="staff-case-rows" ref={list}>{matches.map(({row, parcel, badge:tag, city:location}) => {
             const age = parcel && report ? Math.max(0, Math.floor((Date.parse(report.as_of)-Date.parse(parcel.promised_at))/86_400_000)) : 0;
             return <li key={row.id}><button type="button" aria-pressed={row.id === selected}
               disabled={disabled} onClick={() => void choose(row.id)} onKeyDown={event => {
@@ -211,14 +247,14 @@ export function DeliveryWorkspace({
                 const buttons = Array.from(list.current?.querySelectorAll("button:not(:disabled)") ?? []) as HTMLButtonElement[];
                 buttons[buttons.indexOf(event.currentTarget) + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
               }}>
-              <span className="staff-row-title"><strong>{orderNumber(row.request.order_id)}</strong><span className="status" data-case-tone={tag.tone}><span aria-hidden="true">{tag.tone === "urgent" ? "×" : tag.tone === "ok" ? "✓" : tag.tone === "warning" ? "?" : "·"}</span> {tag.label}</span></span>
-              <span>{customer} · {formatCaseItems(row.request.items)}</span>
-              <span className="staff-row-meta">{location ?? "—"} · {row.status === "awaiting_review" ? "ready to approve" : age ? age + (age === 1 ? " day overdue" : " days overdue") : tag.label.toLocaleLowerCase()}</span>
+              <span className="staff-row-title"><strong>{orderNumber(row.request.order_id)}</strong><CaseStatusTag {...tag} /></span>
+              <span>{formatCaseItems(row.request.items)}</span>
+              <span className="staff-row-meta">{[location, row.status === "awaiting_review" ? "Ready to approve" : age ? age + (age === 1 ? " day overdue" : " days overdue") : tag.label].filter(Boolean).join(" · ")}</span>
             </button></li>;
           })}</ul>
           <p className="staff-queue-hint">↑ ↓ to move · Enter to open</p>
           {newOrders.map(order => <div className="staff-order-result" key={order.id}>
-            <strong>{orderNumber(order.id)} · —</strong>
+            <strong>{orderNumber(order.id)}</strong>
             {order.shipments.map((shipment, index) => <button key={shipment.id} disabled={disabled} type="button"
               onClick={() => { setMobileDetail(true); void onOpenOrder(order.id, shipment.id); }}>
               {order.shipments.length === 1 ? "Open order case" : "Open case for parcel " + (index+1)}
