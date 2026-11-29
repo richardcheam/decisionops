@@ -79,7 +79,7 @@ def main():
             if not ready:raise RuntimeError('Browser app readiness deadline')
             subprocess.run(['npx','playwright','test','--config','playwright.delivery.config.ts'],cwd=ROOT/'frontend',env=env,check=True,timeout=180)
             with engine.connect() as c:
-                counts=c.exec_driver_sql("SELECT (SELECT count(*) FROM commerce_operations WHERE order_id='DEMO-LYON'),(SELECT count(*) FROM commerce_replacement_orders r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='DEMO-LYON'),(SELECT count(*) FROM commerce_reservations r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='DEMO-LYON'),(SELECT sum(r.quantity) FROM commerce_reservations r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='DEMO-LYON')").one()
+                counts=c.exec_driver_sql("SELECT (SELECT count(*) FROM commerce_operations WHERE order_id='LYON'),(SELECT count(*) FROM commerce_replacement_orders r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='LYON'),(SELECT count(*) FROM commerce_reservations r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='LYON'),(SELECT sum(r.quantity) FROM commerce_reservations r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='LYON')").one()
                 assert tuple(counts)==(1,1,1,1),'Browser execution did not leave exactly one operation and reservation set'
             print(json.dumps({'browser':'passed','lyon_operations':1,'replacement_orders':1,'reservations':1,'reserved_units':1,'paid_calls':0}))
     finally:

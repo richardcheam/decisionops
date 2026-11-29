@@ -23,7 +23,7 @@ async function ask(page: Page, message: string) {
 }
 
 test('staff can sign in from a bookmark for a case that no longer exists', async ({ page }) => {
-  await page.goto('/staff#case=CASE-STALE-DEMO-BOOKMARK');
+  await page.goto('/staff#case=CASE-STALE-BOOKMARK');
   const usernameInput = page.getByLabel('Username', { exact: true });
   await expect(usernameInput).toHaveValue('');
   await usernameInput.fill(username);
@@ -51,7 +51,7 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   await expect(page.getByRole('log')).toContainText(weekly.text);
   const problems = await ask(page, 'Were there any problems?');
   expect(problems.case_links.length).toBeGreaterThan(0);
-  const lyon = (await (await request.get('/api/exceptions', { headers })).json()).find((r: { order_id: string }) => r.order_id === 'DEMO-LYON');
+  const lyon = (await (await request.get('/api/exceptions', { headers })).json()).find((r: { order_id: string }) => r.order_id === 'LYON');
   expect(lyon).toBeTruthy();
   await page.getByRole('log').getByRole('button', { name: `Open ${lyon.order_id} · ${lyon.shipment_id}`, exact: true }).last().click();
   await expect(page.getByTestId('selected-case')).toContainText(lyon.case_id);
@@ -74,7 +74,7 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
     await helper.getByLabel('Username',{exact:true}).fill('staff');
     await helper.getByLabel('Password',{exact:true}).fill(process.env.COMMERCE_HELPER_PASSWORD!);
     await helper.getByRole('button',{name:'Sign in',exact:true}).click();
-    await helper.getByRole('region',{name:'Exception queue'}).getByRole('button').filter({hasText:'DEMO-LYON'}).click();
+    await helper.getByRole('region',{name:'Exception queue'}).getByRole('button').filter({hasText:'LYON'}).click();
     await expect(helper.getByText('An approver must review the exact proposal and separately confirm execution.',{exact:true})).toBeVisible();
     await expect(helper.getByRole('button',{name:'Approve replacement',exact:true})).toHaveCount(0);
     await expect(helper.getByRole('button',{name:'Create replacement',exact:true})).toHaveCount(0);
@@ -113,19 +113,19 @@ test('queue selection is independent per browser session and split order asks fo
   try {
     await login(other);
     const queue = page.getByRole('region', { name: 'Exception queue', exact: true });
-    await queue.getByRole('button').filter({ hasText: 'DEMO-OVERDUE' }).click();
-    await expect(page.getByTestId('selected-case')).toContainText('DEMO-OVERDUE');
+    await queue.getByRole('button', { name: /^OVERDUE / }).click();
+    await expect(page.getByTestId('selected-case')).toContainText('OVERDUE');
     await expect(other.getByTestId('selected-case')).toContainText('No case selected');
     const reply = await ask(other, 'Fix this');
     expect(reply.selected_case_id).toBeNull();
-    const ambiguous = await ask(other, 'Fix order DEMO-SPLIT');
+    const ambiguous = await ask(other, 'Fix order SPLIT');
     expect(ambiguous.intent).toBe('clarify');
     expect(ambiguous.case_links.length).toBeGreaterThan(1);
-    const alternatives=await ask(other,'Fix DEMO-LYON or DEMO-OVERDUE');
+    const alternatives=await ask(other,'Fix LYON or OVERDUE');
     expect(alternatives.intent).toBe('clarify');expect(alternatives.selected_case_id).toBeNull();
-    expect(new Set(alternatives.case_links.map((r:{order_id:string})=>r.order_id))).toEqual(new Set(['DEMO-LYON','DEMO-OVERDUE']));
+    expect(new Set(alternatives.case_links.map((r:{order_id:string})=>r.order_id))).toEqual(new Set(['LYON','OVERDUE']));
     await expect(other.getByTestId('selected-case')).toContainText('No case selected');
-    await queue.getByRole('button').filter({ hasText: 'DEMO-CONFLICT' }).click();
+    await queue.getByRole('button').filter({ hasText: 'CONFLICT' }).click();
     await page.getByText('Carrier updates', { exact: true }).click();
     const timeline = page.getByLabel('Carrier timeline', { exact: true });
     await expect(timeline).toContainText('Conflicting verified loss and delivery records require review.');
@@ -149,8 +149,8 @@ test('staff can read the workspace but cannot approve or execute or use another 
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
     await expect(page.getByRole('region',{name:'Delivery overview'})).toBeVisible();
     const rows=await (await request.get('/api/cases',{headers})).json();
-    const lyon=rows.find((r:{order_id:string})=>r.order_id==='DEMO-LYON');
-    await page.getByRole('button').filter({hasText:'DEMO-LYON'}).first().click();
+    const lyon=rows.find((r:{order_id:string})=>r.order_id==='LYON');
+    await page.getByRole('button').filter({hasText:'LYON'}).first().click();
     await expect(page.getByRole('button',{name:'Approve replacement',exact:true})).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Create replacement',exact:true})).toHaveCount(0);
     expect((await request.post('/api/cases/'+lyon.id+'/execute',{headers:staffHeaders,data:{operation_id:'forbidden'}})).status()).toBe(403);
@@ -244,9 +244,9 @@ for (const scenario of [
 test('staff cannot switch cases while an order check is pending', async ({ page }) => {
   await login(page);
   const queue = page.getByRole('region', { name: 'Exception queue', exact: true });
-  await queue.getByRole('button').filter({ hasText: 'DEMO-OVERDUE' }).click();
+  await queue.getByRole('button', { name: /^OVERDUE / }).click();
   const selection = page.getByTestId('selected-case');
-  await expect(selection).toContainText('DEMO-OVERDUE');
+  await expect(selection).toContainText('OVERDUE');
   let release!: () => void;
   let entered!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
@@ -259,8 +259,8 @@ test('staff cannot switch cases while an order check is pending', async ({ page 
   try {
     await page.getByRole('button', { name: 'Investigate case', exact: true }).click();
     await intercepted;
-    await expect(queue.getByRole('button').filter({ hasText: 'DEMO-CONFLICT' })).toBeDisabled();
-    await expect(selection).toContainText('DEMO-OVERDUE');
+    await expect(queue.getByRole('button').filter({ hasText: 'CONFLICT' })).toBeDisabled();
+    await expect(selection).toContainText('OVERDUE');
   } finally {
     release();
   }

@@ -1,3 +1,12 @@
+const itemNames: Record<string, string> = {
+  "return-tote": "Canvas tote",
+  "return-final-sale": "Leather pouch",
+};
+
+export function returnItemName(variant: string) {
+  return itemNames[variant] ?? variant;
+}
+
 export type ReturnEligibility = {
   order_id: string;
   items: { variant_id: string; quantity: number }[];
@@ -22,6 +31,15 @@ export const returnStatusLabels: Record<ReturnCase["status"], string> = {
   proposed: "Ready for approval",
   approved: "Approved, awaiting authorization",
   authorized: "Return authorized",
+};
+
+export const returnStatusTone: Record<ReturnCase["status"], string> = {
+  requested: "neutral",
+  review: "warning",
+  ineligible: "urgent",
+  proposed: "warning",
+  approved: "ok",
+  authorized: "ok",
 };
 
 export function returnCustomerUpdate(status: ReturnCase["status"]) {

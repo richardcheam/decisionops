@@ -17,7 +17,7 @@ class RoleActionTests(unittest.TestCase):
         adapter=ModelActionAdapter(stalled,timeout_seconds=.01)
         start=time.monotonic();action=adapter.customer().choose('delivery status')
         self.assertLess(time.monotonic()-start,.08);self.assertEqual(action.kind,'delivery_status')
-        adapter=ModelActionAdapter(lambda _: {'kind':'investigate','order_id':'DEMO-OTHER'})
+        adapter=ModelActionAdapter(lambda _: {'kind':'investigate','order_id':'OTHER'})
         self.assertIsNone(adapter.staff().choose('Fix this').order_id)
 
     def test_one_adapter_validates_read_tool_against_current_allowlist(self):
@@ -61,6 +61,6 @@ class RoleActionTests(unittest.TestCase):
                 self.assertFalse(clear_report_intent(text))
                 self.assertNotEqual(DemoCustomerRouter().choose(text).kind,'report_nonreceipt')
         for text in ('My parcel never arrived. Please report it missing.',
-                     'Please report DEMO-LYON missing.','Can you report my parcel missing?',
+                     'Please report LYON missing.','Can you report my parcel missing?',
                      'I have not received my parcel.','My parcel has not arrived.'):
             with self.subTest(text=text):self.assertTrue(clear_report_intent(text))

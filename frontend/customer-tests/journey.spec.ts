@@ -9,7 +9,7 @@ async function runtimeProbe(phase: 'pause' | 'interrupt' | 'verify') {
 }
 
 const compactDemo = process.env.COMMERCE_COMPACT_DEMO === '1';
-const alexOrder = compactDemo ? 'DEMO-OVERDUE' : 'DEMO-FLIGHT';
+const alexOrder = compactDemo ? 'OVERDUE' : 'FLIGHT';
 
 const staffUsername = process.env.COMMERCE_STAFF_USERNAME || 'operator';
 const staffPassword = process.env.COMMERCE_STAFF_PASSWORD!;
@@ -32,7 +32,17 @@ async function staffLogin(page: Page) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Exception queue', exact: true })).toBeVisible();
 }
+async function openSupport(page: Page) {
+  const launcher = page.getByRole('button', { name: 'Open shop support' });
+  if (await launcher.isVisible()) await launcher.click();
+}
+async function openCustomerOrder(page: Page, number: string) {
+  const button = page.getByRole('button', { name: 'Open order ' + number, exact: true });
+  if (!await button.isVisible()) await page.getByRole('button', { name: 'My orders', exact: true }).click();
+  await button.click();
+}
 async function customerAsk(page: Page, message: string) {
+  await openSupport(page);
   await page.getByLabel('Your message', { exact: true }).fill(message);
   const reply = page.waitForResponse(r => /\/customer-api\/conversations\/[^/]+\/messages$/.test(r.url()) && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
@@ -61,12 +71,12 @@ test('customer Lyon report reaches the same staff case and original conversation
     await expect(customer.getByRole('log')).toContainText('report it missing');
     expect((await customerAsk(customer, 'How do I return an item?')).intent).toBe('returns_help');
     await expect(customer.getByRole('log')).toContainText('return instructions');
-    await customer.getByRole('button', { name: 'Open order DEMO-LYON', exact: true }).click();
-    const summary = await customerAsk(customer, 'What did I order?');
+    await openCustomerOrder(customer, '#FR-10482');
+    const summary = await customerAsk(customer, 'What did I order in #FR-10482?');
     expect(summary.intent).toBe('order_summary');
-    await expect(customer.getByRole('log')).toContainText('DEMO-LYON includes');
+    await expect(customer.getByRole('log')).toContainText('#FR-10482 includes');
     await customerAsk(customer, 'What is my delivery status?');
-    await customer.getByRole('button', { name: 'Report a missing parcel', exact: true }).click();
+    await customer.getByRole('button', { name: 'Report a problem', exact: true }).click();
     await expect(customer.getByLabel('Your message', { exact: true })).toHaveValue('My parcel never arrived. Please report it missing.');
     const report = customer.waitForResponse(r => /\/customer-api\/conversations\/[^/]+\/messages$/.test(r.url()) && r.request().method() === 'POST');
     await customer.getByRole('button', { name: 'Send message', exact: true }).click();
@@ -75,6 +85,7 @@ test('customer Lyon report reaches the same staff case and original conversation
     const filed = await reply.json();
     expect(filed.case_id).toBeTruthy();
     const conversationID = await customer.getByTestId('customer-conversation').getAttribute('data-conversation-id');
+    await customer.getByRole('button', { name: 'My cases', exact: true }).click();
     const caseCard = customer.getByRole('region', { name: 'Your case updates' }).getByRole('article').filter({ hasText: filed.case_id });
     await expect(caseCard).toBeVisible();
     const repeat = await customerAsk(customer, 'My parcel never arrived. Please report it missing.');
@@ -87,15 +98,16 @@ test('customer Lyon report reaches the same staff case and original conversation
     const queue = staff.getByRole('region', { name: 'Exception queue', exact: true });
     if (compactDemo) {
       await expect(queue.getByRole('button')).toHaveCount(3);
-      await expect(queue).toContainText('DEMO-OVERDUE');
-      await expect(queue).toContainText('DEMO-CONFLICT');
+      await expect(queue).toContainText('OVERDUE');
+      await expect(queue).toContainText('CONFLICT');
+      await customer.getByRole('button', { name: 'My orders', exact: true }).click();
       const orders = customer.getByRole('region', { name: 'Your orders' });
-      await expect(orders.getByRole('button', { name: 'Open order DEMO-RETURN', exact: true })).toBeVisible();
-      await expect(orders.getByRole('button', { name: 'Open order DEMO-CONFLICT', exact: true })).toBeVisible();
+      await expect(orders.getByRole('button', { name: 'Open order #FR-10491', exact: true })).toBeVisible();
+      await expect(orders.getByRole('button', { name: 'Open order #FR-10479', exact: true })).toBeVisible();
     }
-    await queue.getByRole('button').filter({ hasText: 'DEMO-LYON' }).click();
+    await queue.getByRole('button').filter({ hasText: 'LYON' }).click();
     await expect(staff.getByRole('region', { name: 'Selected case', exact: true })
-      .getByRole('heading', { name: 'DEMO-LYON', exact: true })).toBeInViewport();
+      .getByRole('heading', { name: 'LYON', exact: true })).toBeInViewport();
     await expect(staff.getByTestId('selected-case')).toContainText(filed.case_id);
     await expect(staff.getByRole('heading', { name: 'Case history', exact: true }).locator('..')).toContainText('My parcel never arrived. Please report it missing.');
     await staffAsk(staff, 'Which parcels are late?');
@@ -133,10 +145,12 @@ test('customer Lyon report reaches the same staff case and original conversation
     await staff.getByRole('button', { name: 'Create replacement', exact: true }).click();
     await staff.getByRole('button', { name: 'Confirm replacement', exact: true }).click();
     await expect(staff.getByRole('heading', { name: 'Replacement confirmed', exact: true })).toBeVisible({ timeout: 30_000 });
+    await customer.getByRole('button', { name: 'My cases', exact: true }).click();
     await expect(caseCard).toContainText(/replacement.*created/i, { timeout: 15_000 });
     await expect(caseCard).toContainText(/not.*shipped|hasn.t.*shipped/i);
     await customer.reload();
     await customerLoginAfterReload(customer);
+    await customer.getByRole('button', { name: 'My cases', exact: true }).click();
     expect(await customer.getByTestId('customer-conversation').getAttribute('data-conversation-id')).toBe(conversationID);
     await expect(caseCard).toContainText(/replacement.*created/i);
     await customer.screenshot({ path: 'artifacts/customer-results/customer-verified-replacement.png', fullPage: true });
@@ -152,18 +166,18 @@ test('customer Lyon report reaches the same staff case and original conversation
 
 for (const scenario of [
   {
-    order: 'DEMO-OVERDUE', city: 'Lille',
+    order: 'OVERDUE', city: 'Lille',
     carrier: 'in transit · Verified record',
   },
   {
-    order: 'DEMO-CONFLICT', city: 'Saint-Denis',
+    order: 'CONFLICT', city: 'Saint-Denis',
     carrier: 'Conflicting verified loss and delivery records require review.',
   },
 ]) {
   test(`${scenario.city} carrier evidence leaves the case for staff without a replacement`, async ({ page, request }) => {
     await staffLogin(page);
     const queue = page.getByRole('region', { name: 'Exception queue', exact: true });
-    await queue.getByRole('button').filter({ hasText: scenario.order }).click();
+    await queue.getByRole('button', { name: new RegExp(`^${scenario.order} `) }).click();
     const selected = page.getByRole('region', { name: 'Selected case', exact: true });
     await expect(selected.getByRole('heading', { name: scenario.order, exact: true })).toBeVisible();
     await expect(selected).toContainText(scenario.city);
@@ -227,7 +241,7 @@ test('customer ownership and staff permissions hold, including split shipments i
     const alex = await second.newPage();
     await customerLogin(camille);
     if (!compactDemo) {
-      await camille.getByRole('button', { name: 'Open order DEMO-SPLIT', exact: true }).click();
+      await openCustomerOrder(camille, '#FR-10475');
       const ambiguous = await customerAsk(camille, 'My parcel never arrived. Please report it missing.');
       expect(ambiguous.intent).toBe('clarify');
       expect(ambiguous.case_id).toBeFalsy();
@@ -235,14 +249,14 @@ test('customer ownership and staff permissions hold, including split shipments i
     }
     const identity = await camille.getByTestId('customer-conversation').getAttribute('data-conversation-id');
     const orders = await (await request.get('/customer-api/orders', { headers: auth('camille', camillePassword) })).json();
-    const lyon = orders.find((row: { id: string }) => row.id === 'DEMO-LYON');
+    const lyon = orders.find((row: { id: string }) => row.id === 'LYON');
     const cases = await (await request.get('/api/cases', { headers: auth(staffUsername, staffPassword) })).json();
-    const lyonCase = cases.find((row: { order_id: string }) => row.order_id === 'DEMO-LYON');
+    const lyonCase = cases.find((row: { order_id: string }) => row.order_id === 'LYON');
     expect(lyonCase).toBeTruthy();
     await customerLogin(alex, 'alex', alexPassword);
-    await expect(alex.getByRole('region', { name: 'Your orders' })).not.toContainText('DEMO-LYON');
+    await expect(alex.getByRole('region', { name: 'Your orders' })).not.toContainText('#FR-10482');
     const other = auth('alex', alexPassword);
-    for (const path of ['/customer-api/orders/DEMO-LYON', '/customer-api/parcels/' + lyon.parcels[0].shipment_id, '/customer-api/cases/' + lyonCase.id, '/customer-api/conversations/' + identity]) {
+    for (const path of ['/customer-api/orders/LYON', '/customer-api/parcels/' + lyon.parcels[0].shipment_id, '/customer-api/cases/' + lyonCase.id, '/customer-api/conversations/' + identity]) {
       expect((await request.get(path, { headers: other })).status()).toBe(404);
     }
     expect((await request.post('/customer-api/conversations/' + identity + '/messages', { headers: other, data: { message: 'status', request_id: 'OTHER-REPLAY' } })).status()).toBe(404);
@@ -261,19 +275,19 @@ test('missing selection and ambiguous references require a fresh parcel choice b
   const initial = await customerAsk(page, 'My parcel never arrived. Please report it missing.');
   expect(initial.intent).toBe('clarify');
   expect(initial.case_id).toBeFalsy();
-  await page.getByRole('button', { name: 'Open order DEMO-LYON', exact: true }).click();
+  await openCustomerOrder(page, '#FR-10482');
   const question = await customerAsk(page, 'Can you check whether my parcel never arrived?');
   expect(question.intent).not.toBe('report_nonreceipt');
   expect(question.case_id).toBeFalsy();
   if (!compactDemo) {
-    const ambiguous = await customerAsk(page, 'Please report DEMO-LYON or DEMO-SPLIT missing.');
+    const ambiguous = await customerAsk(page, 'Please report LYON or SPLIT missing.');
     expect(ambiguous.intent).toBe('clarify');
     expect(ambiguous.case_id).toBeFalsy();
     const unresolved = await customerAsk(page, 'Please report it missing.');
     expect(unresolved.intent).toBe('clarify');
     expect(unresolved.case_id).toBeFalsy();
-    await page.getByRole('button', { name: 'Open order DEMO-LYON', exact: true }).click();
-    const splitReference = await customerAsk(page, 'Please report DEMO-SPLIT missing.');
+    await openCustomerOrder(page, '#FR-10482');
+    const splitReference = await customerAsk(page, 'Please report SPLIT missing.');
     expect(splitReference.intent).toBe('clarify');
     expect(splitReference.case_id).toBeFalsy();
     const stillUnresolved = await customerAsk(page, 'Please report it missing.');
@@ -284,9 +298,9 @@ test('missing selection and ambiguous references require a fresh parcel choice b
   const alex = auth('alex', alexPassword);
   const owned = await (await request.post('/customer-api/conversations', { headers: alex, data: {} })).json();
   expect((await request.post('/customer-api/conversations/' + owned.id + '/select', { headers: alex,
-    data: { order_id: 'DEMO-LYON', shipment_id: 'PARCEL-DEMO-LYON' } })).status()).toBe(404);
+    data: { order_id: 'LYON', shipment_id: 'PARCEL-LYON' } })).status()).toBe(404);
   expect((await request.post('/customer-api/conversations/' + owned.id + '/select', { headers: alex,
-    data: { order_id: alexOrder, shipment_id: 'PARCEL-DEMO-LYON' } })).status()).toBe(404);
+    data: { order_id: alexOrder, shipment_id: 'PARCEL-LYON' } })).status()).toBe(404);
   expect((await request.post('/customer-api/conversations/' + camilleID + '/select', { headers: alex,
     data: { order_id: alexOrder, shipment_id: 'PARCEL-' + alexOrder } })).status()).toBe(404);
 });
@@ -308,13 +322,14 @@ test('late customer responses cannot replace another account’s conversation af
     responseFinished();
   });
   try {
-    await page.getByRole('button', { name: 'Open order DEMO-LYON', exact: true }).click();
+    await openCustomerOrder(page, '#FR-10482');
+    await openSupport(page);
     await observed;
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await page.getByLabel('Customer username', { exact: true }).fill('alex');
     await page.getByLabel('Password', { exact: true }).fill(alexPassword);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Your orders' })).toContainText(alexOrder);
+    await expect(page.getByRole('region', { name: 'Your orders' })).toContainText(compactDemo ? '#FR-10486' : '#FR-10488');
     const alexConversation = await page.getByTestId('customer-conversation').getAttribute('data-conversation-id');
     expect(alexConversation).not.toBe(original);
     const delayed = page.waitForResponse(response => /\/customer-api\/conversations\/[^/]+\/select$/.test(response.url()));
@@ -323,7 +338,7 @@ test('late customer responses cannot replace another account’s conversation af
     await (await delayed).finished();
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     await expect(page.getByTestId('customer-conversation')).toHaveAttribute('data-conversation-id', alexConversation!);
-    await expect(page.getByRole('region', { name: 'Your delivery conversation' })).not.toContainText('DEMO-LYON');
+    await expect(page.getByTestId('customer-conversation')).not.toContainText('#FR-10482');
   } finally { releaseResponse(); }
 });
 
@@ -356,27 +371,30 @@ if (compactDemo) {
       const customer = await customerContext.newPage();
       const staff = await staffContext.newPage();
       await customerLogin(customer);
-      await customer.getByRole('button', { name: 'Open order DEMO-RETURN', exact: true }).click();
-      await customer.getByRole('button', { name: 'Check return eligibility' }).click();
+      await openCustomerOrder(customer, '#FR-10491');
+      await customer.getByRole('button', { name: 'Return an item', exact: true }).click();
+      await customer.getByRole('button', { name: 'Send message', exact: true }).click();
       const eligibility = customer.getByRole('region', { name: 'Return eligibility' });
       await expect(eligibility).toContainText('Choose one item');
       await expect(eligibility.getByRole('button', { name: 'Start return' })).toHaveCount(0);
       await eligibility.getByLabel('Return item').selectOption('return-tote');
       await expect(eligibility.getByRole('button', { name: 'Start return' })).toBeVisible();
-      const ambiguous = await customerAsk(customer, 'Can I return something from DEMO-RETURN and PARCEL-DEMO-LYON?');
+      const ambiguous = await customerAsk(customer, 'Can I return something from RETURN and PARCEL-LYON?');
       expect(ambiguous.intent).toBe('clarify');
       await expect(eligibility).toHaveCount(0);
-      await customer.getByRole('button', { name: 'Check return eligibility' }).click();
+      await customer.getByRole('button', { name: 'Return an item', exact: true }).click();
+      await customer.getByRole('button', { name: 'Send message', exact: true }).click();
       await eligibility.getByLabel('Return item').selectOption('return-tote');
       await eligibility.getByRole('button', { name: 'Start return' }).click();
+      await customer.getByRole('button', { name: 'My cases', exact: true }).click();
       const updates = customer.getByRole('region', { name: 'Your case updates' });
-      const caseCard = updates.getByRole('article').filter({ hasText: 'DEMO-RETURN' });
+      const caseCard = updates.getByRole('article').filter({ hasText: 'RETURN' });
       await expect(caseCard).toBeVisible();
-      const reference = (await caseCard.getByRole('heading').innerText()).replace(/^Return /, '');
+      const reference = (await caseCard.getByText(/Order #FR-10491 · Return /).innerText()).split(' · Return ')[1];
 
       await staffLogin(staff);
       await staff.getByRole('button', { name: 'Return cases', exact: true }).click();
-      await staff.getByRole('region', { name: 'Return cases' }).getByRole('button', { name: /DEMO-RETURN · return-tote/ }).click();
+      await staff.getByRole('region', { name: 'Return cases' }).getByRole('button', { name: /RETURN · Canvas tote/ }).click();
       await expect(staff.getByRole('region', { name: 'Selected return' })).toContainText(reference);
       await staff.getByRole('button', { name: 'Investigate return' }).click();
       await staff.getByRole('button', { name: 'Approve return', exact: true }).click();
@@ -386,8 +404,9 @@ if (compactDemo) {
       await staff.getByRole('dialog').getByRole('button', { name: /confirm return authorization/i }).click();
       await expect(caseCard).toContainText('The shop authorized your return.');
 
-      await customer.getByRole('button', { name: 'Open order DEMO-RETURN-EXPIRED', exact: true }).click();
-      await customer.getByRole('button', { name: 'Check return eligibility' }).click();
+      await openCustomerOrder(customer, '#FR-10358');
+      await customer.getByRole('button', { name: 'Return an item', exact: true }).click();
+      await customer.getByRole('button', { name: 'Send message', exact: true }).click();
       await expect(eligibility).toContainText('The return window for this item has closed.');
       await expect(eligibility.getByRole('button', { name: 'Start return' })).toHaveCount(0);
     } finally {
@@ -429,3 +448,54 @@ if (compactDemo) {
     await expect(selected.getByRole('button', { name: 'Approve image change' })).toHaveCount(0);
   });
 }
+
+test('account orders stay usable with support open and the mobile panel fills the viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await customerLogin(page);
+  const launcher = page.getByRole('button', { name: 'Open shop support' });
+  const panel = page.getByTestId('customer-conversation');
+  const input = page.getByRole('textbox', { name: 'Your message' });
+  const screenshots = process.env.ACCOUNT_SCREENSHOTS;
+  await expect(panel).toBeHidden();
+  if (screenshots) await page.screenshot({ path: screenshots + '/account-collapsed.png' });
+  await launcher.click();
+  await expect(input).toBeFocused();
+  const desktop = (await panel.boundingBox())!;
+  expect(desktop.width).toBeCloseTo(380);
+  expect(desktop.height).toBeCloseTo(560);
+  expect(1440 - desktop.x - desktop.width).toBeCloseTo(24);
+  const order = (await page.getByRole('button', { name: 'Open order #FR-10482' }).boundingBox())!;
+  expect(order.x + order.width).toBeLessThan(desktop.x);
+  if (screenshots) await page.screenshot({ path: screenshots + '/account-chat-open.png', animations: 'disabled' });
+  await input.fill('What can you help me?');
+  await input.press('Shift+Enter');
+  await expect(input).toHaveValue('What can you help me?\n');
+  await input.press('Enter');
+  await expect(panel.getByRole('log')).toContainText('track a parcel');
+  await page.getByRole('button', { name: 'Account details', exact: true }).first().click();
+  await expect(page.getByRole('region', { name: 'Account details' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Minimize chat' }).click();
+  await expect(launcher).toBeFocused();
+  await launcher.click();
+  await expect(panel.getByRole('log')).toContainText('track a parcel');
+  await input.press('Escape');
+  await expect(launcher).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openCustomerOrder(page, '#FR-10482');
+  await page.getByRole('button', { name: 'Track parcel', exact: true }).click();
+  await expect(panel).toContainText('About order #FR-10482');
+  await expect(input).toHaveValue('What is my delivery status?');
+  if (screenshots) await page.screenshot({ path: screenshots + '/account-chat-mobile.png', animations: 'disabled' });
+  await expect.poll(async () => Math.round((await panel.boundingBox())!.y)).toBe(0);
+  const mobile = (await panel.boundingBox())!;
+  expect(mobile.x).toBeCloseTo(0);
+  expect(mobile.width).toBeCloseTo(390);
+  expect(mobile.height).toBeCloseTo(844);
+  await panel.getByRole('button', { name: 'Remove order context' }).click();
+  await expect(panel.getByRole('button', { name: 'Send message' })).toBeDisabled();
+  await panel.getByRole('combobox', { name: 'Attach order' }).selectOption('LYON');
+  await expect(panel.getByRole('button', { name: 'Send message' })).toBeEnabled();
+  await panel.getByRole('button', { name: 'Close chat' }).click();
+  await expect(launcher).toBeFocused();
+});

@@ -122,7 +122,9 @@ export function DeliveryWorkspace({ conversationId, request, selected, selectedO
             <strong>{row.order_id}</strong>
             {(parcelsPerOrder.get(row.order_id) ?? 0) > 1 && <small>{row.shipment_id}</small>}
             <span>{row.city} · {plain(row.carrier_status)}</span>
-            <small>{row.triggers.map(plain).join(' · ')}</small>
+            <span className="status" data-case-tone={row.carrier_status === 'lost' ? 'urgent' : 'warning'}>
+              {row.triggers.map(plain).join(' · ')}
+            </span>
           </button>
         </li>)}
       </ul>}

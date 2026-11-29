@@ -22,9 +22,14 @@ def is_help_request(message):
         text,
     ))
 
+SHORT_ORDER_IDS = (
+    r'LYON|OVERDUE|CONFLICT|ONTIME|SAINTDENIS|NONRECEIPT|SPLIT|HISTORY|REPLACED|OUTAGE|FLIGHT|RETURN(?:-EXPIRED)?'
+)
+
+
 def explicit_orders(message):
     return tuple(dict.fromkeys(value.upper() for value in re.findall(
-        r'\b(?:ORD|DEMO)-[A-Za-z0-9_-]+\b',message,re.I)))
+        rf'(?<![\w-])(?:(?i:ORD|DEMO)-[\w-]+|{SHORT_ORDER_IDS})(?![\w-])', message)))
 
 @dataclass(frozen=True)
 class StaffAction:
@@ -74,7 +79,7 @@ def clear_report_intent(message):
     # Additional narrative needs clarification; a model cannot relax this grammar.
     units=[unit.strip() for unit in re.split(r'[.!?]',text) if unit.strip()]
     polite=r"(?:(?:please|can you|could you|would you|i want to|i would like to|i'd like to|i need to)\s+)?"
-    object_=r"(?:(?:my|this|the)\s+(?:missing\s+)?(?:parcel|package|order|delivery)|it|(?:ord|demo|parcel)-[a-z0-9_-]+)"
+    object_=rf"(?:(?:my|this|the)\s+(?:missing\s+)?(?:parcel|package|order|delivery)|it|(?:ord|demo|parcel)-[a-z0-9_-]+|{SHORT_ORDER_IDS.lower()})"
     request=polite+r"(?:report|file a report about)\s+"+object_+r"(?:\s+(?:as\s+)?(?:missing|not received|never arrived))?"
     statement=r"(?:my (?:parcel|package|order|delivery) (?:has never arrived|never arrived|has not arrived|hasn't arrived|did not arrive|didn't arrive)|i (?:have not|haven't) received (?:my|the) (?:parcel|package|order|delivery)|it (?:never arrived|has not arrived|hasn't arrived|didn't arrive))"
     requests=[bool(re.fullmatch(request,unit) and re.search(r"\b(missing|nonreceipt|not received|never arrived)\b",unit)) for unit in units]

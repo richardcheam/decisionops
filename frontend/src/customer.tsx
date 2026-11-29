@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './customer.css';
-import { returnCustomerUpdate, returnReason, type ReturnCase, type ReturnEligibility } from './return-data';
+import { orderNumber, orderDetails, currency, customerOrderReferences, internalOrderReferences } from './customer-account-data';
+import { SupportChatWidget } from './support-chat-widget';
+import { returnCustomerUpdate, returnItemName, returnReason, returnStatusLabels, returnStatusTone, type ReturnCase, type ReturnEligibility } from './return-data';
 
 type CustomerSession = { customer_id: string; display_name: string; store_id: string; role: 'customer' };
 type Parcel = { shipment_id: string; status?: string; promised_at?: string };
@@ -15,6 +17,19 @@ type CustomerConversation = {
   cases: CaseUpdate[];
   returns?: ReturnCase[];
 };
+
+const accountTabs = { orders: 'My orders', returns: 'Returns & refunds', cases: 'My cases', account: 'Account details' };
+type AccountTab = keyof typeof accountTabs;
+
+function statusOf(order: CustomerOrder) {
+  if (order.id === 'RETURN-EXPIRED') return { label: 'Return window closed', tone: 'warning' };
+  const statuses = order.parcels.map(parcel => parcel.status);
+  if (statuses.length && statuses.every(status => status === 'delivered')) return { label: 'Delivered', tone: 'ok' };
+  if (statuses.some(status => status === 'lost')) return { label: 'Needs attention', tone: 'urgent' };
+  if (statuses.some(status => status === 'unknown')) return { label: 'Tracking needs review', tone: 'warning' };
+  if (statuses.some(status => status === 'in_transit' || status === 'shipped')) return { label: 'Shipped', tone: 'neutral' };
+  return { label: 'Processing', tone: 'neutral' };
+}
 
 class CustomerRequestError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -34,12 +49,12 @@ export function CustomerPortal() {
   const [notice, setNotice] = useState('');
   const [returnCheck, setReturnCheck] = useState<{ result: ReturnEligibility; item: string | null } | null>(null);
   const currentLogin = useRef(0);
-  const composer = useRef<HTMLInputElement>(null);
-  const transcript = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const log = transcript.current;
-    if (log) log.scrollTop = log.scrollHeight;
-  }, [conversation?.id, conversation?.messages.length]);
+  const [tab, setTab] = useState<AccountTab>('orders');
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [contextId, setContextId] = useState<string | null>(null);
+  const [detached, setDetached] = useState(false);
+  const [typing, setTyping] = useState(false);
 
   async function request<T>(path: string, credentials: string, body?: object): Promise<T> {
     const controller = new AbortController();
@@ -96,6 +111,7 @@ export function CustomerPortal() {
       if (login !== currentLogin.current) return;
       localStorage.setItem(key, saved.id);
       setAuth(credentials); setSession(customer); setOrders(owned); setConversation(saved); setPassword('');
+      setContextId(saved.selected_order_id);
     } catch (failure) {
       if (login === currentLogin.current) setError(failure instanceof Error ? failure.message : 'Sign-in failed.');
     } finally { if (login === currentLogin.current) setBusy(false); }
@@ -135,9 +151,14 @@ export function CustomerPortal() {
   async function send(event: React.FormEvent) {
     event.preventDefault();
     if (!auth || !conversation || busy || !message.trim()) return;
-    const text = message.trim();
+    if (needsAttachment) return;
+    const text = internalOrderReferences(message.trim());
+    if (text === null) {
+      setError('That order number is not available. Check the number in My orders.');
+      return;
+    }
     const login = currentLogin.current;
-    setBusy(true); setError(''); setReturnCheck(null);
+    setBusy(true); setTyping(true); setError(''); setReturnCheck(null);
     try {
       const reply = await request<CustomerReply>('/conversations/' + conversation.id + '/messages', auth,
         { message: text, request_id: crypto.randomUUID() });
@@ -145,12 +166,13 @@ export function CustomerPortal() {
       const next = await request<CustomerConversation>('/conversations/' + conversation.id, auth);
       if (login !== currentLogin.current) return;
       setMessage(''); setConversation(next);
+      setContextId(next.selected_order_id);
       const returnOrder = reply.return_order_id;
       if (reply.intent === 'returns_help' && returnOrder) {
         await loadReturnEligibility(returnOrder, null, auth, login);
       }
     } catch (failure) { if (login === currentLogin.current) setError(failure instanceof Error ? failure.message : 'Message failed.'); }
-    finally { if (login === currentLogin.current) setBusy(false); }
+    finally { if (login === currentLogin.current) { setBusy(false); setTyping(false); } }
   }
 
   async function loadReturnEligibility(orderId: string, variantId: string | null, credentials: string, login: number) {
@@ -205,74 +227,198 @@ export function CustomerPortal() {
   function signOut() {
     ++currentLogin.current;
     setAuth(null); setSession(null); setConversation(null); setOrders([]); setReturnCheck(null); setMessage(''); setPassword(''); setError(''); setNotice(''); setBusy(false);
+    setTab('orders'); setDetailId(null); setChatOpen(false); setContextId(null); setDetached(false); setTyping(false);
   }
 
-  const selected = orders.find(order => order.id === conversation?.selected_order_id);
+
+  const detail = orders.find(order => order.id === detailId);
+  const selected = orders.find(order => order.id === contextId);
   const splitPending = selected && selected.parcels.length > 1 && !conversation?.selected_shipment_id;
+  const detailData = detail && orderDetails(detail.id);
+  const returnOrders = orders.filter(order => order.id === 'RETURN' || order.id === 'RETURN-EXPIRED');
+  const needsAttachment = Boolean(detached && conversation?.selected_order_id) ||
+    Boolean(contextId && conversation?.selected_order_id !== contextId);
+
+  function openSupport(order?: CustomerOrder, draft?: string) {
+    setChatOpen(true);
+    if (draft !== undefined) setMessage(draft);
+    if (!order) return;
+    setContextId(order.id);
+    setDetached(false);
+    if (conversation?.selected_order_id !== order.id) {
+      void select(order, order.parcels.length === 1 ? order.parcels[0].shipment_id : null);
+    }
+  }
+
+  function removeContext() {
+    setContextId(null);
+    setDetached(true);
+    setReturnCheck(null);
+  }
+
+  function openOrder(order: CustomerOrder) {
+    setTab('orders');
+    setDetailId(order.id);
+    if (chatOpen && !busy) openSupport(order);
+  }
+
+  const suggestions = !conversation?.messages.length && !needsAttachment ? [
+    { label: 'Track a parcel', action: () => setMessage('What is my delivery status?') },
+    { label: 'Report a missing parcel', action: () => setMessage('My parcel never arrived. Please report it missing.') },
+    { label: 'Check return eligibility', action: () => setMessage('Can I return an item?') },
+  ] : [];
+
+  const returnCards = conversation?.returns?.map(update =>
+    <article className="account-case" key={update.id}>
+      <div><h3>{returnItemName(update.variant_id)}</h3><p>Order {orderNumber(update.order_id)} · Return {update.id}</p></div>
+      <span className="account-badge" data-case-tone={returnStatusTone[update.status]}>{returnStatusLabels[update.status]}</span>
+      <p><strong>Latest update</strong> · {returnCustomerUpdate(update.status)}</p>
+      {update.authorization_id && <p>Authorization {update.authorization_id}</p>}
+    </article>);
 
   return <div className="customer-portal">
-    <header className="customer-header">
-      <div><p className="customer-brand">Maison Paris</p><h1>Delivery help</h1></div>
-      <nav aria-label="Application entry points"><a href="/customer">Customer help</a><a href="/staff">Staff workspace</a></nav>
+    <header className="account-top">
+      <div className="account-top-inner">
+        <a className="account-brand" href="/customer"><span aria-hidden="true">M</span> Maison Paris</a>
+        {session && <div className="account-profile">
+          <details><summary>Signed in as <strong>{session.display_name}</strong></summary>
+            <button type="button" onClick={() => setTab('account')}>Account details</button>
+          </details>
+          <button type="button" onClick={signOut}>Sign out</button>
+        </div>}
+      </div>
     </header>
-    <p className="customer-disclosure">Fictional store</p>
-    {error && <p role="alert" className="customer-error">{error}</p>}
-    {notice && <p role="status">{notice}</p>}
-    {!session ? <main className="customer-login card">
-      <h2>Customer sign in</h2>
+    {!session ? <main className="account-login">
+      <h1>Customer sign in</h1>
+      {error && <p role="alert" className="customer-error">{error}</p>}
       <form onSubmit={event => void signIn(event)}>
         <label>Customer username<input autoComplete="username" value={username} onChange={event => setUsername(event.target.value)} required disabled={busy} /></label>
         <label>Password<input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required disabled={busy} /></label>
-        <button className="primary" disabled={busy} type="submit">{busy ? 'Signing in…' : 'Sign in'}</button>
+        <button className="account-primary" disabled={busy} type="submit">{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
-    </main> : <main>
-      <div className="customer-greeting"><p>Signed in as <strong>{session.display_name}</strong></p><button onClick={signOut}>Sign out</button></div>
-      <div className="customer-columns">
-        <section className="card customer-orders" aria-label="Your orders">
-          <h2>Your orders</h2>
-          {orders.length === 0 && <p>No orders are linked to this account.</p>}
-          {orders.map(order => <button key={order.id} className={selected?.id === order.id ? 'customer-order selected' : 'customer-order'}
-            aria-label={'Open order ' + order.id} aria-pressed={selected?.id === order.id} disabled={busy}
-            onClick={() => void select(order, order.parcels.length === 1 ? order.parcels[0].shipment_id : null)}>
-            <strong>{order.id}</strong><span>{order.parcels.length} {order.parcels.length === 1 ? 'parcel' : 'parcels'}</span>
-          </button>)}
-        </section>
-        <div className="customer-main">
-          <section className="card" aria-label="Your delivery conversation" data-testid="customer-conversation" data-conversation-id={conversation?.id}>
-            <h2>Shop support</h2>
-            <p className="muted">{selected ? selected.id : 'Ask what I can help with, or select an order.'}{conversation?.selected_shipment_id && selected?.parcels.length !== 1 ? ' · ' + conversation.selected_shipment_id : ''}</p>
-            {splitPending && <div className="customer-parcels" role="group" aria-label="Choose a parcel">
-              <p>This order has more than one parcel. Which one do you mean?</p>
-              {selected.parcels.map(parcel => <button key={parcel.shipment_id} disabled={busy}
-                onClick={() => void select(selected, parcel.shipment_id)}>{parcel.shipment_id}</button>)}
-            </div>}
-            <div ref={transcript} className="customer-messages" role="log" aria-label="Conversation messages" aria-live="polite">
-              {conversation?.messages.map((entry, index) => <div className="customer-message-pair" key={index}>
-                <p className="customer-said"><strong>You</strong><br />{entry.message}</p>
-                <p className="customer-reply"><strong>Shop support</strong><br />{entry.response.text}{entry.response.case_id && <><br /><span>Case reference: {entry.response.case_id}</span></>}</p>
+    </main> : <>
+      <main className="account-shell">
+        <div className="account-title"><h1>My account</h1></div>
+        <nav className="account-nav" aria-label="Account navigation">
+          {(Object.keys(accountTabs) as AccountTab[]).map(key =>
+            <button key={key} type="button" aria-current={tab === key ? 'page' : undefined}
+              onClick={() => { setTab(key); if (key === 'orders') setDetailId(null); }}>
+              {accountTabs[key]}
+            </button>)}
+        </nav>
+        <div className="account-content">
+          {error && !chatOpen && <p role="alert" className="customer-error">{error}</p>}
+          {notice && <p role="status">{notice}</p>}
+          {tab === 'orders' && !detail && <section aria-label="Your orders">
+            <h2>My orders</h2>
+            {!orders.length && <p>No orders are linked to this account.</p>}
+            {[...orders].sort((a, b) => (orderDetails(b.id)?.number ?? 0) - (orderDetails(a.id)?.number ?? 0)).map(order => {
+              const data = orderDetails(order.id);
+              return <article className="account-order" key={order.id}>
+                <div className="account-order-meta"><div><h3>Order {orderNumber(order.id)}</h3>{data && <p>Placed {data.date}</p>}</div>
+                  <span className="account-badge" data-case-tone={statusOf(order).tone}>{statusOf(order).label}</span></div>
+                <div className="account-order-row">
+                  <div className="account-items">{data?.items.map((item, index) => <div key={index} className="account-item">
+                    {item.image ? <img src={item.image} alt="" width="56" height="56" /> : <span className="account-item-placeholder" aria-hidden="true">LP</span>}<span>{item.name}</span>
+                  </div>)}</div>
+                  <div className="account-total">{data && <strong>{currency.format(data.total)}</strong>}
+                    <button type="button" aria-label={'Open order ' + orderNumber(order.id)} onClick={() => openOrder(order)}>View order</button>
+                  </div>
+                </div>
+              </article>;
+            })}
+          </section>}
+          {tab === 'orders' && detail && <section aria-label="Order details">
+            <button type="button" className="account-back" onClick={() => setDetailId(null)}>← My orders</button>
+            <h2>Order {orderNumber(detail.id)}</h2>
+            <div className="account-order">
+              <div className="account-order-meta"><span>{detailData ? 'Placed ' + detailData.date : 'Order items'}</span>
+                <span className="account-badge" data-case-tone={statusOf(detail).tone}>{statusOf(detail).label}</span></div>
+              {detailData?.items.map((item, index) => <div className="account-detail-item account-item" key={index}>
+                {item.image ? <img src={item.image} alt="" width="56" height="56" /> : <span className="account-item-placeholder" aria-hidden="true">LP</span>}
+                <span>{item.name}</span><strong>{currency.format(item.price)}</strong>
               </div>)}
+              {detailData && <p className="account-detail-total">Total <strong>{currency.format(detailData.total)}</strong></p>}
             </div>
-            {selected && !splitPending && <div className="customer-shortcuts">
-              <button type="button" onClick={() => { setMessage('What is my delivery status?'); composer.current?.focus(); }} disabled={busy}>Check delivery status</button>
-              <button type="button" onClick={() => { setMessage('My parcel never arrived. Please report it missing.'); composer.current?.focus(); }} disabled={busy}>Report a missing parcel</button>
+            <div className="account-detail-grid">
+              <article className="account-order"><h3>Shipping timeline</h3>
+                {detail.parcels.map((parcel, index) => <ol className="account-tracking" key={parcel.shipment_id}>
+                  <li>{detail.parcels.length > 1 ? 'Parcel ' + (index + 1) + ' prepared' : 'Order received'}</li>
+                  {['delivered', 'in_transit', 'shipped', 'lost'].includes(parcel.status ?? '') && <li>Shipped</li>}
+                  <li>{parcel.status === 'delivered' ? 'Delivered' : parcel.status === 'lost' ? 'Delivery exception' : parcel.status === 'in_transit' ? 'In transit' : 'Awaiting carrier update'}</li>
+                </ol>)}
+              </article>
+              <article className="account-order"><h3>Delivery address</h3>
+                <address>{session.display_name}<br />{session.customer_id === 'camille' ? '12 rue des Tilleuls' : '28 rue des Ormes'}<br />
+                  {detail.id === 'LYON' ? '69002 Lyon' : detail.id === 'OVERDUE' ? '59000 Lille' : detail.id === 'CONFLICT' ? '93200 Saint-Denis' : '75011 Paris'}<br />France</address>
+              </article>
+            </div>
+            <div className="account-actions">
+              <button type="button" disabled={busy} onClick={() => openSupport(detail, 'What is my delivery status?')}>Track parcel</button>
+              <button type="button" disabled={busy} onClick={() => openSupport(detail, 'Can I return an item?')}>Return an item</button>
+              <button type="button" disabled={busy} onClick={() => openSupport(detail, 'My parcel never arrived. Please report it missing.')}>Report a problem</button>
+            </div>
+          </section>}
+          {tab === 'returns' && <section aria-label="Returns and refunds">
+            <h2>Returns &amp; refunds</h2>
+            {returnOrders.length > 0 && <div className="account-order"><h3>Check a return</h3>
+              {returnOrders.map(order => <div className="account-return-row" key={order.id}>
+                <span>Order {orderNumber(order.id)} · {statusOf(order).label}</span>
+                <button type="button" aria-label={'Return an item from ' + orderNumber(order.id)}
+                  onClick={() => openSupport(order, 'Can I return an item?')}>Return an item</button>
+              </div>)}
             </div>}
-            {selected && <div className="customer-shortcuts">
-              <button type="button" disabled={busy} onClick={() => void checkReturn(selected.id)}>Check return eligibility</button>
-            </div>}
+            {returnCards?.length ? returnCards : <p>No return requests yet.</p>}
+          </section>}
+          {tab === 'cases' && <section aria-label="Your case updates" aria-live="polite">
+            <h2>My cases</h2>
+            {!conversation?.cases.length && !conversation?.returns?.length && <p>No cases yet.</p>}
+            {conversation?.cases.map(update => <article className="account-case" key={update.case_id}>
+              <div><h3>Missing parcel</h3><p>Case {update.case_id} · Order {orderNumber(update.order_id)}</p></div>
+              <span className="account-badge" data-case-tone={update.replacement_created ? "ok" : "warning"}>{update.replacement_created ? 'Replacement created' : update.status === 'received' ? 'Received' : 'In review'}</span>
+              <p><strong>Latest update</strong> · {update.text}</p>
+            </article>)}
+            {returnCards}
+          </section>}
+          {tab === 'account' && <section aria-label="Account details">
+            <h2>Account details</h2>
+            <div className="account-order"><h3>{session.display_name}</h3><p>Username: {session.customer_id}</p></div>
+          </section>}
+        </div>
+      </main>
+      <SupportChatWidget open={chatOpen} onOpen={() => openSupport(tab === 'orders' && !detached ? detail : undefined)}
+        onClose={() => setChatOpen(false)} conversationId={conversation?.id}
+        entries={conversation?.messages.map(entry => ({ message: customerOrderReferences(entry.message), reply: customerOrderReferences(entry.response.text), reference: entry.response.case_id })) ?? []}
+        message={message} setMessage={setMessage} onSend={send} busy={busy || needsAttachment} typing={typing}
+        context={selected ? orderNumber(selected.id) : undefined} removeContext={removeContext} suggestions={suggestions}>
+        {error && <div className="support-notice" role="alert">{error}</div>}
+        {needsAttachment && <div className="support-notice">
+          <p>Choose an order to continue this conversation.</p>
+          <select aria-label="Attach order" value="" disabled={busy} onChange={event => {
+            const order = orders.find(row => row.id === event.target.value);
+            if (order) openSupport(order);
+          }}><option value="">Choose an order</option>
+          {orders.map(order => <option key={order.id} value={order.id}>{orderNumber(order.id)}</option>)}</select>
+        </div>}
+        {splitPending && !needsAttachment && <div className="support-notice" role="group" aria-label="Choose a parcel">
+          <p>Which parcel do you mean?</p>
+          {selected.parcels.map((parcel, index) => <button key={parcel.shipment_id} disabled={busy}
+            aria-label={parcel.shipment_id} onClick={() => void select(selected, parcel.shipment_id)}>Parcel {index + 1}</button>)}
+        </div>}
             {returnCheck && <section className="customer-parcels" aria-label="Return eligibility">
               <h3>Return eligibility</h3>
-              <p>{returnCheck.result.order_id}</p>
+              <p>{orderNumber(returnCheck.result.order_id)}</p>
               {returnCheck.result.items.length > 1 && <label>
                 Which item would you like to return?
                 <select aria-label="Return item" disabled={busy} value={returnCheck.item ?? ''}
                   onChange={event => void checkReturn(returnCheck.result.order_id, event.target.value || null)}>
                   <option value="">Choose an item</option>
                   {returnCheck.result.items.map(item => <option key={item.variant_id} value={item.variant_id}>
-                    {item.variant_id}
+                    {returnItemName(item.variant_id)}
                   </option>)}
                 </select>
               </label>}
-              {returnCheck.item && <p>One item · {returnCheck.item}</p>}
+              {returnCheck.item && <p>One item · {returnItemName(returnCheck.item)}</p>}
               <p role="status">{returnReason(returnCheck.result.reason) ??
                 (returnCheck.result.status === 'eligible' ? 'This item is eligible for a return request.' :
                  returnCheck.result.status === 'ineligible' ? 'This item does not qualify for a return under the shop policy.' :
@@ -284,25 +430,7 @@ export function CustomerPortal() {
                   {returnCheck.result.status === 'review' ? 'Request return review' : 'Start return'}
                 </button>}
             </section>}
-            <form className="customer-composer" onSubmit={event => void send(event)}>
-              <label>Your message<input ref={composer} value={message} onChange={event => setMessage(event.target.value)} maxLength={2000} required disabled={busy} autoComplete="off" /></label>
-              <button className="primary" disabled={busy || !message.trim()} type="submit">Send message</button>
-            </form>
-          </section>
-          <section className="card" aria-label="Your case updates" aria-live="polite">
-            <h2>Your case updates</h2>
-            {conversation && conversation.cases.length === 0 && !conversation.returns?.length && <p className="muted">No cases yet.</p>}
-            {conversation?.cases.map(update => <article className={"customer-case" + (update.replacement_created ? " done" : "")} key={update.case_id}>
-              <h3>Case {update.case_id}</h3><p>{update.order_id} · {update.shipment_id}</p><p>{update.text}</p>
-            </article>)}
-            {conversation?.returns?.map(update => <article className={'customer-case' + (update.authorization_id ? ' done' : '')} key={update.id}>
-              <h3>Return {update.id}</h3><p>{update.order_id} · {update.variant_id}</p>
-              {update.authorization_id && <p>Authorization {update.authorization_id}</p>}
-              <p>{returnCustomerUpdate(update.status)}</p>
-            </article>)}
-          </section>
-        </div>
-      </div>
-    </main>}
+      </SupportChatWidget>
+    </>}
   </div>;
 }

@@ -128,7 +128,7 @@ class CatalogTests(unittest.TestCase):
         client = self.fixture()
         conversation = self.response(client.post('/customer-api/conversations', auth=self.customer, json={}))
         request = self.response(client.post('/customer-api/conversations/' + conversation['id'] + '/returns',
-            auth=self.customer, json={'order_id': 'DEMO-RETURN', 'variant_id': 'return-tote'}))
+            auth=self.customer, json={'order_id': 'RETURN', 'variant_id': 'return-tote'}))
         path = '/api/returns/' + request['id']
         proposal = self.response(client.post(path + '/investigate', auth=self.investigator, json={}))
         body = {'proposal_hash': proposal['proposal_hash']}

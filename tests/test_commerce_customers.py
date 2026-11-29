@@ -33,7 +33,7 @@ class CustomerTests(unittest.TestCase):
                 staff_investigation_mode='mock-specialists',staff_accounts={'helper':{'password':'fictional-helper-test-only','role':'staff'}})
         return TestClient(app)
 
-    def conversation(self,client,owner='camille',order='DEMO-LYON',parcel='PARCEL-DEMO-LYON'):
+    def conversation(self,client,owner='camille',order='LYON',parcel='PARCEL-LYON'):
         auth=(owner,'fictional-'+owner+'-test-only')
         response=client.post('/customer-api/conversations',json={},auth=auth)
         self.assertEqual(response.status_code,201,response.text)
@@ -61,20 +61,20 @@ class CustomerTests(unittest.TestCase):
                 self.assertEqual(reply.status_code,200)
                 self.assertEqual(reply.json()['intent'],intent)
                 self.assertIn(phrase,reply.json()['text'])
-        split=self.say(client,identity,'What did I order in DEMO-SPLIT?').json()
+        split=self.say(client,identity,'What did I order in SPLIT?').json()
         self.assertEqual(split['intent'],'order_summary')
         self.assertIn('2 parcels',split['text'])
-        blocked=self.say(client,identity,'What did I order in DEMO-OVERDUE?')
+        blocked=self.say(client,identity,'What did I order in OVERDUE?')
         self.assertEqual(blocked.status_code,404)
 
     def test_owned_routes_reject_same_store_second_customer_and_cross_role_actions(self):
         client=self.fixture();identity=self.conversation(client)
         result=self.say(client,identity);self.assertEqual(result.status_code,200,result.text)
         case=result.json()['case_id'];other=('alex','fictional-alex-test-only')
-        for path in ('orders/DEMO-LYON','parcels/PARCEL-DEMO-LYON','cases/'+case,'conversations/'+identity):
+        for path in ('orders/LYON','parcels/PARCEL-LYON','cases/'+case,'conversations/'+identity):
             self.assertEqual(client.get('/customer-api/'+path,auth=other).status_code,404,path)
         self.assertEqual(self.say(client,identity,owner='alex').status_code,404)
-        self.assertEqual(client.post('/customer-api/conversations/'+identity+'/select',json={'order_id':'DEMO-FLIGHT','shipment_id':'PARCEL-DEMO-FLIGHT'},auth=other).status_code,404)
+        self.assertEqual(client.post('/customer-api/conversations/'+identity+'/select',json={'order_id':'FLIGHT','shipment_id':'PARCEL-FLIGHT'},auth=other).status_code,404)
         self.assertEqual(client.get('/api/cases/'+case,auth=('camille','fictional-camille-test-only')).status_code,401)
         for endpoint,body in [('review',{'generation':1,'proposal_id':'guess','content_hash':'0'*64,'decision':'approve'}),('execute',{'operation_id':'guess'})]:
             self.assertEqual(client.post('/api/cases/'+case+'/'+endpoint,json=body,auth=('helper','fictional-helper-test-only')).status_code,403)
@@ -85,22 +85,22 @@ class CustomerTests(unittest.TestCase):
         import sqlalchemy as sa
         client=self.fixture();identity=self.conversation(client)
         with self.engine.connect() as c:
-            existing=c.execute(sa.select(db.delivery_case_links.c.case_id).where(db.delivery_case_links.c.shipment_id=='PARCEL-DEMO-LYON')).scalar_one()
+            existing=c.execute(sa.select(db.delivery_case_links.c.case_id).where(db.delivery_case_links.c.shipment_id=='PARCEL-LYON')).scalar_one()
         first=self.say(client,identity,key='REPORT-1');self.assertEqual(first.status_code,200,first.text)
         self.assertEqual(first.json()['case_id'],existing)
         self.assertEqual(self.say(client,identity,key='REPORT-1').json(),first.json())
         second=self.conversation(client);self.assertEqual(self.say(client,second).json()['case_id'],existing)
         with self.engine.connect() as c:
             self.assertEqual(c.execute(sa.select(sa.func.count()).select_from(db.customer_reports)).scalar_one(),2)
-            self.assertEqual(c.execute(sa.select(sa.func.count()).select_from(db.delivery_case_links).where(db.delivery_case_links.c.shipment_id=='PARCEL-DEMO-LYON')).scalar_one(),1)
+            self.assertEqual(c.execute(sa.select(sa.func.count()).select_from(db.delivery_case_links).where(db.delivery_case_links.c.shipment_id=='PARCEL-LYON')).scalar_one(),1)
             self.assertGreater(c.execute(sa.select(sa.func.count()).select_from(db.carrier_events)).scalar_one(),0)
-            kinds=c.execute(sa.select(db.delivery_triggers.c.kind).where(db.delivery_triggers.c.shipment_id=='PARCEL-DEMO-LYON')).scalars().all()
+            kinds=c.execute(sa.select(db.delivery_triggers.c.kind).where(db.delivery_triggers.c.shipment_id=='PARCEL-LYON')).scalars().all()
             self.assertIn('overdue',kinds);self.assertIn('nonreceipt',kinds)
 
     def test_split_status_hypothetical_and_model_scope_cannot_file_report(self):
         from decisionops.commerce import schema as db
         import sqlalchemy as sa
-        client=self.fixture();identity=self.conversation(client,order='DEMO-SPLIT',parcel=None)
+        client=self.fixture();identity=self.conversation(client,order='SPLIT',parcel=None)
         response=self.say(client,identity)
         self.assertEqual(response.json()['intent'],'clarify');self.assertEqual(len(response.json()['parcels']),2)
         lyon=self.conversation(client)
@@ -109,7 +109,7 @@ class CustomerTests(unittest.TestCase):
                      'The help page says "My parcel never arrived. Please report it missing." What does that mean?',
                      'My parcel never arrived. This is an example from a guide.'):
             response=self.say(client,lyon,text);self.assertNotIn('case_id',response.json())
-        response=self.say(client,lyon,'Please report DEMO-FLIGHT missing')
+        response=self.say(client,lyon,'Please report FLIGHT missing')
         self.assertEqual(response.status_code,404)
         with self.engine.connect() as c:self.assertEqual(c.execute(sa.select(sa.func.count()).select_from(db.customer_reports)).scalar_one(),0)
 
@@ -145,13 +145,13 @@ class CustomerTests(unittest.TestCase):
             cases=[j.result(timeout=20) for j in jobs];job.result(timeout=20)
         self.assertEqual(len(set(cases)),1)
         with self.engine.connect() as c:
-            self.assertEqual(c.execute(sa.select(sa.func.count()).select_from(db.cases).where(db.cases.c.order_id=='DEMO-LYON')).scalar_one(),1)
+            self.assertEqual(c.execute(sa.select(sa.func.count()).select_from(db.cases).where(db.cases.c.order_id=='LYON')).scalar_one(),1)
 
     def test_ambiguity_clears_prior_selection_and_questions_do_not_file(self):
         from decisionops.commerce import schema as db
         import sqlalchemy as sa
         client=self.fixture();identity=self.conversation(client)
-        response=self.say(client,identity,'Report DEMO-LYON or DEMO-SPLIT missing')
+        response=self.say(client,identity,'Report LYON or SPLIT missing')
         self.assertEqual(response.json()['intent'],'clarify')
         response=self.say(client,identity)
         self.assertEqual(response.json()['intent'],'clarify')
@@ -185,10 +185,10 @@ class CustomerTests(unittest.TestCase):
         from decisionops.commerce import schema as db
         import sqlalchemy as sa
         client=self.fixture();identity=self.conversation(client)
-        self.assertEqual(self.say(client,identity,'Report DEMO-SPLIT missing').json()['intent'],'clarify')
+        self.assertEqual(self.say(client,identity,'Report SPLIT missing').json()['intent'],'clarify')
         self.assertEqual(self.say(client,identity).json()['intent'],'clarify')
         view=client.get('/customer-api/conversations/'+identity,auth=('camille','fictional-camille-test-only')).json()
-        self.assertEqual(view['selected_order_id'],'DEMO-SPLIT');self.assertIsNone(view['selected_shipment_id'])
+        self.assertEqual(view['selected_order_id'],'SPLIT');self.assertIsNone(view['selected_shipment_id'])
         with self.engine.connect() as c:self.assertEqual(c.execute(sa.select(sa.func.count()).select_from(db.customer_reports)).scalar_one(),0)
 
     def test_first_admission_races_report_scan_and_replays_after_app_restart(self):
@@ -199,10 +199,10 @@ class CustomerTests(unittest.TestCase):
         from decisionops.commerce import schema as db
         import sqlalchemy as sa
         client=self.fixture()
-        ids=[self.conversation(client,owner='alex',order='DEMO-FLIGHT',parcel='PARCEL-DEMO-FLIGHT') for _ in range(2)]
+        ids=[self.conversation(client,owner='alex',order='FLIGHT',parcel='PARCEL-FLIGHT') for _ in range(2)]
         with self.engine.begin() as c:
-            self.assertIsNone(c.execute(sa.select(db.delivery_case_links.c.case_id).where(db.delivery_case_links.c.shipment_id=='PARCEL-DEMO-FLIGHT')).scalar_one_or_none())
-            c.execute(db.delivery_parcels.update().where(db.delivery_parcels.c.shipment_id=='PARCEL-DEMO-FLIGHT').values(promised_at=datetime.now(timezone.utc)-timedelta(hours=1)))
+            self.assertIsNone(c.execute(sa.select(db.delivery_case_links.c.case_id).where(db.delivery_case_links.c.shipment_id=='PARCEL-FLIGHT')).scalar_one_or_none())
+            c.execute(db.delivery_parcels.update().where(db.delivery_parcels.c.shipment_id=='PARCEL-FLIGHT').values(promised_at=datetime.now(timezone.utc)-timedelta(hours=1)))
         barrier=Barrier(3)
         def submit(identity):
             barrier.wait();return self.say(client,identity,key='FIRST',owner='alex').json()['case_id']
@@ -217,7 +217,7 @@ class CustomerTests(unittest.TestCase):
         restarted=TestClient(client.app)
         self.assertEqual(self.say(restarted,ids[0],key='FIRST',owner='alex').json()['case_id'],cases[0])
         with self.engine.connect() as c:
-            self.assertEqual(c.execute(sa.select(sa.func.count()).select_from(db.cases).where(db.cases.c.order_id=='DEMO-FLIGHT')).scalar_one(),1)
+            self.assertEqual(c.execute(sa.select(sa.func.count()).select_from(db.cases).where(db.cases.c.order_id=='FLIGHT')).scalar_one(),1)
             self.assertEqual(c.execute(sa.select(sa.func.count()).select_from(db.customer_reports).where(db.customer_reports.c.case_id==cases[0])).scalar_one(),2)
 
     def test_approval_is_not_customer_success_and_inconsistent_counter_revokes_success_view(self):
@@ -232,7 +232,7 @@ class CustomerTests(unittest.TestCase):
         self.assertFalse(client.get('/customer-api/cases/'+case,auth=auth).json()['replacement_created'])
         with self.engine.begin() as c:execute(c,case,approved['approval']['operation_id'])
         self.assertTrue(client.get('/customer-api/cases/'+case,auth=auth).json()['replacement_created'])
-        with self.engine.begin() as c:c.execute(db.inventory.update().where(db.inventory.c.variant_id=='demo-tote').values(reserved=0))
+        with self.engine.begin() as c:c.execute(db.inventory.update().where(db.inventory.c.variant_id=='canvas-tote').values(reserved=0))
         result=client.get('/customer-api/conversations/'+identity,auth=auth).json()['cases'][0]
         self.assertFalse(result['replacement_created']);self.assertFalse(result['shipped']);self.assertEqual(result['status'],'in_review')
 
@@ -258,7 +258,7 @@ class CustomerTests(unittest.TestCase):
         client=self.fixture();identity=self.conversation(client);result=self.say(client,identity).json()
         with self.engine.begin() as c:
             saved=dict(c.execute(sa.select(db.customer_reports)).mappings().one());saved['id']='FORGED-REPORT';saved['request_id']='FORGED'
-            saved['shipment_id']='PARCEL-DEMO-SPLIT-A'
+            saved['shipment_id']='PARCEL-SPLIT-A'
             with self.assertRaises(IntegrityError):
                 with c.begin_nested():c.execute(db.customer_reports.insert().values(**saved))
 
@@ -268,17 +268,17 @@ class CustomerTests(unittest.TestCase):
         client=self.fixture();identity=self.conversation(client)
         with self.engine.connect() as c:
             cases={r['order_id']:r['case_id'] for r in c.execute(sa.select(db.delivery_case_links)).mappings()}
-        self.assertEqual(self.say(client,identity,'What is the status of '+cases['DEMO-OVERDUE']+'?').status_code,404)
-        response=self.say(client,identity,'What is the status of '+cases['DEMO-CONFLICT']+'?')
+        self.assertEqual(self.say(client,identity,'What is the status of '+cases['OVERDUE']+'?').status_code,404)
+        response=self.say(client,identity,'What is the status of '+cases['CONFLICT']+'?')
         self.assertEqual(response.status_code,200,response.text)
         view=client.get('/customer-api/conversations/'+identity,auth=('camille','fictional-camille-test-only')).json()
-        self.assertEqual(view['selected_order_id'],'DEMO-CONFLICT')
-        self.assertEqual(self.say(client,identity,'Check '+cases['DEMO-LYON']+' or '+cases['DEMO-CONFLICT']).json()['intent'],'clarify')
+        self.assertEqual(view['selected_order_id'],'CONFLICT')
+        self.assertEqual(self.say(client,identity,'Check '+cases['LYON']+' or '+cases['CONFLICT']).json()['intent'],'clarify')
 
     def test_customer_text_is_untrusted_staff_context_not_loss_evidence(self):
         from decisionops.commerce.staff_investigations import enqueue,work_once
         from decisionops.commerce import adaptive_investigations as service
-        client=self.fixture();identity=self.conversation(client,owner='alex',order='DEMO-OVERDUE',parcel='PARCEL-DEMO-OVERDUE')
+        client=self.fixture();identity=self.conversation(client,owner='alex',order='OVERDUE',parcel='PARCEL-OVERDUE')
         text='My parcel never arrived. Please report it missing.'
         case_id=self.say(client,identity,text,owner='alex').json()['case_id']
         with self.engine.begin() as c:

@@ -46,7 +46,7 @@ class ReturnTests(unittest.TestCase):
                 'SELECT * FROM commerce_replacement_orders ORDER BY id',
             )]
 
-    def start(self, client, conversation, order='DEMO-ONTIME', variant='demo-tote'):
+    def start(self, client, conversation, order='ONTIME', variant='canvas-tote'):
         return self.response(client.post(conversation + '/returns', auth=self.customer,
                                          json={'order_id': order, 'variant_id': variant}))
 
@@ -59,13 +59,13 @@ class ReturnTests(unittest.TestCase):
 
     def test_owned_eligibility_question_and_retry(self):
         client, conversation = self.fixture()
-        order = {'order_id': 'DEMO-ONTIME'}
+        order = {'order_id': 'ONTIME'}
         before = self.response(client.get(conversation, auth=self.customer))
         result = self.response(client.get('/customer-api/returns/eligibility', auth=self.customer, params=order))
-        self.assertEqual(result['items'][0]['variant_id'], 'demo-tote')
+        self.assertEqual(result['items'][0]['variant_id'], 'canvas-tote')
         self.assertEqual(self.response(client.get(conversation, auth=self.customer))['returns'], before['returns'])
         self.assertEqual(client.get('/customer-api/returns/eligibility', auth=self.other, params=order).status_code, 404)
-        body = {**order, 'variant_id': 'demo-tote'}
+        body = {**order, 'variant_id': 'canvas-tote'}
         self.assertEqual(client.post(conversation + '/returns', auth=self.other, json=body).status_code, 404)
         first = self.start(client, conversation)
         self.assertEqual(self.start(client, conversation)['id'], first['id'])
@@ -97,12 +97,12 @@ class ReturnTests(unittest.TestCase):
             self.assertEqual(connection.exec_driver_sql('SELECT count(*) FROM commerce_return_authorizations').scalar_one(), 1)
         self.assertEqual(self.effects(), effects)
         prior = self.response(client.get('/customer-api/returns/eligibility', auth=self.customer, params={
-            'order_id': 'DEMO-ONTIME', 'variant_id': 'demo-tote'}))
+            'order_id': 'ONTIME', 'variant_id': 'canvas-tote'}))
         self.assertEqual(prior['reason'], 'prior_return')
 
     def test_ineligible_lost_order_does_not_get_proposal(self):
         client, conversation = self.fixture()
-        case = self.start(client, conversation, 'DEMO-LYON')
+        case = self.start(client, conversation, 'LYON')
         path = '/api/returns/' + case['id']
         saved = self.response(client.post(path + '/investigate', auth=self.investigator, json={}))
         self.assertIn(saved['status'], ('review', 'ineligible'))
@@ -114,7 +114,7 @@ class ReturnTests(unittest.TestCase):
         client, conversation = self.fixture(lambda: now[0])
         with self.engine.connect() as connection:
             delivered = connection.exec_driver_sql(
-                "SELECT event_at FROM commerce_carrier_events WHERE shipment_id='PARCEL-DEMO-ONTIME' "
+                "SELECT event_at FROM commerce_carrier_events WHERE shipment_id='PARCEL-ONTIME' "
                 "AND status='delivered'").scalar_one()
         now[0] = delivered + timedelta(days=30)
         path, body = self.proposal(client, conversation)
@@ -128,15 +128,15 @@ class ReturnTests(unittest.TestCase):
     def test_choices_and_expired_demo_order(self):
         client, conversation = self.fixture()
         path = '/customer-api/returns/eligibility'
-        choices = self.response(client.get(path, auth=self.customer, params={'order_id': 'DEMO-RETURN'}))
+        choices = self.response(client.get(path, auth=self.customer, params={'order_id': 'RETURN'}))
         self.assertEqual({item['variant_id'] for item in choices['items']}, {'return-tote', 'return-final-sale'})
         self.assertEqual(choices['reason'], 'choose_item')
         self.assertEqual(self.response(client.get(conversation, auth=self.customer))['returns'], [])
         rejected = self.response(client.get(path, auth=self.customer, params={
-            'order_id': 'DEMO-RETURN-EXPIRED', 'variant_id': 'return-tote'}))
+            'order_id': 'RETURN-EXPIRED', 'variant_id': 'return-tote'}))
         self.assertEqual(rejected['reason'], 'outside_window')
         final_sale = self.response(client.get(path, auth=self.customer, params={
-            'order_id': 'DEMO-RETURN', 'variant_id': 'return-final-sale'}))
+            'order_id': 'RETURN', 'variant_id': 'return-final-sale'}))
         self.assertEqual(final_sale['reason'], 'item_ineligible')
 
     def test_upgrade_0011_keeps_existing_delivery_and_customer_data(self):
@@ -150,10 +150,10 @@ class ReturnTests(unittest.TestCase):
             config.attributes['connection'] = connection
             command.downgrade(config, '0011')
             row = connection.exec_driver_sql(
-                "SELECT id, store_id FROM orders WHERE id='DEMO-LYON'").one()
+                "SELECT id, store_id FROM orders WHERE id='LYON'").one()
             command.upgrade(config, 'head')
             self.assertEqual(connection.exec_driver_sql(
-                "SELECT id, store_id FROM orders WHERE id='DEMO-LYON'").one(), row)
+                "SELECT id, store_id FROM orders WHERE id='LYON'").one(), row)
             validate_readiness(connection)
         self.assertEqual(self.response(client.get(conversation, auth=self.customer))['returns'], [])
 
@@ -165,7 +165,7 @@ class ReturnTests(unittest.TestCase):
         path, body = self.proposal(client, conversation)
         self.response(client.post(path + '/approve', auth=self.manager, json=body))
         with self.engine.begin() as connection:
-            ingest_event(connection, 'demo-store', 'PARCEL-DEMO-ONTIME', 'fixture',
+            ingest_event(connection, 'demo-store', 'PARCEL-ONTIME', 'fixture',
                          'return-conflict', 'lost', datetime.now(timezone.utc), {'verified': True})
         client.post(path + '/confirm', auth=self.manager, json=body)
         state = self.response(client.get(path, auth=self.manager))
@@ -178,10 +178,10 @@ class ReturnTests(unittest.TestCase):
         client, conversation = self.fixture()
         with self.engine.begin() as connection:
             connection.execute(db.resolutions.insert().values(
-                id='phase2-existing-refund', order_id='DEMO-RETURN', variant_id='return-tote',
+                id='phase2-existing-refund', order_id='RETURN', variant_id='return-tote',
                 quantity=1, kind='refund'))
         result = self.response(client.get('/customer-api/returns/eligibility', auth=self.customer, params={
-            'order_id': 'DEMO-RETURN', 'variant_id': 'return-tote'}))
+            'order_id': 'RETURN', 'variant_id': 'return-tote'}))
         self.assertEqual(result['reason'], 'prior_refund')
         self.assertEqual(self.response(client.get(conversation, auth=self.customer))['returns'], [])
 
@@ -192,9 +192,9 @@ class ReturnTests(unittest.TestCase):
             return self.response(client.post(conversation + '/messages', auth=self.customer, json={
                 'message': message, 'request_id': request_id}))
 
-        reply = say('Can I return an item from DEMO-RETURN?', 'return-question')
-        self.assertEqual(reply['return_order_id'], 'DEMO-RETURN')
-        conflict = say('Can I return something from DEMO-RETURN and PARCEL-DEMO-ONTIME?', 'return-conflict')
+        reply = say('Can I return an item from RETURN?', 'return-question')
+        self.assertEqual(reply['return_order_id'], 'RETURN')
+        conflict = say('Can I return something from RETURN and PARCEL-ONTIME?', 'return-conflict')
         self.assertEqual(conflict['intent'], 'clarify')
         self.assertNotIn('return_order_id', conflict)
         self.assertEqual(self.response(client.get(conversation, auth=self.customer))['returns'], [])

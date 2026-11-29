@@ -43,9 +43,9 @@ flowchart TD
 
 | Mode | What selects actions |
 |---|---|
-| `mock-specialists` | The README quickstart. Built-in chat routers and simulated specialist choices run without a model. |
+| `mock-specialists` | Used by the repeatable browser tests. Built-in chat routers and simulated specialist choices run without a model. |
 | `rules` | The launcher default when no mode is set. Built-in chat routers and a fixed investigation policy. |
-| `llm` | One local Ollama model can select actions for both chats and both specialists. The app checks each choice against the role’s allowed actions. An unavailable model produces a chat error or sends the investigation to staff review. |
+| `llm` | The interactive demo. One local Ollama model can select actions for both chats and both specialists. The app checks each choice against the role’s allowed actions. An unavailable model produces a chat error or sends the investigation to staff review. |
 | `mock-decisions` | An API and test mode that simulates decision responses. The Compose launcher exposes the other three modes. |
 
 A model call selects an action. A read fetches evidence, and Commerce decides
@@ -119,3 +119,20 @@ the saved image ID. Conflicts leave the listing unchanged.
 The benchmark separates pixel descriptions and uncertainty from scoped catalog
 reads. The product uses deterministic authorization. Supplier evidence lives
 in the catalog database, so the workflow has no document retrieval step.
+
+## Inspect the shop's database
+
+Open the local SQL console with `bash scripts/demo.sh db`. These queries show
+the main shop records without the investigation and worker tables.
+
+```sql
+SELECT id FROM orders ORDER BY id;
+SELECT order_id, variant_id, quantity FROM order_lines ORDER BY order_id;
+SELECT order_id, status FROM commerce_cases ORDER BY order_id;
+SELECT * FROM commerce_return_authorizations LIMIT 10;
+```
+
+Orders, lines, payments, and shipments describe what the shop sold and sent.
+Cases, proposals, reviews, and operations record how staff handled a problem.
+Investigation and job tables hold the evidence, leases, and recovery state used
+by the app and workers. Automated PostgreSQL tests use disposable schemas.

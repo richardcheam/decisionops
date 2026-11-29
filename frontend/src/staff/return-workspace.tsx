@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { returnReason, returnStatusLabels, type ReturnCase } from "../return-data";
+import { returnItemName, returnReason, returnStatusLabels, returnStatusTone, type ReturnCase } from "../return-data";
 
 type StaffReturn = ReturnCase & {
   proposal_hash?: string | null;
@@ -82,7 +82,7 @@ export function ReturnWorkspace({ request, mayApprove }: { request: ReturnReques
       action,
       id: selected.id,
       order: selected.order_id,
-      item: selected.variant_id,
+      item: returnItemName(selected.variant_id),
       hash: selected.proposal_hash,
     });
   }
@@ -112,16 +112,16 @@ export function ReturnWorkspace({ request, mayApprove }: { request: ReturnReques
             <button type="button" className={"case-row" + (selected?.id === row.id ? " selected" : "")}
               aria-pressed={selected?.id === row.id} disabled={busy || Boolean(confirmation)}
               onClick={() => void perform(async () => setSelected(await request<StaffReturn>(path(row.id))))}>
-              <strong>{row.order_id} · {row.variant_id}</strong>
-              <span>{returnStatusLabels[row.status]}</span>
+              <strong>{row.order_id} · {returnItemName(row.variant_id)}</strong>
+              <span className="status" data-case-tone={returnStatusTone[row.status]}>{returnStatusLabels[row.status]}</span>
             </button>
           </li>)}</ul>}
       </section>
       <section className="card" aria-label="Selected return">
         {selected ? <>
           <h2>{selected.order_id}</h2>
-          <p className="muted">Return {selected.id} · One item · {selected.variant_id}</p>
-          <p role="status">{returnStatusLabels[selected.status]}</p>
+          <p className="muted">Return {selected.id} · One item · {returnItemName(selected.variant_id)}</p>
+          <p role="status" className="status" data-case-tone={returnStatusTone[selected.status]}>{returnStatusLabels[selected.status]}</p>
           {returnReason(selected.reason) && <p>{returnReason(selected.reason)}</p>}
           {selected.evidence && <dl className="return-evidence">
             {Object.entries(selected.evidence).map(([field, value]) =>

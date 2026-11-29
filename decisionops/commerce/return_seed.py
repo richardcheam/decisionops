@@ -24,8 +24,8 @@ def seed(engine, now=None):
         c.execute(insert(db.customers).values(id='camille', store_id=STORE,
                                               display_name='Camille Martin').on_conflict_do_nothing())
         for order, age, variants in (
-            ('DEMO-RETURN', 8, ('return-tote', 'return-final-sale')),
-            ('DEMO-RETURN-EXPIRED', 40, ('return-tote',)),
+            ('RETURN', 8, ('return-tote', 'return-final-sale')),
+            ('RETURN-EXPIRED', 40, ('return-tote',)),
         ):
             shipment = 'PARCEL-' + order
             delivered = at - timedelta(days=age)

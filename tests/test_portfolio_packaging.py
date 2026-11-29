@@ -28,6 +28,20 @@ class PortfolioPackagingTests(unittest.TestCase):
         self.assertNotIn('../stage5-correction',readme)
         self.assertIn('bash scripts/demo.sh build',readme)
         self.assertIn('COMMERCE_DEMO_MODE=mock-specialists',readme)
+    def test_console_uses_database_service_without_credentials_in_command(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as temp:
+            docker = Path(temp) / 'docker'
+            docker.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+            docker.chmod(0o755)
+            result = subprocess.run(['bash', str(ROOT / 'scripts/demo.sh'), 'db'],
+                                    env={'PATH': temp + os.pathsep + os.defpath},
+                                    capture_output=True, text=True, timeout=3)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines()[-7:], ['exec', 'database', 'psql', '-U', 'database', '-d', 'database'])
+        self.assertNotIn('12345', result.stdout)
+
     def test_launcher_rejects_short_password_and_paid_mode_before_docker(self):
         for password,mode in [('short','rules'),('fictional-unit-password-only','openai')]:
             with self.subTest(mode=mode):

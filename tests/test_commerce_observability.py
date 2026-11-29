@@ -13,12 +13,12 @@ class TracingTests(unittest.TestCase):
         self.assertEqual(events,[])
         enabled=SafeTracer(enabled=True,sink=events.append)
         enabled.emit('server-investigation','node',node='order',tool='payment',status='success',attempt=2,
-                     customer_text='private',order_id='DEMO-LYON',reason='SECRET-text')
+                     customer_text='private',order_id='LYON',reason='SECRET-text')
         self.assertTrue(enabled.flush(1))
         self.assertEqual(len(events),1)
         event=events[0];self.assertEqual(event['investigation_id'],'server-investigation')
         self.assertEqual(event['attempt'],2);self.assertEqual(event['reason'],'other')
-        self.assertNotIn('private',str(events));self.assertNotIn('DEMO-LYON',str(events));self.assertNotIn('SECRET',str(events))
+        self.assertNotIn('private',str(events));self.assertNotIn('LYON',str(events));self.assertNotIn('SECRET',str(events))
 
     def test_failed_or_slow_export_does_not_block_caller(self):
         from decisionops.commerce.observability import SafeTracer

@@ -102,13 +102,13 @@ class LLMFlowTests(unittest.TestCase):
             response = client.post(path + '/messages', auth=customer,
                                    json={'message': 'What can you help me?', 'request_id': 'customer-help'})
             self.assertEqual(response.json()['intent'], 'refund_help')
-            client.post(path + '/select', auth=customer, json={'order_id': 'DEMO-LYON', 'shipment_id': 'PARCEL-DEMO-LYON'})
+            client.post(path + '/select', auth=customer, json={'order_id': 'LYON', 'shipment_id': 'PARCEL-LYON'})
             response = client.post(path + '/messages', auth=customer,
                                    json={'message': 'How do I report this parcel missing?', 'request_id': 'not-consent'})
             self.assertEqual(response.json()['intent'], 'clarify')
             self.assertNotIn('case_id', response.json())
             rows = client.get('/api/exceptions', auth=staff).json()
-            lyon = next(row['case_id'] for row in rows if row['order_id'] == 'DEMO-LYON')
+            lyon = next(row['case_id'] for row in rows if row['order_id'] == 'LYON')
             chat = client.post('/api/conversations', auth=staff, json={}).json()['id']
             path = '/api/conversations/' + chat
             client.post(path + '/select', auth=staff, json={'case_id': lyon})
@@ -136,7 +136,7 @@ class LLMFlowTests(unittest.TestCase):
             result = client.post(f'/customer-api/conversations/{chat}/messages', auth=customer,
                                  json={'message': 'What can you help me?', 'request_id': 'unavailable'})
             self.assertEqual(result.status_code, 503)
-            case = next(row for row in client.get('/api/exceptions', auth=staff).json() if row['order_id'] == 'DEMO-LYON')
+            case = next(row for row in client.get('/api/exceptions', auth=staff).json() if row['order_id'] == 'LYON')
             path = '/api/cases/' + case['case_id']
             started = client.post(path + '/investigate', auth=staff, json={})
             self.assertEqual(started.status_code, 202, started.text)
