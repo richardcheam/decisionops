@@ -145,6 +145,8 @@ export function DeliveryWorkspace({
     try {
       await onSelect(id);
       requestAnimationFrame(() => {
+        // The assistant may have opened while the case was loading.
+        if (document.getElementById("staff-ask")?.getAttribute("aria-expanded") === "true") return;
         const panel = document.getElementById("staff-case");
         panel?.focus({ preventScroll: true });
         const heading = panel?.querySelector(".caseheader");
