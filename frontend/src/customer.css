@@ -53,8 +53,6 @@
 .account-detail-item { margin-top: 12px; }
 .account-detail-item strong,.account-detail-total strong { margin-left: auto; }
 .account-detail-total { display: flex; padding-top: 14px; }
-.account-detail-grid { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
-.account-tracking { padding-inline-start: 20px; color: var(--shop-muted); font-size: 14px; line-height: 1.8; }
 .account-order address { font-style: normal; }
 .account-return-row { margin-top: 12px; }
 .account-case { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 10px; }
@@ -72,7 +70,6 @@
   .account-order,.account-case { padding: 16px; }
   .account-profile { gap: 8px; }
   .account-brand { gap: 6px; font-size: 15px; }
-  .account-detail-grid { grid-template-columns: 1fr; gap: 0; }
   .account-login { margin: 32px 16px; padding: 24px; }
 }
 .account-item-placeholder { display: grid; place-items: center; width: 56px; height: 56px; flex: none; border-radius: 10px; color: #654931; background: #eee4d7; }

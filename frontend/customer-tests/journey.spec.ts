@@ -567,7 +567,7 @@ test('account orders stay usable with support open and the mobile panel fills th
 
   await page.setViewportSize({ width: 390, height: 844 });
   await openCustomerOrder(page, '#FR-10482');
-  await page.getByRole('button', { name: 'Track parcel', exact: true }).click();
+  await page.getByRole('button', { name: 'Get help', exact: true }).click();
   await expect(panel).toContainText('About order #FR-10482');
   await expect(input).toHaveValue('What is my delivery status?');
   if (screenshots) await page.screenshot({ path: screenshots + '/account-chat-mobile.png', animations: 'disabled' });

@@ -2,13 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import './customer.css';
 import { orderNumber, orderDetails, currency, customerOrderReferences, internalOrderReferences, type AccountOrderLine } from './customer-account-data';
 import { readChatReply, type ChatUpdate } from './chat-stream';
+import { ParcelTracker, parcelPresentation, type ParcelTracking } from './parcel-tracker';
 import { AssistantToggle, SupportChatWidget } from './support-chat-widget';
 import { returnCustomerUpdate, returnItemName, returnReason, returnStatusLabels, returnStatusTone, type ReturnCase, type ReturnEligibility } from './return-data';
 
 type CustomerSession = { customer_id: string; display_name: string; store_id: string; role: 'customer' };
-type Parcel = { shipment_id: string; status?: string; promised_at?: string };
+type Parcel = ParcelTracking;
 type CustomerOrder = { id: string; parcels: Parcel[]; lines?: AccountOrderLine[] };
-type CustomerReply = { intent: string; text: string; case_id?: string; parcels?: Parcel[]; return_order_id?: string };
+type CustomerReply = { intent: string; text: string; shipment_id?: string; status?: string; case_id?: string; parcels?: Parcel[]; return_order_id?: string };
 type CaseUpdate = { case_id: string; order_id: string; shipment_id: string; status: string; text: string; replacement_created: boolean; shipped: boolean };
 type CustomerConversation = {
   id: string;
@@ -299,14 +300,14 @@ export function CustomerPortal() {
   const needsAttachment = Boolean(detached && conversation?.selected_order_id) ||
     Boolean(contextId && conversation?.selected_order_id !== contextId);
 
-  function openSupport(order?: CustomerOrder, draft?: string) {
+  function openSupport(order?: CustomerOrder, draft?: string, shipment?: string) {
     setChatOpen(true);
     if (draft !== undefined) setMessage(draft);
     if (!order) return;
     setContextId(order.id);
     setDetached(false);
-    if (conversation?.selected_order_id !== order.id) {
-      void select(order, order.parcels.length === 1 ? order.parcels[0].shipment_id : null);
+    if (conversation?.selected_order_id !== order.id || (shipment && conversation.selected_shipment_id !== shipment)) {
+      void select(order, shipment ?? (order.parcels.length === 1 ? order.parcels[0].shipment_id : null));
     }
   }
 
@@ -320,6 +321,29 @@ export function CustomerPortal() {
     setTab('orders');
     setDetailId(order.id);
     if (chatOpen && !busy) openSupport(order);
+  }
+
+  function trackingAction(order: CustomerOrder, parcel: ParcelTracking) {
+    const view = parcelPresentation(parcel);
+    const hasCase = conversation?.cases.some(update => update.shipment_id === parcel.shipment_id);
+    if (view.tone === 'lost' && hasCase) {
+      return { label: 'See case', run: () => { setTab('cases'); setChatOpen(false); } };
+    }
+    const label = view.tone === 'lost' || view.tone === 'warning' || view.tone === 'unknown' ? 'Get help' : 'Track parcel';
+    return { label, disabled: busy, run: () => openSupport(order, 'What is my delivery status?', parcel.shipment_id) };
+  }
+
+  function trackingReply(reply: CustomerReply) {
+    if (reply.intent !== 'delivery_status' || !reply.shipment_id || !reply.status) return;
+    const order = orders.find(row => row.parcels.some(parcel => parcel.shipment_id === reply.shipment_id));
+    const parcel = order?.parcels.find(parcel => parcel.shipment_id === reply.shipment_id);
+    if (!order || !parcel) return;
+    // A saved chat answer uses its recorded status, not today's carrier result.
+    return <ParcelTracker parcel={{ shipment_id: parcel.shipment_id, promised_at: parcel.promised_at, status: reply.status }}
+      size="compact" action={{ label: 'Track parcel', run: () => {
+        setTab('orders'); setDetailId(order.id); setChatOpen(false);
+        requestAnimationFrame(() => document.getElementById('order-detail-title')?.focus());
+      } }} />;
   }
 
   function toggleAssistant() {
@@ -409,7 +433,13 @@ export function CustomerPortal() {
           </section>}
           {tab === 'orders' && detail && <section aria-label="Order details">
             <button type="button" className="account-back" onClick={() => setDetailId(null)}>← My orders</button>
-            <h2>Order {orderNumber(detail.id)}</h2>
+            <h2 id="order-detail-title" tabIndex={-1}>Order {orderNumber(detail.id)}</h2>
+            {detail.parcels.length > 0 && <div className="account-parcel-trackers">
+              {detail.parcels.map(parcel => <ParcelTracker key={parcel.shipment_id}
+                parcel={{ ...parcel, itemName: detailData?.items.length === 1 ? detailData.items[0].name : undefined,
+                  checkingReplacement: conversation?.cases.some(update => update.shipment_id === parcel.shipment_id && !update.replacement_created) }}
+                size="full" action={trackingAction(detail, parcel)} />)}
+            </div>}
             <div className="account-order">
               <div className="account-order-meta"><span>{detailData ? 'Placed ' + detailData.date : 'Order items'}</span>
                 <span className="account-badge" data-case-tone={statusOf(detail).tone}>{statusOf(detail).label}</span></div>
@@ -419,21 +449,11 @@ export function CustomerPortal() {
               </div>)}
               {detailData && <p className="account-detail-total">Total <strong>{currency.format(detailData.total)}</strong></p>}
             </div>
-            <div className="account-detail-grid">
-              <article className="account-order"><h3>Shipping timeline</h3>
-                {detail.parcels.map((parcel, index) => <ol className="account-tracking" key={parcel.shipment_id}>
-                  <li>{detail.parcels.length > 1 ? 'Parcel ' + (index + 1) + ' prepared' : 'Order received'}</li>
-                  {['delivered', 'in_transit', 'shipped', 'lost'].includes(parcel.status ?? '') && <li>Shipped</li>}
-                  <li>{parcel.status === 'delivered' ? 'Delivered' : parcel.status === 'lost' ? 'Delivery exception' : parcel.status === 'in_transit' ? 'In transit' : 'Awaiting carrier update'}</li>
-                </ol>)}
-              </article>
-              <article className="account-order"><h3>Delivery address</h3>
+            <article className="account-order"><h3>Delivery address</h3>
                 <address>{session.display_name}<br />{session.customer_id === 'camille' ? '12 rue des Tilleuls' : '28 rue des Ormes'}<br />
                   {detail.id === 'LYON' ? '69002 Lyon' : detail.id === 'OVERDUE' ? '59000 Lille' : detail.id === 'CONFLICT' ? '93200 Saint-Denis' : '75011 Paris'}<br />France</address>
-              </article>
-            </div>
+            </article>
             <div className="account-actions">
-              <button type="button" disabled={busy} onClick={() => openSupport(detail, 'What is my delivery status?')}>Track parcel</button>
               <button type="button" disabled={busy} onClick={() => openSupport(detail, 'Can I return an item?')}>Return an item</button>
               <button type="button" disabled={busy} onClick={() => openSupport(detail, 'My parcel never arrived. Please report it missing.')}>Report a problem</button>
             </div>
@@ -470,7 +490,7 @@ export function CustomerPortal() {
         entries={[
           ...(conversation?.messages.map((entry, index) => ({
             message: customerOrderReferences(entry.message), reply: customerOrderReferences(entry.response.text),
-            reference: entry.response.case_id, welcome: welcomes[conversation.id + ':' + index],
+            reference: entry.response.case_id, replyExtra: trackingReply(entry.response), welcome: welcomes[conversation.id + ':' + index],
             fresh: freshReply !== null && freshReply.conversationId === conversation.id &&
               freshReply.index === index && freshReply.message === entry.message,
           })) ?? []),

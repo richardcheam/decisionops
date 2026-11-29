@@ -21,7 +21,7 @@ type ChatProps = {
   open: boolean;
   onClose: () => void;
   conversationId?: string;
-  entries: { id?: string; message: string; reply?: string; reference?: string; extra?: ReactNode;
+  entries: { id?: string; message: string; reply?: string; reference?: string; extra?: ReactNode; replyExtra?: ReactNode;
     fresh?: boolean; welcome?: string; retry?: () => void; retryDisabled?: boolean }[];
   message: string;
   setMessage: (text: string) => void;
@@ -149,10 +149,11 @@ export function SupportChatWidget(props: ChatProps) {
           {entry.retry && <button type="button" className="support-retry" disabled={props.busy || entry.retryDisabled}
             title={entry.retryDisabled ? "Select the original order and parcel to retry" : undefined}
             onClick={() => { entry.retry?.(); composer.current?.focus({ preventScroll: true }); }}>Not sent · Retry</button>}
-          {entry.reply && <p className={"support-reply" + (entry.fresh ? " support-new" : "")}>
+          {entry.reply && <div className={"support-reply" + (entry.fresh ? " support-new" : "")}>
             {entry.welcome && <>{entry.welcome}{' '}</>}{entry.fresh && !entry.welcome ? revealWords(entry.reply) : entry.reply}
             {entry.reference && <small>Case reference: {entry.reference}</small>}
-          </p>}
+            {entry.replyExtra}
+          </div>}
           {entry.extra}
         </React.Fragment>)}
         {props.progress && !props.partialReply && <p className="support-reply">{props.progress}…</p>}

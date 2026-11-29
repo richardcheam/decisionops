@@ -64,14 +64,14 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   await expect(page.getByRole('region', { name: 'Conditions' })).toContainText('7 of 7 met');
   await expect(page.getByText('Technical details', { exact: true })).toHaveCount(0);
   const caseTimeline = page.getByRole('region', { name: 'Timeline', exact: true });
-  const updates = caseTimeline.getByRole('listitem');
-  await expect(updates).toHaveCount(5);
-  await caseTimeline.getByRole('button', { name: 'Show all', exact: true }).click();
-  expect(await updates.count()).toBeGreaterThan(5);
+  const updates = caseTimeline.getByRole('list', { name: 'Case events' }).getByRole('listitem');
+  await expect(updates).toHaveCount(3);
+  await caseTimeline.getByRole('button', { name: 'Show all events', exact: true }).click();
+  expect(await updates.count()).toBeGreaterThan(3);
   const timestamps = await caseTimeline.locator('time').evaluateAll(rows =>
     rows.map(row => Date.parse((row as HTMLTimeElement).dateTime)));
   expect(timestamps).toEqual([...timestamps].sort((a, b) => b - a));
-  await caseTimeline.getByRole('button', { name: 'Show latest five' }).click();
+  await caseTimeline.getByRole('button', { name: 'Show latest three' }).click();
   const detail = async () => (await request.get('/api/cases/' + lyon.case_id, { headers })).json();
   const before = await detail();
   expect(before.approval).toBeNull();
@@ -155,6 +155,8 @@ test('queue selection is independent per browser session and split order asks fo
     await queue.getByRole('button').filter({ hasText: '#FR-10479' }).click();
     const timeline = page.getByRole('region', { name: 'Timeline', exact: true });
     await expect(timeline.getByText('Conflict', { exact: true })).toHaveCount(2);
+    await expect(timeline.getByRole('region', { name: 'Parcel tracking' })).toContainText('Carriers disagree');
+    await page.screenshot({ path: 'artifacts/delivery-results/staff-parcel-tracker.png', animations: 'disabled' });
     await expect(timeline).toContainText('Delivered');
     await expect(timeline).toContainText('Marked lost by carrier');
     await page.getByRole('button', { name: 'Escalate to manager' }).click();

@@ -26,7 +26,7 @@ export type Case = {
   updated_at: string;
   created_at?: string;
   delivery?: {
-    city: string; promised_at: string | null; dispatch_origin: string;
+    city: string; promised_at: string | null; dispatch_origin: string; feed_available?: boolean;
     carrier_events: {id: string; source: string; external_id: string; event_at: string; received_at: string; status: string; verified: boolean; original: Record<string, unknown>}[];
   } | null;
   assessment?: Assessment;

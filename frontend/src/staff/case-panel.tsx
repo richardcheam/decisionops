@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CaseStatusTag, caseStatusLabels, formatCaseItems, formatCaseTime, type Case } from "./case-data";
+import { ParcelTracker } from "../parcel-tracker";
 import { orderNumber } from "../customer-account-data";
 
 const requirements: Record<string, string> = {
@@ -158,7 +159,7 @@ const carrierLabels: Record<string, string> = {
   shipped: "Shipped", dispatched: "Dispatched", unknown: "Tracking status unknown",
 };
 
-function CaseTimeline({ active }: { active: Case }) {
+function CaseTimeline({ active, conflict }: { active: Case; conflict: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const pair = terminalConflict(active);
   const conflicts = new Set(pair ? [pair.lost.id, pair.delivered.id] : []);
@@ -178,8 +179,13 @@ function CaseTimeline({ active }: { active: Case }) {
 
   return <section className="card staff-case-timeline" aria-labelledby="staff-timeline-title">
     <h2 id="staff-timeline-title">Timeline</h2>
+    {active.delivery && <ParcelTracker parcel={{
+      shipment_id: active.request.shipment_id, promised_at: active.delivery.promised_at,
+      carrier_events: active.delivery.feed_available === false ? [] : active.delivery.carrier_events,
+      conflict,
+    }} size="compact" />}
     {rows.length === 0 && <p className="muted">No updates yet.</p>}
-    <ol>{rows.slice(0, expanded ? undefined : 5).map(row => <li key={row.source + row.id}>
+    <ol aria-label="Case events">{rows.slice(0, expanded ? undefined : 3).map(row => <li key={row.source + row.id}>
       <time dateTime={row.at}>{formatCaseTime(row.at)}</time>
       <div><span className="staff-timeline-source">{row.source}</span> <strong>{row.label}</strong>
         {row.conflict && <span className="staff-conflict-tag">Conflict</span>}
@@ -187,8 +193,8 @@ function CaseTimeline({ active }: { active: Case }) {
         {row.quote && <blockquote>{row.quote}</blockquote>}
       </div>
     </li>)}</ol>
-    {rows.length > 5 && <button className="quiet" type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
-      {expanded ? "Show latest five" : "Show all"}
+    {rows.length > 3 && <button className="quiet" type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+      {expanded ? "Show latest three" : "Show all events"}
     </button>}
   </section>;
 }
@@ -241,7 +247,7 @@ export function CasePanel(props: Props) {
       <div className="staff-case-zones">
         <div className="staff-case-evidence">
           <Conditions active={active} stale={evidenceNeedsRefresh} />
-          <CaseTimeline key={active.id} active={active} />
+          <CaseTimeline key={active.id} active={active} conflict={caseTag?.label === "Carrier conflict"} />
         </div>
         <div className="staff-case-decision">
           <CaseRecommendation {...props} active={active} onEscalate={() => escalation.current?.showModal()} />
