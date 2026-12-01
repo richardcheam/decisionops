@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from langchain_core.runnables import RunnableConfig
+from langsmith import tracing_context
 
 
 ROUTE_INSTRUCTIONS = {
@@ -40,7 +41,8 @@ LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 OLLAMA_HOSTS = LOOPBACK | {"ollama", "ollama-host"}
 ACTION_BYTES = 2048
 ACTION_RESPONSE_BYTES = 65536
-GREETING_RESPONSE_BYTES = 64 * 4096
+GREETING_RECORD_BYTES = 4096
+GREETING_RESPONSE_BYTES = 64 * GREETING_RECORD_BYTES
 
 
 class ResponseLimitError(ValueError):
@@ -48,19 +50,31 @@ class ResponseLimitError(ValueError):
 
 
 class BoundedStream(httpx.SyncByteStream):
-    def __init__(self, stream, limit, deadline):
+    def __init__(self, stream, limit, deadline, record_bytes):
         self.stream = stream
         self.limit = limit
         self.deadline = deadline
+        self.record_bytes = record_bytes
 
     def __iter__(self):
         remaining = self.limit
+        record_length = 0
         for chunk in self.stream:
             if monotonic() >= self.deadline:
                 raise TimeoutError("Model response exceeded the deadline")
             remaining -= len(chunk)
             if remaining < 0:
                 raise ResponseLimitError("Model reply exceeded the response cap")
+            if self.record_bytes is not None:
+                # HTTP chunks may split an NDJSON record at any byte.
+                fragments = chunk.split(b"\n")
+                for complete in fragments[:-1]:
+                    if record_length + len(complete) + 1 > self.record_bytes:
+                        raise ResponseLimitError("Model record exceeded the response cap")
+                    record_length = 0
+                record_length += len(fragments[-1])
+                if record_length > self.record_bytes:
+                    raise ResponseLimitError("Model record exceeded the response cap")
             yield chunk
 
     def close(self):
@@ -70,11 +84,12 @@ class BoundedStream(httpx.SyncByteStream):
 class BoundedTransport(httpx.HTTPTransport):
     """Limit response bytes before a provider SDK buffers or decodes the body."""
 
-    def __init__(self, limit, timeout, *, local):
+    def __init__(self, limit, deadline_seconds, *, local, record_bytes=None):
         super().__init__(trust_env=False)
         self.limit = limit
-        self.deadline = monotonic() + timeout
+        self.deadline = monotonic() + deadline_seconds
         self.local = local
+        self.record_bytes = record_bytes
 
     def handle_request(self, request):
         if monotonic() >= self.deadline:
@@ -91,7 +106,9 @@ class BoundedTransport(httpx.HTTPTransport):
         if length.isdecimal() and (len(length) > 10 or int(length) > self.limit):
             response.close()
             raise ResponseLimitError("Model reply exceeded the response cap")
-        response.stream = BoundedStream(response.stream, self.limit, self.deadline)
+        response.stream = BoundedStream(
+            response.stream, self.limit, self.deadline, self.record_bytes
+        )
         return response
 
 
@@ -175,8 +192,13 @@ class ChatModel:
         return cls(name, os.environ.get(endpoint_name, default_endpoint), provider=provider)
 
     @contextmanager
-    def _chat(self, *, timeout, limit, max_tokens):
-        transport = BoundedTransport(limit, timeout, local=self.provider == "ollama")
+    def _chat(self, *, timeout, limit, max_tokens, deadline_seconds=None, record_bytes=None):
+        transport = BoundedTransport(
+            limit,
+            deadline_seconds or timeout,
+            local=self.provider == "ollama",
+            record_bytes=record_bytes,
+        )
         http_options = {"timeout": timeout, "follow_redirects": False, "trust_env": False}
         try:
             if self.provider == "ollama":
@@ -249,7 +271,10 @@ class ChatModel:
                     "json_schema": {"name": "decisionops_action", "schema": schema, "strict": True},
                 }
             }
-        with self._chat(timeout=timeout, limit=ACTION_RESPONSE_BYTES, max_tokens=48) as chat:
+        with (
+            tracing_context(enabled=False),
+            self._chat(timeout=timeout, limit=ACTION_RESPONSE_BYTES, max_tokens=48) as chat,
+        ):
             reply = chat.invoke(messages, config=config, **wire)
         raw = reply.content
         if (
@@ -301,8 +326,22 @@ class ChatModel:
         deadline = monotonic() + 6
         total = 0
         finished = False
-        with self._chat(timeout=4, limit=GREETING_RESPONSE_BYTES, max_tokens=24) as chat:
-            wire = {"stream_usage": True} if self.provider == "openai" else {}
+        record_bytes = GREETING_RECORD_BYTES if self.provider == "ollama" else None
+        wire = {}
+        if self.provider == "openai":
+            wire["stream_usage"] = True
+        elif self.provider == "mistral":
+            wire["stream_options"] = {"include_usage": True}
+        with (
+            tracing_context(enabled=False),
+            self._chat(
+                timeout=4,
+                limit=GREETING_RESPONSE_BYTES,
+                max_tokens=24,
+                deadline_seconds=6,
+                record_bytes=record_bytes,
+            ) as chat,
+        ):
             for index, chunk in enumerate(chat.stream(messages, config=config, **wire)):
                 text = chunk.content
                 if index >= 64 or monotonic() >= deadline or not isinstance(text, str):

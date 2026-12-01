@@ -18,6 +18,7 @@ commerce = [
     "langchain-mistralai==1.1.4",
     "httpx>=0.28.1,<1",
     "langfuse>=4,<5",
+    "langsmith>=0.14,<1",
 ]
 
 dev = [
