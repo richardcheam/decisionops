@@ -8,7 +8,7 @@ from decisionops.chat.actions import (
     CustomerAction,
     DemoCustomerRouter,
     clear_report_intent,
-    explicit_orders,
+    resolve_order_references,
 )
 
 
@@ -100,6 +100,11 @@ def parcel(c, customer, store, shipment):
 
 def order(c, customer, store, identity):
     owned_order(c, customer, store, identity)
+    display_number = c.execute(
+        sa.select(db.orders.c.display_number).where(
+            db.orders.c.id == identity, db.orders.c.store_id == store
+        )
+    ).scalar_one()
     shipments = c.execute(
         sa.select(db.delivery_parcels.c.shipment_id).where(
             db.delivery_parcels.c.order_id == identity, db.delivery_parcels.c.store_id == store
@@ -116,6 +121,7 @@ def order(c, customer, store, identity):
     ).mappings()
     return {
         "id": identity,
+        "display_number": display_number,
         "parcels": [parcel(c, customer, store, s) for s in shipments],
         "lines": [dict(line) for line in lines],
     }
@@ -129,7 +135,13 @@ def _order_summary(c, order_id, parcel_count):
     )
     items = ", ".join(f"{quantity} × {variant.replace('-', ' ')}" for variant, quantity in lines)
     parcel_label = "parcel" if parcel_count == 1 else "parcels"
-    text = f"Order {order_id} includes {items or 'no recorded items'}. It has {parcel_count} {parcel_label}."
+    display_number = c.scalar(
+        sa.select(db.orders.c.display_number).where(db.orders.c.id == order_id)
+    )
+    subject = f"Order {display_number}" if display_number else "Your order"
+    text = (
+        f"{subject} includes {items or 'no recorded items'}. It has {parcel_count} {parcel_label}."
+    )
     return {"intent": "order_summary", "text": text}
 
 
@@ -289,7 +301,11 @@ def message(c, identity, customer, store, text, request_id, router=None):
             case(c, customer, store, previous["response"]["case_id"])
         return previous["response"]
     explicit_parcels = tuple(dict.fromkeys(re.findall(r"\bPARCEL-[A-Za-z0-9_-]+", text, re.I)))
-    references = explicit_orders(re.sub(r"\bPARCEL-[A-Za-z0-9_-]+", "", text, flags=re.I))
+    references, unknown_display_number = resolve_order_references(
+        c, store, re.sub(r"\bPARCEL-[A-Za-z0-9_-]+", "", text, flags=re.I)
+    )
+    if unknown_display_number:
+        raise LookupError("Order not found")
     for ref in references:
         owned_order(c, customer, store, ref)
     for ref in explicit_parcels:

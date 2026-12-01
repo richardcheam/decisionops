@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CaseStatusTag, caseStatusLabels, formatCaseItems, formatCaseTime, type Case } from "./case-data";
 import { ParcelTracker } from "../parcel-tracker";
-import { orderNumber } from "../customer-account-data";
 
 const requirements: Record<string, string> = {
   paid: "Payment confirmed",
@@ -63,6 +62,7 @@ function nextStep(value: Case) {
 }
 
 type Props = {
+  orderDisplayNumber?: string | null;
   active: Case | null;
   customerName?: string | null;
   caseTag?: { label: string; tone: string };
@@ -92,28 +92,42 @@ function terminalConflict(active: Case) {
   return lost && delivered ? { lost, delivered } : null;
 }
 
+const checkTools: Record<string, string> = {
+  paid: "payment",
+  shipped: "fulfilment",
+  loss_confirmed: "carrier_loss",
+  quantities_valid: "order_manifest",
+  no_previous_compensation: "compensation_history",
+  stock_available: "inventory",
+  policy_permits: "replacement_policy",
+};
+
+const checkReasons: Record<string, string> = {
+  carrier_event_stale_or_future: "The carrier update is more than 24 hours old or has an invalid date.",
+  loss_not_confirmed: "The carrier hasn't confirmed a loss.",
+  carrier_record_missing: "The carrier hasn't provided an update for this parcel.",
+  carrier_unavailable: "The carrier couldn't be reached.",
+  shipment_lines_missing: "The shipment record doesn't list all the items.",
+  history_incomplete: "The refund and replacement history is incomplete.",
+  refresh_required: "These records changed. Check them again.",
+};
+
 function conditionReason(active: Case, key: string, value: boolean | null | undefined, stale: boolean) {
   if (value === true) return "Met";
-
-  if (key === "loss_confirmed" && terminalConflict(active)) return "Missing information · The carrier reports both loss and delivery.";
   if (value === false) return "Not met · " + failedChecks[key];
   if (value === undefined) return "Not checked yet";
-  if (key === "loss_confirmed") {
-    const reason = active.assessment?.read_tools.find(row => row.requirement === key)?.details.reason;
-    const loss = active.shipment_investigation?.evidence.find(row => row.tool === "carrier_loss");
-    if (reason === "carrier_event_stale_or_future" || loss?.applicability === "expired") {
-      return "Missing information · The carrier update is too old or has an invalid date.";
-    }
-    if (active.delivery?.carrier_events.some(event => event.verified && event.status === "lost")) {
-      return "Missing information · A loss was reported, but the investigation could not confirm that update is usable.";
-    }
-    if (active.delivery?.carrier_events.some(event => event.verified && event.status === "in_transit")) {
-      return "Missing information · The carrier confirmed the parcel was in transit, but has yet to confirm a loss.";
-    }
+
+  const investigation = active.shipment_investigation;
+  const evidence = investigation?.evidence.slice().reverse().find(row =>
+    row.tool === checkTools[key] && row.applicability !== "superseded" && row.applicability !== "discarded");
+  const saved = active.assessment?.read_tools.find(row => row.requirement === key)?.details.reason;
+  const code = evidence?.reason ?? (typeof saved === "string" ? saved : undefined);
+  if (code === "conflicting_records" && key === "loss_confirmed") {
+    return "Missing information · The carrier reports conflicting updates.";
   }
-  if (key === "shipped" && active.delivery?.carrier_events.some(event => event.verified &&
-    ["dispatched", "shipped", "in_transit", "lost", "delivered"].includes(event.status))) {
-    return "Missing information · The carrier confirmed movement, but the check needs a record of all items sent.";
+  if (code && checkReasons[code]) return "Missing information · " + checkReasons[code];
+  if (key === "loss_confirmed" && !evidence && investigation?.facts.shipped == null) {
+    return "Not checked yet · The shipment record wasn't confirmed.";
   }
   return stale ? "Check again · The saved checks couldn’t confirm this." : "Missing information · " + missingInformation[key];
 }
@@ -235,7 +249,7 @@ export function CasePanel(props: Props) {
       <div className="card">Loading case…</div>
     ) : <>
       <section className="card caseheader">
-        <div><h2>{orderNumber(active.request.order_id)}</h2>
+        <div><h2>{props.orderDisplayNumber ?? active.request.order_id}</h2>
           <p className="staff-case-items-title">{formatCaseItems(active.request.items)}</p>
           <p className="muted">{metadata}</p></div>
         <div className="staff-case-header-actions">

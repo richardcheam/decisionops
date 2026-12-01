@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './customer.css';
-import { orderNumber, orderDetails, currency, customerOrderReferences, internalOrderReferences, type AccountOrderLine } from './customer-account-data';
+import { orderNumbers, orderDetails, currency, type PublicOrderNumber, type AccountOrderLine } from './customer-account-data';
 import { readChatReply, type ChatUpdate } from './chat-stream';
 import { ParcelTracker, parcelPresentation, type ParcelTracking } from './parcel-tracker';
 import { AssistantToggle, SupportChatWidget } from './support-chat-widget';
 
 type CustomerSession = { customer_id: string; display_name: string; store_id: string; role: 'customer' };
 type Parcel = ParcelTracking;
-type CustomerOrder = { id: string; parcels: Parcel[]; lines?: AccountOrderLine[] };
+type CustomerOrder = PublicOrderNumber & { parcels: Parcel[]; lines?: AccountOrderLine[] };
 type CustomerReply = { intent: string; text: string; shipment_id?: string; status?: string; case_id?: string; parcels?: Parcel[] };
 type CaseUpdate = { case_id: string; order_id: string; shipment_id: string; status: string; text: string; replacement_created: boolean; shipped: boolean };
 type CustomerConversation = {
@@ -43,6 +43,7 @@ export function CustomerPortal() {
   const [auth, setAuth] = useState<string | null>(null);
   const [session, setSession] = useState<CustomerSession | null>(null);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const { orderNumber, customerOrderReferences } = orderNumbers(orders);
   const [conversation, setConversation] = useState<CustomerConversation | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -163,14 +164,9 @@ export function CustomerPortal() {
     event.preventDefault();
     const draft = message.trim();
     if (!auth || !conversation || busy || sendFlight.current || needsAttachment || !draft) return;
-    const text = internalOrderReferences(draft);
-    if (text === null) {
-      setError('That order number is not available. Check the number in My orders.');
-      return;
-    }
     setMessage('');
     void sendTurn({
-      id: crypto.randomUUID(), message: draft, text, conversationId: conversation.id,
+      id: crypto.randomUUID(), message: draft, text: draft, conversationId: conversation.id,
       orderId: conversation.selected_order_id, shipmentId: conversation.selected_shipment_id, historyLength: conversation.messages.length,
     });
   }
@@ -238,7 +234,7 @@ export function CustomerPortal() {
   const detail = orders.find(order => order.id === detailId);
   const selected = orders.find(order => order.id === contextId);
   const splitPending = selected && selected.parcels.length > 1 && !conversation?.selected_shipment_id;
-  const detailData = detail && orderDetails(detail.id, detail.lines);
+  const detailData = detail && orderDetails(detail.lines);
   const needsAttachment = Boolean(detached && conversation?.selected_order_id) ||
     Boolean(contextId && conversation?.selected_order_id !== contextId);
 
@@ -346,10 +342,10 @@ export function CustomerPortal() {
           {tab === 'orders' && !detail && <section aria-label="Your orders">
             <h2>My orders</h2>
             {!orders.length && <p>No orders are linked to this account.</p>}
-            {[...orders].sort((a, b) => (orderDetails(b.id)?.number ?? 0) - (orderDetails(a.id)?.number ?? 0)).map(order => {
-              const data = orderDetails(order.id, order.lines);
+            {[...orders].sort((a, b) => (b.display_number ?? "").localeCompare(a.display_number ?? "")).map(order => {
+              const data = orderDetails(order.lines);
               return <article className="account-order" key={order.id}>
-                <div className="account-order-meta"><div><h3>Order {orderNumber(order.id)}</h3>{data && <p>Placed {data.date}</p>}</div>
+                <div className="account-order-meta"><div><h3>Order {orderNumber(order.id)}</h3></div>
                   <span className="account-badge" data-case-tone={statusOf(order).tone}>{statusOf(order).label}</span></div>
                 <div className="account-order-row">
                   <div className="account-items">{data?.items.map((item, index) => <div key={index} className="account-item">
@@ -372,7 +368,7 @@ export function CustomerPortal() {
                 size="full" action={trackingAction(detail, parcel)} />)}
             </div>}
             <div className="account-order">
-              <div className="account-order-meta"><span>{detailData ? 'Placed ' + detailData.date : 'Order items'}</span>
+              <div className="account-order-meta"><span>Order items</span>
                 <span className="account-badge" data-case-tone={statusOf(detail).tone}>{statusOf(detail).label}</span></div>
               {detailData?.items.map((item, index) => <div className="account-detail-item account-item" key={index}>
                 {item.image ? <img src={item.image} alt="" width="56" height="56" /> : <span className="account-item-placeholder" aria-hidden="true">{item.name.split(" ").slice(0, 2).map(word => word.charAt(0)).join("").toUpperCase()}</span>}

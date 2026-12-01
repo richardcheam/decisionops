@@ -10,7 +10,7 @@ from decisionops.chat.actions import (
     STAFF_KINDS as KINDS,
     StaffAction as Intent,
     DemoStaffRouter as DemoRouter,
-    explicit_orders,
+    resolve_order_references,
 )
 
 STAFF_HELP = (
@@ -211,14 +211,15 @@ def message(c, engine, conversation, text, request_id, mode, router=None, now=No
         if previous["message"] != text:
             raise ValueError("Message request identity reused")
         return previous["response"]
-    references = explicit_orders(text)
+    store = conversation["store_id"]
+    references, unknown_display_number = resolve_order_references(c, store, text)
     # Scope ambiguity is resolved by staff, before any configured router can
     # choose a case or request an investigation on their behalf.
-    if len(references) > 1:
+    if unknown_display_number or len(references) > 1:
         intent = Intent("clarify")
     else:
         intent = (router or DemoRouter()).choose(text)
-    if len(references) == 1:
+    if not unknown_display_number and len(references) == 1:
         intent = Intent(intent.kind, references[0])
     elif not references and intent.order_id is not None:
         # A router chooses an intent, never a new case binding. Without an
@@ -226,8 +227,10 @@ def message(c, engine, conversation, text, request_id, mode, router=None, now=No
         intent = Intent(intent.kind)
     selected = conversation["selected_case_id"]
     links = []
-    store = conversation["store_id"]
-    if len(references) > 1:
+    if unknown_display_number:
+        selected = None
+        select(c, conversation, None)
+    elif len(references) > 1:
         matches = (
             c.execute(
                 sa.select(db.cases)

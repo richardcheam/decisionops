@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { orderNumber, customerOrderReferences, internalOrderReferences } from "./customer-account-data";
+import { orderNumbers, type PublicOrderNumber } from "./customer-account-data";
 import type { ChatUpdate } from "./chat-stream";
 import { InvestigationProgress } from "./staff/investigation-panel";
 import { SupportChatWidget } from "./support-chat-widget";
@@ -23,7 +23,7 @@ type Props = {
   conversationId: string;
   request: <T>(path: string, body?: unknown) => Promise<T>;
   cases: Case[];
-  orders: { id: string; customer_name?: string | null; shipments: { id: string }[] }[];
+  orders: (PublicOrderNumber & { customer_name?: string | null; shipments: { id: string }[] })[];
   selected: string;
   chatCase: string | null;
   chatOpen: boolean;
@@ -54,6 +54,7 @@ export function DeliveryWorkspace({
   conversationId, request, cases, orders, selected, chatCase, chatOpen, search, proposal,
   disabled, onSelect, onMessage, investigation, onOpenOrder, onCloseChat, onClearContext, children,
 }: Props) {
+  const { orderNumber, customerOrderReferences } = orderNumbers(orders);
   const [report, setReport] = useState<DeliveryReport | null>(null);
   const [queue, setQueue] = useState<Exception[]>([]);
   const [error, setError] = useState("");
@@ -166,8 +167,6 @@ export function DeliveryWorkspace({
 
   async function send(raw: string, retryId?: string) {
     if (!raw || disabled || messageFlight.current) return;
-    const message = internalOrderReferences(raw);
-    if (message === null) { setError("Check the order number and try again."); return; }
     messageFlight.current = true;
     setSending(true);
     setError("");
@@ -177,7 +176,7 @@ export function DeliveryWorkspace({
     setPartial("");
     setProgress("");
     try {
-      const reply = await onMessage(message, id, update => {
+      const reply = await onMessage(raw, id, update => {
         if (update.kind === "progress") setProgress(update.text);
         else if (update.kind === "text") setPartial(text => text + update.text);
       });

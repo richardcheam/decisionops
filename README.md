@@ -44,13 +44,15 @@ The shop records and carrier events are fictional. Run `bash scripts/demo.sh sto
 Sign in as `camille` on the customer side or `visitor` on the staff side.
 Both use `12345`.
 
+The default store has 12 exception cases. An approver can choose **Reset demo data** from the staff menu to start over with fresh carrier updates.
+
 ### Walk through Lyon
 
 1. Open [Customer help](http://127.0.0.1:8133/customer) and sign in as `camille`.
-   Under **My orders**, open **#FR-10482**, choose **Report a problem**,
+   Under **My orders**, open **#FR-10501**, choose **Report a problem**,
    then send the draft in **Shop support**. Keep the case reference.
 2. In a separate browser profile, open the [staff workspace](http://127.0.0.1:8133/staff)
-   and sign in as `visitor`. Open **#FR-10482** in **Cases** and
+   and sign in as `visitor`. Open **#FR-10501** in **Cases** and
    match the case reference.
 3. Choose **Investigate shipment**. Watch the order and shipment specialists check
    the records. Use **Ask about this case** to ask “What’s still missing?” in the assistant.

@@ -17,7 +17,7 @@ async function openFixture(page: Page, parcel: Record<string, unknown>, report =
   await page.route('**/customer-api/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/session')) return route.fulfill({ json: { customer_id: 'camille', display_name: 'Camille Martin', store_id: 'shop', role: 'customer' } });
-    if (path.endsWith('/orders')) return route.fulfill({ json: [{ id: 'LYON', parcels: [{ shipment_id: shipment, ...parcel }] }] });
+    if (path.endsWith('/orders')) return route.fulfill({ json: [{ id: 'LYON', display_number: '#FR-10482', parcels: [{ shipment_id: shipment, ...parcel }] }] });
     return route.fulfill({ json: conversation });
   });
   await page.goto('/customer');

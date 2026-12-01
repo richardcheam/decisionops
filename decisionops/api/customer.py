@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import Field
 from decisionops.chat import customer
+from decisionops.store.customer_seed import SWEEP_NAMES
 
 
 def install(
@@ -24,7 +25,7 @@ def install(
     narrator=None,
 ):
     configured = dict(accounts or {})
-    for name in ("camille", "alex"):
+    for name in SWEEP_NAMES:
         password = os.environ.get("COMMERCE_CUSTOMER_" + name.upper() + "_PASSWORD")
         if password:
             configured.setdefault(name, {"password": password, "customer_id": name})
@@ -33,7 +34,7 @@ def install(
             name in staff_names
             or not 1 <= len(name) <= 128
             or not valid_password(account.get("password", ""))
-            or account.get("customer_id") not in ("camille", "alex")
+            or account.get("customer_id") not in SWEEP_NAMES
         ):
             raise ValueError("Invalid local customer account")
     basic = HTTPBasic(auto_error=False)
