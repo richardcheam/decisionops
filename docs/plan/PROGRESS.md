@@ -5,8 +5,8 @@
 | M0 Baseline and archive | DONE | roadmap/m0-baseline | Baseline recorded and archive tag verified on GitHub. |
 | M1 Clean sweep and restructure | NEEDS HUMAN | roadmap/m1-cleanup | Code checks passed. Owner licence choice pending. |
 | M2 One LangGraph graph | DONE | roadmap/m2-unified-graph | Implementation `222b127`, verification `5bc80a6`. |
-| M3 Model layer and Langfuse | IN PROGRESS | roadmap/m3-model-layer | Provider surface and local collector verified separately. Full graph trace pending. |
-| M4 Fresh, time-safe demo data and reset | IN PROGRESS | roadmap/m4-demo-sweep | Ported the reset UI and started verification on the new seed branch. |
+| M3 Model layer and Langfuse | IN PROGRESS | roadmap/m3-model-layer | Local trace read-back passed. Dashboard capture, case/staff correlation and live Mistral remain open. |
+| M4 Fresh, time-safe demo data and reset | DONE | roadmap/m4-demo-sweep | Seed, reset, owned display numbers and browser regressions verified. |
 | M5 Close the product loop | TODO |  | |
 | M5a Intake understanding | TODO |  | |
 | M5b Case types and resolution options | TODO |  | |
@@ -214,7 +214,8 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - Commands run and results: `make lint` and 39 scoped tests with isolated PostgreSQL passed on `c38df53`. The first integrated run returned review for a valid fake model because its transport received a dictionary while the trace wiring accessed a dataclass attribute. The end-to-end worker regression passed after reading the typed transport dict correctly. The first lint attempt lacked installed frontend dependencies. `npm --prefix frontend ci` fixed it.
 - Commands run and results: a warmed collector read back two synthetic observations from one trace. A cold collector initially timed out. The fake SDK tests also assert nested run/tool parenting and token collection. Logs are `/tmp/decisionops-roadmap-m3-collector-warm.log` and `/tmp/decisionops-roadmap-m3-final-check-fixed.log`.
 - Commands run and results: the full isolated PostgreSQL suite passed 384/384 on the M3 implementation plus its progress commits. Log: `/tmp/decisionops-roadmap-m3-full.log`.
-- Pending: a complete app-to-collector trace showing graph, specialist and model activity together in the UI, case/staff correlation and provider cost evidence. The collector health and synthetic read-back do not establish those checks.
+- Commands run and results: an application run against isolated PostgreSQL and a fake Ollama endpoint sent real telemetry to the local collector. Langfuse read back chain, agent, tool and generation observations for the same investigation trace. Eight observability unit tests passed on `8682b18`. The initial direct container restart started Langfuse before ClickHouse was ready. Waiting for all dependency health checks fixed it. Log: `/tmp/decisionops-roadmap-m3-app-trace-retry.log`.
+- Pending: dashboard screenshot, case/staff correlation and live provider cost evidence. The collector health and synthetic read-back do not establish those checks.
 - Needs human: optional live Mistral acceptance requires an authorized key and budget. Fake HTTP model tests use no paid calls.
 
 ### Roadmap v3 switch · 2026-12-01
@@ -228,6 +229,6 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 
 - Changed: added the new 12-case and 10-regular-order seed with eight fictional customers, display numbers in PostgreSQL, a demo-only approver reset, a 20-hour warning and staff wording driven by backend reason codes. Existing compact and full fixtures remain explicit test profiles.
 - Commands run and results: 15 focused seed, clock and upgrade checks passed, including every scenario. The related original delivery and fake Ollama checks passed. The full database `alembic check` reported no drift. Reset and API tests passed 10/10 on the candidate before frontend-only adjustments. The customer browser suite passed all 23, including one replacement, one stock reservation and one canonical case link for Lyon.
-- Fixes during verification: updated the UI test fixture to supply the server-owned display order number. In the staff suite, one reason assertion needed the existing customer-facing wording, and one click was lost while the case queue was still finding its initial order. The latest candidate waits for stable queue ordering before accepting case selection. Full PostgreSQL and final staff browser regressions are in progress. Logs use the prefix `/tmp/decisionops-roadmap-m4-`.
+- Fixes during verification: updated the UI test fixture to supply the server-owned display order number. In the staff suite, one reason assertion needed the existing customer-facing wording, and one click was lost while the case queue was still finding its initial order. The latest candidate waits for stable queue ordering before accepting case selection. Final staff browser passed 11/11 after the queue-ordering fix. The full PostgreSQL run passed 400/400 on the same backend. Logs: `/tmp/decisionops-roadmap-m4-staff-loaded.log` and `/tmp/decisionops-roadmap-m4-full.log`.
 - Decisions: the demo reset uses a single PostgreSQL transaction behind a dedicated seed and store check. A non-demo or mixed-store database refuses reset. Other request identifiers remain for API operations and are kept separate from displayed labels.
 - Needs human: none identified.
