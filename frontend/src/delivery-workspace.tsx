@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { orderNumbers, type PublicOrderNumber } from "./customer-account-data";
 import type { ChatUpdate } from "./chat-stream";
 import { InvestigationProgress } from "./staff/investigation-panel";
@@ -25,6 +25,7 @@ type Props = {
   cases: Case[];
   orders: (PublicOrderNumber & { customer_name?: string | null; shipments: { id: string }[] })[];
   selected: string;
+  loadedCaseId?: string;
   chatCase: string | null;
   chatOpen: boolean;
   search: string;
@@ -53,7 +54,7 @@ function badge(row: Case, parcel?: Exception) {
 }
 
 export function DeliveryWorkspace({
-  conversationId, request, cases, orders, selected, chatCase, chatOpen, search, proposal,
+  conversationId, request, cases, orders, selected, loadedCaseId, chatCase, chatOpen, search, proposal,
   disabled, onSelect, onMessage, investigation, onOpenOrder, onCloseChat, onClearContext, children,
   onInvestigateBatch, batchBoard,
 }: Props) {
@@ -65,6 +66,7 @@ export function DeliveryWorkspace({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [filter, setFilter] = useState("action");
+  const [caseToReveal, setCaseToReveal] = useState<string | null>(null);
   const [checked, setChecked] = useState<string[]>([]);
   const reportDetails = useRef<HTMLDetailsElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -160,21 +162,23 @@ export function DeliveryWorkspace({
     setError("");
     try {
       await onSelect(id);
-      requestAnimationFrame(() => {
-        // The assistant may have opened while the case was loading.
-        if (document.getElementById("staff-ask")?.getAttribute("aria-expanded") === "true") return;
-        const panel = document.getElementById("staff-case");
-        panel?.focus({ preventScroll: true });
-        const heading = panel?.querySelector(".caseheader");
-        const topBar = document.querySelector(".staff-operations-top");
-        const headerBottom = topBar?.getBoundingClientRect().bottom ?? 0;
-        const top = heading?.getBoundingClientRect().top;
-        if (top !== undefined && (top < headerBottom || top > window.innerHeight - 160)) {
-          panel?.scrollIntoView({ block: "start" });
-        }
-      });
+      setCaseToReveal(id);
     } catch (failure) { setError((failure as Error).message); }
   }
+
+  useLayoutEffect(() => {
+    if (!caseToReveal || caseToReveal !== loadedCaseId) return;
+    setCaseToReveal(null);
+    if (chatOpen || batchBoard) return;
+    const panel = document.getElementById("staff-case");
+    panel?.focus({ preventScroll: true });
+    const heading = panel?.querySelector(".caseheader");
+    const headerBottom = document.querySelector(".staff-operations-top")?.getBoundingClientRect().bottom ?? 0;
+    const top = heading?.getBoundingClientRect().top;
+    if (top !== undefined && (top < headerBottom || top > window.innerHeight - 160)) {
+      panel?.scrollIntoView({ block: "start" });
+    }
+  }, [batchBoard, caseToReveal, chatOpen, loadedCaseId]);
 
   const [progress, setProgress] = useState("");
   const [partial, setPartial] = useState("");

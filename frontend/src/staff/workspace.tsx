@@ -568,7 +568,7 @@ export function StaffWorkspace() {
           </>}
         </div>}
         <DeliveryWorkspace key={conversationId} conversationId={conversationId} request={request}
-          cases={cases} orders={orders} selected={selected} chatCase={chatCase} chatOpen={chatOpen} search={search}
+          cases={cases} orders={orders} selected={selected} loadedCaseId={active?.id} chatCase={chatCase} chatOpen={chatOpen} search={search}
           investigation={active?.id === chatCase ? active?.shipment_investigation : undefined}
           disabled={busy || Boolean(confirm)} onSelect={selectCase} onMessage={sendMessage} onOpenOrder={openCase}
           onInvestigateBatch={investigateBatch}

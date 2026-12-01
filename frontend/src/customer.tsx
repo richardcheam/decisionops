@@ -417,7 +417,7 @@ export function CustomerPortal() {
           {(Object.keys(accountTabs) as AccountTab[]).map(key =>
             <button key={key} type="button" aria-current={tab === key ? 'page' : undefined}
               onClick={() => { setTab(key); if (key === 'orders') setDetailId(null); }}>
-              {accountTabs[key]}{key === "cases" && updates.unread > 0 && <span className="customer-update-count">{updates.unread}</span>}
+              {accountTabs[key]}{key === "cases" && updates.unread > 0 && <span className="customer-update-count" aria-hidden="true">{updates.unread}</span>}
             </button>)}
         </nav>
         <div className="account-content">
