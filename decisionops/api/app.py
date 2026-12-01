@@ -666,6 +666,18 @@ def create_app(
         result.pop("token", None)
         return result
 
+    from decisionops.api.batches import install as install_batches
+
+    install_batches(
+        router,
+        transaction=transaction,
+        staff=staff,
+        mutation=mutation,
+        engine=engine,
+        store_id=store_id,
+        mode=staff_investigation_mode,
+        model=model_name,
+    )
     app.include_router(router)
     from decisionops.api.customer import install as install_customer_api
 

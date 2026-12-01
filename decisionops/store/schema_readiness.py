@@ -8,7 +8,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import SQLAlchemyError
 from decisionops.store.schema import metadata
 
-SUPPORTED_REVISION = "0015"
+SUPPORTED_REVISION = "0016"
 
 
 class SchemaNotReady(RuntimeError):

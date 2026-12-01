@@ -395,6 +395,34 @@ sa.Index(
     unique=True,
     postgresql_where=adaptive_runs.c.state == "active",
 )
+investigation_batches = sa.Table(
+    "commerce_investigation_batches",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("actor", sa.String(128), nullable=False),
+    sa.Column("request_key", sa.String(130), nullable=False),
+    sa.Column("selection_hash", sa.String(64), nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("mode", sa.String(32), nullable=False),
+    sa.Column("model", sa.String),
+    sa.Column("entries", JSONB, nullable=False),
+    sa.Column("pending_count", sa.Integer, nullable=False),
+    sa.UniqueConstraint("store_id", "actor", "request_key", name="uq_batch_request"),
+    sa.CheckConstraint(
+        "jsonb_typeof(entries) = 'array' AND jsonb_array_length(entries) BETWEEN 1 AND 32 "
+        "AND pending_count BETWEEN 0 AND jsonb_array_length(entries)",
+        name="ck_batch_entries",
+    ),
+)
+sa.Index(
+    "ix_investigation_batches_pending",
+    investigation_batches.c.store_id,
+    investigation_batches.c.created_at,
+    investigation_batches.c.id,
+    postgresql_where=investigation_batches.c.pending_count > 0,
+)
+
 adaptive_steps = sa.Table(
     "commerce_adaptive_steps",
     metadata,

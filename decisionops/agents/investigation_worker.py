@@ -461,10 +461,17 @@ def work_once(engine, stop=None, step_delay=0, tracer=None):
     if not 0 <= step_delay <= 0.5:
         raise ValueError("Step delay must be bounded to 0..0.5s")
     from decisionops.store.delivery import scan
+    from decisionops.agents.batches import advance
+
+    store = os.environ.get("COMMERCE_STORE_ID", "demo-store")
 
     with service.transaction(engine) as c:
-        scan(c, os.environ.get("COMMERCE_STORE_ID", "demo-store"))
+        scan(c, store)
     reap_expired(engine)
+    if stop is not None and stop.is_set():
+        return {"event": "worker_stopped"}
+    with service.transaction(engine) as c:
+        advance(c, engine, store)
     owned = jobs.claim(engine, staff_only=True)
     if not owned:
         owned = jobs.claim(engine, staff_only=True, action=jobs.SPECIALIST_ACTION)
