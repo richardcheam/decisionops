@@ -483,3 +483,24 @@ class ConversationTests(unittest.TestCase):
             rows = c.execute(db.adaptive_runs.select()).mappings().all()
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["request"]["order_id"], "ORD-1042")
+
+    def test_staff_model_cannot_start_a_run_from_an_unrelated_message(self):
+        from fastapi.testclient import TestClient
+        from decisionops.api.app import create_app
+        from decisionops.chat.staff import BoundedRouter
+        from decisionops.store import schema as db
+
+        client = self.client()
+        case = self.case()
+        router = BoundedRouter(lambda _: {"kind": "investigate"})
+        with TestClient(
+            create_app(self.engine, password="fictional-test-password", conversation_router=router),
+            headers=client.headers,
+        ) as routed:
+            conversation = self.conversation(routed)
+            routed.post("/api/conversations/" + conversation + "/select", json={"case_id": case["id"]})
+            response = self.say(routed, conversation, "Tell me about the weekend.")
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertNotIn("investigation", response.json())
+        with self.engine.connect() as connection:
+            self.assertEqual(connection.execute(db.adaptive_runs.select()).all(), [])
