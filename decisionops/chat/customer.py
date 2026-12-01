@@ -224,28 +224,50 @@ def owned_conversation(c, identity, customer, store, lock=False):
 
 
 def view(c, identity, customer, store):
+    from decisionops.chat.customer_updates import replies
+
     conversation = owned_conversation(c, identity, customer, store)
     if conversation["selected_order_id"]:
         owned_order(c, customer, store, conversation["selected_order_id"])
     messages = [
-        {"message": r["message"], "response": r["response"]}
+        (r["created_at"], r["request_id"], {"message": r["message"], "response": r["response"]})
         for r in c.execute(
             sa.select(db.customer_messages)
             .where(db.customer_messages.c.conversation_id == identity)
             .order_by(db.customer_messages.c.created_at, db.customer_messages.c.request_id)
         ).mappings()
     ]
-    references = c.execute(
-        sa.select(db.customer_reports.c.case_id)
-        .where(db.customer_reports.c.conversation_id == identity)
-        .distinct()
-    ).scalars()
+    references = list(
+        c.execute(
+            sa.select(db.customer_reports.c.case_id)
+            .where(db.customer_reports.c.conversation_id == identity)
+            .distinct()
+        ).scalars()
+    )
+    # Replies follow the owned case across browser sessions and chats.
+    for row in replies(c, customer, store):
+        references.append(row["case_id"])
+        messages.append(
+            (
+                row["created_at"],
+                row["id"],
+                {
+                    "message": "",
+                    "support_message_id": row["id"],
+                    "response": {
+                        "intent": "staff_reply",
+                        "text": row["text"],
+                        "case_id": row["case_id"],
+                    },
+                },
+            )
+        )
     return {
         "id": identity,
         "selected_order_id": conversation["selected_order_id"],
         "selected_shipment_id": conversation["selected_shipment_id"],
-        "messages": messages,
-        "cases": [case(c, customer, store, i) for i in references],
+        "messages": [row[2] for row in sorted(messages, key=lambda row: row[:2])],
+        "cases": [case(c, customer, store, i) for i in dict.fromkeys(references)],
     }
 
 

@@ -7,6 +7,7 @@ import uuid
 import sqlalchemy as sa
 
 from decisionops.store import schema as db
+from decisionops.store import customer_notifications
 from decisionops.domain.investigations import investigate, load_proposal, recheck
 from decisionops.domain.read_tools import AssessmentRequest, canonical
 
@@ -25,15 +26,17 @@ def clock(connection, now=None):
 
 
 def event(connection, case_id, kind, details, now):
+    event_id = identifier("EVT")
     connection.execute(
         db.case_events.insert().values(
-            id=identifier("EVT"),
+            id=event_id,
             case_id=case_id,
             kind=kind,
             details=json.loads(canonical(details)),
             created_at=now,
         )
     )
+    customer_notifications.record_case_event(connection, event_id, case_id, kind, details, now)
 
 
 def lock_case(connection, case_id):

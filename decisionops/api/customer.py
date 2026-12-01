@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import Field
 from decisionops.chat import customer
+from decisionops.store import customer_notifications
 from decisionops.store.customer_seed import SWEEP_NAMES
 
 
@@ -55,6 +56,12 @@ def install(
         order_id: Annotated[str, Field(min_length=1, max_length=128)]
         shipment_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
 
+    class ReadUpdates(StrictBody):
+        ids: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
+            default_factory=list, max_length=20
+        )
+        all: bool = False
+
     def run(fn, readonly=False):
         try:
             with transaction(readonly) as c:
@@ -64,13 +71,24 @@ def install(
 
     @api.get("/session")
     def session(identity: str = Depends(principal)):
-        names = {"camille": "Camille Martin", "alex": "Alex Bernard"}
         return {
             "customer_id": identity,
-            "display_name": names[identity],
+            "display_name": SWEEP_NAMES[identity],
             "store_id": store_id,
             "role": "customer",
         }
+
+    @api.get("/notifications")
+    def notifications(identity: str = Depends(principal)):
+        return run(lambda c: customer_notifications.feed(c, identity, store_id), True)
+
+    @api.post("/notifications/read", dependencies=[Depends(mutation)])
+    def read_notifications(body: ReadUpdates, identity: str = Depends(principal)):
+        if bool(body.ids) == body.all:
+            raise HTTPException(422, "Choose notification IDs or all notifications")
+        return run(
+            lambda c: customer_notifications.mark_read(c, identity, store_id, body.ids, body.all)
+        )
 
     @api.get("/orders")
     def orders(identity: str = Depends(principal)):

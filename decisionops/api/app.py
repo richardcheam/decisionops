@@ -554,6 +554,23 @@ def create_app(
                 }
         return result
 
+    class CustomerReplyRequest(StrictBody):
+        message: Annotated[str, Field(min_length=1, max_length=1000)]
+        request_id: Annotated[str, Field(min_length=1, max_length=128)]
+
+    @router.post("/cases/{case_id}/customer-messages", dependencies=[Depends(mutation)])
+    @router.post("/cases/{case_id}/customer-replies", dependencies=[Depends(mutation)])
+    def case_customer_reply(case_id: str, body: CustomerReplyRequest, actor: str = Depends(staff)):
+        from decisionops.chat.customer_updates import send_staff_reply
+
+        with transaction() as connection:
+            try:
+                return send_staff_reply(
+                    connection, store_id, case_id, body.message, body.request_id, actor
+                )
+            except LookupError:
+                raise HTTPException(404, "No customer conversation is attached") from None
+
     @router.post("/cases/{case_id}/investigate", status_code=202, dependencies=[Depends(mutation)])
     def investigate_case_job(case_id: str, body: StrictBody):
         with transaction() as connection:
