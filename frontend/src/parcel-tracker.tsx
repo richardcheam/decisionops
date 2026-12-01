@@ -17,7 +17,7 @@ export type ParcelTracking = {
   checkingReplacement?: boolean;
 };
 
-export function statusToStep(status?: string | null) {
+function statusToStep(status?: string | null) {
   switch (status?.trim().toLowerCase().replace(/[ -]+/g, "_")) {
     case "dispatched":
     case "shipped": return 0;

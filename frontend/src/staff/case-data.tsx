@@ -91,7 +91,7 @@ export function formatCaseTime(value: string) {
     timeZone: paris, hour: "2-digit", minute: "2-digit",
   });
 }
-export function itemName(variant: string) { return productName(variant) ?? productNames[variant] ?? variant; }
+function itemName(variant: string) { return productName(variant) ?? productNames[variant] ?? variant; }
 export function formatCaseItems(value: Record<string, number>) {
   return Object.entries(value)
     .map(([variant, qty]) => `${itemName(variant)} × ${qty}`)
