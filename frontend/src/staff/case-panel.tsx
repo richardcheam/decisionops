@@ -1,3 +1,4 @@
+import { Dialog } from "./dialog";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CaseStatusTag, caseStatusLabels, formatCaseItems, formatCaseTime, type Case } from "./case-data";
 import { ParcelTracker } from "../parcel-tracker";
@@ -63,6 +64,7 @@ function nextStep(value: Case) {
 
 type Props = {
   orderDisplayNumber?: string | null;
+  onReply?: () => void;
   active: Case | null;
   customerName?: string | null;
   caseTag?: { label: string; tone: string };
@@ -236,7 +238,7 @@ function CopyCaseId({ caseId }: { caseId: string }) {
 
 export function CasePanel(props: Props) {
   const { active, caseTag, customerName, onAsk, hasSelection, busy, evidenceNeedsRefresh } = props;
-  const escalation = useRef<HTMLDialogElement>(null);
+  const [escalation, setEscalation] = useState(false);
   const metadata = active ? [
     customerName || "Customer unknown",
     active.delivery && [active.delivery.dispatch_origin, active.delivery.city].filter(Boolean).join(" → "),
@@ -255,6 +257,7 @@ export function CasePanel(props: Props) {
         <div className="staff-case-header-actions">
           <CaseStatusTag {...(caseTag ?? { label: caseStatusLabels[active.status] ?? "Needs review", tone: "neutral" })} />
           <button type="button" className="quiet staff-ask-case" onClick={onAsk}>Ask about this case</button>
+          {props.onReply && <button type="button" className="quiet" onClick={props.onReply}>Reply to {customerName?.split(/\s+/)[0] || "customer"}</button>}
           <CopyCaseId key={active.id} caseId={active.id} />
         </div>
       </section>
@@ -264,15 +267,15 @@ export function CasePanel(props: Props) {
           <CaseTimeline key={active.id} active={active} conflict={caseTag?.label === "Carrier conflict"} />
         </div>
         <div className="staff-case-decision">
-          <CaseRecommendation {...props} active={active} onEscalate={() => escalation.current?.showModal()} />
+          <CaseRecommendation {...props} active={active} onEscalate={() => setEscalation(true)} />
         </div>
       </div>
-      <dialog className="card staff-escalation" ref={escalation} aria-labelledby="staff-escalation-title">
+      {escalation && <Dialog className="staff-escalation" labelledBy="staff-escalation-title" onClose={() => setEscalation(false)} busy={busy}>
         <form onSubmit={event => {
           event.preventDefault();
           if (active.status === "executed" || !props.reason.trim() || busy) return;
           props.onEscalate(active.id, props.reason);
-          escalation.current?.close();
+          setEscalation(false);
         }}>
           <h2 id="staff-escalation-title">Escalate to manager</h2>
           <p>This saves your note and marks the case for manager review.</p>
@@ -280,11 +283,11 @@ export function CasePanel(props: Props) {
             <textarea value={props.reason} maxLength={500} required onChange={event => props.onReasonChange(event.target.value)} />
           </label>
           <div className="actions">
-            <button type="button" className="quiet" onClick={() => escalation.current?.close()}>Cancel</button>
+            <button type="button" className="quiet" onClick={() => setEscalation(false)}>Cancel</button>
             <button type="submit" className="quiet" disabled={busy || !props.reason.trim()}>Send to manager</button>
           </div>
         </form>
-      </dialog>
+      </Dialog>}
     </>}
   </section>;
 }

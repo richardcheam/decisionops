@@ -7,11 +7,12 @@ function SendIcon() {
   </svg>;
 }
 
-export function AssistantToggle({ id, panelId, open, toggle }: {
-  id: string; panelId: string; open: boolean; toggle: () => void;
+export function AssistantToggle({ id, panelId, open, toggle, unread = 0 }: {
+  id: string; panelId: string; open: boolean; toggle: () => void; unread?: number;
 }) {
   return <button className="assistant-toggle" id={id} type="button" aria-controls={panelId} aria-expanded={open} onClick={toggle}>
     <span aria-hidden="true">✦</span> Ask assistant <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"}J</kbd>
+    {unread > 0 && <span className="customer-update-count" aria-label={`${unread} unread updates`}>{unread}</span>}
   </button>;
 }
 
@@ -21,7 +22,7 @@ type ChatProps = {
   open: boolean;
   onClose: () => void;
   conversationId?: string;
-  entries: { id?: string; message: string; reply?: string; reference?: string; extra?: ReactNode; replyExtra?: ReactNode;
+  entries: { id?: string; message: string; reply?: string; replyLabel?: string; reference?: string; extra?: ReactNode; replyExtra?: ReactNode;
     fresh?: boolean; welcome?: string; retry?: () => void; retryDisabled?: boolean }[];
   message: string;
   setMessage: (text: string) => void;
@@ -194,6 +195,7 @@ export function SupportChatWidget(props: ChatProps) {
               title={entry.retryDisabled ? "Select the original order and parcel to retry" : undefined}
               onClick={() => { entry.retry?.(); composer.current?.focus({ preventScroll: true }); }}>Not sent · Retry</button>}
             {entry.reply && <div className={"support-reply" + (entry.fresh ? " support-new" : "")}>
+              {entry.replyLabel && <strong>{entry.replyLabel}<br /></strong>}
               {entry.welcome && <>{entry.welcome}{' '}</>}{entry.fresh && !entry.welcome ? revealWords(replyText(entry.reply, entry.reference)) : replyText(entry.reply, entry.reference)}
               {entry.reference && <CaseReference reference={entry.reference} />}
               {entry.replyExtra}

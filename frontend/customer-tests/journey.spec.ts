@@ -485,3 +485,36 @@ test('account orders stay usable with support open and the mobile panel fills th
   await panel.getByRole('button', { name: 'Close chat' }).click();
   await expect(launcher).toBeFocused();
 });
+
+test('a staff reply reaches Camille in the original conversation without reloading', async ({ browser }) => {
+  const customerContext = await browser.newContext();
+  const staffContext = await browser.newContext();
+  const customer = await customerContext.newPage();
+  const staff = await staffContext.newPage();
+  try {
+    await customerLogin(customer);
+    await openCustomerOrder(customer, '#FR-10482');
+    const report = await customerAsk(customer, 'My parcel never arrived');
+    expect(report.case_id).toBeTruthy();
+    await staffLogin(staff);
+    const cases = staff.getByRole('region', {name: 'Delivery cases', exact: true});
+    await cases.getByRole('button').filter({ hasText: '#FR-10482' }).click();
+    await staff.getByRole('button', { name: 'Reply to Camille', exact: true }).click();
+    const dialog = staff.getByRole('dialog', { name: 'Reply to Camille' });
+    const text = 'We’re checking the parcel with the carrier and will update you here.';
+    await dialog.getByRole('textbox').fill(text);
+    await dialog.getByRole('button', { name: 'Send to Camille', exact: true }).click();
+    await expect(staff.getByRole('status').filter({hasText: 'Sent to Camille'})).toBeVisible();
+    await expect(customer.getByRole('log')).toContainText(text, {timeout: 10_000});
+    await expect(customer.getByRole('log')).toContainText('From the Maison Paris team');
+    await expect(customer.locator('.customer-update-toast')).toContainText('New message from Maison Paris', {timeout: 10_000});
+    await customer.getByLabel(/Updates, .* unread/).click();
+    const updates = customer.getByRole('region', {name: 'Updates', exact: true});
+    await expect(updates).toContainText('#FR-10482');
+    await updates.getByRole('button', {name: 'Mark all as read'}).click();
+    await expect(customer.getByLabel('Updates, 0 unread')).toBeVisible();
+  } finally {
+    await staffContext.close();
+    await customerContext.close();
+  }
+});
