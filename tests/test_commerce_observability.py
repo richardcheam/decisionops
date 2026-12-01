@@ -100,3 +100,25 @@ def test_langfuse_groups_sanitized_events_by_investigation():
     assert observation["trace_context"] == {"trace_id": "0" * 32}
     assert "prompt" not in observation["metadata"]
     client.start_observation.return_value.end.assert_called_once()
+
+
+def test_model_trace_counts_usage_without_exporting_message():
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatGeneration, LLMResult
+
+    from decisionops.agents.observability import SafeTracer, model_trace_config
+
+    events = []
+    trace = SafeTracer(enabled=True, sink=events.append)
+    config = model_trace_config("synthetic-run", tracer=trace)
+    callback = config["callbacks"][0]
+    message = AIMessage(
+        content="Do not record this",
+        usage_metadata={"input_tokens": 4, "output_tokens": 3, "total_tokens": 7},
+    )
+    callback.on_llm_end(LLMResult(generations=[[ChatGeneration(message=message)]]))
+    assert trace.flush()
+    assert events[0]["input_tokens"] == 4
+    assert events[0]["output_tokens"] == 3
+    assert events[0]["total_tokens"] == 7
+    assert "Do not record this" not in repr(events)

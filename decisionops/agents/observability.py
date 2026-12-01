@@ -100,9 +100,16 @@ class SafeTracer:
             value = fields.get(key)
             if isinstance(value, str):
                 record[key] = value if value in allowed else "other"
-        for key in ("attempt", "sequence"):
+        for key in (
+            "attempt",
+            "sequence",
+            "latency_ms",
+            "input_tokens",
+            "output_tokens",
+            "total_tokens",
+        ):
             value = fields.get(key)
-            if type(value) is int and 0 <= value <= 100000:
+            if type(value) is int and 0 <= value <= 1_000_000_000:
                 record[key] = value
         try:
             self.queue.put_nowait(record)
@@ -146,11 +153,21 @@ class LangfuseSink:
     def __call__(self, record):
         trace_id = self.client.create_trace_id(seed=record["investigation_id"])
         span_type = {"tool": "tool", "model": "generation"}.get(record["event"], "span")
+        usage = {
+            key: record[field]
+            for key, field in (
+                ("input", "input_tokens"),
+                ("output", "output_tokens"),
+                ("total", "total_tokens"),
+            )
+            if field in record
+        }
         observation = self.client.start_observation(
             trace_context={"trace_id": trace_id},
             name="DecisionOps " + record["event"],
             as_type=span_type,
             metadata=record,
+            usage_details=usage or None,
         )
         observation.end()
 
@@ -184,7 +201,6 @@ def configured_tracer():
         except Exception:
             _DEFAULT = SafeTracer()
     return _DEFAULT
-
 
 
 def observe(engine, run_id, *, tracer=None, event="node", node="worker", attempt=1, reason=None):
@@ -262,3 +278,49 @@ def observe(engine, run_id, *, tracer=None, event="node", node="worker", attempt
             trace.emit(run_id, "failure", node=node, reason="worker_error", attempt=attempt)
 
     trace.defer(enrich)
+
+
+def model_trace_config(trace_id, *, tracer=None):
+    """Report timing and counters from LangChain, without reading message content."""
+    trace = tracer if tracer is not None else configured_tracer()
+    if not trace.enabled:
+        return None
+
+    from langchain_core.callbacks import BaseCallbackHandler
+
+    class ModelMetrics(BaseCallbackHandler):
+        def __init__(self):
+            self.started = time.monotonic()
+
+        def on_llm_end(self, response, **kwargs):
+            usage = next(
+                (
+                    generation.message.usage_metadata
+                    for group in response.generations
+                    for generation in group
+                    if getattr(getattr(generation, "message", None), "usage_metadata", None)
+                ),
+                {},
+            )
+            counters = {
+                name: usage[name]
+                for name in ("input_tokens", "output_tokens", "total_tokens")
+                if name in usage
+            }
+            trace.emit(
+                trace_id,
+                "model",
+                status="success",
+                latency_ms=round((time.monotonic() - self.started) * 1000),
+                **counters,
+            )
+
+        def on_llm_error(self, error, **kwargs):
+            trace.emit(
+                trace_id,
+                "model",
+                status="failed",
+                latency_ms=round((time.monotonic() - self.started) * 1000),
+            )
+
+    return {"callbacks": [ModelMetrics()]}

@@ -233,6 +233,10 @@ services:
     environment:
       <<: *langfuse_env
       HOSTNAME: 0.0.0.0
+      LANGFUSE_INIT_ORG_ID: ${LANGFUSE_INIT_ORG_ID:-}
+      LANGFUSE_INIT_PROJECT_ID: ${LANGFUSE_INIT_PROJECT_ID:-}
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_INIT_PROJECT_PUBLIC_KEY:-}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_INIT_PROJECT_SECRET_KEY:-}
     depends_on: *trace_dependencies
     networks: [default, ingress]
     ports: ['127.0.0.1:${LANGFUSE_PORT:-8134}:3000']
