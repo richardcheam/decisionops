@@ -3,7 +3,7 @@
 | Milestone | Status (TODO / IN PROGRESS / DONE / BLOCKED / NEEDS HUMAN) | Branch | Notes |
 |---|---|---|---|
 | M0 Baseline and archive | IN PROGRESS | roadmap/m0-baseline | |
-| M1 Clean sweep and restructure | TODO |  | |
+| M1 Clean sweep and restructure | IN PROGRESS | roadmap/m1-cleanup | Code candidate built. Database and browser verification pending. |
 | M2 One LangGraph graph | TODO |  | |
 | M3 Model layer and Langfuse | TODO |  | |
 | M4 Fresh, time-safe demo data and reset | TODO |  | |
@@ -28,3 +28,159 @@
 - Ongoing commands: PostgreSQL profile, full discovery, comparison profile, simulated adapter, SDK mocks and browser suites. Outputs are under `/tmp/decisionops-roadmap-m0`.
 - Decisions: measure the committed main first in a separate worktree. Preserve all 87 modified or untracked entries in the original checkout. Treat M1’s M14 reference as M13, the roadmap’s last milestone.
 - Needs human: none identified yet.
+
+
+### M1 · 2026-12-01
+
+- Changed: removed the incident harness, Python model-training stack, external provider/session experiments, old evaluation commands and their dedicated tests. Historical active sessions fail closed at dispatch. Moved reusable SQL seed and assessment fixtures into `tests/support/`. The 19 hand-labelled scenarios remain byte-identical.
+- Changed: dropped catalog and returns from product entry points. Retained their shipped Alembic revisions and stored receipts for existing databases. Removed Kubernetes, the Pages workflow, deployment-probe/restore scripts and old product documentation. Kept Compose and the recovery/browser checks.
+- Changed: moved the live modules into `api`, `agents`, `domain`, `chat`, `llm` and `store`. Added Make targets, pinned pytest/Ruff/mypy/pre-commit, and updated CI and its PostgreSQL and browser commands.
+- Commands run and results: `make setup` and `make lint` passed. `python scripts/audit_imports.py` found 52 first-party modules, 52 reachable across declared runtime/test/operator sources, zero orphans. `python -m pytest --collect-only -q` collected 360 tests. Focused legacy experiment cleanup passed 51 tests with two PostgreSQL-dependent skips before the relocation.
+- Decisions: catalog and returns implement independent SQL state machines, so both leave the live delivery product. Historical receipts stay in PostgreSQL. Do not fast-forward or merge over the dirty original checkout. The M1 candidate has a separate worktree.
+- Needs human: choose a licence for M1. Suggested MIT. Licence publication remains pending the owner's selection.
+- Ongoing commands: complete PostgreSQL pytest, both browser runners and process recovery on the relocated sources. Logs have the prefix `/tmp/decisionops-roadmap-m1-`.
+
+#### Archived deletions
+
+First-party Python modules fell from 73 to 52, including package initializers. This table counts text lines removed from the current tree. Binary assets are listed by path. Renamed modules are tracked separately in Git.
+
+| Removed path | Lines before | Lines after |
+|---|---:|---:|
+| `.github/workflows/portfolio-runtime.yml` | 99 | 0 |
+| `.github/workflows/workflow-viewer.yml` | 74 | 0 |
+| `data/commerce/catalog/cases.json` | 170 | 0 |
+| `data/commerce/catalog/images/bottle-coral.png` | Binary | 0 |
+| `data/commerce/catalog/images/bottle-gray.png` | Binary | 0 |
+| `data/commerce/catalog/images/bottle-green.png` | Binary | 0 |
+| `data/commerce/catalog/images/mug-cream-alt.png` | Binary | 0 |
+| `data/commerce/catalog/images/mug-cream.png` | Binary | 0 |
+| `data/commerce/catalog/images/mug-ivory.png` | Binary | 0 |
+| `data/commerce/catalog/images/mug-white.png` | Binary | 0 |
+| `data/commerce/catalog/images/tote-blue.png` | Binary | 0 |
+| `data/commerce/catalog/images/tote-red.png` | Binary | 0 |
+| `data/commerce/catalog/images/tote-slate-alt.png` | Binary | 0 |
+| `data/commerce/catalog/images/tote-slate.png` | Binary | 0 |
+| `data/commerce/catalog/labels.json` | 26 | 0 |
+| `data/commerce/catalog/visual_pairs/cases.json` | 50 | 0 |
+| `data/commerce/catalog/visual_pairs/images/pair-01-a.png` | Binary | 0 |
+| `data/commerce/catalog/visual_pairs/images/pair-01-b.png` | Binary | 0 |
+| `data/commerce/catalog/visual_pairs/images/pair-02-a.png` | Binary | 0 |
+| `data/commerce/catalog/visual_pairs/images/pair-02-b.png` | Binary | 0 |
+| `data/commerce/catalog/visual_pairs/images/pair-03-a.png` | Binary | 0 |
+| `data/commerce/catalog/visual_pairs/images/pair-03-b.png` | Binary | 0 |
+| `data/commerce/catalog/visual_pairs/images/pair-04-a.png` | Binary | 0 |
+| `data/commerce/catalog/visual_pairs/images/pair-04-b.png` | Binary | 0 |
+| `data/commerce/catalog/visual_pairs/images/pair-05-a.png` | Binary | 0 |
+| `data/commerce/catalog/visual_pairs/images/pair-05-b.png` | Binary | 0 |
+| `data/commerce/catalog/visual_pairs/images/pair-06-a.png` | Binary | 0 |
+| `data/commerce/catalog/visual_pairs/images/pair-06-b.png` | Binary | 0 |
+| `data/commerce/catalog/visual_pairs/labels.json` | 8 | 0 |
+| `data/commerce/eligible.json` | 24 | 0 |
+| `data/commerce/local-benchmark/development.json` | 3 | 0 |
+| `data/commerce/local-benchmark/heldout.json` | 7 | 0 |
+| `data/commerce/regression-v1.json` | 19 | 0 |
+| `decisionops/backends.py` | 319 | 0 |
+| `decisionops/commerce/__init__.py` | 1 | 0 |
+| `decisionops/commerce/adaptive_accounting.py` | 146 | 0 |
+| `decisionops/commerce/adaptive_demo.py` | 64 | 0 |
+| `decisionops/commerce/adaptive_evaluation.py` | 73 | 0 |
+| `decisionops/commerce/adaptive_investigations.py` | 540 | 0 |
+| `decisionops/commerce/adaptive_jobs.py` | 122 | 0 |
+| `decisionops/commerce/adaptive_policies.py` | 95 | 0 |
+| `decisionops/commerce/adaptive_recommendations.py` | 98 | 0 |
+| `decisionops/commerce/adaptive_runner.py` | 148 | 0 |
+| `decisionops/commerce/adaptive_sessions.py` | 172 | 0 |
+| `decisionops/commerce/adaptive_tools.py` | 240 | 0 |
+| `decisionops/commerce/adaptive_worker.py` | 71 | 0 |
+| `decisionops/commerce/adaptive_workflow.py` | 150 | 0 |
+| `decisionops/commerce/api.py` | 456 | 0 |
+| `decisionops/commerce/api_accounting.py` | 40 | 0 |
+| `decisionops/commerce/api_decisions.py` | 147 | 0 |
+| `decisionops/commerce/api_investigation.py` | 88 | 0 |
+| `decisionops/commerce/case_demo.py` | 121 | 0 |
+| `decisionops/commerce/cases.py` | 172 | 0 |
+| `decisionops/commerce/catalog.py` | 198 | 0 |
+| `decisionops/commerce/catalog_evaluation.py` | 371 | 0 |
+| `decisionops/commerce/catalog_policy.py` | 23 | 0 |
+| `decisionops/commerce/comparison.py` | 428 | 0 |
+| `decisionops/commerce/conversations.py` | 178 | 0 |
+| `decisionops/commerce/customer.py` | 264 | 0 |
+| `decisionops/commerce/customer_api.py` | 87 | 0 |
+| `decisionops/commerce/customer_evaluation.py` | 432 | 0 |
+| `decisionops/commerce/customer_seed.py` | 35 | 0 |
+| `decisionops/commerce/delivery.py` | 263 | 0 |
+| `decisionops/commerce/delivery_seed.py` | 112 | 0 |
+| `decisionops/commerce/demo.py` | 49 | 0 |
+| `decisionops/commerce/evaluation.py` | 87 | 0 |
+| `decisionops/commerce/execution.py` | 96 | 0 |
+| `decisionops/commerce/jobs.py` | 98 | 0 |
+| `decisionops/commerce/local_model_worker.py` | 66 | 0 |
+| `decisionops/commerce/local_provider.py` | 94 | 0 |
+| `decisionops/commerce/multi_agent.py` | 422 | 0 |
+| `decisionops/commerce/multi_agent_workflow.py` | 117 | 0 |
+| `decisionops/commerce/observability.py` | 118 | 0 |
+| `decisionops/commerce/openai_decisions.py` | 99 | 0 |
+| `decisionops/commerce/provider_budget.py` | 154 | 0 |
+| `decisionops/commerce/provider_demo.py` | 76 | 0 |
+| `decisionops/commerce/provider_service.py` | 213 | 0 |
+| `decisionops/commerce/providers.py` | 294 | 0 |
+| `decisionops/commerce/return_seed.py` | 46 | 0 |
+| `decisionops/commerce/returns.py` | 221 | 0 |
+| `decisionops/commerce/role_actions.py` | 175 | 0 |
+| `decisionops/commerce/schema.py` | 582 | 0 |
+| `decisionops/commerce/schema_readiness.py` | 66 | 0 |
+| `decisionops/commerce/seed.py` | 77 | 0 |
+| `decisionops/commerce/session_protocol.py` | 240 | 0 |
+| `decisionops/commerce/session_worker.py` | 137 | 0 |
+| `decisionops/commerce/staff_investigations.py` | 203 | 0 |
+| `decisionops/commerce/worker.py` | 120 | 0 |
+| `decisionops/commerce/worker_pipes.py` | 73 | 0 |
+| `decisionops/commerce/workflow.py` | 115 | 0 |
+| `decisionops/rules.py` | 44 | 0 |
+| `deploy/kubernetes/application.yaml` | 262 | 0 |
+| `deploy/kubernetes/config.yaml` | 50 | 0 |
+| `deploy/kubernetes/kustomization.yaml` | 9 | 0 |
+| `deploy/kubernetes/migrate.yaml` | 34 | 0 |
+| `deploy/kubernetes/namespace.yaml` | 7 | 0 |
+| `deploy/kubernetes/postgres.yaml` | 54 | 0 |
+| `docs/ARCHITECTURE.md` | 146 | 0 |
+| `docs/ARCHIVE.md` | 39 | 0 |
+| `docs/CATALOG_BENCHMARK.md` | 77 | 0 |
+| `docs/CATALOG_VISION_PROTOCOL.md` | 25 | 0 |
+| `docs/LOCAL_BENCHMARK.md` | 103 | 0 |
+| `docs/PORTFOLIO_DEMO.md` | 94 | 0 |
+| `docs/PORTFOLIO_DEPLOYMENT.md` | 150 | 0 |
+| `docs/commerce/RUNBOOK.md` | 101 | 0 |
+| `frontend/src/return-data.ts` | 71 | 0 |
+| `frontend/src/staff/catalog-workspace.tsx` | 223 | 0 |
+| `frontend/src/staff/return-workspace.tsx` | 158 | 0 |
+| `model-revisions.env` | 2 | 0 |
+| `scripts/commerce_adaptive_evaluation.py` | 201 | 0 |
+| `scripts/commerce_ci_tests.py` | 63 | 0 |
+| `scripts/commerce_decisions_operator/README.md` | 12 | 0 |
+| `scripts/commerce_decisions_operator/api-decisions-proposed.json` | 14 | 0 |
+| `scripts/commerce_decisions_operator/verify_config.py` | 10 | 0 |
+| `scripts/commerce_deployment_verify.py` | 77 | 0 |
+| `scripts/commerce_execution_walkthrough.py` | 102 | 0 |
+| `scripts/commerce_kubernetes_rehearsal.py` | 149 | 0 |
+| `scripts/commerce_local_provider_failures.py` | 73 | 0 |
+| `scripts/commerce_portfolio_restore.py` | 148 | 0 |
+| `scripts/commerce_provider_walkthrough.py` | 92 | 0 |
+| `scripts/commerce_runtime_probe.py` | 149 | 0 |
+| `scripts/commerce_schema_contract.py` | 19 | 0 |
+| `scripts/commerce_worker_walkthrough.py` | 94 | 0 |
+| `tests/test_commerce_adaptive_evaluation.py` | 137 | 0 |
+| `tests/test_commerce_adaptive_sessions.py` | 230 | 0 |
+| `tests/test_commerce_catalog.py` | 147 | 0 |
+| `tests/test_commerce_catalog_evaluation.py` | 168 | 0 |
+| `tests/test_commerce_comparison.py` | 83 | 0 |
+| `tests/test_commerce_customer_evaluation.py` | 44 | 0 |
+| `tests/test_commerce_demo.py` | 64 | 0 |
+| `tests/test_commerce_evaluation.py` | 43 | 0 |
+| `tests/test_commerce_local_providers.py` | 245 | 0 |
+| `tests/test_commerce_pilot_admission.py` | 73 | 0 |
+| `tests/test_commerce_provider_postgres.py` | 522 | 0 |
+| `tests/test_commerce_providers.py` | 84 | 0 |
+| `tests/test_commerce_returns.py` | 210 | 0 |
+| `tests/test_commerce_sessions.py` | 170 | 0 |
+| `tests/test_core.py` | 104 | 0 |

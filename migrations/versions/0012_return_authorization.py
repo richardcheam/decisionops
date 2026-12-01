@@ -2,8 +2,8 @@
 
 from alembic import op
 
-revision = '0012'
-down_revision = '0011'
+revision = "0012"
+down_revision = "0011"
 branch_labels = None
 depends_on = None
 
@@ -35,5 +35,5 @@ def upgrade():
 
 
 def downgrade():
-    op.drop_table('commerce_return_authorizations')
-    op.drop_table('commerce_return_cases')
+    op.drop_table("commerce_return_authorizations")
+    op.drop_table("commerce_return_cases")

@@ -2,20 +2,8 @@
 name = "decisionops"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = [
-    "gliclass==0.1.20",
-    "huggingface-hub>=1.5,<2.0",
-    "laya==0.3.20",
-    "torch==2.14.0",
-    "transformers==5.17.0",
-]
-
-[tool.uv.sources]
-torch = { index = "pytorch-cpu" }
 
 [dependency-groups]
-# Optional local manifest/rehearsal tooling; not installed in app images.
-commerce-deploy = ["pyyaml==6.0.3"]
 commerce-api = ["openai==3.26.0"]
 commerce = [
     "sqlalchemy==2.0.54",
@@ -27,7 +15,9 @@ commerce = [
     "uvicorn>=0.40,<1",
 ]
 
-[[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-explicit = true
+dev = [
+    "mypy==1.18.2",
+    "pre-commit==4.3.0",
+    "pytest==8.4.2",
+    "ruff==0.14.4",
+]

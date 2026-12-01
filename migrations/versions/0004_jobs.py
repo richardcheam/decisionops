@@ -1,11 +1,13 @@
 """Durable job ownership, bounded retries and fencing leases."""
+
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
-revision="0004"
-down_revision="0003"
-branch_labels=None
-depends_on=None
+
+revision = "0004"
+down_revision = "0003"
+branch_labels = None
+depends_on = None
 
 
 def upgrade():
@@ -23,13 +25,24 @@ def upgrade():
         sa.Column("error_kind", sa.String),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
-        sa.CheckConstraint("action IN ('investigate','execute') AND status IN ('queued','running','completed','failed') AND attempts BETWEEN 0 AND 3"),
-        sa.CheckConstraint("(action='investigate' AND operation_id IS NULL) OR (action='execute' AND operation_id IS NOT NULL)"),
-        sa.CheckConstraint("status != 'running' OR (token IS NOT NULL AND lease_until IS NOT NULL)"),
+        sa.CheckConstraint(
+            "action IN ('investigate','execute') AND status IN ('queued','running','completed','failed') AND attempts BETWEEN 0 AND 3"
+        ),
+        sa.CheckConstraint(
+            "(action='investigate' AND operation_id IS NULL) OR (action='execute' AND operation_id IS NOT NULL)"
+        ),
+        sa.CheckConstraint(
+            "status != 'running' OR (token IS NOT NULL AND lease_until IS NOT NULL)"
+        ),
         sa.CheckConstraint("status != 'completed' OR outcome IS NOT NULL"),
     )
-    op.create_index("uq_commerce_inflight_case","commerce_jobs",["case_id"],unique=True,
-                    postgresql_where=sa.text("status IN ('queued','running')"))
+    op.create_index(
+        "uq_commerce_inflight_case",
+        "commerce_jobs",
+        ["case_id"],
+        unique=True,
+        postgresql_where=sa.text("status IN ('queued','running')"),
+    )
 
 
 def downgrade():

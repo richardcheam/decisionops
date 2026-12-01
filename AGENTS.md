@@ -28,15 +28,16 @@ one milestone at a time, in order, until every milestone is done or blocked.
 8. When tooling or commands change (for example after M1), update the Commands section of
    this file in the same commit.
 
-## Commands (current; M1 replaces them with pytest + ruff, then update this list)
+## Commands
 
-- Python setup: `uv sync --locked`
-- Model-free tests: `python -B -S scripts/commerce_ci_tests.py dependency-free`
-- Database tests: start PostgreSQL (see `compose.yaml` / `scripts/demo.sh`), set
-  `COMMERCE_TEST_DATABASE_URL`, then `.venv/bin/python -B scripts/commerce_ci_tests.py postgres`
-- All unit tests: `.venv/bin/python -B -m unittest discover -s tests -v`
-- Frontend: `cd frontend && npm ci && npm run build`; browser tests `npm run test:e2e`
-- Demo stack: `bash scripts/demo.sh`; reset with `COMMERCE_DEMO_RESET=decisionops bash scripts/demo.sh reset`
+- Setup: `make setup`
+- Unit tests: `make test-unit`
+- Full Python suite: set `COMMERCE_TEST_DATABASE_URL` to an isolated test database, then `make test`.
+- Python lint, format, type checking and frontend build: `make lint`
+- Smoke the decision logic before running larger evaluation suites: `make eval`
+- Browser journeys: `.venv/bin/python -B scripts/commerce_customer_browser.py --compact` and
+  `.venv/bin/python -B scripts/commerce_delivery_browser.py`.
+- Demo: `make demo`. Remove the selected local fictional database with `make demo-reset`.
 
 ## Invariants (never break these)
 

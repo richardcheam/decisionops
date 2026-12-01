@@ -12,7 +12,7 @@ async function openFixture(page: Page, parcel: Record<string, unknown>, report =
   }] : [];
   const conversation = {
     id: 'tracking-customer-fixture', selected_order_id: 'LYON', selected_shipment_id: shipment,
-    cases, returns: [], messages: [] as { message: string; response: { intent: string; shipment_id: string; status: string; text: string } }[],
+    cases, messages: [] as { message: string; response: { intent: string; shipment_id: string; status: string; text: string } }[],
   };
   await page.route('**/customer-api/**', route => {
     const path = new URL(route.request().url()).pathname;

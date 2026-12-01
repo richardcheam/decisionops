@@ -7,7 +7,7 @@ async function openChat(page: Page, initialCount = 0) {
   }));
   const conversation = () => ({
     id: 'chat-ui-fixture', selected_order_id: null, selected_shipment_id: null,
-    messages: history, cases: [], returns: [],
+    messages: history, cases: [],
   });
   await page.route('**/customer-api/**', route => {
     const path = new URL(route.request().url()).pathname;
@@ -34,7 +34,7 @@ test('the draft appears immediately and a reply replaces the dots without losing
   await page.route('**/customer-api/conversations/*/messages', async route => {
     const { message } = route.request().postDataJSON();
     if (++requests === 1) await waiting;
-    const response = { intent: 'help', text: message === 'hi' ? 'Hi! How can I help today?' : 'I can check your return.' };
+    const response = { intent: 'help', text: message === 'hi' ? 'Hi! How can I help today?' : 'I can check your delivery.' };
     history.push({ message, response });
     await route.fulfill({ json: response });
   });
@@ -56,9 +56,9 @@ test('the draft appears immediately and a reply replaces the dots without losing
   await expect(dots).toBeVisible();
   await expect(dots.locator('i')).toHaveCount(3);
   await expect(dots.locator('i').first()).toHaveCSS('width', '6px');
-  await input.fill('Can I return an item?');
+  await input.fill('Can I track a parcel?');
   await input.press('Shift+Enter');
-  await expect(input).toHaveValue('Can I return an item?\n');
+  await expect(input).toHaveValue('Can I track a parcel?\n');
   await input.press('Enter');
   await expect(send).toBeDisabled();
   await expect(page.getByTitle('Wait for the reply…')).toBeVisible();
@@ -71,7 +71,7 @@ test('the draft appears immediately and a reply replaces the dots without losing
   await expect(log.locator('.support-word')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('03-reply-and-enabled-send.png') });
   await send.click();
-  await expect(log.getByText('I can check your return.')).toBeVisible();
+  await expect(log.getByText('I can check your delivery.')).toBeVisible();
   expect(requests).toBe(2);
   await input.press('Escape');
   await expect(page.getByRole('button', { name: 'Ask assistant' })).toBeFocused();

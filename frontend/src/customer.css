@@ -36,7 +36,7 @@
 .customer-portal .account-nav [aria-current] { background: #e8f1eb; color: var(--shop-green); font-weight: 700; }
 .account-order,.account-case,.account-login { background: white; border-radius: 16px; box-shadow: 0 2px 12px #223b2810; }
 .account-order,.account-case { padding: 20px 24px; margin-bottom: 16px; overflow-wrap: anywhere; }
-.account-order-meta,.account-order-row,.account-return-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.account-order-meta,.account-order-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .account-order-meta { padding-bottom: 14px; border-bottom: 1px solid var(--shop-line); }
 .account-order-meta p,.account-case p,.account-order address { color: var(--shop-muted); font-size: 14px; line-height: 1.55; margin-top: 4px; }
 .account-order-row { padding-top: 14px; }
@@ -54,7 +54,6 @@
 .account-detail-item strong,.account-detail-total strong { margin-left: auto; }
 .account-detail-total { display: flex; padding-top: 14px; }
 .account-order address { font-style: normal; }
-.account-return-row { margin-top: 12px; }
 .account-case { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 10px; }
 .account-case > p { width: 100%; }
 .account-login { max-width: 428px; margin: 64px auto; padding: 32px; }

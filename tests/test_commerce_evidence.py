@@ -1,8 +1,8 @@
 from datetime import datetime, timezone
 import unittest
 
-from decisionops.commerce.eligibility import REQUIREMENTS
-from decisionops.commerce.evidence import assess_evidence
+from decisionops.domain.eligibility import REQUIREMENTS
+from decisionops.domain.evidence import assess_evidence
 
 
 NOW = datetime(2026, 10, 12, 12, tzinfo=timezone.utc)
@@ -11,17 +11,26 @@ SOURCES = {name: "demo-store" for name in REQUIREMENTS}
 
 def record(name, **changes):
     result = {
-        "requirement": name, "value": True, "status": "success",
-        "source_id": "demo-store", "source_version": "v1",
-        "order_id": "ORD-1042", "observed_at": "2026-10-12T11:00:00Z",
+        "requirement": name,
+        "value": True,
+        "status": "success",
+        "source_id": "demo-store",
+        "source_version": "v1",
+        "order_id": "ORD-1042",
+        "observed_at": "2026-10-12T11:00:00Z",
     }
     result.update(changes)
     return result
 
 
 def assess(records, **changes):
-    arguments = dict(order_id="ORD-1042", supported_case=True, now=NOW,
-                     trusted_sources=SOURCES, max_age_seconds=86400)
+    arguments = dict(
+        order_id="ORD-1042",
+        supported_case=True,
+        now=NOW,
+        trusted_sources=SOURCES,
+        max_age_seconds=86400,
+    )
     arguments.update(changes)
     return assess_evidence(records, **arguments)
 
@@ -41,8 +50,10 @@ class EvidenceTests(unittest.TestCase):
             ({"source_id": "customer-message"}, "untrusted_source"),
         ):
             with self.subTest(changes=changes):
-                records = [record(name, **changes) if name == "loss_confirmed"
-                           else record(name) for name in REQUIREMENTS]
+                records = [
+                    record(name, **changes) if name == "loss_confirmed" else record(name)
+                    for name in REQUIREMENTS
+                ]
                 result = assess(records)
                 self.assertEqual(result["decision"]["status"], "needs_review")
                 self.assertIsNone(result["facts"]["loss_confirmed"])
@@ -56,19 +67,27 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result["decision"]["status"], "needs_review")
 
     def test_missing_compensation_history_is_not_empty_history(self):
-        result = assess([record(name) for name in REQUIREMENTS
-                         if name != "no_previous_compensation"])
+        result = assess(
+            [record(name) for name in REQUIREMENTS if name != "no_previous_compensation"]
+        )
         self.assertEqual(result["decision"]["unknowns"], ["no_previous_compensation"])
         self.assertEqual(result["issues"]["no_previous_compensation"], ["missing"])
 
     def test_blocker_remains_visible_with_missing_evidence(self):
-        records = [record(name, value=False) if name == "stock_available"
-                   else record(name) for name in REQUIREMENTS if name != "loss_confirmed"]
+        records = [
+            record(name, value=False) if name == "stock_available" else record(name)
+            for name in REQUIREMENTS
+            if name != "loss_confirmed"
+        ]
         result = assess(records)
-        self.assertEqual(result["decision"], {
-            "status": "ineligible", "blockers": ["stock_available"],
-            "unknowns": ["loss_confirmed"],
-        })
+        self.assertEqual(
+            result["decision"],
+            {
+                "status": "ineligible",
+                "blockers": ["stock_available"],
+                "unknowns": ["loss_confirmed"],
+            },
+        )
 
     def test_unsupported_scope_routes_to_review_even_with_all_true(self):
         result = assess([record(name) for name in REQUIREMENTS], supported_case=False)
@@ -76,9 +95,13 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result["scope_issue"], "unsupported_case")
 
     def test_malformed_records_and_configuration_raise(self):
-        for changes in ({"value": "false"}, {"value": 0},
-                        {"observed_at": "2026-10-12T11:00:00"},
-                        {"source_version": ""}, {"requirement": "unknown"}):
+        for changes in (
+            {"value": "false"},
+            {"value": 0},
+            {"observed_at": "2026-10-12T11:00:00"},
+            {"source_version": ""},
+            {"requirement": "unknown"},
+        ):
             with self.subTest(changes=changes):
                 with self.assertRaises(ValueError):
                     assess([record("loss_confirmed", **changes)])

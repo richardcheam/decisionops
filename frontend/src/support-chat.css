@@ -27,9 +27,9 @@
 .support-log small { display: block; margin-top: 4px; }
 .support-tools { max-height: 40%; overflow-y: auto; }
 .support-tools:empty { display: none; }
-.support-notice,.customer-parcels { margin: 6px 12px; padding: 10px; border-radius: 10px; background: #f0f4f1; font-size: 13px; }
-.support-notice button,.customer-parcels button { margin: 6px 4px 0 0; }
-.support-notice select,.customer-parcels select { margin-block: 5px; }
+.support-notice { margin: 6px 12px; padding: 10px; border-radius: 10px; background: #f0f4f1; font-size: 13px; }
+.support-notice button { margin: 6px 4px 0 0; }
+.support-notice select { margin-block: 5px; }
 .support-chips { display: flex; gap: 8px; flex-wrap: wrap; padding: 6px 12px 0; }
 .support-widget .support-chips button { border-radius: 999px; padding: 4px 8px; min-height: 28px; font-size: 12px; }
 .support-composer {

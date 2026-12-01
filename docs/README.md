@@ -1,6 +1,6 @@
 # DecisionOps documentation
 
-- [Demo guide](PORTFOLIO_DEMO.md) to run and present the missing-parcel demo.
-- [Architecture](ARCHITECTURE.md) to see which role uses each tool and how staff approve a replacement.
-- [Local model guide](LOCAL_MODEL.md) to set up and check Ollama.
-- [Maintainer and historical references](ARCHIVE.md) for deployment, runbooks, and earlier designs.
+- [Architecture and code map](architecture.md)
+- [Development, demo, and verification](development.md)
+- [Local Ollama setup](LOCAL_MODEL.md)
+- [Portfolio roadmap and progress](plan/PROGRESS.md)

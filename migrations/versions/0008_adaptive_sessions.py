@@ -1,9 +1,12 @@
 """Run-scoped local session phase accounting; no business/runtime upgrade."""
+
 from alembic import op
-revision='0008'
-down_revision='0007'
-branch_labels=None
-depends_on=None
+
+revision = "0008"
+down_revision = "0007"
+branch_labels = None
+depends_on = None
+
 
 def upgrade():
     op.execute("""CREATE TABLE commerce_adaptive_sessions (
@@ -20,11 +23,15 @@ def upgrade():
       CHECK(actual_charge_ms IS NULL OR actual_charge_ms BETWEEN 0 AND reserved_ms),
       CHECK(waiting_ms>=0 AND load_ms>=0 AND inference_ms>=0 AND total_ms>=0),
       CHECK(state NOT IN ('ready','closed','failed') OR actual_charge_ms IS NOT NULL))""")
-    op.execute("CREATE UNIQUE INDEX uq_adaptive_session_pending ON commerce_adaptive_sessions(run_id) WHERE NOT retired AND state IN ('waiting','loading','ready','uncertain')")
+    op.execute(
+        "CREATE UNIQUE INDEX uq_adaptive_session_pending ON commerce_adaptive_sessions(run_id) WHERE NOT retired AND state IN ('waiting','loading','ready','uncertain')"
+    )
     op.execute("""CREATE TABLE commerce_adaptive_session_events (
       session_id VARCHAR NOT NULL REFERENCES commerce_adaptive_sessions(id), sequence INTEGER NOT NULL,
       kind VARCHAR NOT NULL,data JSONB NOT NULL,created_at TIMESTAMPTZ NOT NULL,PRIMARY KEY(session_id,sequence))""")
-    op.execute('CREATE TRIGGER commerce_immutable BEFORE UPDATE OR DELETE ON commerce_adaptive_session_events FOR EACH ROW EXECUTE FUNCTION commerce_reject_audit_mutation()')
+    op.execute(
+        "CREATE TRIGGER commerce_immutable BEFORE UPDATE OR DELETE ON commerce_adaptive_session_events FOR EACH ROW EXECUTE FUNCTION commerce_reject_audit_mutation()"
+    )
     op.execute("""CREATE FUNCTION commerce_guard_session() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
       IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Session history immutable'; END IF;
@@ -39,7 +46,12 @@ def upgrade():
         THEN RAISE EXCEPTION 'Session progress cannot reset'; END IF;
       RETURN NEW;
     END $$""")
-    op.execute('CREATE TRIGGER commerce_session_binding BEFORE UPDATE OR DELETE ON commerce_adaptive_sessions FOR EACH ROW EXECUTE FUNCTION commerce_guard_session()')
+    op.execute(
+        "CREATE TRIGGER commerce_session_binding BEFORE UPDATE OR DELETE ON commerce_adaptive_sessions FOR EACH ROW EXECUTE FUNCTION commerce_guard_session()"
+    )
+
 
 def downgrade():
-    op.drop_table('commerce_adaptive_session_events');op.drop_table('commerce_adaptive_sessions');op.execute('DROP FUNCTION commerce_guard_session()')
+    op.drop_table("commerce_adaptive_session_events")
+    op.drop_table("commerce_adaptive_sessions")
+    op.execute("DROP FUNCTION commerce_guard_session()")

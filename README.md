@@ -22,7 +22,7 @@ to run. One Ollama model can serve both routers and both specialists. The coordi
 follows application logic. There are **seven available investigation read tools**.
 Chat intents route messages, tool reads check records, and model calls select actions.
 Staff approval and confirmation are separate actions in the app.
-[Architecture and code map](docs/ARCHITECTURE.md)
+[Architecture and code map](docs/architecture.md)
 
 ## Run the demo
 
@@ -65,19 +65,8 @@ The delivery queue has two other cases.
 - **Lille** (`OVERDUE`) is late and still in transit.
 - **Saint-Denis** (`CONFLICT`) has conflicting carrier records and needs review.
 
-Stay in the same shop to [authorize a return](docs/PORTFOLIO_DEMO.md#authorize-a-return)
-or [check a catalog image](docs/PORTFOLIO_DEMO.md#verify-a-catalog-image).
-Both use the staff workspace you already opened.
-
 ## Where to start next
 
-| If you want to… | Open |
-|---|---|
-| Present the shop or repeat the demo | [Demo guide](docs/PORTFOLIO_DEMO.md) |
-| Follow the workflow and find the code | [Architecture](docs/ARCHITECTURE.md) |
-| Run and check a real local model | [Local Ollama setup](docs/LOCAL_MODEL.md) |
-| See how rules and Ollama performed | [Local model benchmark](docs/LOCAL_BENCHMARK.md) |
-| See the catalog image results | [Catalog benchmark](docs/CATALOG_BENCHMARK.md) |
-
-See the [maintainer index](docs/ARCHIVE.md) for the SQL console, reset, deployment,
-and model-free verification.
+- [Architecture and code map](docs/architecture.md)
+- [Development, verification and reset](docs/development.md)
+- [Local Ollama setup](docs/LOCAL_MODEL.md)

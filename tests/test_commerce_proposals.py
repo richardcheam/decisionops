@@ -1,9 +1,10 @@
 """Model-free proposal binding tests; no database packages needed."""
+
 import copy
 import unittest
 
-from decisionops.commerce.eligibility import REQUIREMENTS
-from decisionops.commerce.proposals import build_proposal, check_proposal, document_hash
+from decisionops.domain.eligibility import REQUIREMENTS
+from decisionops.domain.proposals import build_proposal, check_proposal, document_hash
 
 
 class ProposalTests(unittest.TestCase):
@@ -11,9 +12,11 @@ class ProposalTests(unittest.TestCase):
         return {
             "decision": {"status": "eligible_to_propose", "blockers": [], "unknowns": []},
             "request": {"order_id": "ORD-1", "shipment_id": "SHIP-1", "items": {"blue-M": 1}},
-            "policy_id": "policy-v1", "scope_reasons": [],
-            "read_tools": [{"requirement": name, "source_version": "version-" + name}
-                           for name in REQUIREMENTS],
+            "policy_id": "policy-v1",
+            "scope_reasons": [],
+            "read_tools": [
+                {"requirement": name, "source_version": "version-" + name} for name in REQUIREMENTS
+            ],
         }
 
     def test_bound_contents_do_not_change_when_input_changes(self):
@@ -44,7 +47,11 @@ class ProposalTests(unittest.TestCase):
     def test_expired_evidence_invalidates_without_version_change(self):
         assessment = self.assessment()
         proposal = build_proposal(assessment)
-        assessment["decision"] = {"status": "needs_review", "blockers": [], "unknowns": ["loss_confirmed"]}
+        assessment["decision"] = {
+            "status": "needs_review",
+            "blockers": [],
+            "unknowns": ["loss_confirmed"],
+        }
         result = check_proposal(proposal, assessment)
         self.assertEqual(result["changed_requirements"], [])
         self.assertEqual(result["status"], "requires_reinvestigation")
@@ -59,11 +66,15 @@ class ProposalTests(unittest.TestCase):
                 assessment[field] = "policy-v2"
             else:
                 assessment["request"][field] = {"blue-M": 2} if field == "items" else "other"
-            self.assertEqual(check_proposal(proposal, assessment)["status"], "requires_reinvestigation")
+            self.assertEqual(
+                check_proposal(proposal, assessment)["status"], "requires_reinvestigation"
+            )
 
     def test_hash_is_stable_and_valid_check_never_authorizes_execution(self):
         assessment = self.assessment()
         proposal = build_proposal(assessment)
-        self.assertEqual(document_hash(proposal), document_hash(dict(reversed(list(proposal.items())))))
+        self.assertEqual(
+            document_hash(proposal), document_hash(dict(reversed(list(proposal.items()))))
+        )
         self.assertEqual(check_proposal(proposal, assessment)["status"], "valid_for_review")
         self.assertFalse(check_proposal(proposal, assessment)["execution_authorized"])

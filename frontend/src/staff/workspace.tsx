@@ -4,8 +4,6 @@ import { AssistantToggle } from "../support-chat-widget";
 import { DeliveryWorkspace, type ChatReply } from "../delivery-workspace";
 import { formatCaseItems, type Case } from "./case-data";
 import { CasePanel, CaseRecommendation } from "./case-panel";
-import { CatalogWorkspace } from "./catalog-workspace";
-import { ReturnWorkspace } from "./return-workspace";
 import "./operations.css";
 
 type Order = {
@@ -35,7 +33,6 @@ export function StaffWorkspace() {
   const topBar = useRef<HTMLElement>(null);
   const staffMain = useRef<HTMLElement>(null);
   const [auth, setAuth] = useState("");
-  const [view, setView] = useState<"deliveries" | "returns" | "catalog">("deliveries");
   const [role, setRole] = useState<"staff" | "approver">("staff");
   const [conversationId, setConversationId] = useState("");
   const [staleEvidence, setStaleEvidence] = useState<{caseId:string;generation:number} | null>(null);
@@ -58,7 +55,7 @@ export function StaffWorkspace() {
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
   useEffect(() => {
-    if (!auth || view !== "deliveries") return;
+    if (!auth) return;
     function shortcut(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "j") {
         event.preventDefault();
@@ -67,7 +64,7 @@ export function StaffWorkspace() {
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [auth, view]);
+  }, [auth]);
   useEffect(() => {
     const header = topBar.current;
     const main = staffMain.current;
@@ -77,7 +74,7 @@ export function StaffWorkspace() {
     });
     observer.observe(header);
     return () => observer.disconnect();
-  }, [auth, view]);
+  }, [auth]);
 
   async function request<T>(
     path: string,
@@ -401,33 +398,22 @@ export function StaffWorkspace() {
       <header className="staff-operations-top" ref={topBar}>
         <a className="staff-brand" href="/staff">DecisionOps</a>
         <nav aria-label="Staff navigation">
-          {([["deliveries", "Deliveries"], ["returns", "Return cases"], ["catalog", "Catalog"]] as const).map(([target, label]) =>
-            <button type="button" key={target} aria-current={view === target ? "page" : undefined}
-              disabled={Boolean(confirm)} onClick={() => setView(target)}>{label}</button>)}
           <a href="/customer">Customer help</a>
         </nav>
         <div className="staff-toolbar">
-          {view === "deliveries" && <>
-            <input type="search" aria-label="Search order, parcel or customer" placeholder="Search order, parcel or customer…"
-              value={search} onChange={event => setSearch(event.target.value)} />
-            <AssistantToggle id="staff-ask" panelId="staff-support-chat" open={chatOpen} toggle={() => setChatOpen(value => !value)} />
-          </>}
+          <input type="search" aria-label="Search order, parcel or customer" placeholder="Search order, parcel or customer…"
+            value={search} onChange={event => setSearch(event.target.value)} />
+          <AssistantToggle id="staff-ask" panelId="staff-support-chat" open={chatOpen} toggle={() => setChatOpen(value => !value)} />
           <details className="staff-user-menu"><summary><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small>{store === "Maison Paris" && <span className="staff-demo-tag">Demo store</span>}</summary>
             <button type="button" onClick={() => {
-              setAuth(""); setView("deliveries"); setConversationId(""); setRole("staff");
+              setAuth(""); setConversationId(""); setRole("staff");
               setActive(null); setSelected(""); setCases([]); setError(""); setConfirm(null);
               setChatOpen(false); setChatCase(null); setSearch("");
             }}>Sign out</button>
           </details>
         </div>
       </header>
-      {view === "catalog" ? <main className="workspace">
-        <div className="pageintro"><h1>Catalog</h1></div>
-        <CatalogWorkspace request={request} auth={auth} mayApprove={role === "approver"} />
-      </main> : view === "returns" ? <main className="workspace">
-        <div className="pageintro"><h1>Returns</h1></div>
-        <ReturnWorkspace request={request} mayApprove={role === "approver"} />
-      </main> : <main className="staff-operations" ref={staffMain}>
+      <main className="staff-operations" ref={staffMain}>
         {error && (
           <div role="alert" className="error workspace-error">
             {error}
@@ -474,7 +460,7 @@ export function StaffWorkspace() {
             onEscalate={(id, reason) => void perform(() => request("/api/cases/" + id + "/escalate", { reason }))}
           />}
         </DeliveryWorkspace>
-      </main>}
+      </main>
       {confirm && active && (
         <div className="modal-backdrop">
           <section

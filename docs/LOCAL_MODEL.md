@@ -72,10 +72,10 @@ phrasing before a walkthrough. [Benchmark results](LOCAL_BENCHMARK.md)
 |---|---|
 | Use a different model | Export `COMMERCE_LLM_MODEL`, rerun the check, and restart DecisionOps |
 | Use another local Ollama port | Set `COMMERCE_OLLAMA_URL` and restart DecisionOps |
-| Change how chat chooses actions | Edit the role prompts in [local_llm.py](../decisionops/commerce/local_llm.py) |
-| Change recognized chat actions | Edit [role_actions.py](../decisionops/commerce/role_actions.py) and the corresponding [customer](../decisionops/commerce/customer.py) or [staff](../decisionops/commerce/conversations.py) handler |
-| Change which specialist can read which records | Start with the [workflow registry](../decisionops/commerce/workflow_registry.py) |
-| Change whether a replacement qualifies | Start with [eligibility.py](../decisionops/commerce/eligibility.py) |
+| Change how chat chooses actions | Edit the role prompts in [local_llm.py](../decisionops/llm/local.py) |
+| Change recognized chat actions | Edit [role_actions.py](../decisionops/chat/actions.py) and the corresponding [customer](../decisionops/chat/customer.py) or [staff](../decisionops/chat/staff.py) handler |
+| Change which specialist can read which records | Start with the [workflow registry](../decisionops/agents/registry.py) |
+| Change whether a replacement qualifies | Start with [eligibility.py](../decisionops/domain/eligibility.py) |
 | Add a question with a known expected answer | Edit the checks in [check_local_model.py](../scripts/check_local_model.py) |
 
 A failed model check prints the error and exits with a nonzero status. If the

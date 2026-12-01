@@ -1,8 +1,9 @@
 """Versioned catalog images, staff cases and immutable relink receipts."""
+
 from alembic import op
 
-revision = '0013'
-down_revision = '0012'
+revision = "0013"
+down_revision = "0012"
 branch_labels = None
 depends_on = None
 
@@ -39,6 +40,6 @@ def upgrade():
 
 
 def downgrade():
-    op.drop_table('commerce_catalog_relinks')
-    op.drop_table('commerce_catalog_cases')
-    op.drop_table('commerce_catalog_listings')
+    op.drop_table("commerce_catalog_relinks")
+    op.drop_table("commerce_catalog_cases")
+    op.drop_table("commerce_catalog_listings")

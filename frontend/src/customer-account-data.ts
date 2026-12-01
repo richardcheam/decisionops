@@ -4,6 +4,7 @@ const pouch = { name: 'Leather pouch', image: '', price: 29 };
 const products: Record<string, { name: string; image: string }> = {
   'canvas-tote': tote, 'demo-tote': tote, 'leather-pouch': pouch,
   'linen-shirt': { name: 'Linen shirt', image: '' },
+  'return-tote': tote, 'return-final-sale': pouch,
 };
 export type AccountOrderLine = { variant_id: string; quantity: number; unit_price_minor: number };
 export function productName(variant: string) {
@@ -13,6 +14,7 @@ const records: Record<string, { number: number; date: string }> = {
   LYON: { number: 10482, date: '12 Nov' },
   CONFLICT: { number: 10479, date: '10 Nov' },
   OVERDUE: { number: 10486, date: '13 Nov' },
+  // Existing demo databases can still contain these orders in the order history.
   RETURN: { number: 10491, date: '9 Nov' },
   'RETURN-EXPIRED': { number: 10358, date: '8 Oct' },
   SPLIT: { number: 10475, date: '8 Nov' },
@@ -32,7 +34,7 @@ export function orderDetails(id: string, lines?: AccountOrderLine[]) {
     name: productName(line.variant_id) ?? line.variant_id.replaceAll('-', ' '),
     image: products[line.variant_id]?.image ?? '',
     price: line.unit_price_minor / 100,
-  }))) : id === 'RETURN' ? [tote, pouch] : id === 'SPLIT' ? [tote, tote] : [tote];
+  }))) : id === 'SPLIT' ? [tote, tote] : [tote];
   return records[id] ? { ...records[id], items, total: items.reduce((sum, item) => sum + item.price, 0) } : null;
 }
 export const currency = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });

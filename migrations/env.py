@@ -1,8 +1,9 @@
 """Environment URL, avoiding credentials committed in alembic.ini."""
 
 from alembic import context
-from decisionops.commerce.database import database_engine
-from decisionops.commerce.schema import metadata
+from decisionops.store.database import database_engine
+from decisionops.store.schema import metadata
+
 
 def run(connection):
     context.configure(connection=connection, target_metadata=metadata)

@@ -1,8 +1,9 @@
 """Durable model-free specialist calls; existing business runtime stays separate."""
+
 from alembic import op
 
-revision = '0009'
-down_revision = '0008'
+revision = "0009"
+down_revision = "0008"
 branch_labels = None
 depends_on = None
 
@@ -25,8 +26,12 @@ def _replace_job_action_check(actions):
       EXECUTE format('ALTER TABLE commerce_adaptive_jobs DROP CONSTRAINT %I',checks[1]);
     END $$""")
     op.create_check_constraint(
-        'ck_adaptive_jobs_action', 'commerce_adaptive_jobs',
-        "action IN (" + actions + ") AND status IN ('queued','running','completed','cancelled','failed') AND claims BETWEEN 0 AND 16")
+        "ck_adaptive_jobs_action",
+        "commerce_adaptive_jobs",
+        "action IN ("
+        + actions
+        + ") AND status IN ('queued','running','completed','cancelled','failed') AND claims BETWEEN 0 AND 16",
+    )
 
 
 def upgrade():
@@ -77,11 +82,13 @@ def upgrade():
         THEN RAISE EXCEPTION 'Specialist read cannot reset'; END IF;
       RETURN NEW;
     END $$""")
-    op.execute('CREATE TRIGGER commerce_specialist_binding BEFORE UPDATE OR DELETE ON commerce_specialist_calls FOR EACH ROW EXECUTE FUNCTION commerce_guard_specialist_call()')
+    op.execute(
+        "CREATE TRIGGER commerce_specialist_binding BEFORE UPDATE OR DELETE ON commerce_specialist_calls FOR EACH ROW EXECUTE FUNCTION commerce_guard_specialist_call()"
+    )
 
 
 def downgrade():
     # Adding the old check first refuses downgrade if multi-agent jobs still exist.
     _replace_job_action_check("'adaptive_investigate/v1'")
-    op.drop_table('commerce_specialist_calls')
-    op.execute('DROP FUNCTION commerce_guard_specialist_call()')
+    op.drop_table("commerce_specialist_calls")
+    op.execute("DROP FUNCTION commerce_guard_specialist_call()")

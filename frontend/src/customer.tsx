@@ -4,12 +4,11 @@ import { orderNumber, orderDetails, currency, customerOrderReferences, internalO
 import { readChatReply, type ChatUpdate } from './chat-stream';
 import { ParcelTracker, parcelPresentation, type ParcelTracking } from './parcel-tracker';
 import { AssistantToggle, SupportChatWidget } from './support-chat-widget';
-import { returnCustomerUpdate, returnItemName, returnReason, returnStatusLabels, returnStatusTone, type ReturnCase, type ReturnEligibility } from './return-data';
 
 type CustomerSession = { customer_id: string; display_name: string; store_id: string; role: 'customer' };
 type Parcel = ParcelTracking;
 type CustomerOrder = { id: string; parcels: Parcel[]; lines?: AccountOrderLine[] };
-type CustomerReply = { intent: string; text: string; shipment_id?: string; status?: string; case_id?: string; parcels?: Parcel[]; return_order_id?: string };
+type CustomerReply = { intent: string; text: string; shipment_id?: string; status?: string; case_id?: string; parcels?: Parcel[] };
 type CaseUpdate = { case_id: string; order_id: string; shipment_id: string; status: string; text: string; replacement_created: boolean; shipped: boolean };
 type CustomerConversation = {
   id: string;
@@ -17,16 +16,14 @@ type CustomerConversation = {
   selected_shipment_id: string | null;
   messages: { message: string; response: CustomerReply }[];
   cases: CaseUpdate[];
-  returns?: ReturnCase[];
 };
 
 type DraftTurn = { id: string; message: string; text: string; conversationId: string; orderId: string | null; shipmentId: string | null; historyLength: number };
 
-const accountTabs = { orders: 'My orders', returns: 'Returns & refunds', cases: 'My cases', account: 'Account details' };
+const accountTabs = { orders: 'My orders', cases: 'My cases', account: 'Account details' };
 type AccountTab = keyof typeof accountTabs;
 
 function statusOf(order: CustomerOrder) {
-  if (order.id === 'RETURN-EXPIRED') return { label: 'Return window closed', tone: 'warning' };
   const statuses = order.parcels.map(parcel => parcel.status);
   if (statuses.length && statuses.every(status => status === 'delivered')) return { label: 'Delivered', tone: 'ok' };
   if (statuses.some(status => status === 'lost')) return { label: 'Needs attention', tone: 'urgent' };
@@ -50,8 +47,6 @@ export function CustomerPortal() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [returnCheck, setReturnCheck] = useState<{ result: ReturnEligibility; item: string | null } | null>(null);
   const currentLogin = useRef(0);
   const [tab, setTab] = useState<AccountTab>('orders');
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -155,7 +150,7 @@ export function CustomerPortal() {
   async function select(order: CustomerOrder, parcel: string | null) {
     if (!auth || !conversation || busy) return;
     const login = currentLogin.current;
-    setBusy(true); setError(''); setReturnCheck(null);
+    setBusy(true); setError('');
     try {
       const next = await request<CustomerConversation>('/conversations/' + conversation.id + '/select', auth,
         { order_id: order.id, shipment_id: parcel });
@@ -192,7 +187,7 @@ export function CustomerPortal() {
     sendFlight.current = turn.id;
     setPending(turn); setPartial(''); setProgress('');
     setFailed(previous => previous.filter(row => row.id !== turn.id));
-    setBusy(true); setError(''); setReturnCheck(null);
+    setBusy(true); setError('');
     let sent = false;
     let welcome = '';
     try {
@@ -219,9 +214,6 @@ export function CustomerPortal() {
       if (login !== currentLogin.current) return;
       setConversation(next);
       setContextId(next.selected_order_id);
-      if (reply.intent === 'returns_help' && reply.return_order_id) {
-        await loadReturnEligibility(reply.return_order_id, null, auth, login);
-      }
     } catch {
       if (login !== currentLogin.current) return;
       if (sent) setError('Your message was sent. We could not refresh the details. Please try again shortly.');
@@ -235,58 +227,9 @@ export function CustomerPortal() {
     }
   }
 
-  async function loadReturnEligibility(orderId: string, variantId: string | null, credentials: string, login: number) {
-    const params = new URLSearchParams({ order_id: orderId });
-    if (variantId) params.set('variant_id', variantId);
-    const result = await request<ReturnEligibility>('/returns/eligibility?' + params, credentials);
-    const item = variantId ?? (result.items.length === 1 ? result.items[0].variant_id : null);
-    if (login === currentLogin.current) {
-      setReturnCheck(previous => ({
-        item,
-        result: variantId && previous?.result.order_id === orderId
-          ? { ...result, items: previous.result.items }
-          : result,
-      }));
-    }
-  }
-
-  async function checkReturn(orderId: string, variantId: string | null = null) {
-    if (!auth || busy) return;
-    const login = currentLogin.current;
-    setBusy(true); setError('');
-    try {
-      await loadReturnEligibility(orderId, variantId, auth, login);
-    } catch (failure) {
-      if (login === currentLogin.current) setError(failure instanceof Error ? failure.message : 'Eligibility check failed.');
-    } finally { if (login === currentLogin.current) setBusy(false); }
-  }
-
-  async function startReturn(orderId: string, item: string) {
-    if (!auth || !session || !conversation || busy) return;
-    const login = currentLogin.current;
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const path = '/conversations/' + encodeURIComponent(conversation.id);
-      const saved = await request<ReturnCase>(path + '/returns', auth, { order_id: orderId, variant_id: item });
-      if (login !== currentLogin.current) return;
-      const original = saved.conversation_id ?? conversation.id;
-      const next = await request<CustomerConversation>('/conversations/' + encodeURIComponent(original), auth);
-      if (login === currentLogin.current) {
-        if (original !== conversation.id) {
-          localStorage.setItem('decisionops-customer:' + session.customer_id + ':conversation', original);
-          setNotice('Opened the original conversation for this return.');
-        }
-        setConversation(next);
-        setReturnCheck(null);
-      }
-    } catch (failure) {
-      if (login === currentLogin.current) setError(failure instanceof Error ? failure.message : 'Return request failed.');
-    } finally { if (login === currentLogin.current) setBusy(false); }
-  }
-
   function signOut() {
     ++currentLogin.current;
-    setAuth(null); setSession(null); setConversation(null); setOrders([]); setReturnCheck(null); setMessage(''); setPassword(''); setError(''); setNotice(''); setBusy(false);
+    setAuth(null); setSession(null); setConversation(null); setOrders([]); setMessage(''); setPassword(''); setError(''); setBusy(false);
     setTab('orders'); setDetailId(null); setChatOpen(false); setContextId(null); setDetached(false);
     sendFlight.current = null; setPending(null); setFailed([]); setFreshReply(null); setWelcomes({}); setPartial(''); setProgress('');
   }
@@ -296,7 +239,6 @@ export function CustomerPortal() {
   const selected = orders.find(order => order.id === contextId);
   const splitPending = selected && selected.parcels.length > 1 && !conversation?.selected_shipment_id;
   const detailData = detail && orderDetails(detail.id, detail.lines);
-  const returnOrders = orders.filter(order => order.id === 'RETURN' || order.id === 'RETURN-EXPIRED');
   const needsAttachment = Boolean(detached && conversation?.selected_order_id) ||
     Boolean(contextId && conversation?.selected_order_id !== contextId);
 
@@ -314,7 +256,6 @@ export function CustomerPortal() {
   function removeContext() {
     setContextId(null);
     setDetached(true);
-    setReturnCheck(null);
   }
 
   function openOrder(order: CustomerOrder) {
@@ -370,16 +311,7 @@ export function CustomerPortal() {
   const suggestions = !conversation?.messages.length && !pending && !failed.length && !needsAttachment ? [
     { label: 'Track a parcel', action: () => setMessage('What is my delivery status?') },
     { label: 'Report a missing parcel', action: () => setMessage('My parcel never arrived. Please report it missing.') },
-    { label: 'Check return eligibility', action: () => setMessage('Can I return an item?') },
   ] : [];
-
-  const returnCards = conversation?.returns?.map(update =>
-    <article className="account-case" key={update.id}>
-      <div><h3>{returnItemName(update.variant_id)}</h3><p>Order {orderNumber(update.order_id)} · Return {update.id}</p></div>
-      <span className="account-badge" data-case-tone={returnStatusTone[update.status]}>{returnStatusLabels[update.status]}</span>
-      <p><strong>Latest update</strong> · {returnCustomerUpdate(update.status)}</p>
-      {update.authorization_id && <p>Authorization {update.authorization_id}</p>}
-    </article>);
 
   return <div className="customer-portal">
     <header className="account-top">
@@ -411,7 +343,6 @@ export function CustomerPortal() {
         </nav>
         <div className="account-content">
           {error && !chatOpen && <p role="alert" className="customer-error">{error}</p>}
-          {notice && <p role="status">{notice}</p>}
           {tab === 'orders' && !detail && <section aria-label="Your orders">
             <h2>My orders</h2>
             {!orders.length && <p>No orders are linked to this account.</p>}
@@ -454,30 +385,17 @@ export function CustomerPortal() {
                   {detail.id === 'LYON' ? '69002 Lyon' : detail.id === 'OVERDUE' ? '59000 Lille' : detail.id === 'CONFLICT' ? '93200 Saint-Denis' : '75011 Paris'}<br />France</address>
             </article>
             <div className="account-actions">
-              <button type="button" disabled={busy} onClick={() => openSupport(detail, 'Can I return an item?')}>Return an item</button>
               <button type="button" disabled={busy} onClick={() => openSupport(detail, 'My parcel never arrived. Please report it missing.')}>Report a problem</button>
             </div>
           </section>}
-          {tab === 'returns' && <section aria-label="Returns and refunds">
-            <h2>Returns &amp; refunds</h2>
-            {returnOrders.length > 0 && <div className="account-order"><h3>Check a return</h3>
-              {returnOrders.map(order => <div className="account-return-row" key={order.id}>
-                <span>Order {orderNumber(order.id)} · {statusOf(order).label}</span>
-                <button type="button" aria-label={'Return an item from ' + orderNumber(order.id)}
-                  onClick={() => openSupport(order, 'Can I return an item?')}>Return an item</button>
-              </div>)}
-            </div>}
-            {returnCards?.length ? returnCards : <p>No return requests yet.</p>}
-          </section>}
           {tab === 'cases' && <section aria-label="Your case updates" aria-live="polite">
             <h2>My cases</h2>
-            {!conversation?.cases.length && !conversation?.returns?.length && <p>No cases yet.</p>}
+            {!conversation?.cases.length && <p>No cases yet.</p>}
             {conversation?.cases.map(update => <article className="account-case" key={update.case_id}>
               <div><h3>Missing parcel</h3><p>Case {update.case_id} · Order {orderNumber(update.order_id)}</p></div>
               <span className="account-badge" data-case-tone={update.replacement_created ? "ok" : "warning"}>{update.replacement_created ? 'Replacement created' : update.status === 'received' ? 'Received' : 'In review'}</span>
               <p><strong>Latest update</strong> · {update.text}</p>
             </article>)}
-            {returnCards}
           </section>}
           {tab === 'account' && <section aria-label="Account details">
             <h2>Account details</h2>
@@ -516,31 +434,6 @@ export function CustomerPortal() {
           {selected.parcels.map((parcel, index) => <button key={parcel.shipment_id} disabled={busy}
             aria-label={parcel.shipment_id} onClick={() => void select(selected, parcel.shipment_id)}>Parcel {index + 1}</button>)}
         </div>}
-            {returnCheck && <section className="customer-parcels" aria-label="Return eligibility">
-              <h3>Return eligibility</h3>
-              <p>{orderNumber(returnCheck.result.order_id)}</p>
-              {returnCheck.result.items.length > 1 && <label>
-                Which item would you like to return?
-                <select aria-label="Return item" disabled={busy} value={returnCheck.item ?? ''}
-                  onChange={event => void checkReturn(returnCheck.result.order_id, event.target.value || null)}>
-                  <option value="">Choose an item</option>
-                  {returnCheck.result.items.map(item => <option key={item.variant_id} value={item.variant_id}>
-                    {returnItemName(item.variant_id)}
-                  </option>)}
-                </select>
-              </label>}
-              {returnCheck.item && <p>One item · {returnItemName(returnCheck.item)}</p>}
-              <p role="status">{returnReason(returnCheck.result.reason) ??
-                (returnCheck.result.status === 'eligible' ? 'This item is eligible for a return request.' :
-                 returnCheck.result.status === 'ineligible' ? 'This item does not qualify for a return under the shop policy.' :
-                 returnCheck.result.status === 'review' ? 'The shop needs to check the records for this item.' :
-                 'Choose one item to check.')}</p>
-              {returnCheck.item && (returnCheck.result.status === 'eligible' || returnCheck.result.status === 'review') &&
-                <button type="button" className="primary" disabled={busy}
-                  onClick={() => { if (returnCheck.item) void startReturn(returnCheck.result.order_id, returnCheck.item); }}>
-                  {returnCheck.result.status === 'review' ? 'Request return review' : 'Start return'}
-                </button>}
-            </section>}
       </SupportChatWidget>
     </div>}
   </div>;

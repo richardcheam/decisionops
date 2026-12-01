@@ -1,13 +1,5 @@
 import { chatResponse, observeChatResponses } from '../test-support/chat-response';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { test, expect, Page } from '@playwright/test';
-
-async function runtimeProbe(phase: 'pause' | 'interrupt' | 'verify') {
-  if (!process.env.COMMERCE_RUNTIME) return;
-  const { stdout } = await promisify(execFile)('python3', ['-B', '../scripts/commerce_runtime_probe.py', phase]);
-  if (stdout.trim()) console.log(stdout.trim());
-}
 
 const compactDemo = process.env.COMMERCE_COMPACT_DEMO === '1';
 const alexOrder = compactDemo ? 'OVERDUE' : 'FLIGHT';
@@ -128,7 +120,6 @@ test('the polished queue shows each distinct demo case and a copied case ID', as
 });
 
 test('customer Lyon report reaches the same staff case and original conversation shows only verified replacement', async ({ browser, request }) => {
-  if (process.env.COMMERCE_RUNTIME) test.setTimeout(180_000);
   const customerContext = await browser.newContext();
   const staffContext = await browser.newContext();
   try {
@@ -172,7 +163,7 @@ test('customer Lyon report reaches the same staff case and original conversation
       await expect(queue).toContainText('#FR-10479');
       await customer.getByRole('button', { name: 'My orders', exact: true }).click();
       const orders = customer.getByRole('region', { name: 'Your orders' });
-      await expect(orders.getByRole('button', { name: 'Open order #FR-10491', exact: true })).toBeVisible();
+      await expect(orders.getByRole('button', { name: 'Open order #FR-10482', exact: true })).toBeVisible();
       await expect(orders.getByRole('button', { name: 'Open order #FR-10479', exact: true })).toHaveCount(0);
     }
     await queue.getByRole('button').filter({ hasText: '#FR-10482' }).click();
@@ -182,15 +173,13 @@ test('customer Lyon report reaches the same staff case and original conversation
     await expect(staff.getByRole('heading', { name: 'Timeline', exact: true }).locator('..')).toContainText('My parcel never arrived. Please report it missing.');
     await staffAsk(staff, 'Which parcels are late?');
     await expect(staff.getByRole('log')).toContainText('overdue parcels in the exception queue');
-    await runtimeProbe('pause');
     const investigate = staff.getByRole('button', { name: 'Investigate shipment', exact: true });
     await expect(investigate).toBeVisible();
     await captureDecision(staff, 'not-investigated', 'Investigate shipment');
     const started = staff.waitForResponse(response => /\/api\/conversations\/[^/]+\/messages$/.test(response.url()) && response.request().method() === 'POST');
     await investigate.click();
     expect((await started).ok()).toBeTruthy();
-    await runtimeProbe('interrupt');
-    await expect(staff.getByRole('button', { name: 'Approve replacement', exact: true })).toBeVisible({ timeout: process.env.COMMERCE_RUNTIME ? 90_000 : 60_000 });
+    await expect(staff.getByRole('button', { name: 'Approve replacement', exact: true })).toBeVisible({ timeout: 60_000 });
     await expect(staff.getByLabel('Investigation progress')).toContainText('Replacement proposal ready for review');
     await expect(staff.getByLabel('Investigation progress')).toContainText('Checked:');
     const conditions = staff.getByRole('region', { name: 'Conditions' });
@@ -234,7 +223,6 @@ test('customer Lyon report reaches the same staff case and original conversation
     for (const internal of ['content_hash', 'compensation_history', 'on_hand', 'reserved_units', 'evidence_current']) expect(serialized).not.toContain(internal);
     const finalCase = await (await request.get('/api/cases/' + filed.case_id, { headers })).json();
     expect((await request.post('/api/cases/' + filed.case_id + '/execute', { headers, data: { operation_id: finalCase.operation.operation_id } })).status()).toBe(409);
-    await runtimeProbe('verify');
   } finally { await customerContext.close(); await staffContext.close(); }
 });
 
@@ -439,93 +427,6 @@ test('temporary conversation read failure keeps the saved conversation for retry
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByTestId('customer-conversation')).toHaveAttribute('data-conversation-id', original!);
 });
-
-if (compactDemo) {
-  test('a customer selects one return item and staff authorize the same case', async ({ browser }) => {
-    const customerContext = await browser.newContext();
-    const staffContext = await browser.newContext();
-    try {
-      const customer = await customerContext.newPage();
-      const staff = await staffContext.newPage();
-      await customerLogin(customer);
-      await openCustomerOrder(customer, '#FR-10491');
-      await customer.getByRole('button', { name: 'Return an item', exact: true }).click();
-      await customer.getByRole('button', { name: 'Send message', exact: true }).click();
-      const eligibility = customer.getByRole('region', { name: 'Return eligibility' });
-      await expect(eligibility).toContainText('Choose one item');
-      await expect(eligibility.getByRole('button', { name: 'Start return' })).toHaveCount(0);
-      await eligibility.getByLabel('Return item').selectOption('return-tote');
-      await expect(eligibility.getByRole('button', { name: 'Start return' })).toBeVisible();
-      const ambiguous = await customerAsk(customer, 'Can I return something from RETURN and PARCEL-LYON?');
-      expect(ambiguous.intent).toBe('clarify');
-      await expect(eligibility).toHaveCount(0);
-      await customer.getByRole('button', { name: 'Return an item', exact: true }).click();
-      await customer.getByRole('button', { name: 'Send message', exact: true }).click();
-      await eligibility.getByLabel('Return item').selectOption('return-tote');
-      await eligibility.getByRole('button', { name: 'Start return' }).click();
-      await customer.getByRole('button', { name: 'My cases', exact: true }).click();
-      const updates = customer.getByRole('region', { name: 'Your case updates' });
-      const caseCard = updates.getByRole('article').filter({ hasText: 'RETURN' });
-      await expect(caseCard).toBeVisible();
-      const reference = (await caseCard.getByText(/Order #FR-10491 · Return /).innerText()).split(' · Return ')[1];
-
-      await staffLogin(staff);
-      await staff.getByRole('button', { name: 'Return cases', exact: true }).click();
-      await staff.getByRole('region', { name: 'Return cases' }).getByRole('button', { name: /RETURN · Canvas tote/ }).click();
-      await expect(staff.getByRole('region', { name: 'Selected return' })).toContainText(reference);
-      await staff.getByRole('button', { name: 'Investigate return' }).click();
-      await staff.getByRole('button', { name: 'Approve return', exact: true }).click();
-      await staff.getByRole('dialog').getByRole('button', { name: /confirm return approval/i }).click();
-      await expect(caseCard.getByText(/^Authorization RETURN-AUTH-/)).toHaveCount(0);
-      await staff.getByRole('button', { name: 'Authorize return', exact: true }).click();
-      await staff.getByRole('dialog').getByRole('button', { name: /confirm return authorization/i }).click();
-      await expect(caseCard).toContainText('The shop authorized your return.');
-
-      await openCustomerOrder(customer, '#FR-10358');
-      await customer.getByRole('button', { name: 'Return an item', exact: true }).click();
-      await customer.getByRole('button', { name: 'Send message', exact: true }).click();
-      await expect(eligibility).toContainText('The return window for this item has closed.');
-      await expect(eligibility.getByRole('button', { name: 'Start return' })).toHaveCount(0);
-    } finally {
-      await customerContext.close();
-      await staffContext.close();
-    }
-  });
-}
-
-if (compactDemo) {
-  test('staff approve and separately relink a verified catalog image', async ({ page, request }) => {
-    await staffLogin(page);
-    await page.getByRole('button', { name: 'Catalog', exact: true }).click();
-    const cases = page.getByRole('region', { name: 'Catalog cases' });
-    const selected = page.getByRole('region', { name: 'Selected catalog case' });
-    await cases.getByRole('button', { name: /TOTE-BLUE/ }).click();
-    await expect(selected.getByAltText('Current listing image')).toBeVisible();
-    await selected.getByRole('button', { name: 'Investigate image' }).click();
-    await expect(selected.getByAltText('Proposed listing image')).toBeVisible();
-    await selected.getByRole('button', { name: 'Approve image change' }).click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByAltText('Current listing image')).toBeVisible();
-    await expect(dialog.getByAltText('Proposed listing image')).toBeVisible();
-    await expect(dialog).not.toContainText('Content hash');
-    await dialog.getByRole('button', { name: 'Confirm approval' }).click();
-    const headers = auth(staffUsername, staffPassword);
-    const approved = await (await request.get('/api/catalog/TOTE-BLUE', { headers })).json();
-    expect(approved.current_image_id).toBe('tote-red');
-    await selected.getByRole('button', { name: 'Relink image' }).click();
-    await dialog.getByRole('button', { name: 'Confirm relink' }).click();
-    await expect(selected).toContainText('The shop confirmed the new image is saved.');
-    const approvedBody = { proposal_hash: approved.proposal_hash };
-    const replay = await request.post('/api/catalog/TOTE-BLUE/confirm', { headers, data: approvedBody });
-    expect(replay.ok()).toBeTruthy();
-    expect((await replay.json()).receipt.saved_image_id).toBe('tote-blue');
-
-    await cases.getByRole('button', { name: /MUG-WHITE/ }).click();
-    await selected.getByRole('button', { name: 'Investigate image' }).click();
-    await expect(selected).toContainText(/conflict|disagree/i);
-    await expect(selected.getByRole('button', { name: 'Approve image change' })).toHaveCount(0);
-  });
-}
 
 test('account orders stay usable with support open and the mobile panel fills the viewport', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
