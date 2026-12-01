@@ -95,7 +95,7 @@ class LLMFlowTests(unittest.TestCase):
         from decisionops.api.app import create_app
         from decisionops.store.portfolio_seed import seed
 
-        seed(self.engine)
+        seed(self.engine, compact=True)
         return TestClient(
             create_app(
                 self.engine,

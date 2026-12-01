@@ -15,7 +15,7 @@ def seed(engine, observed_at=None):
         # Serialize concurrent seed commands without changing business records.
         connection.exec_driver_sql("SELECT pg_advisory_xact_lock(10420001)")
         if connection.execute(
-            sa.select(db.seed_versions).where(db.seed_versions.c.id == SEED_ID)
+            sa.select(db.seed_versions.c.id).where(db.seed_versions.c.id == SEED_ID)
         ).first():
             return "already_seeded"
         observed_at = (
