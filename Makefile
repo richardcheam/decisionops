@@ -15,7 +15,7 @@ lint:
 	uv run --locked python scripts/audit_imports.py
 	uv run --locked ruff check .
 	uv run --locked ruff format --check .
-	uv run --locked mypy --follow-imports=skip decisionops/chat/actions.py
+	uv run --locked mypy --follow-imports=skip decisionops/chat/actions.py decisionops/agents/contracts.py decisionops/domain/eligibility.py decisionops/store/database.py decisionops/llm/session_contract.py
 	npm --prefix frontend run build
 
 demo:

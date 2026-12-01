@@ -2,9 +2,9 @@
 
 | Milestone | Status (TODO / IN PROGRESS / DONE / BLOCKED / NEEDS HUMAN) | Branch | Notes |
 |---|---|---|---|
-| M0 Baseline and archive | IN PROGRESS | roadmap/m0-baseline | |
-| M1 Clean sweep and restructure | IN PROGRESS | roadmap/m1-cleanup | Code candidate built. Database and browser verification pending. |
-| M2 One LangGraph graph | TODO |  | |
+| M0 Baseline and archive | DONE | roadmap/m0-baseline | Baseline recorded and archive tag verified on GitHub. |
+| M1 Clean sweep and restructure | NEEDS HUMAN | roadmap/m1-cleanup | Code checks passed. Owner licence choice pending. |
+| M2 One LangGraph graph | IN PROGRESS | roadmap/m2-unified-graph | Unified topology in worktree, verification in progress. |
 | M3 Model layer and Langfuse | TODO |  | |
 | M4 Fresh, time-safe demo data and reset | TODO |  | |
 | M5 Close the product loop | TODO |  | |
@@ -25,10 +25,10 @@
 - Commands run and results: `git ls-remote origin refs/heads/main refs/tags/archive/pre-cleanup` verified remote main at `36a9d4343ad2f5f1bba490f04a7b4501e7ebadd7` with no existing archive tag.
 - Commands run and results: `git tag archive/pre-cleanup 36a9d4343ad2f5f1bba490f04a7b4501e7ebadd7`, `git push origin refs/tags/archive/pre-cleanup`, and `git ls-remote origin refs/tags/archive/pre-cleanup` created and verified the GitHub archive tag.
 - Commands run and results: `uv sync --locked --only-group commerce`, `uv sync --locked --all-groups` in a separate environment, `npm --prefix frontend ci`, and `npm --prefix frontend run build` passed. `python3 -B -S scripts/commerce_ci_tests.py dependency-free` collected 527, passed 160, and skipped 367 opt-in tests. Isolated `bash scripts/demo.sh start` and `bash scripts/demo.sh health` returned ready in mock-specialist mode. No live model or paid API calls.
-- Ongoing commands: PostgreSQL profile, full discovery, comparison profile, simulated adapter, SDK mocks and browser suites. Outputs are under `/tmp/decisionops-roadmap-m0`.
+- Commands run and results: `.venv/bin/python -B scripts/commerce_ci_tests.py postgres` passed 294/294 with zero skips. Full discovery in the Commerce-only environment collected 527, with 476 passed, 49 skipped and two failures in the old mock Decisions continuation checks. Both browser suites passed (25 customer and 11 staff); both verified one replacement and reservation.
+- Commands run and results: the opted-in comparison first failed while installing a checkpoint schema under concurrent tests. It passed 4/4 when rerun against independent PostgreSQL. The SDK suite first failed the two legacy CLI isolation checks on the random port. All 28 tests passed on the documented CI port and database. The simulated adapter command passed. Logs and first-failure tracebacks are under `/tmp/decisionops-roadmap-m0`.
 - Decisions: measure the committed main first in a separate worktree. Preserve all 87 modified or untracked entries in the original checkout. Treat M1’s M14 reference as M13, the roadmap’s last milestone.
 - Needs human: none identified yet.
-
 
 ### M1 · 2026-12-01
 
@@ -38,7 +38,8 @@
 - Commands run and results: `make setup` and `make lint` passed. `python scripts/audit_imports.py` found 52 first-party modules, 52 reachable across declared runtime/test/operator sources, zero orphans. `python -m pytest --collect-only -q` collected 360 tests. Focused legacy experiment cleanup passed 51 tests with two PostgreSQL-dependent skips before the relocation.
 - Decisions: catalog and returns implement independent SQL state machines, so both leave the live delivery product. Historical receipts stay in PostgreSQL. Do not fast-forward or merge over the dirty original checkout. The M1 candidate has a separate worktree.
 - Needs human: choose a licence for M1. Suggested MIT. Licence publication remains pending the owner's selection.
-- Ongoing commands: complete PostgreSQL pytest, both browser runners and process recovery on the relocated sources. Logs have the prefix `/tmp/decisionops-roadmap-m1-`.
+- Commands run and results: `make test` passed 360/360 on PostgreSQL. `make test-unit` passed 127 with 233 database- or feature-gated skips. Customer (23) and staff (11) browser checks passed with one verified replacement and reservation. Fresh isolated Compose reached ready. Recovery killed the worker after two committed reads, resumed the same run, and produced one verified set of effects after duplicate confirmation.
+- Commands run and results: Knip initially identified two unused exports, the unused Prettier dependency and two staff Playwright files. Kept the staff tests by declaring their separate valid npm entry point. Removed the unused exports and dependency. Knip rerun passed, and active local Markdown destinations resolve. Logs have the prefix `/tmp/decisionops-roadmap-m1-`.
 
 #### Archived deletions
 
@@ -184,3 +185,11 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 | `tests/test_commerce_returns.py` | 210 | 0 |
 | `tests/test_commerce_sessions.py` | 170 | 0 |
 | `tests/test_core.py` | 104 | 0 |
+
+
+### M2 · 2026-12-01
+
+- Changed: the isolated graph worktree contains one topology with an Order/Shipment fan-out and durable review/creation gates. Scope and recovery verification are in progress.
+- Commands run and results: started the unified graph, durable job, and specialist recovery test modules. Current logs are in `/tmp/decisionops-roadmap-m2-check.log`.
+- Decisions: graph resume payloads carry no approval authority. Gate nodes verify the persisted proposal binding and the worker's ownership of an explicitly created execution job.
+- Needs human: none identified.
