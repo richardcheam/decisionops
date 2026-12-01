@@ -13,6 +13,7 @@ test-unit:
 
 lint:
 	uv run --locked python scripts/audit_imports.py
+	uv run --locked --group commerce python scripts/export_workflow_diagram.py --check
 	uv run --locked ruff check .
 	uv run --locked ruff format --check .
 	uv run --locked mypy --follow-imports=skip decisionops/chat/actions.py

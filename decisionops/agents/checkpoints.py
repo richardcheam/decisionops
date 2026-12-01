@@ -1,32 +1,18 @@
-"""Adaptive graph is a reconstructable PostgreSQL projection, never authority."""
+"""Bounded PostgreSQL savers and compatibility for historical decision projections."""
 
 import hashlib
-import os
 import time
 from contextlib import contextmanager
 import psycopg
 from psycopg.rows import dict_row
-from typing import TypedDict
 from urllib.parse import quote, urlencode
 
-os.environ["LANGSMITH_TRACING"] = "false"
-os.environ["LANGCHAIN_TRACING_V2"] = "false"
 from langgraph.checkpoint.postgres import PostgresSaver
-from langgraph.graph import START, END, StateGraph
 from decisionops.agents import run_jobs as jobs
 from decisionops.agents import runs as service
 from decisionops.agents import accounting as ledger
 from decisionops.agents.runner import tick
 from decisionops.domain.cases import clock
-
-
-class State(TypedDict, total=False):
-    job_id: str
-    phase: str
-    context_version: int
-    committed_steps: list
-    reservations: list
-    session_phases: list
 
 
 def checkpoint_url(engine):
@@ -203,13 +189,12 @@ def project(engine, job_id, fence=None, cancel=None, *, advance=True, adapter=No
                 tick(engine, fence, cancel=cancel, adapter=adapter)
             return authoritative(engine, job_id)
 
-        builder = StateGraph(State)
-        builder.add_node("project", domain)
-        builder.add_edge(START, "project")
-        builder.add_edge("project", END)
-        return builder.compile(checkpointer=saver).invoke(
-            {"job_id": job_id}, {"configurable": {"thread_id": thread}}
+        from decisionops.agents.graph import build_graph
+
+        graph = build_graph(
+            saver, entry="legacy", collect=lambda node: domain(None) if node == "legacy" else {}
         )
+        return graph.invoke({"job_id": job_id}, {"configurable": {"thread_id": thread}})
 
 
 def inspect(engine, job_id):

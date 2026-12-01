@@ -30,7 +30,7 @@ class SpecialistTests(unittest.TestCase):
         return self.s.inspect(self.engine, run["id"])
 
     def test_seven_facts_publish_existing_proposal_and_require_exact_approval(self):
-        from decisionops.agents import specialist_graph as workflow
+        from decisionops.agents import graph as workflow
         from decisionops.domain.cases import show_case, review_case
         from decisionops.domain.execution import execute, reconcile
 
@@ -79,7 +79,7 @@ class SpecialistTests(unittest.TestCase):
 
     def test_completed_order_branch_is_not_dispatched_again_on_graph_resume(self):
         from decisionops.agents import specialists as multi
-        from decisionops.agents import specialist_graph as workflow
+        from decisionops.agents import graph as workflow
 
         run, fence = self.owned()
         multi.support(self.engine, fence)
@@ -391,7 +391,7 @@ class SpecialistTests(unittest.TestCase):
 
     def test_reclaimed_coordinator_reservation_recovers_before_graph_advancement(self):
         from decisionops.agents import specialists as multi
-        from decisionops.agents import specialist_graph as workflow
+        from decisionops.agents import graph as workflow
         from decisionops.agents import run_jobs as jobs
 
         run, fence = self.owned()
@@ -463,7 +463,7 @@ class SpecialistTests(unittest.TestCase):
     def test_conflicting_authority_and_expired_tracking_do_not_pass_join(self):
         from datetime import timedelta
         from decisionops.agents import specialists as multi
-        from decisionops.agents import specialist_graph as workflow
+        from decisionops.agents import graph as workflow
         from decisionops.agents.evidence import Observation, canonical
         import json
 
@@ -571,7 +571,7 @@ class SpecialistTests(unittest.TestCase):
 
     def test_actual_graph_interrupt_after_order_commit_replays_no_effects(self):
         from decisionops.agents import specialists as multi
-        from decisionops.agents import specialist_graph as graph
+        from decisionops.agents import graph as graph
 
         run, fence = self.owned()
 
@@ -601,7 +601,7 @@ class SpecialistTests(unittest.TestCase):
 
     def test_existing_parent_caps_stop_without_new_specialist_dispatch(self):
         from decisionops.agents import specialists as multi
-        from decisionops.agents import specialist_graph as graph
+        from decisionops.agents import graph as graph
 
         run, fence = self.owned()
         with self.s.guarded(self.engine, run["id"], fence) as (c, current, case):

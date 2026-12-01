@@ -917,7 +917,7 @@ def main():
             if args.action == "recover":
                 result = recover(engine, fence)
             else:
-                from decisionops.agents.specialist_graph import run
+                from decisionops.agents.graph import run
 
                 result = run(engine, fence)
             result = trace(engine, result["id"])

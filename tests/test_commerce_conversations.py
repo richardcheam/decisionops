@@ -370,7 +370,7 @@ class ConversationTests(unittest.TestCase):
     def test_rules_refresh_supersedes_historical_specialist_guidance(self):
         from decisionops.agents.investigation_worker import work_once
         from decisionops.agents.execution_worker import work_once as rules_once
-        from decisionops.agents.rules_graph import setup_checkpoints
+        from decisionops.agents.graph import setup_checkpoints
         from decisionops.store import schema as db
         from decisionops.domain.investigations import recheck
         from decisionops.domain.cases import clock

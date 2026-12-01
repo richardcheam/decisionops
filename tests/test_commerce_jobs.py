@@ -18,7 +18,7 @@ class JobTests(unittest.TestCase):
 
     def cleanup_schema(self):
         # Worker tests also own their separate checkpoint namespace, if setup ran.
-        from decisionops.agents.rules_graph import graph_schema
+        from decisionops.agents.graph import graph_schema
 
         with self.admin.begin() as connection:
             namespace = graph_schema(self.schema)
@@ -103,7 +103,7 @@ class JobTests(unittest.TestCase):
 
     def test_checkpoint_failure_after_commit_replays_without_new_investigation(self):
         from unittest.mock import patch
-        from decisionops.agents.rules_graph import setup_checkpoints, run_graph
+        from decisionops.agents.graph import setup_checkpoints, run_graph
         from decisionops.domain.jobs import get_job
 
         setup_checkpoints(self.engine)
@@ -134,7 +134,7 @@ class JobTests(unittest.TestCase):
             )
 
     def test_durable_review_interrupt_resumes_only_after_real_approval(self):
-        from decisionops.agents.rules_graph import (
+        from decisionops.agents.graph import (
             setup_checkpoints,
             run_graph,
             resume_graph,
@@ -172,6 +172,46 @@ class JobTests(unittest.TestCase):
             run_graph(self.engine, execution["id"], owned["token"])["phase"], "verified"
         )
 
+    def test_execution_reprojects_a_pre_unification_approval_checkpoint(self):
+        import time
+        from decisionops.agents.checkpoints import checkpoint_saver
+        from decisionops.agents.graph import (
+            build_graph,
+            checkpoint_url,
+            run_graph,
+            setup_checkpoints,
+        )
+        from decisionops.domain.cases import review_case
+        from decisionops.domain.jobs import complete
+
+        setup_checkpoints(self.engine)
+        investigation = self.queued()
+        owned = self.claim()
+        with (
+            self.engine.connect().execution_options(isolation_level="READ COMMITTED") as c,
+            c.begin(),
+        ):
+            case = complete(c, investigation["id"], owned["token"])
+            approved = review_case(
+                c,
+                case["id"],
+                case["generation"],
+                case["proposal_id"],
+                case["proposal"]["content_hash"],
+                "approve",
+            )
+        _, url = checkpoint_url(self.engine)
+        with checkpoint_saver(url, time.monotonic() + 5) as saver:
+            old = build_graph(saver, entry="legacy", collect=lambda _: {"phase": "approved"})
+            old.invoke(
+                {"job_id": investigation["id"]},
+                {"configurable": {"thread_id": investigation["id"]}},
+            )
+
+        execution = self.queued(approved, "execute", approved["approval"]["operation_id"])
+        owned = self.claim()
+        assert run_graph(self.engine, execution["id"], owned["token"])["phase"] == "verified"
+
     def test_expired_lease_during_business_work_rolls_back(self):
         from unittest.mock import patch
         from datetime import timedelta
@@ -206,7 +246,7 @@ class JobTests(unittest.TestCase):
         import json
         import subprocess
         import sys
-        from decisionops.agents.rules_graph import setup_checkpoints
+        from decisionops.agents.graph import setup_checkpoints
 
         setup_checkpoints(self.engine)
         job = self.queued()

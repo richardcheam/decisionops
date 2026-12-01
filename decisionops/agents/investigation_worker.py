@@ -470,31 +470,34 @@ def work_once(engine, stop=None, step_delay=0, tracer=None):
         owned = jobs.claim(engine, staff_only=True, action=jobs.SPECIALIST_ACTION)
         if not owned:
             return {"event": "idle"}
-        from decisionops.agents import specialist_graph as multi_agent_workflow
+        from decisionops.agents import graph
 
         fence = jobs.Fence(owned["id"], owned["token"])
-        result = multi_agent_workflow.run(
-            engine, fence, cancel=stop, node_delay=step_delay, tracer=tracer
-        )
+        result = graph.run(engine, fence, cancel=stop, node_delay=step_delay, tracer=tracer)
         return {"event": "specialists", "state": result["state"], "run_id": result["id"]}
     fence = jobs.Fence(owned["id"], owned["token"])
     run = service.inspect(engine, owned["run_id"])
     adapter = adapter_for(run)
     from decisionops.agents.runner import tick
 
-    for _ in range(34):
-        if stop is not None and stop.wait(step_delay):
-            return {"event": "worker_stopped"}
-        elif stop is None and step_delay:
-            time.sleep(step_delay)
-        result = tick(engine, fence, adapter=adapter, cancel=stop)
-        from decisionops.agents.observability import observe
+    def drive():
+        for _ in range(34):
+            if stop is not None and stop.wait(step_delay):
+                return {"event": "worker_stopped"}
+            elif stop is None and step_delay:
+                time.sleep(step_delay)
+            result = tick(engine, fence, adapter=adapter, cancel=stop)
+            from decisionops.agents.observability import observe
 
-        observe(engine, run["id"], tracer=tracer, attempt=owned["claims"])
-        if result["event"] != "step" or result.get("state") != "active":
-            return result
-        jobs.renew(engine, fence.job_id, fence.token)
-    return {"event": "bounded_worker_pause"}
+            observe(engine, run["id"], tracer=tracer, attempt=owned["claims"])
+            if result["event"] != "step" or result.get("state") != "active":
+                return result
+            jobs.renew(engine, fence.job_id, fence.token)
+        return {"event": "bounded_worker_pause"}
+
+    from decisionops.agents.graph import run_decisions
+
+    return run_decisions(engine, owned, drive)
 
 
 def main():
