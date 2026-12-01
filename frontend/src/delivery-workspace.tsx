@@ -35,7 +35,7 @@ type Props = {
   disabled: boolean;
   onCloseChat: () => void;
   onClearContext: () => Promise<void>;
-  onSelect: (id: string) => Promise<void>;
+  onSelect: (id: string, automatic?: boolean) => Promise<void>;
   onOpenOrder: (id: string, shipment: string) => Promise<void>;
   onMessage: (message: string, requestId: string, update?: (event: ChatUpdate) => void) => Promise<ChatReply>;
 };
@@ -153,7 +153,7 @@ export function DeliveryWorkspace({
     const initial = !lastAutoScope.current;
     lastAutoScope.current = scope;
     if (currentMatch || (initial && selected)) return;
-    void onSelect(first).catch(failure => setError((failure as Error).message));
+    void onSelect(first, true).catch(failure => setError((failure as Error).message));
   }, [report, disabled, sending, first, currentMatch, selected, scope]);
 
   async function choose(id: string) {

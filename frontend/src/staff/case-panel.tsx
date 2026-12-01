@@ -111,7 +111,7 @@ const checkReasons: Record<string, string> = {
   carrier_record_missing: "The carrier hasn't provided an update for this parcel.",
   carrier_unavailable: "The carrier couldn't be reached.",
   shipment_lines_missing: "The shipment record doesn't list all the items.",
-  history_incomplete: "The refund and replacement history is incomplete.",
+  history_incomplete: "We need the full refund and replacement history before continuing.",
   refresh_required: "These records changed. Check them again.",
 };
 
