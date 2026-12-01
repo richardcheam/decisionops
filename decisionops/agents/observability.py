@@ -4,6 +4,7 @@ Business code only queues allowlisted metadata; network I/O occurs in one daemon
 consumer with a bounded queue. A hung/failed exporter never blocks a case.
 """
 
+from collections import OrderedDict
 from datetime import datetime, timezone
 import os
 from queue import Queue, Full
@@ -149,9 +150,15 @@ class LangfuseSink:
 
     def __init__(self, client):
         self.client = client
+        self.parents = OrderedDict()
 
     def __call__(self, record):
         trace_id = self.client.create_trace_id(seed=record["investigation_id"])
+        trace_context = {"trace_id": trace_id}
+        key = (trace_id, record.get("attempt"))
+        parent = self.parents.get(key)
+        if parent:
+            trace_context["parent_span_id"] = parent
         span_type = {"tool": "tool", "model": "generation"}.get(record["event"], "span")
         usage = {
             key: record[field]
@@ -163,13 +170,17 @@ class LangfuseSink:
             if field in record
         }
         observation = self.client.start_observation(
-            trace_context={"trace_id": trace_id},
+            trace_context=trace_context,
             name="DecisionOps " + record["event"],
             as_type=span_type,
             metadata=record,
             usage_details=usage or None,
         )
         observation.end()
+        if record["event"] in {"start", "resume"} and key not in self.parents:
+            self.parents[key] = observation.id
+            if len(self.parents) > 256:
+                self.parents.popitem(last=False)
 
 
 _DEFAULT = None
@@ -196,7 +207,7 @@ def configured_tracer():
         try:
             from langfuse import Langfuse
 
-            client = Langfuse(public_key=public, secret_key=secret, base_url=base_url, timeout=1)
+            client = Langfuse(public_key=public, secret_key=secret, base_url=base_url, timeout=5)
             _DEFAULT = SafeTracer(enabled=True, sink=LangfuseSink(client))
         except Exception:
             _DEFAULT = SafeTracer()
@@ -280,7 +291,7 @@ def observe(engine, run_id, *, tracer=None, event="node", node="worker", attempt
     trace.defer(enrich)
 
 
-def model_trace_config(trace_id, *, tracer=None):
+def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None):
     """Report timing and counters from LangChain, without reading message content."""
     trace = tracer if tracer is not None else configured_tracer()
     if not trace.enabled:
@@ -311,6 +322,8 @@ def model_trace_config(trace_id, *, tracer=None):
                 trace_id,
                 "model",
                 status="success",
+                node=node,
+                attempt=attempt,
                 latency_ms=round((time.monotonic() - self.started) * 1000),
                 **counters,
             )
@@ -320,6 +333,8 @@ def model_trace_config(trace_id, *, tracer=None):
                 trace_id,
                 "model",
                 status="failed",
+                node=node,
+                attempt=attempt,
                 latency_ms=round((time.monotonic() - self.started) * 1000),
             )
 

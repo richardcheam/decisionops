@@ -122,3 +122,20 @@ def test_model_trace_counts_usage_without_exporting_message():
     assert events[0]["output_tokens"] == 3
     assert events[0]["total_tokens"] == 7
     assert "Do not record this" not in repr(events)
+
+
+def test_langfuse_nests_tool_under_the_run_attempt():
+    from unittest.mock import Mock
+
+    from decisionops.agents.observability import LangfuseSink
+
+    client = Mock()
+    client.create_trace_id.return_value = "1" * 32
+    client.start_observation.return_value.id = "2" * 16
+    sink = LangfuseSink(client)
+    sink({"investigation_id": "synthetic-run", "event": "start", "attempt": 2})
+    sink({"investigation_id": "synthetic-run", "event": "tool", "attempt": 2})
+    assert client.start_observation.call_args.kwargs["trace_context"] == {
+        "trace_id": "1" * 32,
+        "parent_span_id": "2" * 16,
+    }
