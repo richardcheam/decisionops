@@ -32,7 +32,11 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8167)
-    parser.add_argument("--compact", action="store_true", help="Use the three-case portfolio seed")
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument(
+        "--compact", action="store_true", help="Use the three-case portfolio seed"
+    )
+    profiles.add_argument("--sweep", action="store_true", help="Exercise the twelve-case batch")
     args = parser.parse_args()
     url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
     if not url:
@@ -49,8 +53,8 @@ def main():
         with engine.begin() as c:
             config.attributes["connection"] = c
             command.upgrade(config, "head")
-        if args.compact:
-            portfolio_seed(engine, compact=True)
+        if args.compact or args.sweep:
+            portfolio_seed(engine, compact=args.compact)
         else:
             seed(engine)
             delivery_seed(engine)
@@ -60,6 +64,8 @@ def main():
         env = dict(
             os.environ,
             COMMERCE_COMPACT_DEMO="1" if args.compact else "0",
+            COMMERCE_SWEEP_BROWSER_TEST="1" if args.sweep else "0",
+            COMMERCE_ENABLE_DEMO_RESET="1" if args.sweep else "0",
             COMMERCE_DATABASE_URL=scoped.render_as_string(hide_password=False),
             COMMERCE_STAFF_USERNAME="operator",
             COMMERCE_STAFF_PASSWORD="fictional-browser-demo-only",
@@ -102,19 +108,30 @@ def main():
             else:
                 raise RuntimeError("Customer browser app readiness deadline")
             subprocess.run(
-                ["npx", "playwright", "test", "--config", "playwright.customer.config.ts"],
+                [
+                    "npx",
+                    "playwright",
+                    "test",
+                    "--config",
+                    "playwright.customer.config.ts",
+                    *(["--grep", "twelve-case sweep"] if args.sweep else []),
+                ],
                 cwd=ROOT / "frontend",
                 env=env,
                 check=True,
                 timeout=240,
             )
             with engine.connect() as c:
-                counts = c.exec_driver_sql("""SELECT
-                    (SELECT count(*) FROM commerce_operations WHERE order_id='LYON'),
-                    (SELECT count(*) FROM commerce_replacement_orders r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='LYON'),
-                    (SELECT count(*) FROM commerce_reservations r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='LYON'),
-                    (SELECT sum(r.quantity) FROM commerce_reservations r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id='LYON'),
-                    (SELECT count(*) FROM commerce_delivery_case_links WHERE order_id='LYON')""").one()
+                order = "LOST-1" if args.sweep else "LYON"
+                counts = c.exec_driver_sql(
+                    """SELECT
+                    (SELECT count(*) FROM commerce_operations WHERE order_id=%s),
+                    (SELECT count(*) FROM commerce_replacement_orders r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id=%s),
+                    (SELECT count(*) FROM commerce_reservations r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id=%s),
+                    (SELECT sum(r.quantity) FROM commerce_reservations r JOIN commerce_operations o ON o.id=r.operation_id WHERE o.order_id=%s),
+                    (SELECT count(*) FROM commerce_delivery_case_links WHERE order_id=%s)""",
+                    (order,) * 5,
+                ).one()
                 assert tuple(counts) == (1, 1, 1, 1, 1), (
                     "Duplicate/missing business records: " + repr(tuple(counts))
                 )
@@ -122,7 +139,7 @@ def main():
                 json.dumps(
                     {
                         "browser": "passed",
-                        "lyon_operations": 1,
+                        "order_operations": 1,
                         "replacement_orders": 1,
                         "reservations": 1,
                         "reserved_units": 1,

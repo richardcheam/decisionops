@@ -498,6 +498,7 @@ test('a staff reply reaches Camille in the original conversation without reloadi
     expect(report.case_id).toBeTruthy();
     await staffLogin(staff);
     const cases = staff.getByRole('region', {name: 'Delivery cases', exact: true});
+    await cases.getByRole('button', {name: 'All', exact: true}).click();
     await cases.getByRole('button').filter({ hasText: '#FR-10482' }).click();
     await staff.getByRole('button', { name: 'Reply to Camille', exact: true }).click();
     const dialog = staff.getByRole('dialog', { name: 'Reply to Camille' });
