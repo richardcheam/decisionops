@@ -4,7 +4,7 @@
 |---|---|---|---|
 | M0 Baseline and archive | IN PROGRESS | roadmap/m0-baseline | |
 | M1 Clean sweep and restructure | IN PROGRESS | roadmap/m1-cleanup | Code candidate built. Database and browser verification pending. |
-| M2 One LangGraph graph | TODO |  | |
+| M2 One LangGraph graph | DONE | roadmap/m2-unified-graph | Both human gates and process recovery verified with PostgreSQL. |
 | M3 Model layer and Langfuse | TODO |  | |
 | M4 Fresh, time-safe demo data and reset | TODO |  | |
 | M5 Close the product loop | TODO |  | |
@@ -184,3 +184,13 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 | `tests/test_commerce_returns.py` | 210 | 0 |
 | `tests/test_commerce_sessions.py` | 170 | 0 |
 | `tests/test_core.py` | 104 | 0 |
+
+### M2 · 2026-12-01
+
+- Changed: moved all workflow topology into `decisionops/agents/graph.py`. Specialist runs fan out with `Send`, join the recorded evidence and wait for an exact approval followed by confirmation of the resulting operation. The execution worker resumes the investigation thread using its leased confirmation job.
+- Changed: reused PostgreSQL domain evidence and job fencing across graph restarts. Added compatibility for checkpoints saved before the graph carried proposal bindings. Added `scripts/export_workflow_diagram.py` and a diagram drift check to `make lint`.
+- Commands run and results: `python -B -m pytest -q` with isolated PostgreSQL passed all 362 tests collected at launch. The final gate and job rerun passed 9 tests, including the upgrade regression added after full collection. The wider focused PostgreSQL subset passed 30 tests. Database-free pytest passed 128 with 235 PostgreSQL-dependent skips.
+- Commands run and results: `scripts/commerce_delivery_recovery.py` observed a process exit after the Order branch commit, preserved both completed Order steps and produced one verified replacement and reservation. `make lint` passed, including type checking, diagram regeneration and the frontend build. The compact customer and staff browser suites passed 23 and 11 tests respectively.
+- A concurrent test run against the same database hit a PostgreSQL checkpoint index creation timeout. Running the final focused suite in a separate database resolved the contention.
+- Decisions: keep the existing rules and simulated Decisions evidence collectors on a compatibility branch of the same graph. The gates derive authority from the recorded review and leased confirmation, and the final node projects the verified outcome for the case page.
+- Needs human: none. Verification logs have the prefix `/tmp/decisionops-roadmap-m2-`.
