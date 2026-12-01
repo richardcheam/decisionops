@@ -1,17 +1,16 @@
-"""Opt-in LangSmith event export. No automatic graph/input/output tracing.
+"""Opt-in Langfuse event export. No automatic graph/input/output tracing.
 
 Business code only queues allowlisted metadata; network I/O occurs in one daemon
 consumer with a bounded queue. A hung/failed exporter never blocks a case.
 """
 
 from datetime import datetime, timezone
-import hashlib
 import os
 from queue import Queue, Full
 import re
 from threading import Thread
 import time
-import uuid
+from urllib.parse import urlsplit
 
 TOOLS = {
     "order_manifest",
@@ -23,7 +22,7 @@ TOOLS = {
     "inventory",
 }
 NODES = {"identity", "bound", "order", "shipment", "terminal", "worker"}
-EVENTS = {"start", "resume", "node", "tool", "retry", "fallback", "stop", "failure"}
+EVENTS = {"start", "resume", "node", "tool", "model", "retry", "fallback", "stop", "failure"}
 STATUSES = {
     "active",
     "proposed",
@@ -138,53 +137,22 @@ class SafeTracer:
         return not self.queue.unfinished_tasks
 
 
-class LangSmithSink:
-    """One integration. Never attach prompts, runtime environment or record values."""
+class LangfuseSink:
+    """Export allowlisted metadata without attaching prompts or source records."""
 
-    def __init__(self, key):
-        from langsmith import Client
-        from urllib3.util import Retry
-
-        self.client = Client(
-            api_url="https://api.smith.langchain.com",
-            api_key=key,
-            auto_batch_tracing=False,
-            timeout_ms=(250, 250),
-            retry_config=Retry(total=0),
-            hide_inputs=True,
-            hide_outputs=False,
-            omit_traced_runtime_info=True,
-        )
-        self.roots = set()
+    def __init__(self, client):
+        self.client = client
 
     def __call__(self, record):
-        root = uuid.UUID(hashlib.sha256(record["investigation_id"].encode()).hexdigest()[:32])
-        now = datetime.now(timezone.utc)
-        if root not in self.roots:
-            self.client.create_run(
-                name="DecisionOps investigation",
-                inputs={},
-                run_type="chain",
-                id=root,
-                trace_id=root,
-                start_time=now,
-                end_time=now,
-                project_name="decisionops-portfolio",
-                extra={"metadata": {"investigation_id": record["investigation_id"]}},
-            )
-            self.roots.add(root)
-        self.client.create_run(
+        trace_id = self.client.create_trace_id(seed=record["investigation_id"])
+        span_type = {"tool": "tool", "model": "generation"}.get(record["event"], "span")
+        observation = self.client.start_observation(
+            trace_context={"trace_id": trace_id},
             name="DecisionOps " + record["event"],
-            inputs={},
-            outputs=record,
-            run_type="tool",
-            id=uuid.uuid4(),
-            trace_id=root,
-            parent_run_id=root,
-            start_time=now,
-            end_time=now,
-            project_name="decisionops-portfolio",
+            as_type=span_type,
+            metadata=record,
         )
+        observation.end()
 
 
 _DEFAULT = None
@@ -192,16 +160,31 @@ _DEFAULT = None
 
 def configured_tracer():
     global _DEFAULT
-    enabled = os.environ.get("COMMERCE_LANGSMITH_EXPORT") == "1"
-    if not enabled:
+    public = os.environ.get("LANGFUSE_PUBLIC_KEY")
+    secret = os.environ.get("LANGFUSE_SECRET_KEY")
+    base_url = os.environ.get("LANGFUSE_BASE_URL", "")
+    try:
+        endpoint = urlsplit(base_url)
+    except ValueError:
+        return SafeTracer()
+    local_endpoint = (
+        endpoint.scheme == "http"
+        and endpoint.hostname in {"langfuse-web", "127.0.0.1"}
+        and not (endpoint.username or endpoint.password or endpoint.query or endpoint.fragment)
+        and endpoint.path in ("", "/")
+    )
+    if not (public and secret and local_endpoint):
         return SafeTracer()
     if _DEFAULT is None:
-        key = os.environ.get("LANGSMITH_API_KEY")
         try:
-            _DEFAULT = SafeTracer(enabled=bool(key), sink=LangSmithSink(key) if key else None)
+            from langfuse import Langfuse
+
+            client = Langfuse(public_key=public, secret_key=secret, base_url=base_url, timeout=1)
+            _DEFAULT = SafeTracer(enabled=True, sink=LangfuseSink(client))
         except Exception:
             _DEFAULT = SafeTracer()
     return _DEFAULT
+
 
 
 def observe(engine, run_id, *, tracer=None, event="node", node="worker", attempt=1, reason=None):

@@ -82,3 +82,21 @@ class TracingTests(unittest.TestCase):
             observe(object(), "server-run", tracer=trace)
             self.assertLess(time.monotonic() - start, 0.08)
             self.assertTrue(trace.flush(1))
+
+
+def test_langfuse_groups_sanitized_events_by_investigation():
+    from unittest.mock import Mock
+
+    from decisionops.agents.observability import LangfuseSink, SafeTracer
+
+    client = Mock()
+    client.create_trace_id.return_value = "0" * 32
+    tracer = SafeTracer(enabled=True, sink=LangfuseSink(client))
+    tracer.emit("synthetic-run", "tool", tool="payment", prompt="private", status="accepted")
+    assert tracer.flush()
+    client.create_trace_id.assert_called_once_with(seed="synthetic-run")
+    observation = client.start_observation.call_args.kwargs
+    assert observation["as_type"] == "tool"
+    assert observation["trace_context"] == {"trace_id": "0" * 32}
+    assert "prompt" not in observation["metadata"]
+    client.start_observation.return_value.end.assert_called_once()
