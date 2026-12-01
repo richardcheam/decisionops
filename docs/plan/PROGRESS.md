@@ -4,7 +4,7 @@
 |---|---|---|---|
 | M0 Baseline and archive | DONE | roadmap/m0-baseline | Baseline recorded and archive tag verified on GitHub. |
 | M1 Clean sweep and restructure | NEEDS HUMAN | roadmap/m1-cleanup | Code checks passed. Owner licence choice pending. |
-| M2 One LangGraph graph | IN PROGRESS | roadmap/m2-unified-graph | Unified topology in worktree, verification in progress. |
+| M2 One LangGraph graph | DONE | roadmap/m2-unified-graph | Implementation `222b127`, verification `5bc80a6`. |
 | M3 Model layer and Langfuse | IN PROGRESS | roadmap/m3-model-layer | Provider surface and local collector verified separately. Full graph trace pending. |
 | M4 Fresh, time-safe demo data and reset | TODO |  | |
 | M5 Close the product loop | TODO |  | |
