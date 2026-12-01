@@ -37,7 +37,7 @@ export function StaffWorkspace() {
   const [role, setRole] = useState<"staff" | "approver">("staff");
   const [conversationId, setConversationId] = useState("");
   const [staleEvidence, setStaleEvidence] = useState<{caseId:string;generation:number} | null>(null);
-  const selectionFlight = useRef(false);
+  const selectionFlight = useRef<Promise<void> | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
@@ -256,12 +256,14 @@ export function StaffWorkspace() {
       setBusy(false);
     }
   }
-  async function selectCase(id: string) {
-    if (selectionFlight.current || busy || confirm || (id === selected && id === active?.id && id === chatCase)) return;
-    selectionFlight.current = true;
-    setBusy(true);
-    setError("");
-    try {
+  async function selectCase(id: string, automatic = false) {
+    const earlier = selectionFlight.current;
+    if (earlier && automatic) return;
+    if (earlier) await earlier.catch(() => {});
+    if ((!earlier && busy) || confirm || (id === selected && id === active?.id && id === chatCase)) return;
+    const selection = (async () => {
+      setBusy(true);
+      setError("");
       const binding = await request<{selected_case_id: string}>("/api/conversations/" + conversationId + "/select", {case_id: id});
       setStaleEvidence(null);
       setSelected(binding.selected_case_id);
@@ -269,7 +271,14 @@ export function StaffWorkspace() {
       setActive(null);
       setReport("");
       await refresh(binding.selected_case_id);
-    } finally { selectionFlight.current = false; setBusy(false); }
+    })();
+    selectionFlight.current = selection;
+    try { await selection; } finally {
+      if (selectionFlight.current === selection) {
+        selectionFlight.current = null;
+        setBusy(false);
+      }
+    }
   }
   async function sendMessage(message: string, requestId: string, update?: (event: ChatUpdate) => void): Promise<ChatReply> {
     setBusy(true);
