@@ -190,10 +190,13 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 
 ### M2 · 2026-12-01
 
-- Changed: the isolated graph worktree contains one topology with an Order/Shipment fan-out and durable review/creation gates. Scope and recovery verification are in progress.
-- Commands run and results: started the unified graph, durable job, and specialist recovery test modules. Current logs are in `/tmp/decisionops-roadmap-m2-check.log`.
-- Decisions: graph resume payloads carry no approval authority. Gate nodes verify the persisted proposal binding and the worker's ownership of an explicitly created execution job.
-- Needs human: none identified.
+- Changed: moved all workflow topology into `decisionops/agents/graph.py`. Specialist runs fan out with `Send`, join the recorded evidence and wait for an exact approval followed by confirmation of the resulting operation. The execution worker resumes the investigation thread using its leased confirmation job.
+- Changed: reused PostgreSQL domain evidence and job fencing across graph restarts. Added compatibility for checkpoints saved before the graph carried proposal bindings. Added `scripts/export_workflow_diagram.py` and a diagram drift check to `make lint`.
+- Commands run and results: `python -B -m pytest -q` with isolated PostgreSQL passed all 362 tests collected at launch. The final gate and job rerun passed 9 tests, including the upgrade regression added after full collection. The wider focused PostgreSQL subset passed 30 tests. Database-free pytest passed 128 with 235 PostgreSQL-dependent skips.
+- Commands run and results: `scripts/commerce_delivery_recovery.py` observed a process exit after the Order branch commit, preserved both completed Order steps and produced one verified replacement and reservation. `make lint` passed, including type checking, diagram regeneration and the frontend build. The compact customer and staff browser suites passed 23 and 11 tests respectively.
+- A concurrent test run against the same database hit a PostgreSQL checkpoint index creation timeout. Running the final focused suite in a separate database resolved the contention.
+- Decisions: keep the existing rules and simulated Decisions evidence collectors on a compatibility branch of the same graph. The gates derive authority from the recorded review and leased confirmation, and the final node projects the verified outcome for the case page.
+- Needs human: none. Verification logs have the prefix `/tmp/decisionops-roadmap-m2-`.
 
 ### M3 · 2026-12-01
 
@@ -201,5 +204,7 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - Changed: added an opt-in Compose Langfuse profile. It uses separate PostgreSQL, ClickHouse, Redis and object storage. Only the dashboard port is published, bound to loopback. Langfuse telemetry is disabled.
 - Commands run and results: adapter and role-action tests passed 19 with two database-dependent skips in the focused run. The tracing suite passed 6/6, including a fake sink and recording token counts without any message content. Both default and opt-in `docker compose config --quiet` passed. The isolated profile reported `{"status":"OK","version":"4.90.0"}` at its host health endpoint.
 - Decisions: retained the Ollama relay for network isolation and the bounded trace queue so telemetry failure cannot delay a case. Hosted export stays disabled. The original MinIO image pull failed. The upstream-supported image and readiness command worked. Binding the dashboard to all container interfaces made it reachable via the host's loopback-only published port.
-- Pending: nested graph tracing, full local trace read-back and integrated regressions. Provider and collector checks do not establish end-to-end trace completeness or costing.
+- Commands run and results: `make lint` and 39 scoped tests with isolated PostgreSQL passed on `c38df53`. The first integrated run returned review for a valid fake model because its transport received a dictionary while the trace wiring accessed a dataclass attribute. The end-to-end worker regression passed after reading the typed transport dict correctly. The first lint attempt lacked installed frontend dependencies. `npm --prefix frontend ci` fixed it.
+- Commands run and results: a warmed collector read back two synthetic observations from one trace. A cold collector initially timed out. The fake SDK tests also assert nested run/tool parenting and token collection. Logs are `/tmp/decisionops-roadmap-m3-collector-warm.log` and `/tmp/decisionops-roadmap-m3-final-check-fixed.log`.
+- Pending: a complete app-to-collector trace showing graph, specialist and model activity together in the UI, case/staff correlation, provider cost evidence and the full PostgreSQL suite. The collector health and synthetic read-back do not establish those checks.
 - Needs human: optional live Mistral acceptance requires an authorized key and budget. Fake HTTP model tests use no paid calls.
