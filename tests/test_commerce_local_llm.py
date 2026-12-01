@@ -18,7 +18,14 @@ def model_server(choose):
             payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             answer = choose(self.path, payload)
             response = json.dumps(
-                {"message": {"content": json.dumps(answer)}, "done": True}
+                {
+                    "model": "local-test:latest",
+                    "message": {"role": "assistant", "content": json.dumps(answer)},
+                    "done": True,
+                    "done_reason": "stop",
+                    "prompt_eval_count": 8,
+                    "eval_count": 3,
+                }
             ).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -34,6 +41,7 @@ def model_server(choose):
         thread.start()
         try:
             yield {
+                "COMMERCE_LLM_PROVIDER": "ollama",
                 "COMMERCE_LLM_MODEL": "local-test:latest",
                 "COMMERCE_OLLAMA_URL": f"http://127.0.0.1:{server.server_port}",
             }

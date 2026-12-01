@@ -13,6 +13,11 @@ commerce = [
     "langgraph-checkpoint-postgres>=3,<4",
     "fastapi>=0.130,<1",
     "uvicorn>=0.40,<1",
+    "langchain-ollama==1.2.0",
+    "langchain-openai==1.7.0",
+    "langchain-mistralai==1.1.4",
+    "httpx>=0.28.1,<1",
+    "langfuse>=4,<5",
 ]
 
 dev = [
