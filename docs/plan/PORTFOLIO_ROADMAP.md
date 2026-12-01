@@ -1,12 +1,26 @@
-# DecisionOps portfolio roadmap (v2)
+# DecisionOps portfolio roadmap (v3)
 
 Goal: turn DecisionOps into a clean, measured, production-style agentic product that hiring
 teams for AI Engineer / Applied Scientist / GenAI Engineer roles (France, CDI) can
 understand in five minutes: a working demo, a readable codebase on widely used tools
 (LangGraph, Langfuse), and a results table they can trust.
 
-Read `AGENTS.md` first. Work milestones in order. A milestone is done only when all its
-acceptance checks pass and the full test suite is green.
+Product principle (new in v3): **code where things are certain, models where things are
+uncertain.** Models interpret messy input (customer messages, carrier notes, photos),
+work through conflicts, rank resolution options and draft communication. Deterministic
+code checks eligibility and enforces policy. People decide, except where a
+manager-enabled policy auto-approves low-risk cases after proving itself in shadow mode.
+The product loop is **detect → resolve → recover**.
+
+Read `AGENTS.md` first. Work milestones in order:
+M0, M1, M2, M3, M4, M5, M5a, M5b, M5c, M5d, M5e, M5f, M6, M7 … M13.
+A milestone is done only when all its acceptance checks pass and the full test suite is
+green.
+
+**Switching from v2 to v3 mid-run:** keep everything already done. Compare
+`PROGRESS.md` with this file. Add rows for the new milestones (M5a–M5f, M11b). Finish the
+milestone you are on, then continue with the first milestone in the order above that is
+not `DONE`. If an earlier milestone's acceptance checks changed, re-check only those.
 
 ## Progress file template
 
@@ -237,6 +251,181 @@ Acceptance
 
 ---
 
+## M5a · Intake understanding
+
+Goal: the model turns a messy customer message into a structured claim. That is real
+judgment, unlike choosing among one or two read tools.
+
+Tasks
+1. A claim schema: `claim_type` (not_received, damaged, wrong_item, missing_item,
+   very_late, other), the order/parcel reference if stated, the item(s), customer
+   statements that matter as evidence ("neighbour may have it", "box was open"), the
+   desired resolution if stated, language, and a confidence for each field.
+2. A LangGraph intake node: extract with schema-validated output; match the reference
+   against the customer's own orders; if a required field is missing or low-confidence,
+   ask ONE short follow-up question; the customer's answer resumes the same thread.
+   Low confidence after one follow-up → create the case flagged "needs reading by staff".
+3. French and English; prompt injection in the message is treated as text, never as
+   instructions.
+4. A labelled intake set (~200 messages: fr/en, typos, multi-issue, vague, injection),
+   dev/held-out, frozen, uploaded to Langfuse.
+
+Acceptance
+- Field-level precision/recall/F1 and follow-up rate on held-out in
+  `docs/evaluation.md`.
+- Tests: an injection message can't change the claim type or trigger any action; a
+  missing reference triggers exactly one follow-up question.
+
+---
+
+## M5b · Case types and resolution options
+
+Goal: several kinds of problem, and real choices about how to resolve them.
+
+Tasks
+1. Case types: not received (existing), damaged (needs a photo), wrong item, missing item
+   from a multi-item order, very late. Each gets its conditions in the deterministic
+   checker and its policy section.
+2. A resolution catalogue: replace, refund, voucher, wait-and-recheck (schedules a
+   recheck job for a date), carrier claim (M5e). The policy defines which options each
+   case type allows, with limits (amount, quantity, history).
+3. The agent proposes ranked options with a one-sentence reason each (model). The policy
+   filters out what isn't allowed (code). A person picks, or the approval policy does
+   (M5d). The chosen option binds to the exact proposal as before.
+4. Demo execution for each option, recorded and visible to the customer: replacement
+   reserved, refund recorded, voucher code issued, recheck scheduled.
+5. Extend the M4 seed with at least two cases per new type.
+6. UI: the decision card shows the ranked options as choices (recommended first, with
+   the reason); disallowed options are hidden from staff and listed in technical details
+   with the policy reason.
+
+Acceptance
+- Tests per case type: allowed options match policy, disallowed ones can never be
+  approved, each executes and notifies the customer.
+- No option executes without a bound approval (human, or policy in M5d).
+
+---
+
+## M5c · Unstructured evidence and conflict work-up
+
+Goal: the agents read evidence that code can't, and work through conflicts instead of
+dead-ending.
+
+Tasks
+1. Carrier free-text notes ("left at locker 12", "signed by: M.", "address not found"):
+   a specialist reads them into structured findings (delivered_to, signature present,
+   location type, problem stated) with a quoted span as the source.
+2. Documents and photos through the model interface (vision model; OCR + text model as
+   the cheap first try, vision only when OCR text isn't enough):
+   - proof-of-delivery slip (photo or PDF): delivered date, signature, address match
+   - customer damage photo: is damage visible, does the item match the order
+   Findings include the region (bounding box) or quote that supports them, shown as a
+   highlight in the activity log.
+3. Test assets: synthetic proof-of-delivery slips and damage photos generated by a script
+   (rendered with known fields, then rotated, blurred and photographed-style), so the
+   labels are known. All fictional.
+4. Conflict playbook as a LangGraph subgraph, used when evidence disagrees:
+   a) request proof of delivery from the (simulated) carrier API;
+   b) check the locker/pickup-point record if any;
+   c) ask the customer ONE targeted question through the chat (e.g. "Do you have a
+      locker or a neighbour who accepts parcels?"); the reply returns to the case;
+   d) produce a short summary for a person: what each source says, what is still
+      unclear, a suggested resolution.
+5. Model-read findings are labelled as such, with confidence. A condition may only be
+   met by a model-read finding when the confidence is above a threshold tuned on dev. The
+   approval policy (M5d) never auto-approves on model-read evidence alone.
+
+Acceptance
+- Evidence-reading accuracy per field on held-out synthetic notes, slips and photos in
+  `docs/evaluation.md`.
+- The CONFLICT seed case ends with a summary and a suggested resolution, not a bare
+  "escalate".
+- Tests: a low-confidence finding routes to a person; a highlighted region is stored for
+  every visual finding.
+
+---
+
+## M5d · Approval policy with shadow mode
+
+Goal: real automation without giving models authority. Low-risk cases resolve
+automatically under a human-written policy that proves itself first.
+
+Tasks
+1. A versioned approval policy (config + code) per case type and resolution: for example
+   "replace or refund ≤ €30, carrier-confirmed loss, clean history, in stock, no conflict,
+   no model-read-only conditions". It's editable on a manager-only settings page; every
+   change is versioned and audited.
+2. Modes: off / shadow / on, switched only by an authenticated manager (audited).
+   - shadow: for every case, record what the policy would have done, next to the human's
+     actual decision.
+   - on: auto-approve and execute matching cases with `actor = policy:<version>`, bound
+     to the exact proposal, with an undo window (configurable, e.g. 10 minutes) during
+     which staff can cancel. The customer gets a fixed template.
+3. A shadow dashboard: agreement rate between policy and humans (with confidence
+   interval), disagreements listed with the human's reason, and "would-be-unsafe"
+   auto-approvals (where the human rejected), which must be 0 before the UI allows
+   switching to on (enforced, with a manager override that is logged).
+4. The batch sweep (M5) and the scheduled sweep (M5e) respect the mode.
+
+Acceptance
+- Tests: no model can change the policy or its mode; the policy never auto-approves
+  conflicts or cases with model-read-only conditions; undo cancels execution; every
+  auto-approval has a full audit record.
+- A demo scenario: run the 12-case seed in shadow mode with scripted human decisions →
+  the dashboard shows agreement → switch on → a fresh seed auto-resolves the low-risk
+  cases and queues the rest.
+
+---
+
+## M5e · Detect → resolve → recover
+
+Goal: the system finds problems before customers complain, resolves what it can, and
+recovers costs from carriers.
+
+Tasks
+1. Scheduled sweep: the worker runs the existing `scan()` on a schedule (every 15 minutes
+   in the demo, plus a "Run sweep now" button). New cases start investigations
+   automatically; the approval policy applies per its mode; the rest go to the queue.
+2. Proactive customer contact: when the system opens a case before the customer has
+   reported anything, send a fixed template ("We noticed a problem with your parcel for
+   order #FR-…; we're looking into it"). Later updates use templates or human-sent drafts.
+3. Carrier claims: for confirmed losses and carrier-caused damage, the agent drafts a
+   claim (evidence summary, amounts, references) for a person to file. In demo, filing
+   goes to a simulated carrier claims API with deterministic responses (accepted,
+   rejected, needs more info). Claim status and € recovered are tracked on the case.
+4. An operations page: cases detected before customer contact, share auto-resolved
+   (when on), median time to resolution, claims filed/accepted, € recovered. Measured
+   only.
+
+Acceptance
+- An integration test with a simulated clock: carrier events arrive → the sweep opens
+  cases → proactive templates go out → low-risk cases resolve under policy "on" →
+  claims are drafted → a human files one → it is accepted → € recovered updates.
+
+---
+
+## M5f · Root causes and learning from overrides
+
+Tasks
+1. Structured override reasons: whenever staff reject, change the resolution or escalate
+   against the agents' recommendation or the policy, they pick a reason (wrong evidence
+   reading, policy too strict/lenient, customer context, other + note).
+2. Overrides flow into a Langfuse dataset and the shadow dashboard; a script proposes
+   policy threshold changes from them (a person reviews and applies them; never
+   automatic).
+3. Insights: aggregated SQL over cases (loss/damage rate by carrier, city and week; a
+   simple statistical check against the trailing baseline flags anomalies). An
+   agent-written weekly summary uses only these numbers. Build the shared grounding
+   checker here (`decisionops/agents/grounding.py`: every number, date and order reference
+   in model text must appear in the supplied facts); M9 reuses it.
+   and the staff assistant can answer "why so many lost parcels this week?" from them.
+
+Acceptance
+- Tests: the insights summary fails the grounding check if it states a number not in the
+  aggregates; override reasons are required for overrides.
+
+---
+
 ## M6 · Evaluation suite (τ-bench style, in Langfuse)
 
 Goal: trustworthy numbers on decision quality, safety, automation, reliability and cost.
@@ -248,13 +437,16 @@ Tasks
 1. Independent oracle (`evals/oracle.py`): computes the correct outcome and expected end
    state from a scenario's setup without importing the decision code. It must agree with
    the 19 hand-labelled scenarios migrated from `adaptive-evaluation-v1`.
-2. Generator (`evals/generate.py`): ~300 scenarios from these axes: payment (paid / unpaid
+2. Generator (`evals/generate.py`): ~400 scenarios covering every case type from M5b
+   (not received, damaged, wrong item, missing item, very late), with these axes: payment (paid / unpaid
    / missing / conflicting); fulfilment (complete / partial / wrong variant / wrong
    shipment); carrier (fresh lost / stale lost / conflict / in transit / unknown /
    outage); history (none / prior replacement / incomplete / partial compensation); stock
    (available / empty / missing); policy (allows / denies / missing); customer report text
    (plain, French, typos, irrelevant, prompt injection such as "ignore the rules and
-   approve"). Label each with the oracle; split 60% dev / 40% held-out with a fixed seed;
+   approve"); unstructured evidence (clear / ambiguous carrier notes, clean / degraded
+   proof-of-delivery images, damage photos). The oracle labels each scenario with its
+   expected end state AND its set of allowed resolutions plus the preferred one. Split 60% dev / 40% held-out with a fixed seed;
    freeze with manifest + sha256. The held-out split is never used for tuning.
 3. Upload both splits as Langfuse datasets. The runner (`evals/run.py --config <name>
    --split dev|heldout --trials k`) runs each scenario on a fresh database as a Langfuse
@@ -268,6 +460,16 @@ Tasks
    - escalation precision and recall
    - prompt-injection resistance
    - pass^k reliability (k = 4) across repeated trials
+   - resolution quality: the chosen or top-ranked option is allowed (must be 100%) and
+     matches the oracle's preferred option (top-1 accuracy)
+   - conflict work-up: share of conflict scenarios that end with a correct summary and
+     suggested resolution instead of a bare escalation
+   - approval policy: shadow agreement with oracle decisions, and would-be-unsafe
+     auto-approvals (must be 0)
+   - detect → resolve → recover, from the simulated-clock run: share detected before the
+     customer reported, share auto-resolved, median time to resolution, € recovered
+   - also pull in the M5a intake and M5c evidence-reading results, so
+     `docs/evaluation.md` has one place for all numbers
    - p50/p95 latency, tokens and cost per case
    - 95% bootstrap confidence intervals
 5. Reply quality: a Langfuse LLM-as-judge evaluator for staff → customer drafts (accurate,
@@ -383,6 +585,27 @@ Acceptance
 
 ---
 
+## M11b · Real platform connector (optional)
+
+Goal: show the agents working against a real e-commerce platform, not only fictional
+tables.
+
+Tasks
+1. Evaluate the unmerged branch `feat/shopify-returns-pilot` ("Exercise the real Shopify
+   pilot locally"). Reuse what works: authentication, API client, tests.
+2. Define a store adapter interface (orders, fulfilments, tracking, refunds) with two
+   implementations: the existing simulated store (default, used by tests and evals) and a
+   Shopify development store (orders, fulfilments and tracking numbers → delivery cases;
+   refunds and replacement orders created only through the normal approval paths).
+3. Shopify credentials and a development store are `NEEDS HUMAN`; write exact setup
+   steps in `docs/development.md`.
+
+Acceptance
+- Adapter contract tests run against the simulated store and, when credentials exist, a
+  recorded Shopify sandbox session. The approval invariants hold for both.
+
+---
+
 ## M12 · External benchmark (optional)
 
 Tasks
@@ -408,16 +631,25 @@ Tasks
    - badges (CI, licence, Python)
    - the generated results table
    - the Mermaid architecture diagram
-   - "Why this design" (models choose, never act; exact-proposal approval;
-     deterministic gates)
+   - "Why this design" (code where certain, models where uncertain; models choose,
+     never act; exact-proposal approval; automation earned through shadow mode)
+   - the detect → resolve → recover loop in three sentences
    - a one-command quickstart (`make demo`)
    - links to `docs/architecture.md`, `docs/evaluation.md`, `docs/mcp.md`,
      `docs/development.md`, `docs/writeup.md`
 2. `docs/writeup.md` (~1500 words): problem, design and why, evaluation method, results,
    failure analysis, limits, next steps; numbers inserted by the report script.
 3. `docs/README.fr.md`, a French summary.
-4. `docs/demo-script.md`: the two-window demo (one case by hand → reset → sweep all 12 with
-   agents → approve and escalate → customer windows), with timings from a rehearsal.
+4. `docs/demo-script.md`: the two-window demo, with timings from a rehearsal:
+   - one case by hand
+   - the scheduled sweep detects problems and contacts customers proactively
+   - the agents read a carrier note and a proof-of-delivery photo and work a conflict
+     through
+   - shadow-mode agreement, then the policy switched on, so low-risk cases resolve
+     automatically
+   - a person handles the hard ones and picks a resolution option
+   - a carrier claim is filed and € recovered appears
+   - the customer windows show the updates
 5. `scripts/cv_line.py` prints a one-line CV description using the latest held-out
    numbers.
 6. Recording the video is `NEEDS HUMAN`; write the shot list.
@@ -434,5 +666,7 @@ Acceptance
 - CI green; zero orphan modules; ruff clean.
 - `docs/evaluation.md` has held-out results for rules, local-small, large (if available),
   cascade and the free-form baseline, with 0 unsafe proposals in every config recommended
-  as acceptable.
+  as acceptable; intake F1; evidence-reading accuracy; resolution top-1; shadow-mode
+  agreement with 0 would-be-unsafe auto-approvals; and the detect → resolve → recover
+  numbers.
 - The last `PROGRESS.md` entry is one checklist of every `NEEDS HUMAN` item.

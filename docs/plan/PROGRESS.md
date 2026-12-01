@@ -6,16 +6,23 @@
 | M1 Clean sweep and restructure | NEEDS HUMAN | roadmap/m1-cleanup | Code checks passed. Owner licence choice pending. |
 | M2 One LangGraph graph | DONE | roadmap/m2-unified-graph | Implementation `222b127`, verification `5bc80a6`. |
 | M3 Model layer and Langfuse | IN PROGRESS | roadmap/m3-model-layer | Provider surface and local collector verified separately. Full graph trace pending. |
-| M4 Fresh, time-safe demo data and reset | TODO |  | |
+| M4 Fresh, time-safe demo data and reset | IN PROGRESS | roadmap/m4-demo-sweep | Ported the reset UI and started verification on the new seed branch. |
 | M5 Close the product loop | TODO |  | |
-| M6 Evaluation suite (τ-bench style, in Langfuse) | TODO |  | |
+| M5a Intake understanding | TODO |  | |
+| M5b Case types and resolution options | TODO |  | |
+| M5c Unstructured evidence and conflict work-up | TODO |  | |
+| M5d Approval policy with shadow mode | TODO |  | |
+| M5e Detect, resolve, recover | TODO |  | |
+| M5f Root causes and learning from overrides | TODO |  | |
+| M6 Evaluation suite (τ-bench style, in Langfuse) | TODO |  | Expanded generator, oracle and metrics under v3. |
 | M7 Cost-aware cascade | TODO |  | |
 | M8 Calibrated intent routing | TODO |  | |
 | M9 Grounded staff assistant | TODO |  | |
 | M10 MCP server | TODO |  | |
 | M11 Policy retrieval with citations | TODO |  | |
+| M11b Real platform connector (optional) | TODO |  | Local adapter checks first. Shopify development-store access needed for sandbox verification. |
 | M12 External benchmark (optional) | TODO |  | |
-| M13 Packaging for reviewers | TODO |  | |
+| M13 Packaging for reviewers | TODO |  | Expanded portfolio and demo acceptance under v3. |
 
 ## Log
 
@@ -208,3 +215,10 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - Commands run and results: a warmed collector read back two synthetic observations from one trace. A cold collector initially timed out. The fake SDK tests also assert nested run/tool parenting and token collection. Logs are `/tmp/decisionops-roadmap-m3-collector-warm.log` and `/tmp/decisionops-roadmap-m3-final-check-fixed.log`.
 - Pending: a complete app-to-collector trace showing graph, specialist and model activity together in the UI, case/staff correlation, provider cost evidence and the full PostgreSQL suite. The collector health and synthetic read-back do not establish those checks.
 - Needs human: optional live Mistral acceptance requires an authorized key and budget. Fake HTTP model tests use no paid calls.
+
+### Roadmap v3 switch · 2026-12-01
+
+- Changed: adopted the owner’s v3 roadmap and updated working agreement. Kept the verified command list for the restructured repository.
+- Commands run and results: compared v2 with v3 using `diff -u`. M0–M5, M7–M11 and M12 have unchanged acceptance. M6 expands its evaluation tasks, inputs and metrics. M13 changes the demo and final evaluation acceptance. Neither was previously verified. No completed milestone requires a rerun solely for the version switch.
+- Decisions: finish the active M4 seed and reset work, retaining the already completed M2 and the M3 work in progress. Follow M5 with M5a–M5f before M6, and M11 with the optional M11b before M12. Model-read findings will carry provenance and confidence. The M5d policy starts off and can only move through shadow mode and manager authorization. M5e customer notices use fixed templates. Model-generated drafts still require a human send.
+- Needs human: the licence choice from M1 and optional live credentials from M3 remain open. M11b will need an authorized Shopify development store and credentials for the sandbox run.
