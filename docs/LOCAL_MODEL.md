@@ -64,7 +64,7 @@ protocol with a local stub. With `qwen35-local:2b` on the pilot laptop, Ollama r
 question, customer order summary, and payment read right. It routed “How do I
 return an item?” to general support. A live customer order-summary request
 also passed through the running app. Use the preflight to check your model and
-phrasing before a walkthrough. [Benchmark results](LOCAL_BENCHMARK.md)
+phrasing before a walkthrough.
 
 ## Where to make changes
 
@@ -82,4 +82,4 @@ A failed model check prints the error and exits with a nonzero status. If the
 connection is refused, check that Ollama is running. If a decision is wrong,
 inspect the prompt and try the same question again before changing business rules.
 
-For a measured comparison with the rules, see the [local Ollama benchmark](LOCAL_BENCHMARK.md).
+For a measured comparison with the rules, see the [archived local Ollama benchmark](https://github.com/richardcheam/decisionops/blob/archive/pre-cleanup/docs/LOCAL_BENCHMARK.md).
