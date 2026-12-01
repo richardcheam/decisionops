@@ -118,12 +118,19 @@ def create_app(
             adapter is not None
             for adapter in (action_adapter, conversation_router, customer_router)
         ):
-            raise ValueError("LLM mode uses the configured local model")
-        from decisionops.llm.local import LocalModel
+            raise ValueError("LLM mode uses the configured model")
+        from uuid import uuid4
 
-        model = LocalModel.from_environment()
+        from decisionops.agents.observability import model_trace_config
+        from decisionops.llm.model import ChatModel
+
+        model = ChatModel.from_environment()
         model_name = model.model
-        action_adapter = ModelActionAdapter(model.route, timeout_seconds=5, fallback=False)
+
+        def route_with_metrics(request):
+            return model.route(request, config=model_trace_config(uuid4().hex))
+
+        action_adapter = ModelActionAdapter(route_with_metrics, timeout_seconds=5, fallback=False)
     if action_adapter is not None:
         if conversation_router is not None or customer_router is not None:
             raise ValueError("Configure one action adapter")
