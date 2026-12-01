@@ -40,7 +40,8 @@ export function StaffWorkspace() {
   const [role, setRole] = useState<"staff" | "approver">("staff");
   const [conversationId, setConversationId] = useState("");
   const [staleEvidence, setStaleEvidence] = useState<{caseId:string;generation:number} | null>(null);
-  const selectionFlight = useRef<Promise<void> | null>(null);
+  const selectionFlight = useRef(false);
+  const caseSelectionFlight = useRef<Promise<void> | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
@@ -344,10 +345,11 @@ export function StaffWorkspace() {
     }
   }
   async function selectCase(id: string, automatic = false) {
-    const earlier = selectionFlight.current;
+    const earlier = caseSelectionFlight.current;
     if (earlier && automatic) return;
     if (earlier) await earlier.catch(() => {});
-    if ((!earlier && busy) || confirm || (id === selected && id === active?.id && id === chatCase)) return;
+    if ((!earlier && (busy || selectionFlight.current)) || confirm || (id === selected && id === active?.id && id === chatCase)) return;
+    selectionFlight.current = true;
     const selection = (async () => {
       setBusy(true);
       setError("");
@@ -359,10 +361,11 @@ export function StaffWorkspace() {
       setReport("");
       await refresh(binding.selected_case_id);
     })();
-    selectionFlight.current = selection;
+    caseSelectionFlight.current = selection;
     try { await selection; } finally {
-      if (selectionFlight.current === selection) {
-        selectionFlight.current = null;
+      if (caseSelectionFlight.current === selection) {
+        caseSelectionFlight.current = null;
+        selectionFlight.current = false;
         setBusy(false);
       }
     }
