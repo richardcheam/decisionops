@@ -146,20 +146,51 @@ class SafeTracer:
 
 
 class LangfuseSink:
-    """Export allowlisted metadata without attaching prompts or source records."""
+    """Export bounded investigation trees without prompts or source records."""
 
     def __init__(self, client):
         self.client = client
-        self.parents = OrderedDict()
+        self.attempts = OrderedDict()
 
     def __call__(self, record):
         trace_id = self.client.create_trace_id(seed=record["investigation_id"])
-        trace_context = {"trace_id": trace_id}
-        key = (trace_id, record.get("attempt"))
-        parent = self.parents.get(key)
-        if parent:
-            trace_context["parent_span_id"] = parent
-        span_type = {"tool": "tool", "model": "generation"}.get(record["event"], "span")
+        context = {"trace_id": trace_id}
+        event = record["event"]
+        attempt = record.get("attempt")
+        if attempt is not None:
+            key = (trace_id, attempt)
+            if key not in self.attempts:
+                root = self.client.start_observation(
+                    trace_context=context,
+                    name="DecisionOps investigation",
+                    as_type="chain",
+                    metadata={"attempt": attempt},
+                )
+                root.end()
+                self.attempts[key] = (root.id, {}, set())
+                if len(self.attempts) > 256:
+                    self.attempts.popitem(last=False)
+            root_id, branches, seen = self.attempts[key]
+            self.attempts.move_to_end(key)
+            context = {**context, "parent_span_id": root_id}
+            if "sequence" in record:
+                step_key = (event, record["sequence"])
+                if step_key in seen:
+                    return
+                if len(seen) < 1024:
+                    seen.add(step_key)
+            node = record.get("node")
+            if node in {"order", "shipment"} and event in {"node", "tool", "model", "retry"}:
+                if node not in branches:
+                    branch = self.client.start_observation(
+                        trace_context=context,
+                        name=node.capitalize() + " specialist",
+                        as_type="agent",
+                    )
+                    branch.end()
+                    branches[node] = branch.id
+                context = {**context, "parent_span_id": branches[node]}
+        span_type = {"tool": "tool", "model": "generation"}.get(event, "span")
         usage = {
             key: record[field]
             for key, field in (
@@ -170,17 +201,13 @@ class LangfuseSink:
             if field in record
         }
         observation = self.client.start_observation(
-            trace_context=trace_context,
-            name="DecisionOps " + record["event"],
+            trace_context=context,
+            name="DecisionOps " + event,
             as_type=span_type,
             metadata=record,
             usage_details=usage or None,
         )
         observation.end()
-        if record["event"] in {"start", "resume"} and key not in self.parents:
-            self.parents[key] = observation.id
-            if len(self.parents) > 256:
-                self.parents.popitem(last=False)
 
 
 _DEFAULT = None
@@ -227,7 +254,11 @@ def observe(engine, run_id, *, tracer=None, event="node", node="worker", attempt
     def enrich():
         try:
             from decisionops.agents import runs as service
+            from decisionops.agents.registry import LOST_SHIPMENT
 
+            tool_owner = {
+                tool: specialist for specialist, tools in LOST_SHIPMENT.branches for tool in tools
+            }
             run = service.inspect(engine, run_id)
             trace.emit(
                 run_id, event, node=node, status=run["state"], attempt=attempt, reason=reason
@@ -241,6 +272,7 @@ def observe(engine, run_id, *, tracer=None, event="node", node="worker", attempt
                         run_id,
                         "tool",
                         tool=tool,
+                        node=tool_owner.get(tool, "coordinator"),
                         status=data.get("status", "other"),
                         sequence=step["sequence"],
                         attempt=attempt,

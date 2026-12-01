@@ -139,3 +139,28 @@ def test_langfuse_nests_tool_under_the_run_attempt():
         "trace_id": "1" * 32,
         "parent_span_id": "2" * 16,
     }
+
+
+def test_langfuse_nests_and_deduplicates_specialist_tools():
+    from unittest.mock import Mock
+
+    from decisionops.agents.observability import LangfuseSink
+
+    client = Mock()
+    client.create_trace_id.return_value = "1" * 32
+    client.start_observation.side_effect = [
+        Mock(id="2" * 16),
+        Mock(id="3" * 16),
+        Mock(id="4" * 16),
+        Mock(id="5" * 16),
+    ]
+    sink = LangfuseSink(client)
+    start = {"investigation_id": "synthetic-run", "event": "start", "attempt": 2}
+    tool = {**start, "event": "tool", "sequence": 3, "node": "order", "tool": "payment"}
+    sink(start)
+    sink(tool)
+    sink(tool)
+    root, _, branch, observation = client.start_observation.call_args_list
+    assert root.kwargs["as_type"] == "chain"
+    assert branch.kwargs["trace_context"]["parent_span_id"] == "2" * 16
+    assert observation.kwargs["trace_context"]["parent_span_id"] == "4" * 16
