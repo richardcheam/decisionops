@@ -239,7 +239,7 @@ export function DeliveryWorkspace({
           <ul className="staff-case-rows" ref={list}>{matches.map(({row, parcel, badge:tag, customer, city:location}) => {
             const age = parcel && report ? Math.max(0, Math.floor((Date.parse(report.as_of)-Date.parse(parcel.promised_at))/86_400_000)) : 0;
             return <li key={row.id}><button type="button" aria-pressed={row.id === selected}
-              disabled={disabled} onClick={() => void choose(row.id)} onKeyDown={event => {
+              disabled={disabled || report === null} onClick={() => void choose(row.id)} onKeyDown={event => {
                 if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
                 event.preventDefault();
                 const buttons = Array.from(list.current?.querySelectorAll("button:not(:disabled)") ?? []) as HTMLButtonElement[];
