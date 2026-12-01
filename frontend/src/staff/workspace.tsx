@@ -217,7 +217,7 @@ export function StaffWorkspace() {
         {message: reply.message, request_id: reply.requestId});
       setReply(null);
       setReplyNotice(reply.name ? "Sent to " + reply.name : "Message sent");
-      await refresh();
+      void refresh().catch(failure => setError((failure as Error).message));
     } catch (failure) {
       setReplyError((failure as Error).message);
     } finally { setReplySending(false); }

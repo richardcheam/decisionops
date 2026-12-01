@@ -25,6 +25,7 @@ const events: Record<string, string> = {
   proposal_stale: "Information changed — check again",
   executed: "Replacement created and items set aside",
   escalated: "Marked for manager review",
+  staff_replied_to_customer: "Staff replied to the customer",
 };
 const missingInformation: Record<string, string> = {
   paid: "We need confirmation that this order was paid.",
@@ -187,9 +188,9 @@ function CaseTimeline({ active, conflict }: { active: Case; conflict: boolean })
     ...(active.events ?? []).filter(event => events[event.kind]).map(event => ({
       id: event.id, at: event.created_at,
       source: event.kind === "customer_report_received" ? "Customer" :
-        ["reviewed", "escalated", "staff_investigation_requested"].includes(event.kind) ? "Staff" : "Coordinator",
+        ["reviewed", "escalated", "staff_investigation_requested", "staff_replied_to_customer"].includes(event.kind) ? "Staff" : "Coordinator",
       label: events[event.kind], note: "", conflict: false,
-      quote: event.kind === "customer_report_received" && typeof event.details.message === "string" ? event.details.message : "",
+      quote: ["customer_report_received", "staff_replied_to_customer"].includes(event.kind) && typeof event.details.message === "string" ? event.details.message : "",
     })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 

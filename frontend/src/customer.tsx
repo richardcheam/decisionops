@@ -28,11 +28,14 @@ type DraftTurn = { id: string; message: string; text: string; conversationId: st
 const accountTabs = { orders: 'My orders', cases: 'My cases', account: 'Account details' };
 type AccountTab = keyof typeof accountTabs;
 
-function statusOf(order: CustomerOrder) {
+function statusOf(order: CustomerOrder, cases: CaseUpdate[] = []) {
+  const relevant = cases.filter(update => update.order_id === order.id);
+  if (relevant.some(update => update.replacement_created)) return { label: 'Replacement being prepared', tone: 'ok' };
+  if (relevant.some(update => update.status === 'in_review')) return { label: 'We’re looking into it', tone: 'warning' };
   const statuses = order.parcels.map(parcel => parcel.status);
   if (statuses.length && statuses.every(status => status === 'delivered')) return { label: 'Delivered', tone: 'ok' };
-  if (statuses.some(status => status === 'lost')) return { label: 'Needs attention', tone: 'urgent' };
-  if (statuses.some(status => status === 'unknown')) return { label: 'Tracking needs review', tone: 'warning' };
+  if (statuses.some(status => status === 'lost')) return { label: 'We’re looking into it', tone: 'warning' };
+  if (statuses.some(status => status === 'unknown')) return { label: 'Checking your tracking', tone: 'warning' };
   if (statuses.some(status => status === 'in_transit' || status === 'shipped')) return { label: 'Shipped', tone: 'neutral' };
   return { label: 'Processing', tone: 'neutral' };
 }
@@ -427,7 +430,7 @@ export function CustomerPortal() {
               const update = updates.items.find(item => item.order_id === order.id && !item.read_at);
               return <article className="account-order" key={order.id}>
                 <div className="account-order-meta"><div><h3>Order {orderNumber(order.id)}</h3></div>
-                  <span className="account-badge" data-case-tone={statusOf(order).tone}>{statusOf(order).label}</span></div>
+                  <span className="account-badge" data-case-tone={statusOf(order, conversation?.cases).tone}>{statusOf(order, conversation?.cases).label}</span></div>
                 {update && <div className="customer-order-update">
                   <div><strong>New update</strong><p>{update.body}</p></div>
                   <button type="button" onClick={() => void readUpdates(update)}>Read</button>
@@ -454,7 +457,7 @@ export function CustomerPortal() {
             </div>}
             <div className="account-order">
               <div className="account-order-meta"><span>Order items</span>
-                <span className="account-badge" data-case-tone={statusOf(detail).tone}>{statusOf(detail).label}</span></div>
+                <span className="account-badge" data-case-tone={statusOf(detail, conversation?.cases).tone}>{statusOf(detail, conversation?.cases).label}</span></div>
               {detailData?.items.map((item, index) => <div className="account-detail-item account-item" key={index}>
                 {item.image ? <img src={item.image} alt="" width="56" height="56" /> : <span className="account-item-placeholder" aria-hidden="true">{item.name.split(" ").slice(0, 2).map(word => word.charAt(0)).join("").toUpperCase()}</span>}
                 <span>{item.name}</span><strong>{currency.format(item.price)}</strong>
