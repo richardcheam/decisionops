@@ -14,7 +14,7 @@ class GraphTracingTests(unittest.TestCase):
 
     def test_graph_failure_resume_and_tool_events_are_correlated_and_redacted(self):
         from decisionops.agents import specialists as multi
-        from decisionops.agents import specialist_graph as workflow
+        from decisionops.agents import graph as workflow
         from decisionops.agents import run_jobs as jobs
         from decisionops.agents.observability import SafeTracer
 
@@ -25,7 +25,7 @@ class GraphTracingTests(unittest.TestCase):
         multi.branch(self.engine, fence, "order")
 
         def crash(name, current):
-            if name == "identity":
+            if name == "intake":
                 raise RuntimeError("private-text-never-export")
 
         with self.assertRaisesRegex(RuntimeError, "private-text"):
@@ -48,7 +48,7 @@ class GraphTracingTests(unittest.TestCase):
         self.assertEqual(saved["tool_counts"]["compensation_history"], 1)
 
     def test_exporter_outage_leaves_same_proposal_and_no_business_effects(self):
-        from decisionops.agents import specialist_graph as workflow
+        from decisionops.agents import graph as workflow
         from decisionops.agents.observability import SafeTracer
 
         def unavailable(_):

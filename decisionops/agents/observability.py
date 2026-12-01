@@ -22,7 +22,7 @@ TOOLS = {
     "compensation_history",
     "inventory",
 }
-NODES = {"identity", "bound", "order", "shipment", "terminal", "worker"}
+NODES = {"intake", "coordinator", "order", "shipment", "join", "worker"}
 EVENTS = {"start", "resume", "node", "tool", "model", "retry", "fallback", "stop", "failure"}
 STATUSES = {
     "active",

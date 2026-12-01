@@ -25,11 +25,10 @@ def main():
     from decisionops.domain.read_tools import AssessmentRequest
     from decisionops.agents import investigation_worker as staff
     from decisionops.agents import specialists as multi
-    from decisionops.agents.specialist_graph import checkpoint_url
     from decisionops.domain.jobs import enqueue
     from decisionops.domain.execution import reconcile
     from decisionops.agents.execution_worker import work_once
-    from decisionops.agents.rules_graph import setup_checkpoints, graph_schema
+    from decisionops.agents.graph import setup_checkpoints, graph_schema
 
     url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
     if not url:
@@ -40,8 +39,6 @@ def main():
     engine = database_engine(scoped)
     with admin.begin() as c:
         c.exec_driver_sql("CREATE SCHEMA " + schema)
-    specialist_schema = None
-    execution_schema = None
     try:
         config = Config(str(ROOT / "alembic.ini"))
         with engine.begin() as c:
@@ -61,7 +58,7 @@ def main():
             )
         child = """import os
 from decisionops.store.database import database_engine
-from decisionops.agents import run_jobs as jobs, specialist_graph as graph
+from decisionops.agents import run_jobs as jobs, graph
 engine=database_engine()
 owned=jobs.claim(engine,job_id=os.environ['RECOVERY_JOB'],action=jobs.SPECIALIST_ACTION)
 def hard_exit(name,current):
@@ -81,7 +78,6 @@ graph.run(engine,jobs.Fence(owned['id'],owned['token']),after_node=hard_exit)
             timeout=35,
         )
         assert result.returncode == 73, "Worker did not reach committed process exit boundary"
-        specialist_schema = checkpoint_url(engine)[0]
         with engine.begin() as c:
             completed = {
                 r["id"] for r in multi.calls(c, run["id"], "order") if r["disposition"] == "applied"
@@ -111,7 +107,6 @@ graph.run(engine,jobs.Fence(owned['id'],owned['token']),after_node=hard_exit)
             second = enqueue(c, case["id"], "execute", operation)
             assert first["id"] == second["id"], "Duplicated confirmation created another job"
         setup_checkpoints(engine)
-        execution_schema = graph_schema(schema)
         work_once(engine)
         with engine.begin() as c:
             assert c.exec_driver_sql("SELECT count(*) FROM commerce_proposals").scalar_one() == 1
@@ -157,7 +152,7 @@ graph.run(engine,jobs.Fence(owned['id'],owned['token']),after_node=hard_exit)
     finally:
         engine.dispose()
         with admin.begin() as c:
-            for name in (specialist_schema, execution_schema, schema):
+            for name in (graph_schema(schema), schema):
                 if name:
                     c.exec_driver_sql(
                         "DROP SCHEMA IF EXISTS "

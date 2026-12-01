@@ -211,7 +211,7 @@ class StaffInvestigationTests(unittest.TestCase):
         self.assertEqual(first.status_code, 202)
         self.assertEqual(second.status_code, 202)
         self.assertEqual(first.json()["id"], second.json()["id"])
-        from decisionops.agents.rules_graph import setup_checkpoints
+        from decisionops.agents.graph import setup_checkpoints
 
         setup_checkpoints(self.engine)
         execute_once(self.engine)
