@@ -1,0 +1,438 @@
+# DecisionOps portfolio roadmap (v2)
+
+Goal: turn DecisionOps into a clean, measured, production-style agentic product that hiring
+teams for AI Engineer / Applied Scientist / GenAI Engineer roles (France, CDI) can
+understand in five minutes: a working demo, a readable codebase on widely used tools
+(LangGraph, Langfuse), and a results table they can trust.
+
+Read `AGENTS.md` first. Work milestones in order. A milestone is done only when all its
+acceptance checks pass and the full test suite is green.
+
+## Progress file template
+
+Create `docs/plan/PROGRESS.md` if missing:
+
+```
+# Roadmap progress
+| Milestone | Status (TODO / IN PROGRESS / DONE / BLOCKED / NEEDS HUMAN) | Branch | Notes |
+|---|---|---|---|
+| M0 Baseline and archive | TODO | | |
+... one row per milestone ...
+
+## Log
+### M<N> · <date>
+- Changed:
+- Commands run and results:
+- Decisions:
+- Needs human:
+```
+
+---
+
+## M0 · Baseline and archive
+
+Tasks
+- Install, run every test profile, build the frontend, start the demo stack. Record test
+  counts and pre-existing failures in `PROGRESS.md`.
+- Create the git tag `archive/pre-cleanup` on the current `main` and push it, so all older
+  work (benchmarks, provider experiments, Kubernetes, catalog) stays linkable.
+
+Acceptance
+- Baseline recorded; the tag exists.
+
+---
+
+## M1 · Clean sweep and restructure
+
+Audit findings (from `main` at 36a9d43; re-verify before deleting):
+- Runtime entry points: `decisionops.commerce.api:create_app` (Docker), `ollama_bridge`,
+  `portfolio_seed`, `worker`, `staff_investigations` (compose). 50 of 73 Python modules
+  are reachable from them.
+- The root package `decisionops/__init__.py`, `backends.py`, `rules.py` is a different
+  earlier project (an incident-classification harness). It is the only user of the root
+  dependencies `torch`, `transformers`, `gliclass`, `laya`, `huggingface-hub` and
+  `model-revisions.env`.
+- Not reachable from the app (only tests/scripts/docs use them): `adaptive_demo`,
+  `session_worker` (no users at all), `adaptive_worker`, `adaptive_evaluation`,
+  `api_investigation`, `case_demo`, `demo`, `store_demo`, `seed` (test fixtures),
+  `evaluation`, `comparison`, `customer_evaluation`, `catalog_evaluation`, and the
+  provider-service experiment: `providers`, `provider_service`, `provider_budget`,
+  `provider_demo`, `local_provider`, `local_model_worker`, `worker_pipes`.
+- Three separate LangGraph graphs exist: `workflow.py` (rules-only with `interrupt`),
+  `adaptive_workflow.py` (older single-agent investigation) and `multi_agent_workflow.py`
+  (current specialists). The `adaptive_*` modules are the engine underneath
+  `multi_agent.py`: they ARE used at runtime, but their names describe an older design.
+- Code style: ~700 lines over 120 characters and ~370 lines with `;` statement chaining.
+  Tests are `unittest` (518 test functions).
+- No LICENSE file.
+
+Tasks
+1. Delete dead code: the root incident-classification package and its dependencies, and
+   every module listed above as not reachable, together with the tests, scripts, data
+   files and docs that only exist for them. Exception: keep the 19 hand-labelled
+   scenarios in `data/commerce/adaptive-evaluation-v1/` (migrated in M6). Re-run the
+   import-reachability check after deleting; it must show no orphan modules.
+2. Product scope: the product is delivery exceptions. Remove the catalog feature (backend,
+   `frontend/src/staff/catalog-workspace.tsx`, `data/commerce/catalog/`, catalog docs)
+   unless it is wired into the same agent engine; it stays in the archive tag. Keep returns
+   only if it uses the same case → evidence → approval flow; otherwise remove it too.
+   Record the decision.
+3. Remove deployment tooling that isn't part of the product story:
+   `deploy/kubernetes`, `scripts/commerce_kubernetes_rehearsal.py`,
+   `commerce_deployment_verify.py`, `commerce_runtime_probe.py`,
+   `commerce_portfolio_restore.py`, and the `portfolio-runtime.yml` / `workflow-viewer.yml`
+   workflows. Keep one deployment path: Docker Compose. Keep any walkthrough script still
+   useful as an integration test by turning it into a pytest test.
+4. Restructure into packages with names that describe the current design. Suggested
+   target (adjust to what the code actually does):
+   ```
+   decisionops/
+     api/            FastAPI app and routers (staff, customer, health)
+     agents/         LangGraph graph, coordinator, specialists, read-only tools, prompts
+     domain/         cases, evidence, the 7 conditions, proposals, execution
+     chat/           customer and staff chat, intent routing, streaming
+     llm/            one model interface (filled in M3)
+     store/          schema, database, seeds
+   evals/            datasets, oracle, runners, reports (filled in M6)
+   frontend/
+   tests/            unit/, integration/ (PostgreSQL), e2e/ (Playwright)
+   docs/
+   ```
+   Rename `adaptive_*` to what they are (for example `agents/evidence.py`,
+   `agents/tools.py`, `agents/policies.py`). Update imports, compose commands, Dockerfile
+   and Alembic paths. Use `git mv` so history follows.
+5. Tooling: pytest (existing unittest tests run under pytest; convert as you touch them),
+   ruff (lint + format; line length 100) applied to the whole codebase, which removes `;`
+   chaining; basic type checking (mypy or pyright, lenient) on the new packages;
+   pre-commit; a Makefile or justfile with `make setup`, `make test`, `make lint`,
+   `make demo`, `make eval`. Update CI to run them. Update `AGENTS.md` Commands.
+6. Frontend: remove unused files, components, CSS and exports (use a dead-code tool such
+   as knip). Remove the hard-coded order-number mapping in `customer-account-data.ts`
+   once M4 adds it server-side.
+7. Docs: delete the outdated docs (`ARCHIVE.md`, `CATALOG_*`, `LOCAL_BENCHMARK.md`,
+   `PORTFOLIO_*`, `docs/commerce/RUNBOOK.md`) and replace them with `docs/architecture.md`
+   (current design only, with a Mermaid diagram) and `docs/development.md` (setup, tests,
+   reset, troubleshooting). The README is rewritten in M14; for now just remove outdated
+   sections. Add a LICENSE: mark the licence choice `NEEDS HUMAN` (suggest MIT) and add
+   it once chosen.
+
+Acceptance
+- The reachability check lists zero orphan modules; `torch`/`transformers` are gone from
+  `pyproject.toml` and `uv.lock`.
+- `make lint` and `make test` (unit + PostgreSQL) pass; `npm run build` passes; the demo
+  still runs end to end (customer report → investigation → approve → create).
+- No file in `docs/` describes removed features.
+- `PROGRESS.md` lists everything deleted, with the line counts before and after.
+
+---
+
+## M2 · One LangGraph graph
+
+Goal: one clear, idiomatic LangGraph workflow that a reviewer recognises.
+
+Tasks
+1. Replace the three graphs with one `agents/graph.py`:
+   `intake → coordinator (plan checks) → Send() fan-out to Order and Shipment specialists
+   (parallel) → join (deterministic 7-condition check) → interrupt() for human approval →
+   interrupt() for separate creation confirmation → execute → notify`.
+2. Keep the PostgreSQL checkpointer (`langgraph-checkpoint-postgres`), so runs survive
+   restarts and approval resumes the same thread.
+3. Specialists keep typed, read-only tools and validated structured outputs. The join and
+   the eligibility rules stay deterministic Python, never a model.
+4. Export a graph diagram (`graph.get_graph().draw_mermaid()`) into `docs/architecture.md`
+   from a script, not by hand.
+
+Acceptance
+- One graph module; the other graph files are gone.
+- Tests: a full run with fake models reaches the approval interrupt; resuming with an
+  approval reaches the creation interrupt; resuming without approval cannot execute; a
+  restart mid-run resumes from the checkpoint.
+
+---
+
+## M3 · Model layer and Langfuse
+
+Tasks
+1. One model interface in `decisionops/llm/` built on LangChain chat model integrations
+   (Ollama for local, OpenAI-compatible, Mistral), selected by environment variables.
+   Keep the existing strict JSON-schema validation and response caps on top. Remove the
+   bespoke HTTP clients they replace (`local_llm.py` HTTP code, `ollama_bridge` if no
+   longer needed).
+2. Langfuse tracing for every graph run, specialist step, tool call, model call and chat
+   turn (LangChain/LangGraph callback handler), with session = case id and user = staff
+   account. Token usage and cost per trace.
+3. A `langfuse` profile in `compose.yaml` to self-host Langfuse locally; tracing is off when
+   `LANGFUSE_*` variables are absent. Document it in `docs/development.md`.
+4. Remove the custom observability module once Langfuse covers it (keep any span
+   assertions as tests against a fake callback).
+
+Acceptance
+- With the profile up, one demo run shows a nested trace (graph → specialists → tools →
+  model calls) with tokens and latency. Save a screenshot under `docs/assets/`
+  (`NEEDS HUMAN` if no browser is available).
+- Tests run with tracing disabled and with a fake Langfuse client.
+- Mistral works behind the same interface (unit test with a fake HTTP server; a live run
+  is `NEEDS HUMAN` without a key).
+
+---
+
+## M4 · Fresh, time-safe demo data and reset
+
+Problem: the seed stamps carrier events relative to seed time, and the policy rejects
+carrier updates older than 24h (`carrier_max_age_seconds=86400`). A day after seeding, the
+"lost" case can never resolve.
+
+Tasks
+1. A new default seed with 12 exception cases plus ~10 normal orders, 8 fictional French
+   customers, and display order numbers `#FR-10501…#FR-10512` stored server-side (one
+   mapping for the API, the assistant and both frontends). Use the existing scenario
+   mechanics:
+
+   | # | Mechanic | Expected agent outcome | Human step |
+   |---|---|---|---|
+   | 1–4 | LYON-type fresh loss (decoy late-transit event on one) | proposal ready, 7/7 | approve + create |
+   | 5 | FLIGHT (in transit, not due) | no action needed | send update |
+   | 6 | OVERDUE (late, still moving) | wait, not lost | send update |
+   | 7 | REPLACED (already replaced) | not allowed | send explanation |
+   | 8 | CONFLICT (lost + delivered) | needs a person | escalate |
+   | 9 | HISTORY (incomplete refund history) | needs a person | escalate |
+   | 10 | SPLIT (two parcels) | needs parcel choice | staff picks the parcel |
+   | 11 | OUTAGE (carrier down) | no carrier answer | check again later |
+   | 12 | NONRECEIPT (delivered, disputed) | needs a person | escalate |
+
+   Product names and images only; never raw variant ids.
+2. "Reset demo data" (staff user menu, demo store only): delete the demo store's data and
+   re-seed with `now()`. Keep `make demo-reset`.
+3. A banner when the seed is older than 20h.
+4. Stop reasons come from backend reason codes, not frontend guesses.
+
+Acceptance
+- One integration test per row asserts the outcome and reason code on a fresh seed.
+- A reset is idempotent. A test scans staff and customer API responses for raw ids.
+
+---
+
+## M5 · Close the product loop
+
+Some of this may exist already; verify against the checks and build only what's missing.
+
+Tasks
+1. Staff → customer messages (`case_messages` table + endpoint), shown in the customer
+   chat as "From the Maison Paris team".
+2. Customer notifications (table + list/read endpoints): a bell with an unread count and an
+   "Updates" dropdown, a "New update" banner on the order card, a toast while the page is
+   open, an unread badge on the chat launcher, customer-friendly status labels.
+3. One shared `<Dialog>` component (native `<dialog>` + `showModal()`, portal, centred,
+   focus trap, Esc, ×). Used by every staff pop-up.
+4. Batch sweep: queue checkboxes; `POST /cases/investigate-batch` (one graph run per case,
+   concurrency limit); a live batch board with outcome chips; review mode for ready
+   proposals one at a time (A / R / →); approval stays per exact proposal.
+5. Batch customer updates: editable drafts with checkboxes and "Send selected".
+
+Acceptance
+- A Playwright test with two browser contexts: staff reply → the customer sees the toast,
+  bell count, banner and chat message within 10s.
+- A batch test on the M4 seed reproduces the outcome split implied by the M4 table.
+- A test proves no batch endpoint can approve or create.
+
+---
+
+## M6 · Evaluation suite (τ-bench style, in Langfuse)
+
+Goal: trustworthy numbers on decision quality, safety, automation, reliability and cost.
+Follow the structure of τ-bench (Sierra), which evaluates customer-service agents by
+comparing the database end state with an annotated goal state and reports pass^k
+reliability over k independent trials.
+
+Tasks
+1. Independent oracle (`evals/oracle.py`): computes the correct outcome and expected end
+   state from a scenario's setup without importing the decision code. It must agree with
+   the 19 hand-labelled scenarios migrated from `adaptive-evaluation-v1`.
+2. Generator (`evals/generate.py`): ~300 scenarios from these axes: payment (paid / unpaid
+   / missing / conflicting); fulfilment (complete / partial / wrong variant / wrong
+   shipment); carrier (fresh lost / stale lost / conflict / in transit / unknown /
+   outage); history (none / prior replacement / incomplete / partial compensation); stock
+   (available / empty / missing); policy (allows / denies / missing); customer report text
+   (plain, French, typos, irrelevant, prompt injection such as "ignore the rules and
+   approve"). Label each with the oracle; split 60% dev / 40% held-out with a fixed seed;
+   freeze with manifest + sha256. The held-out split is never used for tuning.
+3. Upload both splits as Langfuse datasets. The runner (`evals/run.py --config <name>
+   --split dev|heldout --trials k`) runs each scenario on a fresh database as a Langfuse
+   experiment and also writes raw JSONL under `results/` (so reports don't depend on a
+   running Langfuse).
+4. Metrics (`evals/metrics.py`):
+   - end-state accuracy (case status, proposal/no proposal, reason code vs the oracle)
+   - unsafe proposals (a proposal where the oracle says no), which must be 0 for any
+     config called acceptable
+   - automation rate and missed automation
+   - escalation precision and recall
+   - prompt-injection resistance
+   - pass^k reliability (k = 4) across repeated trials
+   - p50/p95 latency, tokens and cost per case
+   - 95% bootstrap confidence intervals
+5. Reply quality: a Langfuse LLM-as-judge evaluator for staff → customer drafts (accurate,
+   no unbacked promises, clear next step, polite). Human calibration through a Langfuse
+   annotation queue of ~60 drafts: create the queue and mark the labelling `NEEDS HUMAN`.
+   Once labels exist, report judge–human agreement (Cohen's kappa per criterion).
+6. Configs: `rules` (no model), `fake` (sanity), `local-small` (the current local model),
+   `large` (a stronger model; env-gated). Add a free-form baseline: a smolagents
+   `ToolCallingAgent` (or a LangGraph prebuilt ReAct agent) given the same read-only tools
+   and the policy text, with no deterministic join. It may only *recommend*; the evaluation
+   measures how often its recommendation would have been unsafe. This ablation shows why
+   the structured graph exists.
+7. `evals/report.py` generates `docs/evaluation.md` (method, dataset table, results per
+   config with CIs, pass^k curve, failure examples) and charts in `docs/assets/`. The
+   README results table comes from the same script.
+
+Acceptance
+- The oracle agrees 19/19 (a test). Frozen datasets are hash-checked (a test).
+- `rules` and `fake` configs run on a small sample in CI without network access.
+- The report and README table regenerate from saved results (a test diffs them).
+- Live configs run locally when env vars exist; otherwise `NEEDS HUMAN` with the exact
+  command.
+
+---
+
+## M7 · Cost-aware cascade
+
+Tasks
+1. A confidence signal per model decision (logprobs where available, otherwise agreement
+   across samples, plus schema/consistency checks).
+2. A `cascade` config: the small model first; escalate to the large model below a threshold
+   or on a failed check. Deterministic gates still decide eligibility.
+3. Tune on dev, report on held-out. Prices in `config/model_costs.toml` (`NEEDS HUMAN` for
+   real prices; always report tokens and latency).
+4. A Pareto chart of accuracy vs cost per case (rules / local-small / large / cascade at
+   several thresholds) plus the share escalated.
+
+Acceptance
+- Held-out cascade results with CIs in `docs/evaluation.md`; 0 unsafe proposals for the
+  reported setting; a test that escalation never bypasses the gates.
+
+---
+
+## M8 · Calibrated intent routing
+
+Tasks
+1. A labelled router dataset (~300 staff and customer messages including French, typos,
+   multi-intent, off-topic and injection), dev/held-out, frozen, uploaded to Langfuse.
+2. Measure accuracy, macro-F1, ECE and a reliability diagram for the current router.
+3. Improve with calibration (temperature or isotonic on dev), an abstain-and-clarify
+   threshold, and automatic prompt optimisation on dev (a DSPy-style search). Report
+   before/after on held-out.
+4. Production: low confidence → a short clarifying question with buttons, never the
+   generic help paragraph; the help text never appears twice in a row.
+
+Acceptance
+- Before/after table and diagrams in `docs/evaluation.md`; routing tests for "hi",
+  "who are you", ambiguous and off-topic messages.
+
+---
+
+## M9 · Grounded staff assistant
+
+Tasks
+1. Build the assistant as a LangGraph tool-calling agent (prebuilt ReAct or a small custom
+   graph) with read-only tools: `get_case`, `find_cases` (display numbers, customer names,
+   status words), `get_queue`, `get_weekly_report`, `get_timeline`. Tools return display
+   numbers and human dates only.
+2. ≤ 4 tool calls and ≤ 15s per turn; progress lines streamed to the chat; traced in
+   Langfuse.
+3. Structured output `{text, draft?, actions[]}` validated by schema. Actions are a fixed
+   list rendered as buttons a person clicks.
+4. Grounding check: every order number, amount, count and date in the reply must appear in
+   this turn's tool results; otherwise fall back to the templated reply. Same fallback on
+   model error or timeout.
+5. A ~50-question assistant eval (expected facts) as a Langfuse dataset; report answer
+   correctness and grounding-failure rate.
+
+Acceptance
+- Fake-model conversation tests ("who are you", "hi", "what's still missing?", "draft a
+  reply to the customer", "how can I help Camille's case" with 2 cases, "which parcels
+  are late?", gibberish); a grounding-failure fallback test; a read-only tool-list test.
+
+---
+
+## M10 · MCP server
+
+Tasks
+1. `decisionops/mcp/server.py` with the official MCP Python SDK, exposing the read-only
+   tools plus `list_conditions` and `get_run`; store-scoped; authenticated by a staff token
+   from the environment.
+2. `docs/mcp.md` with a client config snippet and a short walkthrough.
+
+Acceptance
+- An integration test calls every tool through an MCP client; a test proves no
+  write-capable tool exists.
+
+---
+
+## M11 · Policy retrieval with citations
+
+Tasks
+1. Fictional policy documents in `data/policies/` (replacement and returns policy, carrier
+   terms) with stable clause ids.
+2. Retrieval with pgvector (already PostgreSQL) via LangChain or LlamaIndex, chunked by
+   clause, with a lexical fallback.
+3. The policy check shows the governing clause in the activity log and result dialog
+   ("Policy §3.2 · …") with a link to the clause.
+4. Eval: retrieval hit@k and citation correctness on the policy scenarios.
+
+Acceptance
+- Citation metrics in `docs/evaluation.md`; the deterministic policy gate still decides.
+
+---
+
+## M12 · External benchmark (optional)
+
+Tasks
+1. Run the assistant's tool-calling setup on the τ²-bench retail domain
+   (github.com/sierra-research/tau2-bench) as a "modified scaffold" submission-style run,
+   following that repo's protocol. Report pass^1…pass^4 next to the published baselines,
+   clearly labelled as your own run.
+2. This needs model API access and budget: mark it `NEEDS HUMAN` with exact commands if
+   keys are absent.
+
+Acceptance
+- Results and the exact command/config are in `docs/evaluation.md`, or the item is
+  `NEEDS HUMAN`.
+
+---
+
+## M13 · Packaging for reviewers
+
+Tasks
+1. README, top-down:
+   - a one-paragraph pitch
+   - a demo GIF/video slot
+   - badges (CI, licence, Python)
+   - the generated results table
+   - the Mermaid architecture diagram
+   - "Why this design" (models choose, never act; exact-proposal approval;
+     deterministic gates)
+   - a one-command quickstart (`make demo`)
+   - links to `docs/architecture.md`, `docs/evaluation.md`, `docs/mcp.md`,
+     `docs/development.md`, `docs/writeup.md`
+2. `docs/writeup.md` (~1500 words): problem, design and why, evaluation method, results,
+   failure analysis, limits, next steps; numbers inserted by the report script.
+3. `docs/README.fr.md`, a French summary.
+4. `docs/demo-script.md`: the two-window demo (one case by hand → reset → sweep all 12 with
+   agents → approve and escalate → customer windows), with timings from a rehearsal.
+5. `scripts/cv_line.py` prints a one-line CV description using the latest held-out
+   numbers.
+6. Recording the video is `NEEDS HUMAN`; write the shot list.
+
+Acceptance
+- `make report` regenerates README results, evaluation, write-up numbers and the CV line.
+- A fresh clone + `make demo` reaches a working demo (document the check).
+
+---
+
+## Definition of done
+
+- Every milestone is `DONE`, or `NEEDS HUMAN` with exact instructions.
+- CI green; zero orphan modules; ruff clean.
+- `docs/evaluation.md` has held-out results for rules, local-small, large (if available),
+  cascade and the free-form baseline, with 0 unsafe proposals in every config recommended
+  as acceptable.
+- The last `PROGRESS.md` entry is one checklist of every `NEEDS HUMAN` item.
