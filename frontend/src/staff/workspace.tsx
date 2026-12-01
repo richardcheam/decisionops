@@ -67,6 +67,7 @@ export function StaffWorkspace() {
   const [batchVisible, setBatchVisible] = useState(false);
   const [reviewCases, setReviewCases] = useState<string[]>([]);
   const [reviewIndex, setReviewIndex] = useState(0);
+  const [batchEscalation, setBatchEscalation] = useState("");
 
 
   const [demoData, setDemoData] = useState<{aging: boolean; can_reset: boolean} | null>(null);
@@ -105,7 +106,7 @@ export function StaffWorkspace() {
   useEffect(() => {
     if (!reviewCases.length || batchVisible) return;
     function keyboard(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || busy || confirm || reply ||
+      if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || busy || confirm || reply || document.querySelector("dialog[open]") ||
           (event.target instanceof HTMLElement && (event.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)))) return;
       if (event.key === "ArrowRight") {
         event.preventDefault();
@@ -184,6 +185,20 @@ export function StaffWorkspace() {
     } finally { setBusy(false); }
   }
 
+  async function openBatchCase(caseId: string, action?: "reply" | "escalate") {
+    setBatchVisible(false);
+    try {
+      await selectCase(caseId);
+      if (action === "escalate") {
+        setBatchEscalation(caseId);
+      } else if (action === "reply") {
+        const row = await request<Case>("/api/cases/" + encodeURIComponent(caseId));
+        const firstName = orders.find(order => order.id === row.request.order_id)?.customer_name?.split(/\s+/)[0] || "";
+        openReply(row, firstName);
+      }
+    } catch (failure) { setError((failure as Error).message); }
+  }
+
   async function reviewBatch(caseIds: string[]) {
     if (!caseIds.length) return;
     setReviewCases(caseIds);
@@ -235,7 +250,7 @@ export function StaffWorkspace() {
       setConversationId(conversation.id);
       setChatCase(null);
       setChatOpen(false);
-      setBatchId(""); setBatchVisible(false); setReviewCases([]);
+      setBatchId(""); setBatchVisible(false); setReviewCases([]); setBatchEscalation("");
       await refresh("");
     });
   }
@@ -533,7 +548,7 @@ export function StaffWorkspace() {
           <details className="staff-user-menu"><summary><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small>{store === "Maison Paris" && <span className="staff-demo-tag">Demo store</span>}</summary>
             {demoData?.can_reset && <button type="button" disabled={busy} onClick={() => void resetDemo()}>Reset demo data</button>}
             <button type="button" onClick={() => {
-              setReply(null); setReplyNotice(""); setBatchId(""); setBatchVisible(false); setReviewCases([]); setDemoData(null); setAuth(""); setConversationId(""); setRole("staff");
+              setReply(null); setReplyNotice(""); setBatchId(""); setBatchVisible(false); setReviewCases([]); setBatchEscalation(""); setDemoData(null); setAuth(""); setConversationId(""); setRole("staff");
               setActive(null); setSelected(""); setCases([]); setError(""); setConfirm(null);
               setChatOpen(false); setChatCase(null); setSearch("");
             }}>Sign out</button>
@@ -574,7 +589,7 @@ export function StaffWorkspace() {
           onInvestigateBatch={investigateBatch}
           batchBoard={batchId && batchVisible ? <BatchBoard id={batchId} request={request}
             onBack={() => setBatchVisible(false)}
-            onOpen={id => { setBatchVisible(false); void selectCase(id); }}
+            onOpen={(id, action) => void openBatchCase(id, action)}
             onReview={ids => void reviewBatch(ids)} /> : undefined}
           onClearContext={async () => { await setAssistantContext(null); }} onCloseChat={() => setChatOpen(false)}
           proposal={active?.proposal && active.status === "awaiting_review" && <CaseRecommendation
@@ -586,6 +601,8 @@ export function StaffWorkspace() {
             onReply={active && orders.some(order => order.id === active.request.order_id && order.customer_name)
               ? () => openReply(active, orders.find(order => order.id === active.request.order_id)?.customer_name?.split(/\s+/)[0] || "")
               : undefined}
+            requestEscalation={Boolean(active && batchEscalation === active.id)}
+            onCloseEscalation={() => setBatchEscalation("")}
             caseTag={caseTag}
             active={active}
             customerName={orders.find(order => order.id === active?.request.order_id)?.customer_name}

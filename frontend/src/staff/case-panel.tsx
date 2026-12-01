@@ -66,6 +66,8 @@ function nextStep(value: Case) {
 type Props = {
   orderDisplayNumber?: string | null;
   onReply?: () => void;
+  requestEscalation?: boolean;
+  onCloseEscalation?: () => void;
   active: Case | null;
   customerName?: string | null;
   caseTag?: { label: string; tone: string };
@@ -240,6 +242,10 @@ function CopyCaseId({ caseId }: { caseId: string }) {
 export function CasePanel(props: Props) {
   const { active, caseTag, customerName, onAsk, hasSelection, busy, evidenceNeedsRefresh } = props;
   const [escalation, setEscalation] = useState(false);
+  function closeEscalation() {
+    setEscalation(false);
+    props.onCloseEscalation?.();
+  }
   const metadata = active ? [
     customerName || "Customer unknown",
     active.delivery && [active.delivery.dispatch_origin, active.delivery.city].filter(Boolean).join(" → "),
@@ -271,12 +277,12 @@ export function CasePanel(props: Props) {
           <CaseRecommendation {...props} active={active} onEscalate={() => setEscalation(true)} />
         </div>
       </div>
-      {escalation && <Dialog className="staff-escalation" labelledBy="staff-escalation-title" onClose={() => setEscalation(false)} busy={busy}>
+      {(escalation || props.requestEscalation) && <Dialog className="staff-escalation" labelledBy="staff-escalation-title" onClose={closeEscalation} busy={busy}>
         <form onSubmit={event => {
           event.preventDefault();
           if (active.status === "executed" || !props.reason.trim() || busy) return;
           props.onEscalate(active.id, props.reason);
-          setEscalation(false);
+          closeEscalation();
         }}>
           <h2 id="staff-escalation-title">Escalate to manager</h2>
           <p>This saves your note and marks the case for manager review.</p>
@@ -284,7 +290,7 @@ export function CasePanel(props: Props) {
             <textarea value={props.reason} maxLength={500} required onChange={event => props.onReasonChange(event.target.value)} />
           </label>
           <div className="actions">
-            <button type="button" className="quiet" onClick={() => setEscalation(false)}>Cancel</button>
+            <button type="button" className="quiet" onClick={closeEscalation}>Cancel</button>
             <button type="submit" className="quiet" disabled={busy || !props.reason.trim()}>Send to manager</button>
           </div>
         </form>
