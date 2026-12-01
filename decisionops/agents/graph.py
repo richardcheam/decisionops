@@ -270,7 +270,10 @@ def run(engine, fence, adapters=None, cancel=None, after_node=None, node_delay=0
 
         def choose(request, **limits):
             config = model_trace_config(
-                initial["id"], tracer=tracer, node=request.specialist, attempt=attempt
+                initial["id"],
+                tracer=tracer,
+                node=request["features"]["specialist"],
+                attempt=attempt,
             )
             return model.specialist(request, config=config, **limits)
 
