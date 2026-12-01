@@ -269,7 +269,7 @@ export function DeliveryWorkspace({
                 aria-label={`Select ${orderNumber(row.request.order_id)} for investigation`} checked={selectedIds.includes(row.id)}
                 disabled={disabled || Boolean(batchBoard)} onChange={() => toggleBatch(row.id)} />}
               <button type="button" aria-pressed={row.id === selected}
-              disabled={disabled} onClick={() => void choose(row.id)} onKeyDown={event => {
+              disabled={disabled || report === null} onClick={() => void choose(row.id)} onKeyDown={event => {
                 if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
                 event.preventDefault();
                 const buttons = Array.from(list.current?.querySelectorAll("button:not(:disabled)") ?? []) as HTMLButtonElement[];
