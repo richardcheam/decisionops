@@ -1,0 +1,197 @@
+"""Persist clarification and require an explicit submission before linking a report."""
+
+import re
+
+import sqlalchemy as sa
+
+from decisionops.chat import customer
+from decisionops.chat.actions import resolve_order_references
+from decisionops.chat.intake import Claim, next_intake_step, parse_claim
+from decisionops.domain.cases import clock, event, identifier
+from decisionops.store import schema as db
+from decisionops.store.delivery import report_nonreceipt
+
+QUESTION = "What’s the order number? If it has several parcels, include the tracking number."
+
+
+def plan(claim, *, bound, asked, submitted):
+    from decisionops.agents.graph import build_graph
+
+    workflow = build_graph(entry="customer", intake=lambda state: next_intake_step(claim, **state))
+    return workflow.invoke({"intake": {"bound": bound, "asked": asked, "submitted": submitted}})[
+        "phase"
+    ]
+
+
+def find(connection, conversation, owner, store, **key):
+    table = db.customer_intakes
+    return (
+        connection.execute(
+            sa.select(table).where(
+                table.c.conversation_id == conversation,
+                table.c.customer_id == owner,
+                table.c.store_id == store,
+                *(table.c[name] == value for name, value in key.items()),
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+
+
+def binding(connection, owner, store, text, *, selection=None):
+    references, unknown = resolve_order_references(connection, store, text)
+    if unknown or len(references) > 1:
+        return None
+    order_id = references[0] if references else (selection or {}).get("selected_order_id")
+    if not order_id:
+        return None
+    try:
+        order = customer.order(connection, owner, store, order_id)
+    except LookupError:
+        return None
+    parcels = [record["shipment_id"] for record in order["parcels"]]
+    selected = (selection or {}).get("selected_shipment_id")
+    if selected in parcels and not references:
+        return [order_id, selected]
+    if len(parcels) == 1:
+        return [order_id, parcels[0]]
+    tracking = db.delivery_parcels
+    matches = [
+        shipment_id
+        for shipment_id, number in connection.execute(
+            sa.select(tracking.c.shipment_id, tracking.c.tracking_number).where(
+                tracking.c.store_id == store, tracking.c.shipment_id.in_(parcels)
+            )
+        )
+        if number and re.search(r"(?<![\w-])" + re.escape(number) + r"(?![\w-])", text, re.I)
+    ]
+    return [order_id, matches[0]] if len(matches) == 1 else None
+
+
+def public(row):
+    state = row["state"]
+    response = {"id": row["id"], "phase": state["phase"]}
+    if state["phase"] == "clarify":
+        response["question"] = QUESTION
+    if state.get("case_id"):
+        response["case_id"] = state["case_id"]
+    return response
+
+
+def prepare(connection, conversation, owner, store, text, request_id, raw):
+    selected = customer.owned_conversation(connection, conversation, owner, store, True)
+    previous = find(connection, conversation, owner, store, request_id=request_id)
+    if previous:
+        if previous["message"] != text:
+            raise ValueError("Request identity reused with different text")
+        return {"id": previous["id"], **previous["state"]["initial"]}
+    claim = parse_claim(raw, text) if raw is not None else None
+    target = binding(connection, owner, store, text, selection=selected) if claim else None
+    state = {
+        "phase": plan(claim, bound=bool(target), asked=False, submitted=False),
+        "finding": claim.model_dump() if claim else None,
+        "binding": target,
+    }
+    intake_id = identifier("INTAKE")
+    response = public({"id": intake_id, "state": state})
+    state["initial"] = {key: value for key, value in response.items() if key != "id"}
+    connection.execute(
+        db.customer_intakes.insert().values(
+            id=intake_id,
+            conversation_id=conversation,
+            customer_id=owner,
+            store_id=store,
+            request_id=request_id,
+            message=text,
+            state=state,
+        )
+    )
+    return response
+
+
+def advance(connection, conversation, owner, store, intake_id, request_id, *, answer=None):
+    customer.owned_conversation(connection, conversation, owner, store, True)
+    row = find(connection, conversation, owner, store, id=intake_id)
+    if row is None:
+        raise LookupError("Intake not found")
+    state = dict(row["state"])
+    operation = "answer" if answer is not None else "submit"
+    if previous := state.get(operation):
+        if previous["request_id"] != request_id or previous.get("message") != answer:
+            raise ValueError("This intake step has already been completed")
+        return previous["response"]
+    if operation == "answer":
+        if state["phase"] != "clarify":
+            raise ValueError("No clarification is pending")
+        target = binding(connection, owner, store, answer)
+        state.update(
+            binding=target,
+            phase=plan(
+                Claim.model_validate(state["finding"]),
+                bound=bool(target),
+                asked=True,
+                submitted=False,
+            ),
+        )
+    else:
+        if state["phase"] != "confirm":
+            raise ValueError("Confirm a report with a verified parcel first")
+        order_id, parcel_id = state["binding"]
+        parcel = customer.parcel(connection, owner, store, parcel_id)
+        if parcel["order_id"] != order_id:
+            raise LookupError("Parcel not found")
+        claim = Claim.model_validate(state["finding"])
+        if claim.claim_type.value != "not_received":
+            state["phase"] = "staff_read_bound"
+        else:
+            report_nonreceipt(connection, store, parcel_id)
+            case_id = connection.scalar(
+                sa.select(db.delivery_case_links.c.case_id).where(
+                    db.delivery_case_links.c.store_id == store,
+                    db.delivery_case_links.c.shipment_id == parcel_id,
+                )
+            )
+            report_id = identifier("CUSTOMER-REPORT")
+            now = clock(connection)
+            connection.execute(
+                db.customer_reports.insert().values(
+                    id=report_id,
+                    conversation_id=conversation,
+                    customer_id=owner,
+                    request_id=intake_id,
+                    case_id=case_id,
+                    shipment_id=parcel_id,
+                    store_id=store,
+                    order_id=order_id,
+                    message=row["message"],
+                    created_at=now,
+                )
+            )
+            event(
+                connection,
+                case_id,
+                "customer_report_received",
+                {"report_id": report_id, "message": row["message"]},
+                now,
+            )
+            if (
+                next_intake_step(claim, bound=True, asked=True, submitted=True)
+                == "staff_read_bound"
+            ):
+                event(
+                    connection,
+                    case_id,
+                    "customer_intake_needs_reading",
+                    {"intake_id": intake_id},
+                    now,
+                )
+            state.update(phase="filed", case_id=case_id)
+    response = public({"id": intake_id, "state": state})
+    state[operation] = {"request_id": request_id, "message": answer, "response": response}
+    connection.execute(
+        db.customer_intakes.update()
+        .where(db.customer_intakes.c.id == intake_id)
+        .values(state=state)
+    )
+    return response

@@ -994,3 +994,21 @@ catalog_relinks = sa.Table(
     ),
     info={"historical": True},
 )
+
+customer_intakes = sa.Table(
+    "commerce_customer_intakes",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column(
+        "conversation_id",
+        sa.String,
+        sa.ForeignKey("commerce_customer_conversations.id"),
+        nullable=False,
+    ),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("customer_id", sa.String(128), nullable=False),
+    sa.Column("request_id", sa.String(128), nullable=False),
+    sa.Column("message", sa.String(2000), nullable=False),
+    sa.Column("state", JSONB, nullable=False),
+    sa.UniqueConstraint("conversation_id", "request_id", name="uq_customer_intake_request"),
+)

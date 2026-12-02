@@ -24,8 +24,10 @@ graph TD;
 	creation_gate(creation_gate)
 	execute(execute)
 	notify(notify)
+	customer_intake(customer_intake)
 	__end__([<p>__end__</p>]):::last
-	__start__ --> intake;
+	__start__ -.-> customer_intake;
+	__start__ -.-> intake;
 	coordinator -.-> order;
 	coordinator -.-> shipment;
 	creation_gate -.-> __end__;
@@ -42,6 +44,7 @@ graph TD;
 	review_gate -.-> __end__;
 	review_gate -.-> creation_gate;
 	shipment --> join;
+	customer_intake --> __end__;
 	notify --> __end__;
 	classDef default fill:#f2f0ff,line-height:1.2
 	classDef first fill-opacity:0

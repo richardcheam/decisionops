@@ -7,8 +7,8 @@
 | M2 One LangGraph graph | DONE | roadmap/m2-unified-graph | Implementation `222b127`, verification `5bc80a6`. |
 | M3 Model layer and Langfuse | IN PROGRESS | roadmap/m3-model-layer | Local trace read-back passed. Dashboard capture, case/staff correlation and live Mistral remain open. |
 | M4 Fresh, time-safe demo data and reset | DONE | roadmap/m4-demo-sweep | Seed, reset, owned display numbers and browser regressions verified. |
-| M5 Close the product loop | TODO |  | |
-| M5a Intake understanding | TODO |  | |
+| M5 Close the product loop | DONE | roadmap/m5-product-loop | Browser replies, twelve-case sweep and authorization verified. |
+| M5a Intake understanding | IN PROGRESS | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake API. Browser and held-out evaluation pending. |
 | M5b Case types and resolution options | TODO |  | |
 | M5c Unstructured evidence and conflict work-up | TODO |  | |
 | M5d Approval policy with shadow mode | TODO |  | |
@@ -232,3 +232,19 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - Fixes during verification: updated the UI test fixture to supply the server-owned display order number. In the staff suite, one reason assertion needed the existing customer-facing wording, and one click was lost while the case queue was still finding its initial order. The latest candidate waits for stable queue ordering before accepting case selection. Final staff browser passed 11/11 after the queue-ordering fix. The full PostgreSQL run passed 400/400 on the same backend. Logs: `/tmp/decisionops-roadmap-m4-staff-loaded.log` and `/tmp/decisionops-roadmap-m4-full.log`.
 - Decisions: the demo reset uses a single PostgreSQL transaction behind a dedicated seed and store check. A non-demo or mixed-store database refuses reset. Other request identifiers remain for API operations and are kept separate from displayed labels.
 - Needs human: none identified.
+
+
+### M5 · 2026-12-02
+
+- Changed: transactional staff replies, customer notifications and read receipts, shared modal dialogs and a batch queue with per-proposal review. Batch jobs respect the store concurrency limit. Corrected the inherited staff chat route so an unrelated message cannot start an investigation even when the router selects that intent.
+- Commands run and results: the full PostgreSQL regression run passed 410. The later authority patch passed the focused 24-test conversation, fake Ollama and batch run. The model-free browser profiles passed 24 customer tests and 11 staff tests, plus a separate twelve-case sweep with one replacement and one reservation after separate confirmation. The sweep yielded 4 ready, 2 no action, 1 not allowed and 5 needing human review. See `/tmp/decisionops-roadmap-m5-*`.
+- Decisions: shared modal and delivered message flows reuse existing authority checks. Batch review can select the next case, and each approval and creation remains an explicit per-case action.
+- Needs human: none identified.
+
+### M5a · 2026-12-02
+
+- Changed: started typed source-checked claim findings, scoped draft persistence, one recorded clarification, and an explicit submit route reusing the nonreceipt service. The customer-intake branch is part of the existing graph topology.
+- Decisions: keep rows without an owned exact parcel separate from filed cases. Nonreceipt stays the only case type that can file through the current workflow. Staff can read other intake claims while the additional types wait for M5b.
+- Changed: added a customer report form for configured model mode and a store-scoped staff intake endpoint.
+- Commands run and results: 38 bounded-model and claim tests, 13 isolated PostgreSQL intake/API/graph tests, and the frontend build passed. The PostgreSQL checks cover one clarification across API recreation, replay, explicit submission and rejection of an unowned order. The fake-provider suite caught and now rejects JSON nested beyond the decoder contract.
+- Pending: browser verification, reopening the draft in the browser after reload, the staff intake queue UI, and the frozen and scored held-out dataset. No live or paid model calls.

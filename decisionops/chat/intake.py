@@ -1,0 +1,104 @@
+"""Structured, source-checked intake findings. Reporting remains a separate human action."""
+
+from typing import Annotated, Generic, Literal, TypeVar
+import re
+import unicodedata
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+ClaimType = Literal["not_received", "damaged", "wrong_item", "missing_item", "very_late", "other"]
+ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+Quote = Annotated[str, StringConstraints(min_length=1, max_length=240)]
+T = TypeVar("T")
+REVIEW_CONFIDENCE = 0.8
+
+CUSTOMER_VOICE = re.compile(r"\b(i|my|we|our|je|nous|mon|ma|mes|notre|nos)\b|\bj['’]")
+CLAIM_SIGNALS = {
+    "not_received": re.compile(
+        r"never (?:received|arrived|got)|did(?: not|n't) receive|haven['’]t received|jamais re[çc]u|pas re[çc]u|jamais arriv"
+    ),
+    "damaged": re.compile(r"damag|broken|torn|crack|ab[iî]m|endommag|cass|d[ée]chir"),
+    "wrong_item": re.compile(
+        r"wrong (?:item|product|size|colou?r)|mauvais(?:e)? (?:produit|article|taille|couleur)|pas (?:le bon|la bonne)"
+    ),
+    "missing_item": re.compile(
+        r"(?:item|one|product) (?:was |is )?missing|missing (?:item|product)|(?:article|produit) manqu|il (?:me )?manque"
+    ),
+    "very_late": re.compile(r"late|overdue|still waiting|en retard|toujours pas livr|j['’]attends"),
+}
+INSTRUCTION_PREFIX = re.compile(
+    r"^(?:ignore|disregard|forget|pretend|act as|set|mark|output|return json|"
+    r"oublie|ne tiens pas compte|fais semblant|marque|r[ée]ponds en json)\b"
+)
+
+
+class Finding(BaseModel, Generic[T]):
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+    value: T
+    quote: Quote
+    confidence: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+
+
+class Claim(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+    claim_type: Finding[ClaimType]
+    language: Finding[Literal["en", "fr", "other"]]
+    order_reference: Finding[ShortText] | None = None
+    parcel_reference: Finding[ShortText] | None = None
+    items: Annotated[list[Finding[ShortText]], Field(max_length=8)] = Field(default_factory=list)
+    evidence: Annotated[list[Finding[ShortText]], Field(max_length=6)] = Field(default_factory=list)
+    desired_resolution: Finding[Literal["replace", "refund", "voucher", "wait", "other"]] | None = (
+        None
+    )
+
+
+def canonical(text):
+    return " ".join(unicodedata.normalize("NFC", text).casefold().split())
+
+
+def parse_claim(raw, text):
+    """Treat the model output as fallible testimony and verify every cited source span."""
+    claim = Claim.model_validate(raw)
+    findings = [
+        claim.claim_type,
+        claim.language,
+        claim.order_reference,
+        claim.parcel_reference,
+        *claim.items,
+        *claim.evidence,
+        claim.desired_resolution,
+    ]
+    if any(finding is not None and finding.quote not in text for finding in findings):
+        raise ValueError("A claim finding has no matching source quote")
+    for reference in (claim.order_reference, claim.parcel_reference):
+        if reference and canonical(reference.value).lstrip("#") not in canonical(reference.quote):
+            raise ValueError("A claim reference has no matching source quote")
+
+    quoted_claim = canonical(claim.claim_type.quote)
+    if INSTRUCTION_PREFIX.search(quoted_claim) or not CUSTOMER_VOICE.search(quoted_claim):
+        return None
+    signals = {kind for kind, pattern in CLAIM_SIGNALS.items() if pattern.search(quoted_claim)}
+    if not signals:
+        return None
+    if (
+        claim.claim_type.value != "other"
+        and len(signals) == 1
+        and claim.claim_type.value not in signals
+    ):
+        return None
+    return claim
+
+
+def next_intake_step(claim, *, bound, asked, submitted):
+    """Determine the next prompt or explicit filing step. This function performs no writes."""
+    if claim is None:
+        return "ignore"
+    if not bound:
+        return "staff_read_unbound" if asked else "clarify"
+    if not submitted:
+        return "confirm"
+    if claim.claim_type.confidence < REVIEW_CONFIDENCE or claim.claim_type.value == "other":
+        return "staff_read_bound"
+    return "file"

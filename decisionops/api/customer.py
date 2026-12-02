@@ -24,6 +24,7 @@ def install(
     accounts=None,
     router=None,
     narrator=None,
+    intake_extractor=None,
 ):
     configured = dict(accounts or {})
     for name in SWEEP_NAMES:
@@ -76,6 +77,7 @@ def install(
             "display_name": SWEEP_NAMES[identity],
             "store_id": store_id,
             "role": "customer",
+            "structured_intake": intake_extractor is not None,
         }
 
     @api.get("/notifications")
@@ -142,5 +144,73 @@ def install(
             run(lambda c: customer.owned_conversation(c, conversation_id, identity, store_id), True)
             return stream_reply(reply, narrator=narrator, progress="Checking how I can help")
         return reply()
+
+    if intake_extractor is not None:
+        from decisionops.chat import intake_workflow
+
+        class IntakeSubmit(StrictBody):
+            request_id: Annotated[str, Field(min_length=1, max_length=128)]
+
+        @api.post("/conversations/{conversation_id}/intake", dependencies=[Depends(mutation)])
+        def start_intake(
+            conversation_id: str, body: ConversationMessage, identity: str = Depends(principal)
+        ):
+            run(lambda c: customer.owned_conversation(c, conversation_id, identity, store_id), True)
+            saved = run(
+                lambda c: intake_workflow.find(
+                    c, conversation_id, identity, store_id, request_id=body.request_id
+                ),
+                True,
+            )
+            try:
+                raw = None if saved else intake_extractor(body.message)
+                return run(
+                    lambda c: intake_workflow.prepare(
+                        c, conversation_id, identity, store_id, body.message, body.request_id, raw
+                    )
+                )
+            except (ValueError, TimeoutError):
+                raise HTTPException(422, "Could not read this report. Please try again.") from None
+
+        @api.post(
+            "/conversations/{conversation_id}/intake/{draft}/answer",
+            dependencies=[Depends(mutation)],
+        )
+        def answer_intake(
+            conversation_id: str,
+            draft: str,
+            body: ConversationMessage,
+            identity: str = Depends(principal),
+        ):
+            try:
+                return run(
+                    lambda c: intake_workflow.advance(
+                        c,
+                        conversation_id,
+                        identity,
+                        store_id,
+                        draft,
+                        body.request_id,
+                        answer=body.message,
+                    )
+                )
+            except ValueError as error:
+                raise HTTPException(409, str(error)) from None
+
+        @api.post(
+            "/conversations/{conversation_id}/intake/{draft}/submit",
+            dependencies=[Depends(mutation)],
+        )
+        def submit_intake(
+            conversation_id: str, draft: str, body: IntakeSubmit, identity: str = Depends(principal)
+        ):
+            try:
+                return run(
+                    lambda c: intake_workflow.advance(
+                        c, conversation_id, identity, store_id, draft, body.request_id
+                    )
+                )
+            except ValueError as error:
+                raise HTTPException(409, str(error)) from None
 
     app.include_router(api)

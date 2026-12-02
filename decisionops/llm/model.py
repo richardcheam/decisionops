@@ -1,4 +1,4 @@
-"""Bounded, typed action selection using LangChain chat-model integrations."""
+"""Bounded structured responses using LangChain chat-model integrations."""
 
 import json
 import os
@@ -39,8 +39,9 @@ PROVIDER_ENDPOINTS = {
 PROVIDER_KEYS = {"openai": "OPENAI_API_KEY", "mistral": "MISTRAL_API_KEY"}
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 OLLAMA_HOSTS = LOOPBACK | {"ollama", "ollama-host"}
-ACTION_BYTES = 2048
-ACTION_RESPONSE_BYTES = 65536
+JSON_CONTENT_BYTES = 2048
+JSON_RESPONSE_BYTES = 65536
+JSON_TIMEOUT_SECONDS = 4.5
 GREETING_RECORD_BYTES = 4096
 GREETING_RESPONSE_BYTES = 64 * GREETING_RECORD_BYTES
 
@@ -126,12 +127,16 @@ def choice_schema(field, options):
 def unique_keys(pairs):
     result = dict(pairs)
     if len(result) != len(pairs):
-        raise ValueError("Action contains duplicate keys")
+        raise ValueError("Model JSON contains duplicate keys")
     return result
 
 
+def reject_non_json_number(_):
+    raise ValueError("Model returned a non-JSON number")
+
+
 class ChatModel:
-    """Select one allowlisted action or stream a public greeting."""
+    """Extract structured data, select an allowlisted action or stream a greeting."""
 
     def __init__(self, model, endpoint, *, provider="ollama"):
         if provider not in PROVIDER_ENDPOINTS:
@@ -252,8 +257,7 @@ class ChatModel:
         finally:
             transport.close()
 
-    def _choose(self, instruction, features, field, options, timeout, config):
-        schema = choice_schema(field, options)
+    def _request_json(self, instruction, features, schema, *, name, timeout, max_tokens, config):
         messages = [
             (
                 "system",
@@ -268,31 +272,77 @@ class ChatModel:
             wire = {
                 "response_format": {
                     "type": "json_schema",
-                    "json_schema": {"name": "decisionops_action", "schema": schema, "strict": True},
+                    "json_schema": {"name": name, "schema": schema, "strict": True},
                 }
             }
         with (
             tracing_context(enabled=False),
-            self._chat(timeout=timeout, limit=ACTION_RESPONSE_BYTES, max_tokens=48) as chat,
+            self._chat(timeout=timeout, limit=JSON_RESPONSE_BYTES, max_tokens=max_tokens) as chat,
         ):
             reply = chat.invoke(messages, config=config, **wire)
         raw = reply.content
         if (
             not isinstance(raw, str)
-            or len(raw.encode()) > ACTION_BYTES
+            or len(raw.encode()) > JSON_CONTENT_BYTES
             or reply.tool_calls
             or reply.invalid_tool_calls
+            or reply.additional_kwargs.get("function_call")
             or not self._finished(reply)
         ):
-            raise ValueError("Model returned an incomplete or oversized action")
-        choice = json.loads(raw, object_pairs_hook=unique_keys)
-        if (
-            not isinstance(choice, dict)
-            or set(choice) != {field}
-            or not any(
-                type(choice[field]) is type(option) and choice[field] == option
-                for option in options
+            raise ValueError("Model returned incomplete or oversized JSON")
+        try:
+            result = json.loads(
+                raw, object_pairs_hook=unique_keys, parse_constant=reject_non_json_number
             )
+        except RecursionError:
+            raise ValueError("Model returned excessively nested JSON") from None
+        if not isinstance(result, dict):
+            raise ValueError("Model reply must be a JSON object")
+        pending = [(result, 0)]
+        while pending:
+            value, depth = pending.pop()
+            if depth > 16:
+                raise ValueError("Model returned excessively nested JSON")
+            if isinstance(value, dict):
+                pending.extend((child, depth + 1) for child in value.values())
+            elif isinstance(value, list):
+                pending.extend((child, depth + 1) for child in value)
+        return result
+
+    def extract_json(
+        self,
+        instruction: str,
+        features: dict,
+        schema: dict,
+        *,
+        timeout: float = JSON_TIMEOUT_SECONDS,
+        config: RunnableConfig | None = None,
+    ) -> dict:
+        """Request a JSON object against a provider schema; callers validate its fields."""
+        if type(timeout) not in (int, float) or not 0 < timeout <= JSON_TIMEOUT_SECONDS:
+            raise ValueError("Structured extraction requires a timeout within 4.5 seconds")
+        return self._request_json(
+            instruction,
+            features,
+            schema,
+            name="decisionops_extraction",
+            timeout=timeout,
+            max_tokens=512,
+            config=config,
+        )
+
+    def _choose(self, instruction, features, field, options, timeout, config):
+        choice = self._request_json(
+            instruction,
+            features,
+            choice_schema(field, options),
+            name="decisionops_action",
+            timeout=timeout,
+            max_tokens=48,
+            config=config,
+        )
+        if set(choice) != {field} or not any(
+            type(choice[field]) is type(option) and choice[field] == option for option in options
         ):
             raise ValueError("Model returned an unavailable action")
         return choice
@@ -309,7 +359,7 @@ class ChatModel:
             request,
             "kind",
             request["allowed_actions"],
-            4.5,
+            JSON_TIMEOUT_SECONDS,
             config,
         )
 
@@ -369,7 +419,7 @@ class ChatModel:
             features,
             "index",
             list(range(len(actions))),
-            max(0.001, min(4.5, timeout_ms / 1000 - 0.1)),
+            max(0.001, min(JSON_TIMEOUT_SECONDS, timeout_ms / 1000 - 0.1)),
             config,
         )
         if cancel is not None and cancel.is_set():
