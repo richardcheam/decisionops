@@ -72,6 +72,15 @@ def unique(rows, fields):
 
 
 def read_tool(connection, tool, request, history, now, *, dependencies=(), stream="primary"):
+    from decisionops.agents.observability import traced_work
+
+    with traced_work("tool", tool=tool):
+        return _read_tool(
+            connection, tool, request, history, now, dependencies=dependencies, stream=stream
+        )
+
+
+def _read_tool(connection, tool, request, history, now, *, dependencies=(), stream="primary"):
     """Execute exactly one declared tool. Dependency rejection occurs before any SQL.
 
     SQL errors yield bounded unavailable observations; the caller must roll back an

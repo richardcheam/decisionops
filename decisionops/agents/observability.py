@@ -5,11 +5,14 @@ consumer with a bounded queue. A hung/failed exporter never blocks a case.
 """
 
 from collections import OrderedDict
+from contextlib import contextmanager
+from contextvars import ContextVar
+from uuid import uuid4
 from datetime import datetime, timezone
 import os
 from queue import Queue, Full
 import re
-from threading import Thread
+from threading import Thread, current_thread
 import time
 from urllib.parse import urlsplit
 
@@ -76,7 +79,8 @@ class SafeTracer:
         self.errors = 0
         self.dropped = 0
         if self.enabled:
-            Thread(target=self._consume, daemon=True, name="commerce-safe-traces").start()
+            self.consumer = Thread(target=self._consume, daemon=True, name="commerce-safe-traces")
+            self.consumer.start()
 
     def emit(self, investigation_id, event, **fields):
         if not self.enabled:
@@ -119,6 +123,12 @@ class SafeTracer:
             value = fields.get(key)
             if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value):
                 record[key] = value
+        for key in ("span_id", "phase", "model"):
+            if key in fields:
+                record[key] = mask_payload(data=fields[key])
+        if current_thread() is self.consumer:
+            self.sink(record)
+            return
         try:
             self.queue.put_nowait(record)
         except Full:
@@ -158,6 +168,7 @@ class LangfuseSink:
     def __init__(self, client):
         self.client = client
         self.attempts = OrderedDict()
+        self.live = OrderedDict()
 
     def __call__(self, record):
         trace_id = self.client.create_trace_id(seed=record["investigation_id"])
@@ -177,11 +188,20 @@ class LangfuseSink:
                         if key in record
                     },
                 )
-                root.end()
-                self.attempts[key] = (root.id, {}, set())
+                if "input" in record:
+                    root.update(input=record["input"])
+                self.attempts[key] = (root, {}, set())
                 if len(self.attempts) > 256:
-                    self.attempts.popitem(last=False)
-            root_id, branches, seen = self.attempts[key]
+                    _, (expired, _, _) = self.attempts.popitem(last=False)
+                    expired.end()
+            root, branches, seen = self.attempts[key]
+            if event == "stop" and "output" in record:
+                if ("finished", 0) not in seen:
+                    root.update(output=record["output"])
+                    root.end()
+                    seen.add(("finished", 0))
+                return
+            root_id = root.id
             self.attempts.move_to_end(key)
             context = {**context, "parent_span_id": root_id}
             if "sequence" in record:
@@ -198,9 +218,10 @@ class LangfuseSink:
                         name=node.capitalize() + " specialist",
                         as_type="agent",
                     )
-                    branch.end()
-                    branches[node] = branch.id
-                context = {**context, "parent_span_id": branches[node]}
+                    branches[node] = branch
+                context = {**context, "parent_span_id": branches[node].id}
+                if event == "node" and record.get("phase") == "end":
+                    branches[node].end()
         span_type = {"tool": "tool", "model": "generation"}.get(event, "span")
         usage = {
             key: record[field]
@@ -211,17 +232,79 @@ class LangfuseSink:
             )
             if field in record
         }
+        metadata = {k: v for k, v in record.items() if k not in {"input", "output"}}
+        payload = {key: record[key] for key in ("input", "output") if key in record}
+        span_id = record.get("span_id")
+        if record.get("phase") == "end" and span_id:
+            observation = self.live.pop(span_id, None)
+            if observation is not None:
+                observation.update(metadata=metadata, usage_details=usage or None, **payload)
+                observation.end()
+            return
+        names = {
+            "tool": "tool: " + record.get("tool", "unknown"),
+            "node": "node: " + record.get("node", "worker"),
+            "model": "model: " + record.get("model", "unknown"),
+        }
         observation = self.client.start_observation(
             trace_context=context,
-            name="DecisionOps " + event,
+            name=names.get(event, "DecisionOps " + event),
             as_type=span_type,
-            metadata={
-                key: value for key, value in record.items() if key not in {"input", "output"}
-            },
-            **{key: record[key] for key in ("input", "output") if key in record},
+            metadata=metadata,
             usage_details=usage or None,
+            **({"model": record["model"]} if event == "model" and "model" in record else {}),
+            **payload,
         )
-        observation.end()
+        if span_id:
+            self.live[span_id] = observation
+            if len(self.live) > 1024:
+                _, expired = self.live.popitem(last=False)
+                expired.end()
+        else:
+            observation.end()
+
+
+_TRACE_NODE = ContextVar("trace_node", default=None)
+
+
+@contextmanager
+def traced_node(tracer, run_id, attempt, node):
+    trace = tracer if tracer is not None else configured_tracer()
+    if not trace.enabled:
+        yield
+        return
+    scope = (trace, run_id, attempt, node)
+    token = _TRACE_NODE.set(scope)
+    try:
+        with traced_work("node"):
+            yield
+    finally:
+        _TRACE_NODE.reset(token)
+
+
+@contextmanager
+def traced_work(event, **fields):
+    scope = _TRACE_NODE.get()
+    if scope is None:
+        yield
+        return
+    trace, run_id, attempt, node = scope
+    span_id = uuid4().hex
+    start = time.monotonic()
+    trace.emit(run_id, event, attempt=attempt, node=node, span_id=span_id, phase="start", **fields)
+    try:
+        yield
+    finally:
+        trace.emit(
+            run_id,
+            event,
+            attempt=attempt,
+            node=node,
+            span_id=span_id,
+            phase="end",
+            latency_ms=round((time.monotonic() - start) * 1000),
+            **fields,
+        )
 
 
 _DEFAULT = None
@@ -332,36 +415,39 @@ def observe(engine, run_id, *, tracer=None, event="node", node="worker", attempt
     def enrich():
         try:
             from decisionops.agents import runs as service
-            from decisionops.agents.registry import LOST_SHIPMENT
 
-            tool_owner = {
-                tool: specialist for specialist, tools in LOST_SHIPMENT.branches for tool in tools
-            }
             run = service.inspect(engine, run_id)
-            trace.emit(
-                run_id,
-                event,
-                node=node,
-                status=run["state"],
-                attempt=attempt,
-                reason=reason,
-                case_id=run["case_id"],
-                staff_id=run["contracts"].get("staff_actor"),
-            )
+            root_input = {}
+            if event in {"start", "resume"}:
+                from decisionops.store import schema as db
+
+                with service.transaction(engine, readonly=True) as connection:
+                    order_number = connection.execute(
+                        db.orders.select()
+                        .with_only_columns(db.orders.c.display_number)
+                        .where(db.orders.c.id == run["request"]["order_id"])
+                    ).scalar_one_or_none()
+                root_input["input"] = {
+                    "case_id": run["case_id"],
+                    "order_number": order_number,
+                    "claim_summary": run["report"],
+                }
+            if event != "node":
+                trace.emit(
+                    run_id,
+                    event,
+                    node=node,
+                    status=run["state"],
+                    attempt=attempt,
+                    reason=reason,
+                    case_id=run["case_id"],
+                    staff_id=run["contracts"].get("staff_actor"),
+                    **root_input,
+                )
             counts = {}
             for step in run["steps"]:
                 data = step["data"]
                 tool = data.get("tool")
-                if tool in TOOLS:
-                    trace.emit(
-                        run_id,
-                        "tool",
-                        tool=tool,
-                        node=tool_owner.get(tool, "coordinator"),
-                        status=data.get("status", "other"),
-                        sequence=step["sequence"],
-                        attempt=attempt,
-                    )
                 kind = step["kind"]
                 if kind in ("read_reserved", "specialist_read_reserved") and tool in TOOLS:
                     counts[tool] = counts.get(tool, 0) + 1
@@ -401,6 +487,17 @@ def observe(engine, run_id, *, tracer=None, event="node", node="worker", attempt
                     reason=terminal.get("reason")
                     or ("proposal_ready" if run["state"] == "proposed" else "other"),
                     attempt=attempt,
+                    output={
+                        "outcome": terminal.get("outcome", run["state"]),
+                        "reason_code": terminal.get("reason")
+                        or ("proposal_ready" if run["state"] == "proposed" else "other"),
+                        "conditions_met": f"{sum(value is True for value in run['assessment']['facts'].values())} of 7",
+                        "proposal_summary": (
+                            {"action": "replacement", "items": run["request"]["items"]}
+                            if run["state"] == "proposed"
+                            else None
+                        ),
+                    },
                 )
         except Exception:
             trace.emit(run_id, "failure", node=node, reason="worker_error", attempt=attempt)
@@ -408,7 +505,7 @@ def observe(engine, run_id, *, tracer=None, event="node", node="worker", attempt
     trace.defer(enrich)
 
 
-def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None):
+def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None, model=None):
     """Report timing and counters from LangChain, with masked message content."""
     trace = tracer if tracer is not None else configured_tracer()
     if not trace.enabled:
@@ -420,6 +517,7 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None):
         def __init__(self):
             self.started = time.monotonic()
             self.messages = None
+            self.span_id = None
 
         def on_chat_model_start(self, serialized, messages, **kwargs):
             self.messages = [
@@ -427,6 +525,19 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None):
                 for group in messages
                 for message in group
             ]
+
+            self.started = time.monotonic()
+            self.span_id = uuid4().hex
+            trace.emit(
+                trace_id,
+                "model",
+                node=node,
+                attempt=attempt,
+                model=model or "unknown",
+                span_id=self.span_id,
+                phase="start",
+                input=self.messages,
+            )
 
         def on_llm_end(self, response, **kwargs):
             usage = next(
@@ -449,6 +560,8 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None):
                 status="success",
                 node=node,
                 attempt=attempt,
+                model=model or "unknown",
+                **({"span_id": self.span_id, "phase": "end"} if self.span_id else {}),
                 latency_ms=round((time.monotonic() - self.started) * 1000),
                 input=self.messages,
                 output=[
@@ -466,6 +579,8 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None):
                 status="failed",
                 node=node,
                 attempt=attempt,
+                model=model or "unknown",
+                **({"span_id": self.span_id, "phase": "end"} if self.span_id else {}),
                 latency_ms=round((time.monotonic() - self.started) * 1000),
             )
 

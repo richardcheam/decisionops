@@ -5,7 +5,7 @@
 | M0 Baseline and archive | DONE | roadmap/m0-baseline | Baseline recorded and archive tag verified on GitHub. |
 | M1 Clean sweep and restructure | DONE | roadmap/m1-cleanup | Code checks passed. MIT licence added in `7612a93`. |
 | M2 One LangGraph graph | DONE | roadmap/m2-unified-graph | Implementation `222b127`, verification `5bc80a6`. |
-| M3 Model layer and Langfuse | NEEDS HUMAN | roadmap/m3-model-layer | Local trace read-back passed. Dashboard evidence and case/staff correlation remain open. |
+| M3 Model layer and Langfuse | DONE | roadmap/m3-cloud | EU Cloud read-back verified timed specialist hierarchy, model usage, root summary and case/staff correlation. |
 | M4 Fresh, time-safe demo data and reset | DONE | roadmap/m4-demo-sweep | Seed, reset, owned display numbers and browser regressions verified. |
 | M5 Close the product loop | DONE | roadmap/m5-product-loop | Browser replies, twelve-case sweep and authorization verified. |
 | M5a Intake understanding | TODO |  | |
@@ -245,3 +245,5 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - M3 Cloud branch: added endpoint validation and SDK masking that redacts all free-form input and output. Ten observability tests passed. For a trace-enabled evaluation, set LANGFUSE_EVAL_SAMPLE_RATE=0.1 (an empty setting also selects 10%) or use 0 to disable export. Estimate the sampled trace count before launching. Case/staff correlation and Cloud read-back remain open.
 
 - M3 Cloud verification: authenticated fictional staff chat started the Lyon investigation against PostgreSQL and a simulated Ollama endpoint. EU Cloud trace `a7d14b052e4063fbc9332352d1e634e7` contains the root case and staff account metadata, both specialist branches, child tools and generations, usage counters, latency metadata, and masked model input and output. Ten focused observability tests and the application investigation passed. M3 awaits the owner's screenshot.
+
+- M3 DONE: confirmed the hierarchy in the UI and read back final EU Cloud trace `f75abb9efd6855c877cb37797ea35c35`. Verified named tools and generations, overlapping specialists, nonzero child durations, masked root input/output and case/staff metadata. Eleven focused tests and two PostgreSQL observability tests passed. The Cloud fixture used a simulated Ollama endpoint.

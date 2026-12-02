@@ -129,7 +129,9 @@ def create_app(
         model_name = model.model
 
         def route_with_metrics(request):
-            return model.route(request, config=model_trace_config(uuid4().hex))
+            return model.route(
+                request, config=model_trace_config(uuid4().hex, model=f"ollama/{model_name}")
+            )
 
         action_adapter = ModelActionAdapter(route_with_metrics, timeout_seconds=5, fallback=False)
     if action_adapter is not None:

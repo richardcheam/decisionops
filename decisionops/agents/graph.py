@@ -251,7 +251,7 @@ def run(engine, fence, adapters=None, cancel=None, after_node=None, node_delay=0
         METADATA_TIMEOUT_SECONDS,
         checkpoint_saver,
     )
-    from decisionops.agents.observability import model_trace_config, observe
+    from decisionops.agents.observability import model_trace_config, observe, traced_node
     from decisionops.domain.cases import clock
     from contextlib import contextmanager
 
@@ -274,6 +274,7 @@ def run(engine, fence, adapters=None, cancel=None, after_node=None, node_delay=0
                 tracer=tracer,
                 node=request["features"]["specialist"],
                 attempt=attempt,
+                model=f"ollama/{model_name}",
             )
             return model.specialist(request, config=config, **limits)
 
@@ -328,7 +329,8 @@ def run(engine, fence, adapters=None, cancel=None, after_node=None, node_delay=0
         current = multi.current(engine, fence)
         if current["state"] == "active" and not multi.stopped(cancel):
             jobs.renew(engine, fence.job_id, fence.token)
-            actions[name]()
+            with traced_node(tracer, initial["id"], attempt, name):
+                actions[name]()
         current = multi.current(engine, fence)
         observe(engine, initial["id"], tracer=tracer, node=name, attempt=attempt)
         if after_node is not None:

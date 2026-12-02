@@ -195,3 +195,49 @@ def test_langfuse_mask_preserves_safe_text(monkeypatch):
     }
     monkeypatch.setenv("LANGFUSE_REDACT_FREE_TEXT", "1")
     assert mask_payload(data=payload) == "[redacted]"
+
+
+def test_fake_run_exports_named_timed_work_and_root_result():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from decisionops.agents.observability import LangfuseSink, SafeTracer, traced_node, traced_work
+
+    captured = {}
+
+    def start(**attributes):
+        span = Mock()
+        span.id = str(len(captured))
+        attributes["started"] = time.monotonic_ns()
+        span.end.side_effect = lambda: attributes.update(ended=time.monotonic_ns())
+        captured[attributes["name"]] = SimpleNamespace(span=span, attributes=attributes)
+        return span
+
+    client = Mock()
+    client.start_observation.side_effect = start
+    trace = SafeTracer(enabled=True, sink=LangfuseSink(client))
+    root_input = {
+        "case_id": "CASE-demo",
+        "order_number": "#FR-10482",
+        "claim_summary": "Missing parcel",
+    }
+    root_output = {
+        "outcome": "proposed",
+        "reason_code": "proposal_ready",
+        "conditions_met": "7 of 7",
+        "proposal_summary": "Replace tote",
+    }
+    trace.emit("fake-run", "start", attempt=1, input=root_input)
+    with traced_node(trace, "fake-run", 1, "order"):
+        with traced_work("tool", tool="payment"):
+            time.sleep(0.01)
+        with traced_work("model", model="ollama/local-test"):
+            time.sleep(0.01)
+    trace.emit("fake-run", "stop", attempt=1, output=root_output)
+    assert trace.flush()
+    root = captured["DecisionOps investigation"]
+    assert root.span.update.call_args_list[0].kwargs == {"input": root_input}
+    assert root.span.update.call_args_list[1].kwargs == {"output": root_output}
+    for name in ("node: order", "Order specialist", "tool: payment", "model: ollama/local-test"):
+        span = captured[name].attributes
+        assert span["ended"] > span["started"]
