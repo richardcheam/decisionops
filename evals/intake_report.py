@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from intake_cases import ROOT
+from intake_extra import ROOT_V2
 from intake_score import score
 
 
@@ -16,9 +17,14 @@ def main():
     records = [
         json.loads(line) for line in args.predictions.read_text(encoding="utf-8").splitlines()
     ]
+    versions = {row.get("dataset", "v1") for row in records}
+    if len(versions) != 1 or not versions <= {"v1", "v2"}:
+        raise ValueError("A report must contain one frozen dataset version")
+    version = versions.pop()
+    root = ROOT_V2 if version == "v2" else ROOT
     expected = [
         json.loads(line)
-        for line in (ROOT / "heldout.jsonl").read_text(encoding="utf-8").splitlines()
+        for line in (root / "heldout.jsonl").read_text(encoding="utf-8").splitlines()
     ]
     if [(row["id"], row["gold"]) for row in records] != [
         (row["id"], row["gold"]) for row in expected
@@ -73,12 +79,12 @@ def main():
             "",
             "These tests use generated messages from a small set of wording families. They do not measure "
             "performance on real customer messages. The reported field scores cover the fields with frozen "
-            "labels. Parcel references and quoted evidence were checked separately in the application tests.",
+            "labels. Evidence scores require agreement with the reference source quote.",
             "",
             "Reproduce locally with the installed model running.",
             "",
             "```bash",
-            "uv run --locked --group commerce python evals/intake_score.py --split heldout --out runs/intake-heldout.jsonl",
+            f"uv run --locked --group commerce python evals/intake_score.py --dataset {version} --split heldout --out runs/intake-heldout.jsonl",
             "python3 evals/intake_report.py runs/intake-heldout.jsonl",
             "```",
             "",

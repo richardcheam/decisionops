@@ -3,16 +3,26 @@
 import argparse
 from collections import Counter
 import json
+import re
 from hashlib import sha256
 from pathlib import Path
 import sys
 import time
 
 from intake_cases import ROOT
+from intake_extra import ROOT_V2
 
 sys.path.insert(0, str(ROOT.parents[2]))
 
-FIELDS = ("claim_type", "language", "order_reference", "items", "desired_resolution")
+FIELDS = (
+    "claim_type",
+    "language",
+    "order_reference",
+    "parcel_reference",
+    "items",
+    "evidence",
+    "desired_resolution",
+)
 
 
 def prediction(claim):
@@ -22,7 +32,9 @@ def prediction(claim):
         "claim_type": claim.claim_type.value,
         "language": claim.language.value,
         "order_reference": claim.order_reference.value if claim.order_reference else None,
+        "parcel_reference": claim.parcel_reference.value if claim.parcel_reference else None,
         "items": [item.value for item in claim.items],
+        "evidence": [finding.quote for finding in claim.evidence],
         "desired_resolution": claim.desired_resolution.value if claim.desired_resolution else None,
     }
 
@@ -30,6 +42,10 @@ def prediction(claim):
 def values(value, field):
     sequence = value if isinstance(value, list) else [value]
     normalized = {str(part).strip().casefold() for part in sequence if part is not None}
+    if field == "parcel_reference":
+        return {re.sub(r"^(?:parcel|colis)\s+#?", "", part).rstrip(".") for part in normalized}
+    if field == "evidence":
+        return {part.rstrip(".") for part in normalized}
     return {part.lstrip("#") for part in normalized} if field == "order_reference" else normalized
 
 
@@ -63,6 +79,7 @@ def score(records):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset", choices=("v1", "v2"), default="v1")
     parser.add_argument("--split", choices=("dev", "heldout"), required=True)
     parser.add_argument("--model", default="qwen35-local:2b")
     parser.add_argument("--limit", type=int)
@@ -75,8 +92,9 @@ def main():
     from decisionops.llm.model import ChatModel
 
     name = f"{args.split}.jsonl"
-    data = (ROOT / name).read_bytes()
-    manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))[name]
+    root = ROOT_V2 if args.dataset == "v2" and args.split == "heldout" else ROOT
+    data = (root / name).read_bytes()
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))[name]
     lines = data.splitlines()
     if sha256(data).hexdigest() != manifest["sha256"] or len(lines) != manifest["count"]:
         raise ValueError("Frozen intake data does not match the manifest")
@@ -102,6 +120,7 @@ def main():
             bound = bool(row["gold"]["order_reference"])
             record = {
                 "id": row["id"],
+                "dataset": args.dataset,
                 "model": model.model,
                 "gold": row["gold"],
                 "prediction": observed,

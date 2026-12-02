@@ -6,6 +6,7 @@ import os
 from urllib.parse import urlsplit
 
 from intake_cases import ROOT
+from intake_extra import ROOT_V2
 
 
 def main():
@@ -30,15 +31,19 @@ def main():
         tracing_enabled=False,
         timeout=10,
     )
-    manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
-    for split in ("dev", "heldout"):
+    for version, root, split in (
+        ("v1", ROOT, "dev"),
+        ("v1", ROOT, "heldout"),
+        ("v2", ROOT_V2, "heldout"),
+    ):
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
         file = f"{split}.jsonl"
-        payload = (ROOT / file).read_bytes()
+        payload = (root / file).read_bytes()
         rows = [json.loads(line) for line in payload.splitlines()]
         expected = manifest[file]
         if len(rows) != expected["count"] or sha256(payload).hexdigest() != expected["sha256"]:
             raise ValueError("Frozen intake data does not match the manifest")
-        name = f"decisionops-intake-v1-{split}"
+        name = f"decisionops-intake-{version}-{split}"
         client.create_dataset(name=name, metadata=expected)
         for row in rows:
             client.create_dataset_item(
