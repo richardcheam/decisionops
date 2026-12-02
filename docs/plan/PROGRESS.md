@@ -253,7 +253,8 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - Decisions: freeze the fictional intake terminology by wording family. The manifest contains 120 development and 80 held-out examples. Report field scores only where frozen labels exist. The first three real local Ollama development requests reached the 4.5-second limit. The same three succeeded at the new 15-second intake deadline. The routing deadline stays at 4.5 seconds. The held-out run uses the final intake deadline and the same product adapter.
 - Commands run and results: `python evals/intake_score.py --split heldout --out runs/intake-heldout-qwen35-v1.jsonl` finished all 80 rows on local Ollama 0.40.18 with `qwen35-local:2b` (ID `806d46073db0`, GTX 1050 Ti Max-Q, Ollama reported GPU execution). `python3 evals/intake_report.py runs/intake-heldout-qwen35-v1.jsonl` generated [the measured results](../evaluation.md). Retained failed outputs as scored rows. No remote model or paid calls.
 - Commands run and results: four PostgreSQL intake tests pass, including exact split-parcel selection, rejection of a wrong explicit parcel, and staff visibility after one low-confidence clarification. The low-confidence visibility test failed before the case flag was propagated.
-- Pending: local Langfuse dataset upload and the full PostgreSQL regression. Keep M5a local until both are verified.
+- Commands run and results: `python evals/intake_langfuse.py` uploaded all 120 development and 80 held-out fictional examples to the isolated local Langfuse project. The collector became ready after its cold start and was stopped after upload.
+- Pending: the full PostgreSQL regression is running. Keep M5a local until the regression passes.
 
 
 ### Publication · 2026-12-02
