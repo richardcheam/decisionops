@@ -245,6 +245,6 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 
 - Changed: started typed source-checked claim findings, scoped draft persistence, one recorded clarification, and an explicit submit route reusing the nonreceipt service. The customer-intake branch is part of the existing graph topology.
 - Decisions: keep rows without an owned exact parcel separate from filed cases. Nonreceipt stays the only case type that can file through the current workflow. Staff can read other intake claims while the additional types wait for M5b.
-- Changed: added a customer report form for configured model mode and a store-scoped staff intake endpoint.
+- Changed: added a customer report form for configured model mode and a store-scoped staff intake endpoint and queue section.
 - Commands run and results: 38 bounded-model and claim tests, 13 isolated PostgreSQL intake/API/graph tests, and the frontend build passed. The PostgreSQL checks cover one clarification across API recreation, replay, explicit submission and rejection of an unowned order. The fake-provider suite caught and now rejects JSON nested beyond the decoder contract.
-- Pending: browser verification, reopening the draft in the browser after reload, the staff intake queue UI, and the frozen and scored held-out dataset. No live or paid model calls.
+- Pending: browser verification, reopening the draft in the browser after reload, the frozen and scored held-out dataset. No live or paid model calls.
