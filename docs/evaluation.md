@@ -8,23 +8,25 @@ The held-out run used `qwen35-local:2b` through the product adapter on 80 fictio
 
 | Field | Precision | Recall | F1 | Reference values |
 |---|---:|---:|---:|---:|
-| Claim type | 95% | 57% | 71% | 70 |
-| Language | 93% | 49% | 64% | 80 |
-| Order reference | Undefined | 0% | 0% | 20 |
-| Items | 14% | 1% | 3% | 70 |
-| Desired resolution | Undefined | 0% | 0% | 10 |
+| Claim type | 100% | 68% | 81% | 60 |
+| Language | 56% | 29% | 38% | 80 |
+| Order reference | 95% | 38% | 54% | 50 |
+| Parcel reference | 90% | 45% | 60% | 40 |
+| Items | 20% | 2% | 3% | 60 |
+| Evidence | Undefined | 0% | 0% | 60 |
+| Desired resolution | Undefined | 0% | 0% | 20 |
 
-The follow-up rate was 45% (36 of 80). The fixture expected 50 follow-ups.
+The simulated follow-up rate was 12% (10 of 80). The fixture expected 10 follow-ups.
 
-- Ok: 42
-- Invalid or unavailable: 9
-- No grounded claim: 29
+- Ok: 41
+- Invalid or unavailable: 13
+- No grounded claim: 26
 
-These tests use generated messages from a small set of wording families. They do not measure performance on real customer messages. The reported field scores cover the fields with frozen labels. Parcel references and quoted evidence were checked separately in the application tests.
+These tests use generated messages from a small set of wording families. They do not measure performance on real customer messages. The reported field scores cover the fields with frozen labels. Evidence scores require agreement with the reference source quote.
 
 Reproduce locally with the installed model running.
 
 ```bash
-uv run --locked --group commerce python evals/intake_score.py --split heldout --out runs/intake-heldout.jsonl
+uv run --locked --group commerce python evals/intake_score.py --dataset v3 --split heldout --out runs/intake-heldout.jsonl
 python3 evals/intake_report.py runs/intake-heldout.jsonl
 ```

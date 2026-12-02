@@ -83,6 +83,7 @@ def main():
     parser.add_argument("--model", default="qwen35-local:2b")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--resume", action="store_true", help="skip case ids already recorded in --out")
     args = parser.parse_args()
     if args.limit is not None and (args.split != "dev" or args.limit < 1):
         parser.error("--limit is available only for a positive-sized development slice")
@@ -100,9 +101,24 @@ def main():
     model = ChatModel(args.model, "http://127.0.0.1:11434")
     records = []
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    with args.out.open("x", encoding="utf-8") as stream:
+    completed = set()
+    if args.resume and args.out.exists():
+        with args.out.open(encoding="utf-8") as previous:
+            for entry in previous:
+                record = json.loads(entry)
+                if record.get("dataset") != args.dataset or record.get("model") != args.model:
+                    raise ValueError("Existing JSONL belongs to a different dataset or model")
+                if record["id"] in completed:
+                    raise ValueError(f"Duplicate completed case id: {record['id']}")
+                completed.add(record["id"])
+                records.append(record)
+    elif args.out.exists():
+        raise FileExistsError(args.out)
+    with args.out.open("a" if args.resume else "x", encoding="utf-8") as stream:
         for line in lines[: args.limit]:
             row = json.loads(line)
+            if row["id"] in completed:
+                continue
             start = time.monotonic()
             outcome = "ok"
             claim = None
@@ -129,6 +145,7 @@ def main():
                 == "clarify",
             }
             records.append(record)
+            completed.add(row["id"])
             stream.write(json.dumps(record, ensure_ascii=False) + "\n")
             stream.flush()
     print(json.dumps({"split": args.split, "model": args.model, **score(records)}, indent=2))
