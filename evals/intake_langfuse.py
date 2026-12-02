@@ -1,5 +1,6 @@
 """Upload the frozen fictional intake splits to a loopback Langfuse project."""
 
+import argparse
 from hashlib import sha256
 import json
 import os
@@ -10,6 +11,10 @@ from intake_extra import ROOT_V2
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset", choices=("v1", "v2"), default="v1")
+    args = parser.parse_args()
+
     from langfuse import Langfuse
 
     base_url = os.environ.get("LANGFUSE_BASE_URL", "http://127.0.0.1:8134")
@@ -31,11 +36,15 @@ def main():
         tracing_enabled=False,
         timeout=10,
     )
-    for version, root, split in (
-        ("v1", ROOT, "dev"),
-        ("v1", ROOT, "heldout"),
-        ("v2", ROOT_V2, "heldout"),
-    ):
+    splits = (
+        ((ROOT_V2, "heldout"),)
+        if args.dataset == "v2"
+        else (
+            (ROOT, "dev"),
+            (ROOT, "heldout"),
+        )
+    )
+    for root, split in splits:
         manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
         file = f"{split}.jsonl"
         payload = (root / file).read_bytes()
@@ -43,7 +52,7 @@ def main():
         expected = manifest[file]
         if len(rows) != expected["count"] or sha256(payload).hexdigest() != expected["sha256"]:
             raise ValueError("Frozen intake data does not match the manifest")
-        name = f"decisionops-intake-{version}-{split}"
+        name = f"decisionops-intake-{args.dataset}-{split}"
         client.create_dataset(name=name, metadata=expected)
         for row in rows:
             client.create_dataset_item(
