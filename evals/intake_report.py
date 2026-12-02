@@ -10,7 +10,11 @@ from intake_score import score
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("predictions", type=Path)
+    parser.add_argument(
+        "predictions", type=Path,
+        nargs="?",
+        default=Path(__file__).resolve().parents[1] / "results/intake-heldout-v3.jsonl",
+    )
     parser.add_argument("--out", type=Path, default=ROOT.parents[2] / "docs/evaluation.md")
     args = parser.parse_args()
     records = [
@@ -83,8 +87,8 @@ def main():
             "Reproduce locally with the installed model running.",
             "",
             "```bash",
-            f"uv run --locked --group commerce python evals/intake_score.py --dataset {version} --split heldout --out runs/intake-heldout.jsonl",
-            "python3 evals/intake_report.py runs/intake-heldout.jsonl",
+            f"uv run --locked --group commerce python evals/intake_score.py --dataset {version} --split heldout --out runs/intake-heldout.jsonl --resume",
+            "python3 evals/intake_report.py",
             "```",
             "",
         ]

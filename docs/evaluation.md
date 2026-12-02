@@ -27,6 +27,6 @@ These tests use generated messages from a small set of wording families. They do
 Reproduce locally with the installed model running.
 
 ```bash
-uv run --locked --group commerce python evals/intake_score.py --dataset v3 --split heldout --out runs/intake-heldout.jsonl
-python3 evals/intake_report.py runs/intake-heldout.jsonl
+uv run --locked --group commerce python evals/intake_score.py --dataset v3 --split heldout --out runs/intake-heldout.jsonl --resume
+python3 evals/intake_report.py
 ```
