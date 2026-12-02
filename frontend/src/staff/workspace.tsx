@@ -63,6 +63,22 @@ export function StaffWorkspace() {
   const [replyError, setReplyError] = useState("");
   const [replySending, setReplySending] = useState(false);
   const [replyNotice, setReplyNotice] = useState("");
+  const [intakes, setIntakes] = useState<{id: string; message: string}[]>([]);
+  useEffect(() => {
+    setIntakes([]);
+    if (!auth) return;
+    let active = true;
+    const load = () => {
+      void request<{id: string; message: string}[]>("/api/intakes").then(
+        rows => { if (active) setIntakes(rows); },
+        () => {},
+      );
+    };
+    load();
+    const timer = window.setInterval(load, 15_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [auth]);
+
   const [batchId, setBatchId] = useState("");
   const [batchVisible, setBatchVisible] = useState(false);
   const [reviewCases, setReviewCases] = useState<string[]>([]);
@@ -557,6 +573,10 @@ export function StaffWorkspace() {
       </header>
       <main className="staff-operations" ref={staffMain}>
         {replyNotice && <p role="status">{replyNotice}</p>}
+        {!!intakes.length && <details className="card">
+          <summary>Customer reports to read ({intakes.length})</summary>
+          <ul>{intakes.map(intake => <li key={intake.id}><blockquote>{intake.message}</blockquote></li>)}</ul>
+        </details>}
         {demoData?.aging && <p role="status">Carrier updates expire after 24 hours. {demoData.can_reset ? <button type="button" disabled={busy} onClick={() => void resetDemo()}>Reset demo data</button> : "Ask your manager to reset the demo data."}</p>}
         {error && (
           <div role="alert" className="error workspace-error">
