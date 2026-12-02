@@ -11,7 +11,7 @@ from decisionops.domain.cases import clock, event, identifier
 from decisionops.store import schema as db
 from decisionops.store.delivery import report_nonreceipt
 
-QUESTION = "What’s the order number? If it has several parcels, include the tracking number."
+QUESTION = "What’s the order number? If it has several parcels, include the parcel number shown in your orders."
 
 
 def plan(claim, *, bound, asked, submitted):
@@ -51,22 +51,22 @@ def binding(connection, owner, store, text, *, selection=None):
     except LookupError:
         return None
     parcels = [record["shipment_id"] for record in order["parcels"]]
+    explicit_ids = {match.upper() for match in re.findall(r"\bPARCEL-[\w-]+", text, re.I)}
+    positions = {
+        int(match) for match in re.findall(r"\b(?:parcel|colis)\s+#?(\d{1,2})\b", text, re.I)
+    }
+    if explicit_ids or positions:
+        if len(explicit_ids) + len(positions) != 1:
+            return None
+        if explicit_ids:
+            shipment_id = next(iter(explicit_ids))
+            return [order_id, shipment_id] if shipment_id in parcels else None
+        position = next(iter(positions))
+        return [order_id, parcels[position - 1]] if 1 <= position <= len(parcels) else None
     selected = (selection or {}).get("selected_shipment_id")
     if selected in parcels and not references:
         return [order_id, selected]
-    if len(parcels) == 1:
-        return [order_id, parcels[0]]
-    tracking = db.delivery_parcels
-    matches = [
-        shipment_id
-        for shipment_id, number in connection.execute(
-            sa.select(tracking.c.shipment_id, tracking.c.tracking_number).where(
-                tracking.c.store_id == store, tracking.c.shipment_id.in_(parcels)
-            )
-        )
-        if number and re.search(r"(?<![\w-])" + re.escape(number) + r"(?![\w-])", text, re.I)
-    ]
-    return [order_id, matches[0]] if len(matches) == 1 else None
+    return [order_id, parcels[0]] if len(parcels) == 1 else None
 
 
 def public(row):

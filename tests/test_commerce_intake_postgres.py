@@ -131,3 +131,16 @@ def test_instruction_only_and_foreign_answers_cannot_file_a_claim(sweep):  # noq
         assert (
             connection.scalar(sa.select(sa.func.count()).select_from(db.customer_reports)) == before
         )
+
+
+def test_split_parcel_needs_one_exact_selection(sweep):  # noqa: F811
+    from decisionops.chat.intake_workflow import binding
+
+    engine, _ = sweep
+    with engine.connect() as connection:
+        assert binding(connection, "alex", "demo-store", "#FR-10510") is None
+        first = binding(connection, "alex", "demo-store", "#FR-10510 parcel 1")
+        second = binding(connection, "alex", "demo-store", "#FR-10510 colis 2")
+        assert first and second and first[0] == second[0] and first[1] != second[1]
+        assert binding(connection, "alex", "demo-store", "#FR-10510 parcel 3") is None
+        assert binding(connection, "camille", "demo-store", "#FR-10501 PARCEL-LOST-2") is None

@@ -39,3 +39,27 @@ test('a customer can reopen a pending report after refreshing the page', async (
   expect(submissions).toBe(1);
   expect(restored).toBe(1);
 });
+
+test('owned intake submits once through the PostgreSQL-backed API', async ({ page }) => {
+  test.skip(process.env.COMMERCE_INTAKE_BROWSER !== '1', 'Requires an isolated intake fixture.');
+  async function open() {
+    await page.goto('/customer');
+    await page.getByLabel('Customer username').fill('alex');
+    await page.getByLabel('Password', { exact: true }).fill(process.env.COMMERCE_CUSTOMER_ALEX_PASSWORD!);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.getByRole('button', { name: 'Open order #FR-10510' }).click();
+    await page.getByRole('button', { name: 'Describe a delivery problem' }).click();
+  }
+  await open();
+  await page.getByLabel('What happened to your delivery?').fill('My parcel never arrived.');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  const question = page.getByRole('textbox', { name: /What’s the order number/ });
+  await expect(question).toBeVisible();
+  await open();
+  await expect(question).toBeVisible();
+  await question.fill('#FR-10510 parcel 1');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Submit report' })).toBeVisible();
+  await page.getByRole('button', { name: 'Submit report' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Report received' })).toContainText('CASE-');
+});

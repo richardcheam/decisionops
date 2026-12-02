@@ -37,6 +37,7 @@ def main():
         "--compact", action="store_true", help="Use the three-case portfolio seed"
     )
     profiles.add_argument("--sweep", action="store_true", help="Exercise the twelve-case batch")
+    profiles.add_argument("--intake", action="store_true", help="Exercise a scoped intake report")
     args = parser.parse_args()
     url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
     if not url:
@@ -53,7 +54,7 @@ def main():
         with engine.begin() as c:
             config.attributes["connection"] = c
             command.upgrade(config, "head")
-        if args.compact or args.sweep:
+        if args.compact or args.sweep or args.intake:
             portfolio_seed(engine, compact=args.compact)
         else:
             seed(engine)
@@ -63,6 +64,9 @@ def main():
         subprocess.run(["npm", "--prefix", "frontend", "run", "build"], cwd=ROOT, check=True)
         env = dict(
             os.environ,
+            COMMERCE_INTAKE_BROWSER="1" if args.intake else "0",
+            COMMERCE_WEB_DIST=str(ROOT / "frontend/dist"),
+            COMMERCE_STAFF_INVESTIGATION_MODE="mock-specialists",
             COMMERCE_COMPACT_DEMO="1" if args.compact else "0",
             COMMERCE_SWEEP_BROWSER_TEST="1" if args.sweep else "0",
             COMMERCE_ENABLE_DEMO_RESET="1" if args.sweep else "0",
@@ -76,15 +80,29 @@ def main():
             LANGSMITH_TRACING="false",
             LANGCHAIN_TRACING_V2="false",
         )
+        launch = [
+            sys.executable,
+            "-B",
+            "scripts/commerce_delivery_local.py",
+            "--port",
+            str(args.port),
+        ]
+        if args.intake:
+            launch = [
+                sys.executable,
+                "-B",
+                "-m",
+                "uvicorn",
+                "tests.support.intake_browser:app",
+                "--factory",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(args.port),
+            ]
         with open(ROOT / "runs/customer-browser-server.log", "w") as output:
             child = subprocess.Popen(
-                [
-                    sys.executable,
-                    "-B",
-                    "scripts/commerce_delivery_local.py",
-                    "--port",
-                    str(args.port),
-                ],
+                launch,
                 cwd=ROOT,
                 env=env,
                 stdout=output,
@@ -115,12 +133,23 @@ def main():
                     "--config",
                     "playwright.customer.config.ts",
                     *(["--grep", "twelve-case sweep"] if args.sweep else []),
+                    *(["intake-resume.spec.ts"] if args.intake else []),
                 ],
                 cwd=ROOT / "frontend",
                 env=env,
                 check=True,
                 timeout=240,
             )
+            if args.intake:
+                with engine.connect() as c:
+                    submitted = c.exec_driver_sql(
+                        "SELECT count(*) FROM commerce_customer_reports WHERE request_id LIKE 'INTAKE-%'"
+                    ).scalar_one()
+                    assert submitted == 1, "Expected exactly one explicitly submitted report"
+                print(
+                    json.dumps({"browser": "passed", "intake_reports": submitted, "paid_calls": 0})
+                )
+                return
             with engine.connect() as c:
                 order = "LOST-1" if args.sweep else "LYON"
                 counts = c.exec_driver_sql(

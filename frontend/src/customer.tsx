@@ -85,7 +85,7 @@ export function CustomerPortal() {
       if (currentLogin.current !== login) return;
       if (failure instanceof CustomerRequestError && failure.status === 404) sessionStorage.removeItem(intakeKey(order));
       else setIntakeError((failure as Error).message);
-    } finally { setIntakeBusy(false); }
+    } finally { if (currentLogin.current === login) setIntakeBusy(false); }
   }
   async function advanceIntake(order: CustomerOrder) {
     if (!auth || !conversation || intakeBusy) return;
@@ -109,8 +109,11 @@ export function CustomerPortal() {
       intakeRetry.current = null;
       setIntake(result);
       setIntakeText('');
-    } catch (failure) { setIntakeError((failure as Error).message); }
-    finally { setIntakeBusy(false); }
+    } catch (failure) {
+      if (currentLogin.current === login) setIntakeError((failure as Error).message);
+    } finally {
+      if (currentLogin.current === login) setIntakeBusy(false);
+    }
   }
   const [detailId, setDetailId] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
@@ -339,7 +342,8 @@ export function CustomerPortal() {
   }
 
   function signOut() {
-    setIntakeOrder(null); setIntake(null); setIntakeText(""); setIntakeError("");
+    setIntakeOrder(null); setIntake(null); setIntakeText(""); setIntakeError(""); setIntakeBusy(false);
+    intakeRetry.current = null;
     ++currentLogin.current;
     setAuth(null); setSession(null); setConversation(null); setOrders([]); setMessage(''); setPassword(''); setError(''); setBusy(false);
     setTab('orders'); setDetailId(null); setChatOpen(false); setContextId(null); setDetached(false);

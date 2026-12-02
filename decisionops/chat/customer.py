@@ -106,9 +106,9 @@ def order(c, customer, store, identity):
         )
     ).scalar_one()
     shipments = c.execute(
-        sa.select(db.delivery_parcels.c.shipment_id).where(
-            db.delivery_parcels.c.order_id == identity, db.delivery_parcels.c.store_id == store
-        )
+        sa.select(db.delivery_parcels.c.shipment_id)
+        .where(db.delivery_parcels.c.order_id == identity, db.delivery_parcels.c.store_id == store)
+        .order_by(db.delivery_parcels.c.shipment_id)
     ).scalars()
     lines = c.execute(
         sa.select(
