@@ -164,3 +164,32 @@ def test_langfuse_nests_and_deduplicates_specialist_tools():
     assert root.kwargs["as_type"] == "chain"
     assert branch.kwargs["trace_context"]["parent_span_id"] == "2" * 16
     assert observation.kwargs["trace_context"]["parent_span_id"] == "4" * 16
+
+
+def test_langfuse_endpoint_allow_list():
+    from decisionops.agents.observability import allowed_endpoint
+
+    assert allowed_endpoint("http://langfuse-web:3000")
+    assert allowed_endpoint("http://127.0.0.1:8134")
+    assert allowed_endpoint("https://cloud.langfuse.com")
+    assert allowed_endpoint("https://us.cloud.langfuse.com")
+    assert not allowed_endpoint("https://cloud.langfuse.com:444")
+    assert not allowed_endpoint("https://cloud.langfuse.com.example.org")
+    assert not allowed_endpoint("https://user@cloud.langfuse.com")
+    assert allowed_endpoint("https://internal.example.org", allow_custom=True)
+    assert not allowed_endpoint("http://internal.example.org", allow_custom=True)
+
+
+def test_langfuse_mask_suppresses_free_form_payloads():
+    from decisionops.agents.observability import mask_payload
+
+    assert mask_payload(data=None) is None
+    assert (
+        mask_payload(
+            data={
+                "Authorization": "Bearer synthetic-secret",
+                "text": "test@example.org, +33 1 23 45 67 89, 10 rue de Paris",
+            }
+        )
+        == "[redacted]"
+    )

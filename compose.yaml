@@ -29,7 +29,8 @@ x-langfuse-env: &langfuse_env
   LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://trace-objects:9000
   LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
 x-langfuse-client: &langfuse_client
-  LANGFUSE_BASE_URL: http://langfuse-web:3000
+  LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-${LANGFUSE_HOST:-http://langfuse-web:3000}}
+  LANGFUSE_ALLOW_CUSTOM_HOST: ${LANGFUSE_ALLOW_CUSTOM_HOST:-0}
   LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
   LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
 services:

@@ -241,3 +241,5 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - Commands run and results: the full PostgreSQL regression run passed 410. The later authority patch passed the focused 24-test conversation, fake Ollama and batch run. The model-free browser profiles passed 24 customer tests and 11 staff tests, plus a separate twelve-case sweep with one replacement and one reservation after separate confirmation. The sweep yielded 4 ready, 2 no action, 1 not allowed and 5 needing human review. See `/tmp/decisionops-roadmap-m5-*`.
 - Decisions: shared modal and delivered message flows reuse existing authority checks. Batch review can select the next case, and each approval and creation remains an explicit per-case action.
 - Needs human: none identified.
+
+- M3 Cloud branch: added endpoint validation and SDK masking that redacts all free-form input and output. Ten observability tests passed. For a trace-enabled evaluation, set LANGFUSE_EVAL_SAMPLE_RATE=0.1 (an empty setting also selects 10%) or use 0 to disable export. Estimate the sampled trace count before launching. Case/staff correlation and Cloud read-back remain open.

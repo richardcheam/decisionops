@@ -213,28 +213,62 @@ class LangfuseSink:
 _DEFAULT = None
 
 
+def allowed_endpoint(base_url, *, allow_custom=False):
+    try:
+        endpoint = urlsplit(base_url)
+        port = endpoint.port
+    except ValueError:
+        return False
+    if (
+        not endpoint.hostname
+        or endpoint.username is not None
+        or endpoint.password is not None
+        or endpoint.query
+        or endpoint.fragment
+        or endpoint.path not in ("", "/")
+    ):
+        return False
+    if endpoint.scheme == "http" and endpoint.hostname in {"langfuse-web", "127.0.0.1"}:
+        return True
+    if endpoint.scheme != "https":
+        return False
+    return allow_custom or (
+        port in (None, 443) and endpoint.hostname in {"cloud.langfuse.com", "us.cloud.langfuse.com"}
+    )
+
+
+def mask_payload(*, data, **kwargs):
+    """Suppress free-form SDK inputs and outputs. Export operational metadata only."""
+    return None if data is None else "[redacted]"
+
+
 def configured_tracer():
     global _DEFAULT
     public = os.environ.get("LANGFUSE_PUBLIC_KEY")
     secret = os.environ.get("LANGFUSE_SECRET_KEY")
-    base_url = os.environ.get("LANGFUSE_BASE_URL", "")
-    try:
-        endpoint = urlsplit(base_url)
-    except ValueError:
-        return SafeTracer()
-    local_endpoint = (
-        endpoint.scheme == "http"
-        and endpoint.hostname in {"langfuse-web", "127.0.0.1"}
-        and not (endpoint.username or endpoint.password or endpoint.query or endpoint.fragment)
-        and endpoint.path in ("", "/")
-    )
-    if not (public and secret and local_endpoint):
+    base_url = os.environ.get("LANGFUSE_BASE_URL") or os.environ.get("LANGFUSE_HOST", "")
+    if not (
+        public
+        and secret
+        and allowed_endpoint(
+            base_url, allow_custom=os.environ.get("LANGFUSE_ALLOW_CUSTOM_HOST") == "1"
+        )
+    ):
         return SafeTracer()
     if _DEFAULT is None:
         try:
             from langfuse import Langfuse
 
-            client = Langfuse(public_key=public, secret_key=secret, base_url=base_url, timeout=5)
+            client = Langfuse(
+                public_key=public,
+                secret_key=secret,
+                base_url=base_url,
+                timeout=5,
+                mask=mask_payload,
+                sample_rate=float(os.environ["LANGFUSE_EVAL_SAMPLE_RATE"] or "0.1")
+                if "LANGFUSE_EVAL_SAMPLE_RATE" in os.environ
+                else None,
+            )
             _DEFAULT = SafeTracer(enabled=True, sink=LangfuseSink(client))
         except Exception:
             _DEFAULT = SafeTracer()
