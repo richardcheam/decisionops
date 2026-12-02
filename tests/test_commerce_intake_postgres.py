@@ -197,4 +197,7 @@ def test_low_confidence_report_stays_visible_to_staff_after_submission(sweep):  
             },
         ).json()
         assert filed["phase"] == "filed"
-        assert draft["id"] in {row["id"] for row in client.get("/api/intakes", auth=staff).json()}
+        reports = client.get("/api/intakes", auth=staff).json()
+        flagged = next(row for row in reports if row["id"] == draft["id"])
+        assert flagged["finding_source"] == "model-read"
+        assert flagged["finding"]["claim_type"]["confidence"] == 0.3

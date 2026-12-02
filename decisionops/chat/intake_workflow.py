@@ -95,6 +95,7 @@ def prepare(connection, conversation, owner, store, text, request_id, raw):
     state = {
         "phase": plan(claim, bound=bool(target), asked=False, submitted=False),
         "finding": claim.model_dump() if claim else None,
+        "finding_source": "model-read" if claim else None,
         "binding": target,
     }
     intake_id = identifier("INTAKE")

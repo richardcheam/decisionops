@@ -424,7 +424,12 @@ def create_app(
                 .limit(50)
             ).mappings()
             return [
-                {"id": row["id"], "message": row["message"], "finding": row["state"]["finding"]}
+                {
+                    "id": row["id"],
+                    "message": row["message"],
+                    "finding": row["state"]["finding"],
+                    "finding_source": row["state"].get("finding_source"),
+                }
                 for row in rows
             ]
 
