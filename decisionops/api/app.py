@@ -432,6 +432,9 @@ def create_app(
                     "finding_source": row["state"].get("finding_source"),
                     "clarification": row["state"].get("answer", {}).get("message"),
                     "refined_finding": row["state"].get("refined_finding"),
+                    "phase": row["state"]["phase"],
+                    "scope": row["state"].get("scope"),
+                    "case_id": row["state"].get("case_id"),
                 }
                 for row in rows
             ]

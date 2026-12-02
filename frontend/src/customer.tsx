@@ -85,6 +85,7 @@ export function CustomerPortal() {
       );
       if (currentLogin.current !== login) return;
       if (['clarify', 'confirm'].includes(draft.phase)) sessionStorage.setItem(key, draft.id);
+      else sessionStorage.removeItem(key);
       sessionStorage.removeItem(key + ':request');
       setIntake(draft);
     } catch (failure) {

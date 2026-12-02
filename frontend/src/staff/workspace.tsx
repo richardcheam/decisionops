@@ -63,7 +63,7 @@ export function StaffWorkspace() {
   const [replyError, setReplyError] = useState("");
   const [replySending, setReplySending] = useState(false);
   const [replyNotice, setReplyNotice] = useState("");
-  const [intakes, setIntakes] = useState<{id: string; message: string; clarification?: string}[]>([]);
+  const [intakes, setIntakes] = useState<{id: string; message: string; clarification?: string; scope?: {order_number?: string; parcel_number?: number}; case_id?: string}[]>([]);
   const [intakeCursor, setIntakeCursor] = useState<string | null>(null);
   const [hasMoreIntakes, setHasMoreIntakes] = useState(false);
   const intakeBrowsing = useRef(false);
@@ -600,7 +600,12 @@ export function StaffWorkspace() {
         {replyNotice && <p role="status">{replyNotice}</p>}
         {!!intakes.length && <details className="card">
           <summary>Customer reports to read ({intakes.length})</summary>
-          <ul>{intakes.map(intake => <li key={intake.id}><blockquote>{intake.message}</blockquote>{intake.clarification && <p>Customer clarification: {intake.clarification}</p>}</li>)}</ul>
+          <ul>{intakes.map(intake => <li key={intake.id}>{intake.scope
+            ? <p>{intake.scope.order_number ?? "Order"} · Parcel {intake.scope.parcel_number}</p>
+            : <p>Parcel needs to be identified</p>}
+            <blockquote>{intake.message}</blockquote>
+            {intake.clarification && <p>Customer clarification: {intake.clarification}</p>}
+            {intake.case_id && <button type="button" className="quiet" onClick={() => void selectCase(intake.case_id!)}>Open case</button>}</li>)}</ul>
           {hasMoreIntakes && intakeCursor && <button type="button" className="quiet" onClick={() => void loadMoreIntakes()}>Load more reports</button>}
         </details>}
         {demoData?.aging && <p role="status">Carrier updates expire after 24 hours. {demoData.can_reset ? <button type="button" disabled={busy} onClick={() => void resetDemo()}>Reset demo data</button> : "Ask your manager to reset the demo data."}</p>}

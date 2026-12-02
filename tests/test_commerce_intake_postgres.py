@@ -149,6 +149,8 @@ def test_split_parcel_needs_one_exact_selection(sweep):  # noqa: F811
         assert binding(connection, "alex", "demo-store", "#FR-10510 parcel 3") is None
         assert binding(connection, "camille", "demo-store", "#FR-10501 PARCEL-LOST-2") is None
         assert binding(connection, "camille", "demo-store", "#FR-10501 parcel 100") is None
+        assert binding(connection, "camille", "demo-store", "#FR-10501 parcel 1.5") is None
+        assert binding(connection, "camille", "demo-store", "#FR-10501 PARCEL-") is None
 
 
 def test_low_confidence_report_stays_visible_to_staff_after_submission(sweep):  # noqa: F811

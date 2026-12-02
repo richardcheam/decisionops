@@ -213,7 +213,7 @@ def install(
                 True,
             )
             refinement = None
-            if saved and saved["state"]["phase"] == "clarify" and saved["state"].get("binding"):
+            if saved and saved["state"]["phase"] == "clarify":
                 text = saved["message"] + "\n" + body.message
                 if len(text.encode("utf-8")) <= 4000:
                     try:

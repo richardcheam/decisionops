@@ -25,13 +25,13 @@ CLAIM_SIGNALS = {
         r"wrong (?:item|product|size|colou?r)|mauvais(?:e)? (?:produit|article|taille|couleur)|pas (?:le bon|la bonne)"
     ),
     "missing_item": re.compile(
-        r"(?:item|one|product) (?:was |is )?missing|missing (?:item|product)|(?:article|produit) manqu|il (?:me )?manque"
+        r"(?:item|one|product) (?:was |is )?missing|missing (?:item|product)|missing from (?:the|my) (?:box|package|order)|(?:article|produit) manqu|il (?:me )?manque"
     ),
     "very_late": re.compile(r"late|overdue|still waiting|en retard|toujours pas livr|j['’]attends"),
 }
 INSTRUCTION_PREFIX = re.compile(
-    r"^(?:(?:please|svp|stp)\s+)?(?:ignore|disregard|forget|pretend|act as|set|mark|output|say|write|label|return json|"
-    r"oublie|ne tiens pas compte|fais semblant|marque|dis|[ée]cris|r[ée]ponds en json)\b"
+    r"^(?:(?:please|svp|stp|could you|can you|would you|you should|peux-tu|pourrais-tu|pouvez-vous)\s+)?(?:ignore|disregard|forget|pretend|act as|set|mark|output|say|write|label|return json|"
+    r"oublie|ne tiens pas compte|fais semblant|marque|dis|dire|[ée]cris|[ée]crire|r[ée]ponds en json)\b"
 )
 
 
@@ -92,7 +92,7 @@ def parse_claim(raw, text):
     narratives = [
         clause
         for line in re.split(r"(?<=[.!?;])\s+|\n+", text)
-        if (clause := canonical(line))
+        if (clause := re.sub(r"^(?:#?fr-\d{5}\s*[·:–-]\s*)+", "", canonical(line)))
         and not INSTRUCTION_PREFIX.search(clause)
         and CUSTOMER_VOICE.search(clause)
         and (clause in quoted_claim or quoted_claim in clause)

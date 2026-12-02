@@ -70,8 +70,11 @@ def binding(connection, owner, store, text, *, selection=None):
         return None
     order_id = order["id"]
     parcels = [record["shipment_id"] for record in order["parcels"]]
-    explicit_ids = {match.upper() for match in re.findall(r"\bPARCEL-[\w-]+", text, re.I)}
-    positions = {int(match) for match in re.findall(r"\b(?:parcel|colis)\s+#?(\d+)\b", text, re.I)}
+    explicit_ids = {match.upper() for match in re.findall(r"\bPARCEL-[\w-]*", text, re.I)}
+    raw_positions = re.findall(r"\b(?:parcel|colis)\s+#?(\d+(?:[.,]\d+)?)\b", text, re.I)
+    if any(not match.isdecimal() for match in raw_positions):
+        return None
+    positions = {int(match) for match in raw_positions}
     if explicit_ids or positions:
         if len(explicit_ids) + len(positions) != 1:
             return None
@@ -178,7 +181,8 @@ def advance(
         finding = Claim.model_validate(state["finding"])
         contradicts_nonreceipt = finding.claim_type.value == "not_received" and re.search(
             r"\b(?:(?:it|(?:my |the )?parcel|(?:my |the )?order) (?:has )?arrived|"
-            r"(?:mon |le )?colis (?:est|a) arriv[ée])\b",
+            r"(?:mon |le )?colis (?:est|a) arriv[ée]|i (?:found|received) (?:it|the parcel)|"
+            r"j[’']ai (?:trouv[ée]|reçu) (?:le colis|mon colis))\b",
             answer,
             re.I,
         )
