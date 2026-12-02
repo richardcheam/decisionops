@@ -8,7 +8,7 @@
 | M3 Model layer and Langfuse | NEEDS HUMAN | roadmap/m3-model-layer | Local trace read-back passed. Dashboard evidence and case/staff correlation remain open. |
 | M4 Fresh, time-safe demo data and reset | DONE | roadmap/m4-demo-sweep | Seed, reset, owned display numbers and browser regressions verified. |
 | M5 Close the product loop | DONE | roadmap/m5-product-loop | Browser replies, twelve-case sweep and authorization verified. |
-| M5a Intake understanding | IN PROGRESS | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake. Focused API and browser checks passed. Held-out evaluation pending. |
+| M5a Intake understanding | DONE | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake. Focused API and browser checks passed. 80 held-out records tracked and 442 serial tests passed. |
 | M5b Case types and resolution options | TODO |  | |
 | M5c Unstructured evidence and conflict work-up | TODO |  | |
 | M5d Approval policy with shadow mode | TODO |  | |
@@ -338,3 +338,4 @@ Passes serially
 
 - Follow-up after M5b: make the test suite safe for pytest-xdist.
 - Full serial gate: `uv run --all-groups pytest -p no:xdist -q` against disposable PostgreSQL 16, tmux session `m5a-serial-complete`, log `/tmp/m5a-serial-complete.log`.
+- Full serial gate passed: 442 passed in 532.75 seconds, EXIT=0 in `/tmp/m5a-serial-complete.log`.
