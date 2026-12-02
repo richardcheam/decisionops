@@ -3,9 +3,9 @@
 | Milestone | Status (TODO / IN PROGRESS / DONE / BLOCKED / NEEDS HUMAN) | Branch | Notes |
 |---|---|---|---|
 | M0 Baseline and archive | DONE | roadmap/m0-baseline | Baseline recorded and archive tag verified on GitHub. |
-| M1 Clean sweep and restructure | NEEDS HUMAN | roadmap/m1-cleanup | Code checks passed. Owner licence choice pending. |
+| M1 Clean sweep and restructure | DONE | roadmap/m1-cleanup | Code checks passed. MIT licence added in `7612a93`. |
 | M2 One LangGraph graph | DONE | roadmap/m2-unified-graph | Implementation `222b127`, verification `5bc80a6`. |
-| M3 Model layer and Langfuse | IN PROGRESS | roadmap/m3-model-layer | Local trace read-back passed. Dashboard capture, case/staff correlation and live Mistral remain open. |
+| M3 Model layer and Langfuse | NEEDS HUMAN | roadmap/m3-model-layer | Local trace read-back passed. Dashboard evidence and case/staff correlation remain open. |
 | M4 Fresh, time-safe demo data and reset | DONE | roadmap/m4-demo-sweep | Seed, reset, owned display numbers and browser regressions verified. |
 | M5 Close the product loop | DONE | roadmap/m5-product-loop | Browser replies, twelve-case sweep and authorization verified. |
 | M5a Intake understanding | IN PROGRESS | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake API. Browser and held-out evaluation pending. |
@@ -45,7 +45,7 @@
 - Changed: moved the live modules into `api`, `agents`, `domain`, `chat`, `llm` and `store`. Added Make targets, pinned pytest/Ruff/mypy/pre-commit, and updated CI and its PostgreSQL and browser commands.
 - Commands run and results: `make setup` and `make lint` passed. `python scripts/audit_imports.py` found 52 first-party modules, 52 reachable across declared runtime/test/operator sources, zero orphans. `python -m pytest --collect-only -q` collected 360 tests. Focused legacy experiment cleanup passed 51 tests with two PostgreSQL-dependent skips before the relocation.
 - Decisions: catalog and returns implement independent SQL state machines, so both leave the live delivery product. Historical receipts stay in PostgreSQL. Do not fast-forward or merge over the dirty original checkout. The M1 candidate has a separate worktree.
-- Needs human: choose a licence for M1. Suggested MIT. Licence publication remains pending the owner's selection.
+- Decisions: the owner selected MIT, copyright 2026 Richard Cheam. Added the licence text, README badge, and Python and npm metadata. Locked Python metadata and diff checks passed.
 - Commands run and results: `make test` passed 360/360 on PostgreSQL. `make test-unit` passed 127 with 233 database- or feature-gated skips. Customer (23) and staff (11) browser checks passed with one verified replacement and reservation. Fresh isolated Compose reached ready. Recovery killed the worker after two committed reads, resumed the same run, and produced one verified set of effects after duplicate confirmation.
 - Commands run and results: Knip initially identified two unused exports, the unused Prettier dependency and two staff Playwright files. Kept the staff tests by declaring their separate valid npm entry point. Removed the unused exports and dependency. Knip rerun passed, and active local Markdown destinations resolve. Logs have the prefix `/tmp/decisionops-roadmap-m1-`.
 
@@ -215,7 +215,9 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - Commands run and results: a warmed collector read back two synthetic observations from one trace. A cold collector initially timed out. The fake SDK tests also assert nested run/tool parenting and token collection. Logs are `/tmp/decisionops-roadmap-m3-collector-warm.log` and `/tmp/decisionops-roadmap-m3-final-check-fixed.log`.
 - Commands run and results: the full isolated PostgreSQL suite passed 384/384 on the M3 implementation plus its progress commits. Log: `/tmp/decisionops-roadmap-m3-full.log`.
 - Commands run and results: an application run against isolated PostgreSQL and a fake Ollama endpoint sent real telemetry to the local collector. Langfuse read back chain, agent, tool and generation observations for the same investigation trace. Eight observability unit tests passed on `8682b18`. The initial direct container restart started Langfuse before ClickHouse was ready. Waiting for all dependency health checks fixed it. Log: `/tmp/decisionops-roadmap-m3-app-trace-retry.log`.
-- Pending: dashboard screenshot, case/staff correlation and live provider cost evidence. The collector health and synthetic read-back do not establish those checks.
+- Needs human: capture the dashboard from the fictional demo. From the integrated checkout, add `LANGFUSE_LOCAL_AUTH_SECRET`, `LANGFUSE_LOCAL_SALT`, and `LANGFUSE_LOCAL_ENCRYPTION_KEY` to the ignored `.env`, each generated separately with `openssl rand -hex 32`. Run `docker compose -p decisionops --profile langfuse up -d langfuse-web langfuse-worker`. Open `http://127.0.0.1:8134`, create a local project, and place the project's public and secret keys in `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` in the same file.
+- Run `COMMERCE_DEMO_PROJECT=decisionops COMMERCE_DEMO_MODE=llm bash scripts/demo.sh start` with the installed Ollama model selected in `.env`. In the staff workspace, sign into the fictional store, open `#FR-10501`, and click **Investigate shipment**. In the Langfuse project, click **Tracing**, open the newest **DecisionOps investigation**, expand both specialist branches, and select a model generation. Capture the investigation tree, tool spans, and the generation's latency and reported token counts. Save it as `docs/assets/langfuse-investigation.png`. Keep keys and customer data out of the screenshot.
+- For correlation, check the trace details for the case session and staff account. The exporter currently groups by investigation ID. Case-session and staff-account fields are still unverified and the screenshot cannot establish them if absent. Record missing fields as gaps. Stop the local collector with `docker compose -p decisionops --profile langfuse stop langfuse-web langfuse-worker trace-db trace-events trace-objects trace-queue`.
 - Needs human: optional live Mistral acceptance requires an authorized key and budget. Fake HTTP model tests use no paid calls.
 
 ### Roadmap v3 switch · 2026-12-01
@@ -223,7 +225,7 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - Changed: adopted the owner’s v3 roadmap and updated working agreement. Kept the verified command list for the restructured repository.
 - Commands run and results: compared v2 with v3 using `diff -u`. M0–M5, M7–M11 and M12 have unchanged acceptance. M6 expands its evaluation tasks, inputs and metrics. M13 changes the demo and final evaluation acceptance. Neither was previously verified. No completed milestone requires a rerun solely for the version switch.
 - Decisions: finish the active M4 seed and reset work, retaining the already completed M2 and the M3 work in progress. Follow M5 with M5a–M5f before M6, and M11 with the optional M11b before M12. Model-read findings will carry provenance and confidence. The M5d policy starts off and can only move through shadow mode and manager authorization. M5e customer notices use fixed templates. Model-generated drafts still require a human send.
-- Needs human: the licence choice from M1 and optional live credentials from M3 remain open. M11b will need an authorized Shopify development store and credentials for the sandbox run.
+- Needs human: optional live credentials from M3 remain open. M11b will need an authorized Shopify development store and credentials for the sandbox run.
 
 ### M4 · 2026-12-01
 
@@ -232,7 +234,6 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - Fixes during verification: updated the UI test fixture to supply the server-owned display order number. In the staff suite, one reason assertion needed the existing customer-facing wording, and one click was lost while the case queue was still finding its initial order. The latest candidate waits for stable queue ordering before accepting case selection. Final staff browser passed 11/11 after the queue-ordering fix. The full PostgreSQL run passed 400/400 on the same backend. Logs: `/tmp/decisionops-roadmap-m4-staff-loaded.log` and `/tmp/decisionops-roadmap-m4-full.log`.
 - Decisions: the demo reset uses a single PostgreSQL transaction behind a dedicated seed and store check. A non-demo or mixed-store database refuses reset. Other request identifiers remain for API operations and are kept separate from displayed labels.
 - Needs human: none identified.
-
 
 ### M5 · 2026-12-02
 

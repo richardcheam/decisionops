@@ -1,5 +1,7 @@
 # DecisionOps
 
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 A customer tells an online shop their parcel never arrived. DecisionOps helps staff
 check the carrier’s records, see whether the customer already received a refund or
 replacement, and find out whether the item is in stock.
