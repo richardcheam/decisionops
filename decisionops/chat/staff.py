@@ -339,6 +339,7 @@ def message(c, engine, conversation, text, request_id, mode, router=None, now=No
                     case["generation"],
                     mode,
                     model=model,
+                    actor=conversation["actor"],
                 )
                 result.update(
                     text="Investigation requested. The coordinator binds the case, then the shipment and order specialists gather evidence.",

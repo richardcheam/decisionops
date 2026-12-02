@@ -572,7 +572,7 @@ def create_app(
                 raise HTTPException(404, "No customer conversation is attached") from None
 
     @router.post("/cases/{case_id}/investigate", status_code=202, dependencies=[Depends(mutation)])
-    def investigate_case_job(case_id: str, body: StrictBody):
+    def investigate_case_job(case_id: str, body: StrictBody, actor: str = Depends(staff)):
         with transaction() as connection:
             authorize_case(connection, case_id, True)
             if model_name:
@@ -588,6 +588,7 @@ def create_app(
                     case["generation"],
                     staff_investigation_mode,
                     model=model_name,
+                    actor=actor,
                 )
                 return {"run_id": run["id"], "state": run["state"]}
             result = enqueue(connection, case_id, "investigate")
@@ -597,7 +598,7 @@ def create_app(
     @router.post(
         "/cases/{case_id}/shipment-investigation", status_code=202, dependencies=[Depends(mutation)]
     )
-    def shipment_investigation(case_id: str, body: ShipmentReport):
+    def shipment_investigation(case_id: str, body: ShipmentReport, actor: str = Depends(staff)):
         from decisionops.agents.investigation_worker import enqueue as start
 
         with transaction() as connection:
@@ -611,6 +612,7 @@ def create_app(
                 body.expected_generation,
                 staff_investigation_mode,
                 model=model_name,
+                actor=actor,
             )
             return {"run_id": result["id"], "state": result["state"]}
 

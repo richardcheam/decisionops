@@ -419,6 +419,7 @@ def start(
     api=None,
     connection=None,
     staff_ui=False,
+    staff_actor=None,
     specialists=False,
     specialist_model=None,
 ):
@@ -501,6 +502,7 @@ def start(
                         if staff_ui
                         else {}
                     ),
+                    **({"staff_actor": staff_actor} if staff_actor else {}),
                     "observations": CONTRACT,
                     "actions": ACTION_CONTRACT,
                     "policy": policy,

@@ -90,7 +90,9 @@ def reap_expired(engine):
             expire_run(c, run_id)
 
 
-def enqueue(c, engine, case_id, report, request_id, generation, mode="rules", *, model=None):
+def enqueue(
+    c, engine, case_id, report, request_id, generation, mode="rules", *, model=None, actor=None
+):
     if mode not in MODES or (mode == "llm") != (model is not None):
         raise ValueError("Invalid staff investigation mode or missing local model")
     specialists = mode in ("mock-specialists", "llm")
@@ -209,6 +211,7 @@ def enqueue(c, engine, case_id, report, request_id, generation, mode="rules", *,
         api=api,
         connection=c,
         staff_ui=True,
+        staff_actor=actor,
         specialists=specialists,
         specialist_model=model,
     )

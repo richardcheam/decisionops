@@ -102,7 +102,7 @@ def test_langfuse_groups_sanitized_events_by_investigation():
     client.start_observation.return_value.end.assert_called_once()
 
 
-def test_model_trace_counts_usage_without_exporting_message():
+def test_model_trace_counts_usage_and_preserves_safe_output():
     from langchain_core.messages import AIMessage
     from langchain_core.outputs import ChatGeneration, LLMResult
 
@@ -121,7 +121,7 @@ def test_model_trace_counts_usage_without_exporting_message():
     assert events[0]["input_tokens"] == 4
     assert events[0]["output_tokens"] == 3
     assert events[0]["total_tokens"] == 7
-    assert "Do not record this" not in repr(events)
+    assert events[0]["output"] == ["Do not record this"]
 
 
 def test_langfuse_nests_tool_under_the_run_attempt():
@@ -180,16 +180,18 @@ def test_langfuse_endpoint_allow_list():
     assert not allowed_endpoint("http://internal.example.org", allow_custom=True)
 
 
-def test_langfuse_mask_suppresses_free_form_payloads():
+def test_langfuse_mask_preserves_safe_text(monkeypatch):
     from decisionops.agents.observability import mask_payload
 
-    assert mask_payload(data=None) is None
-    assert (
-        mask_payload(
-            data={
-                "Authorization": "Bearer synthetic-secret",
-                "text": "test@example.org, +33 1 23 45 67 89, 10 rue de Paris",
-            }
-        )
-        == "[redacted]"
-    )
+    monkeypatch.setenv("DEMO_MASK_VALUE", "internal-demo-secret")
+    payload = {
+        "Authorization": "Bearer synthetic-secret",
+        "text": "Camille asks about #FR-10482. test@example.org, +33 1 23 45 67 89, "
+        "10 rue de Paris, internal-demo-secret",
+    }
+    assert mask_payload(data=payload) == {
+        "Authorization": "[redacted]",
+        "text": "Camille asks about #FR-10482. [redacted], [redacted], [redacted], [redacted]",
+    }
+    monkeypatch.setenv("LANGFUSE_REDACT_FREE_TEXT", "1")
+    assert mask_payload(data=payload) == "[redacted]"

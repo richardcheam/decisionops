@@ -112,6 +112,13 @@ class SafeTracer:
             value = fields.get(key)
             if type(value) is int and 0 <= value <= 1_000_000_000:
                 record[key] = value
+        for key in ("input", "output"):
+            if key in fields:
+                record[key] = mask_payload(data=fields[key])
+        for key in ("case_id", "staff_id"):
+            value = fields.get(key)
+            if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value):
+                record[key] = value
         try:
             self.queue.put_nowait(record)
         except Full:
@@ -146,7 +153,7 @@ class SafeTracer:
 
 
 class LangfuseSink:
-    """Export bounded investigation trees without prompts or source records."""
+    """Export bounded investigation trees with masked model content."""
 
     def __init__(self, client):
         self.client = client
@@ -164,7 +171,11 @@ class LangfuseSink:
                     trace_context=context,
                     name="DecisionOps investigation",
                     as_type="chain",
-                    metadata={"attempt": attempt},
+                    metadata={
+                        key: record[key]
+                        for key in ("attempt", "case_id", "staff_id")
+                        if key in record
+                    },
                 )
                 root.end()
                 self.attempts[key] = (root.id, {}, set())
@@ -204,7 +215,10 @@ class LangfuseSink:
             trace_context=context,
             name="DecisionOps " + event,
             as_type=span_type,
-            metadata=record,
+            metadata={
+                key: value for key, value in record.items() if key not in {"input", "output"}
+            },
+            **{key: record[key] for key in ("input", "output") if key in record},
             usage_details=usage or None,
         )
         observation.end()
@@ -237,9 +251,39 @@ def allowed_endpoint(base_url, *, allow_custom=False):
     )
 
 
+_SECRET_FIELD = re.compile(
+    r"authorization|cookie|api.?key|password|secret|token|^(env|environment|headers)$", re.I
+)
+_SENSITIVE_TEXT = re.compile(
+    r"(?im)\b(?:authorization|cookie|[\w-]*(?:api.?key|password|secret|token)[\w-]*)"
+    r"\s*[:=]\s*[^\n]+"
+    r"|\b(?:bearer|basic)\s+[\w./+=-]+"
+    r"|\b(?:sk|pk|ghp|github_pat)[-_][\w-]{8,}"
+    r"|[\w.+-]+@[\w.-]+\.[a-z]{2,}"
+    r"|(?<![\w#])(?:\+?\d[ .()-]*){8,15}(?!\w)"
+    r"|\b\d+\s+(?:(?:rue|avenue|boulevard|allée|chemin|place)\s+[^,;\n]+"
+    r"|(?:[\w'-]+\s+){1,5}(?:street|st|road|rd|lane|ln|drive|dr|avenue|ave)\b)"
+)
+
+
 def mask_payload(*, data, **kwargs):
-    """Suppress free-form SDK inputs and outputs. Export operational metadata only."""
-    return None if data is None else "[redacted]"
+    if data is None:
+        return None
+    if os.environ.get("LANGFUSE_REDACT_FREE_TEXT") == "1":
+        return "[redacted]"
+    if isinstance(data, dict):
+        return {
+            key: "[redacted]" if _SECRET_FIELD.search(str(key)) else mask_payload(data=value)
+            for key, value in data.items()
+        }
+    if isinstance(data, (tuple, list)):
+        return [mask_payload(data=value) for value in data]
+    if isinstance(data, str):
+        for value in sorted(set(os.environ.values()), key=len, reverse=True):
+            if len(value) >= 8:
+                data = data.replace(value, "[redacted]")
+        return _SENSITIVE_TEXT.sub("[redacted]", data)
+    return data
 
 
 def configured_tracer():
@@ -295,7 +339,14 @@ def observe(engine, run_id, *, tracer=None, event="node", node="worker", attempt
             }
             run = service.inspect(engine, run_id)
             trace.emit(
-                run_id, event, node=node, status=run["state"], attempt=attempt, reason=reason
+                run_id,
+                event,
+                node=node,
+                status=run["state"],
+                attempt=attempt,
+                reason=reason,
+                case_id=run["case_id"],
+                staff_id=run["contracts"].get("staff_actor"),
             )
             counts = {}
             for step in run["steps"]:
@@ -358,7 +409,7 @@ def observe(engine, run_id, *, tracer=None, event="node", node="worker", attempt
 
 
 def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None):
-    """Report timing and counters from LangChain, without reading message content."""
+    """Report timing and counters from LangChain, with masked message content."""
     trace = tracer if tracer is not None else configured_tracer()
     if not trace.enabled:
         return None
@@ -368,6 +419,14 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None):
     class ModelMetrics(BaseCallbackHandler):
         def __init__(self):
             self.started = time.monotonic()
+            self.messages = None
+
+        def on_chat_model_start(self, serialized, messages, **kwargs):
+            self.messages = [
+                {"role": message.type, "content": message.content}
+                for group in messages
+                for message in group
+            ]
 
         def on_llm_end(self, response, **kwargs):
             usage = next(
@@ -391,6 +450,12 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None):
                 node=node,
                 attempt=attempt,
                 latency_ms=round((time.monotonic() - self.started) * 1000),
+                input=self.messages,
+                output=[
+                    getattr(generation, "text", "")
+                    for group in response.generations
+                    for generation in group
+                ],
                 **counters,
             )
 

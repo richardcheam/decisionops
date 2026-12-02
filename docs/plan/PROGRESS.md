@@ -243,3 +243,5 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - Needs human: none identified.
 
 - M3 Cloud branch: added endpoint validation and SDK masking that redacts all free-form input and output. Ten observability tests passed. For a trace-enabled evaluation, set LANGFUSE_EVAL_SAMPLE_RATE=0.1 (an empty setting also selects 10%) or use 0 to disable export. Estimate the sampled trace count before launching. Case/staff correlation and Cloud read-back remain open.
+
+- M3 Cloud verification: authenticated fictional staff chat started the Lyon investigation against PostgreSQL and a simulated Ollama endpoint. EU Cloud trace `a7d14b052e4063fbc9332352d1e634e7` contains the root case and staff account metadata, both specialist branches, child tools and generations, usage counters, latency metadata, and masked model input and output. Ten focused observability tests and the application investigation passed. M3 awaits the owner's screenshot.
