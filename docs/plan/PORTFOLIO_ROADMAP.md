@@ -13,7 +13,8 @@ manager-enabled policy auto-approves low-risk cases after proving itself in shad
 The product loop is **detect → resolve → recover**.
 
 Read `AGENTS.md` first. Work milestones in order:
-M0, M1, M2, M3, M4, M5, M5a, M5b, M5c, M5d, M5e, M5f, M6, M7 … M13.
+M0, M1, M2, M3, M4, M5, M5a, M5b, M5c, M5d, M5e, M5f, M6, M7, M8, M9, M10, M11, M11b,
+M12, M12b, M13.
 A milestone is done only when all its acceptance checks pass and the full test suite is
 green.
 
@@ -622,6 +623,108 @@ Acceptance
 
 ---
 
+## M12b · Production deployment on AWS
+
+Goal: a live, public, production-style deployment that fits in about $100 of AWS credit:
+a URL a reviewer can try, plus visible proof of how it runs (pipeline, monitoring,
+evaluation gates, cost control, fallbacks).
+
+**Safety rule for this milestone:** never create, change or destroy billable AWS resources
+yourself, and never deploy to the live server yourself. Prepare everything (Terraform,
+pipelines, scripts, docs), validate it locally and in CI (`terraform validate`/`plan`,
+compose-based rehearsals), then mark the apply/deploy steps `NEEDS HUMAN` with exact
+commands. The human runs them.
+
+Start by checking the unmerged branch `feat/shopify-returns-pilot` for its documented AWS
+plan and reuse what fits.
+
+Target architecture (cost-aware; no load balancer, NAT gateway, RDS or Fargate, which bill
+by the hour even when idle):
+- Region `eu-west-3` (Paris).
+- One Amazon Lightsail instance (4 GB bundle) with a static IP. Firewall open on 80/443
+  only; SSH restricted to the human's IP or via the Lightsail browser console.
+- Docker Compose production profile: API, workers, frontend served by Caddy (automatic
+  HTTPS), PostgreSQL with a persistent volume.
+- Backups: Lightsail automatic daily snapshots + a nightly `pg_dump` to a Lightsail object
+  storage bucket (7-day retention), with a tested restore procedure.
+- Models: Amazon Bedrock in Paris (Mistral family: a small Ministral model first, Mistral
+  Large for escalation in the M7 cascade). Model ids come from env vars; enabling model
+  access in the console is `NEEDS HUMAN`.
+- Tracing: Langfuse Cloud Hobby (free) for production. Self-hosted Langfuse stays local
+  for evaluation runs.
+
+Tasks
+1. Terraform in `infra/terraform/`: the Lightsail instance, static IP, firewall, bucket;
+   an IAM user limited to invoking the chosen Bedrock models and writing to the backup
+   bucket (Lightsail can't use EC2 instance roles); AWS Budgets alerts at $10 / $25 / $50
+   (the email address is `NEEDS HUMAN`). CI runs `terraform fmt -check`, `validate` and
+   `plan` (plan only, with no credentials it runs as validate). `make infra-plan`,
+   `make infra-apply` and `make infra-destroy` exist, and apply/destroy are documented
+   as human-run.
+2. Production images: multi-stage Dockerfiles, non-root users, pinned base images; a
+   `compose.prod.yaml`; `/health` (liveness) and `/ready` (database + model provider)
+   endpoints; security headers; secrets from a host `.env` (mode 600) written by the
+   deploy job from GitHub environment secrets, never in the repo. Add gitleaks (or
+   equivalent) to CI.
+3. Bedrock provider: add Amazon Bedrock to the single model interface in
+   `decisionops/llm/model.py` (LangChain's Bedrock Converse integration). Use it in the
+   cascade config. While doing this, consolidate the remaining bespoke model HTTP paths
+   (`llm/api_decisions.py`, `llm/openai.py`, `llm/ollama_bridge.py`) behind the same
+   interface where they duplicate it, keeping the budget/limit logic of
+   `llm/api_accounting.py`.
+4. Cost guardrails in the app: a daily and monthly model spend cap (reuse the accounting
+   ledger), per-visitor rate limits, and automatic rules-only mode with a visible banner
+   when the cap is reached or the provider fails. Tests for each.
+5. Per-visitor sandboxes: the first visit creates a private sandbox store, seeded with the
+   M4 seed at `now()` and bound to a cookie session. It provides both the staff and
+   customer views (the "Open customer view" button opens that sandbox's customer). It
+   expires after a few hours (cleanup job), with a cap on concurrent sandboxes and a
+   friendly "demo is full, try again shortly" page. Tests prove no cross-sandbox access.
+   Remove the need for the reset banner in production.
+6. CI/CD (GitHub Actions):
+   - pull requests: lint, unit + PostgreSQL tests, frontend build, and an **evaluation
+     gate** (rules + fake configs on a small sample: unsafe proposals must be 0; accuracy
+     must not drop below the saved baseline beyond a tolerance).
+   - `main`: build and push images to GHCR with immutable tags; deploy job (GitHub
+     environment `production` with required manual approval) over SSH: pull images,
+     write `.env`, run Alembic migrations, start, poll `/ready`, and **roll back
+     automatically** to the previous tag if readiness fails. Prove the rollback logic in
+     CI with a local compose rehearsal using a deliberately failing image.
+   - nightly: a small live evaluation against Bedrock with a hard budget, results saved as
+     an artifact and appended to the evaluation history (skipped when secrets are
+     absent).
+7. Monitoring: Langfuse Cloud keys (`NEEDS HUMAN`), optional Sentry for backend and
+   frontend errors (DSN `NEEDS HUMAN`), and an external uptime check on `/health`. A
+   public `/status` page with measured data only: uptime, p95 latency, model cost today
+   and this month, current mode (full / rules-only), and the last evaluation results.
+8. Load test: a k6 or Locust script simulating N concurrent sandbox visitors running the
+   demo flow; record p95 latency, error rate and the breaking point in
+   `docs/operations.md`. Running it against production is `NEEDS HUMAN`; run it locally
+   against the production compose stack.
+9. Incident drill: simulate a model-provider outage (config flag or blocked endpoint) →
+   rules-only fallback with banner → recovery. Script it, run it locally, and document
+   it.
+10. `docs/operations.md`, the runbook: architecture diagram, first-time setup (AWS account,
+    budgets, Bedrock model access, domain or sslip.io fallback, GitHub secrets), deploy,
+    rollback, restore from backup, rotate keys, scale up, tear down, and monthly cost
+    expectations (link to AWS pricing pages; don't hard-code prices).
+11. Optional, documentation only: an AWS-native variant (ECS Fargate + RDS + ALB) as a
+    second Terraform directory that validates but isn't applied, with a section on when
+    you'd choose it.
+
+Acceptance
+- `terraform validate` and `plan` (or validate-only without credentials) pass in CI;
+  gitleaks passes; the PR evaluation gate runs and fails on an injected unsafe proposal
+  (a test).
+- The rollback rehearsal passes in CI; the outage drill passes locally; sandbox isolation
+  and cost-cap tests pass.
+- `docs/operations.md` is complete, and every human-run step is listed in `PROGRESS.md`
+  as `NEEDS HUMAN` with exact commands, in order.
+- After the human applies and deploys: a scripted browser test against the production
+  URL runs the sandbox demo end to end (record the result in `PROGRESS.md`).
+
+---
+
 ## M13 · Packaging for reviewers
 
 Tasks
@@ -669,4 +772,6 @@ Acceptance
   as acceptable; intake F1; evidence-reading accuracy; resolution top-1; shadow-mode
   agreement with 0 would-be-unsafe auto-approvals; and the detect → resolve → recover
   numbers.
+- The production deployment (M12b) is prepared and validated; the README links the live
+  URL and `/status` page once the human has deployed.
 - The last `PROGRESS.md` entry is one checklist of every `NEEDS HUMAN` item.

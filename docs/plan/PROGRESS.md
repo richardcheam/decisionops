@@ -22,6 +22,7 @@
 | M11 Policy retrieval with citations | TODO |  | |
 | M11b Real platform connector (optional) | TODO |  | Local adapter checks first. Shopify development-store access needed for sandbox verification. |
 | M12 External benchmark (optional) | TODO |  | |
+| M12b Production deployment on AWS | TODO |  | Prepare and validate locally or in CI. Terraform apply and live deployment require the owner. |
 | M13 Packaging for reviewers | TODO |  | Expanded portfolio and demo acceptance under v3. |
 
 ## Log
@@ -264,3 +265,10 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 
 - Decisions: the owner authorized publishing and merging each DONE milestone. The isolated integration worktree kept the original checkout untouched. GitHub accepted M0, M1, M2, M4 and M5 in that order. The M3 implementation reached main as an M4 dependency. M3 stays NEEDS HUMAN.
 - Commands run and results: pushed the five named milestone branches and advanced `origin/main` with fast-forward updates only. `git ls-remote origin refs/heads/main` returned `157e93cca8e103c77f1b23b86bc65d276454c327` after M5.
+
+
+### Roadmap update · 2026-12-02
+
+- Changed: fetched `origin/main` at `157e93c` and imported the newer owner-supplied roadmap from `~/projects/PORTFOLIO_ROADMAP.md`. M12b sits between M12 and M13 and adds deployment evidence to the final definition of done.
+- Decisions: no agent may create, change or destroy billable AWS resources or deploy to the live server. M12b will prepare and validate the infrastructure, deployment pipeline, backups and runbook. The billable apply and live deploy will be marked NEEDS HUMAN with exact commands for the owner.
+- Deferred cleanup: audit `decisionops/agents/retired_sessions.py` and `decisionops/llm/session_contract.py` for fresh-database use. Verify runtime imports, migration compatibility and regression coverage before removing either. Re-run the affected tests before recording a removal.
