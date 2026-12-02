@@ -284,3 +284,57 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - Full suite resumed with xdist installed as a locked dev dependency. Command is `../decisionops-roadmap-m5/.venv/bin/python -m pytest -n auto -q` against an isolated PostgreSQL 16 container. Session `m5a-xdist`, log `/tmp/m5a-full-xdist.log`; result pending until the log contains `EXIT=<code>`.
 - Xdist retry setup: `uv sync --locked` installed the locked dev dependencies in this worktree. `uv run pytest -VV` listed pytest-xdist 3.8.0. Smoke test `uv run pytest -n 2 tests/test_intake_report.py` passed (1 test, 2 workers). Full run launched using `uv run pytest -n auto -q`, session `m5a-xdist`, log `/tmp/m5a-full-xdist.log`; awaiting EXIT marker and checking the log after startup.
 - Xdist first full attempt: `uv sync --locked` omitted the separately declared Commerce group, yielding 180 failed tests and 76 collection errors from missing `httpx` and other app dependencies. Corrected with `uv sync --locked --all-groups`; imports for Commerce and xdist now pass. Restarting full suite with the same tmux/log protocol.
+
+### Serial regression and xdist follow-up
+
+- Serial failure rerun: 40 passed, 1 failed, EXIT=1. The timeout test gave SDK setup only 50 ms and sometimes never reached fake dispatch. It now gives setup one second and keeps the fake request pending until cancellation.
+
+Fails serially
+
+- `tests/test_commerce_api_decisions.py::SDKDecisionTests::test_total_deadline_cancels_possible_dispatch_without_retry`
+
+Passes serially
+
+- `tests/test_commerce_adaptive_jobs.py::AdaptiveJobTests::test_checkpoint_lock_is_bounded_after_domain_commit_and_recovery_does_not_repeat`
+- `tests/test_commerce_adaptive_jobs.py::AdaptiveJobTests::test_checkpoint_loss_reconstructs_without_duplicate_publication`
+- `tests/test_commerce_adaptive_jobs.py::AdaptiveJobTests::test_checkpoint_metadata_connection_has_real_statement_and_lock_limits`
+- `tests/test_commerce_adaptive_jobs.py::AdaptiveJobTests::test_checkpoint_write_timeout_preserves_committed_publication`
+- `tests/test_commerce_adaptive_jobs.py::AdaptiveJobTests::test_graph_resume_pauses_unknown_dispatch_without_redispatch`
+- `tests/test_commerce_adaptive_jobs.py::AdaptiveJobTests::test_terminal_graph_resume_repairs_job_after_lease_expiry`
+- `tests/test_commerce_batches.py::test_start_limits_parallel_admission_and_replays_the_same_request`
+- `tests/test_commerce_batches.py::test_sweep_reproduces_seed_outcomes_with_no_batch_approval_or_creation`
+- `tests/test_commerce_conversations.py::ConversationTests::test_expired_persisted_evidence_is_explicit_in_followup`
+- `tests/test_commerce_conversations.py::ConversationTests::test_older_run_generation_is_never_current_in_detail_or_chat`
+- `tests/test_commerce_conversations.py::ConversationTests::test_rules_refresh_supersedes_historical_specialist_guidance`
+- `tests/test_commerce_conversations.py::ConversationTests::test_status_and_detail_identify_source_drift_without_destroying_approval`
+- `tests/test_commerce_conversations.py::ConversationTests::test_status_preserves_proposal_and_approval_without_new_run`
+- `tests/test_commerce_customers.py::CustomerTests::test_customer_text_is_untrusted_staff_context_not_loss_evidence`
+- `tests/test_commerce_delivery.py::DeliveryTests::test_incomplete_parcel_manifest_cannot_stall_other_staff_work`
+- `tests/test_commerce_jobs.py::JobTests::test_checkpoint_failure_after_commit_replays_without_new_investigation`
+- `tests/test_commerce_jobs.py::JobTests::test_durable_review_interrupt_resumes_only_after_real_approval`
+- `tests/test_commerce_jobs.py::JobTests::test_execution_reprojects_a_pre_unification_approval_checkpoint`
+- `tests/test_commerce_jobs.py::JobTests::test_worker_cli_restart_inspects_persisted_interrupt`
+- `tests/test_commerce_local_llm.py::LLMFlowTests::test_invalid_chat_output_is_unavailable_and_invalid_specialists_require_review`
+- `tests/test_commerce_local_llm.py::LLMFlowTests::test_normal_api_and_worker_use_model_choices_without_giving_it_write_authority`
+- `tests/test_commerce_observability_postgres.py::GraphTracingTests::test_exporter_outage_leaves_same_proposal_and_no_business_effects`
+- `tests/test_commerce_observability_postgres.py::GraphTracingTests::test_graph_failure_resume_and_tool_events_are_correlated_and_redacted`
+- `tests/test_commerce_specialist_acceptance.py::SpecialistAcceptanceTests::test_actual_conflicting_carrier_events_force_review_at_join`
+- `tests/test_commerce_specialist_acceptance.py::SpecialistAcceptanceTests::test_bounded_model_transport_runs_graph_with_explicit_trace_label`
+- `tests/test_commerce_specialist_acceptance.py::SpecialistAcceptanceTests::test_branches_have_bound_prerequisites_and_correct_read_ownership`
+- `tests/test_commerce_specialist_acceptance.py::SpecialistAcceptanceTests::test_restart_after_committed_branch_reuses_results_and_execution_is_once`
+- `tests/test_commerce_specialist_acceptance.py::SpecialistAcceptanceTests::test_transient_carrier_read_retries_once_without_repeating_sibling_work`
+- `tests/test_commerce_specialists.py::SpecialistTests::test_actual_graph_interrupt_after_order_commit_replays_no_effects`
+- `tests/test_commerce_specialists.py::SpecialistTests::test_completed_order_branch_is_not_dispatched_again_on_graph_resume`
+- `tests/test_commerce_specialists.py::SpecialistTests::test_conflicting_authority_and_expired_tracking_do_not_pass_join`
+- `tests/test_commerce_specialists.py::SpecialistTests::test_existing_parent_caps_stop_without_new_specialist_dispatch`
+- `tests/test_commerce_specialists.py::SpecialistTests::test_reclaimed_coordinator_reservation_recovers_before_graph_advancement`
+- `tests/test_commerce_specialists.py::SpecialistTests::test_seven_facts_publish_existing_proposal_and_require_exact_approval`
+- `tests/test_commerce_staff_investigation.py::StaffInvestigationTests::test_all_accepted_request_ids_replay_after_completion`
+- `tests/test_commerce_staff_investigation.py::StaffInvestigationTests::test_discarded_true_read_is_not_displayed_as_confirmed`
+- `tests/test_commerce_staff_investigation.py::StaffInvestigationTests::test_duplicate_admission_refresh_and_rules_proposal`
+- `tests/test_commerce_staff_investigation.py::StaffInvestigationTests::test_duplicate_execution_queues_one_job_after_exact_approval`
+- `tests/test_commerce_staff_investigation.py::StaffInvestigationTests::test_mock_early_review_continues_with_separate_audit`
+- `tests/test_commerce_staff_investigation.py::StaffInvestigationTests::test_new_staff_request_revokes_exact_old_proposal_approval`
+
+- Follow-up after M5b: make the test suite safe for pytest-xdist.
+- Full serial gate: `uv run --all-groups pytest -p no:xdist -q` against disposable PostgreSQL 16, tmux session `m5a-serial-complete`, log `/tmp/m5a-serial-complete.log`.
