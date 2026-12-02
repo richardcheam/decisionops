@@ -42,6 +42,7 @@ OLLAMA_HOSTS = LOOPBACK | {"ollama", "ollama-host"}
 JSON_CONTENT_BYTES = 2048
 JSON_RESPONSE_BYTES = 65536
 JSON_TIMEOUT_SECONDS = 4.5
+EXTRACTION_TIMEOUT_SECONDS = 15.0
 GREETING_RECORD_BYTES = 4096
 GREETING_RESPONSE_BYTES = 64 * GREETING_RECORD_BYTES
 
@@ -253,6 +254,10 @@ class ChatModel:
         except Exception as error:
             if isinstance(error.__cause__, ResponseLimitError):
                 raise ResponseLimitError("Model reply exceeded the response cap") from None
+            if isinstance(error, httpx.TimeoutException) or isinstance(
+                error.__cause__, (httpx.TimeoutException, TimeoutError)
+            ):
+                raise TimeoutError("Model provider request exceeded the deadline") from None
             raise ValueError("Model provider request failed") from None
         finally:
             transport.close()
@@ -315,12 +320,12 @@ class ChatModel:
         features: dict,
         schema: dict,
         *,
-        timeout: float = JSON_TIMEOUT_SECONDS,
+        timeout: float = EXTRACTION_TIMEOUT_SECONDS,
         config: RunnableConfig | None = None,
     ) -> dict:
         """Request a JSON object against a provider schema; callers validate its fields."""
-        if type(timeout) not in (int, float) or not 0 < timeout <= JSON_TIMEOUT_SECONDS:
-            raise ValueError("Structured extraction requires a timeout within 4.5 seconds")
+        if type(timeout) not in (int, float) or not 0 < timeout <= EXTRACTION_TIMEOUT_SECONDS:
+            raise ValueError("Structured extraction requires a timeout within 15 seconds")
         return self._request_json(
             instruction,
             features,

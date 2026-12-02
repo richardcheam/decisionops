@@ -205,7 +205,7 @@ def test_extract_json_rejects_oversized_provider_envelope(monkeypatch, completio
 def test_extract_json_rejects_invalid_timeout_without_a_request(monkeypatch, completion_server):
     monkeypatch.setenv("COMMERCE_LLM_PROVIDER", "mistral")
     requests, _, _ = completion_server
-    for timeout in (0, -1, True, float("nan"), float("inf"), 5):
+    for timeout in (0, -1, True, float("nan"), float("inf"), 16):
         with pytest.raises(ValueError, match="timeout"):
             extract_claim(timeout=timeout)
     assert requests == []

@@ -102,7 +102,7 @@ export function CustomerPortal() {
     try {
       const result = await request<NonNullable<typeof intake>>(path, auth, {
         request_id: intakeRetry.current.id, ...(submitting ? {} : {message}),
-      });
+      }, 18_000);
       if (currentLogin.current !== login) return;
       if (['clarify', 'confirm'].includes(result.phase)) sessionStorage.setItem(intakeKey(order), result.id);
       else sessionStorage.removeItem(intakeKey(order));

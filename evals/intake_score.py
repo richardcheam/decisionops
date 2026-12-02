@@ -27,17 +27,18 @@ def prediction(claim):
     }
 
 
-def values(value):
+def values(value, field):
     sequence = value if isinstance(value, list) else [value]
-    return {str(part).strip().casefold() for part in sequence if part is not None}
+    normalized = {str(part).strip().casefold() for part in sequence if part is not None}
+    return {part.lstrip("#") for part in normalized} if field == "order_reference" else normalized
 
 
 def score(records):
     counts = {field: Counter() for field in FIELDS}
     for record in records:
         for field in FIELDS:
-            truth = values(record["gold"].get(field))
-            observed = values(record["prediction"].get(field))
+            truth = values(record["gold"].get(field), field)
+            observed = values(record["prediction"].get(field), field)
             counts[field].update(
                 tp=len(truth & observed), fp=len(observed - truth), fn=len(truth - observed)
             )
