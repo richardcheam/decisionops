@@ -63,6 +63,30 @@ export function CustomerPortal() {
   const [intakeOrder, setIntakeOrder] = useState<string | null>(null);
   const [intakeBusy, setIntakeBusy] = useState(false);
   const [intakeError, setIntakeError] = useState('');
+  const intakeRetry = useRef<{key: string; id: string} | null>(null);
+  function intakeKey(order: CustomerOrder) {
+    return 'decisionops-intake:' + conversation?.id + ':' + order.id;
+  }
+  async function openIntake(order: CustomerOrder) {
+    if (!auth || !conversation || intakeBusy) return;
+    setIntakeOrder(intakeOrder === order.id ? null : order.id);
+    setIntake(null); setIntakeText(''); setIntakeError('');
+    if (intakeOrder === order.id) return;
+    const saved = sessionStorage.getItem(intakeKey(order));
+    if (!saved) return;
+    const login = currentLogin.current;
+    setIntakeBusy(true);
+    try {
+      const draft = await request<NonNullable<typeof intake>>(
+        '/conversations/' + encodeURIComponent(conversation.id) + '/intake/' + encodeURIComponent(saved), auth,
+      );
+      if (currentLogin.current === login) setIntake(draft);
+    } catch (failure) {
+      if (currentLogin.current !== login) return;
+      if (failure instanceof CustomerRequestError && failure.status === 404) sessionStorage.removeItem(intakeKey(order));
+      else setIntakeError((failure as Error).message);
+    } finally { setIntakeBusy(false); }
+  }
   async function advanceIntake(order: CustomerOrder) {
     if (!auth || !conversation || intakeBusy) return;
     const submitting = intake?.phase === 'confirm';
@@ -70,12 +94,19 @@ export function CustomerPortal() {
     const base = '/conversations/' + encodeURIComponent(conversation.id) + '/intake';
     const path = intake ? base + '/' + encodeURIComponent(intake.id) + (submitting ? '/submit' : '/answer') : base;
     const message = !intake && order.display_number ? order.display_number + ' · ' + intakeText.trim() : intakeText.trim();
+    const key = JSON.stringify([path, submitting ? null : message]);
+    if (intakeRetry.current?.key !== key) intakeRetry.current = {key, id: crypto.randomUUID()};
+    const login = currentLogin.current;
     setIntakeBusy(true);
     setIntakeError('');
     try {
       const result = await request<NonNullable<typeof intake>>(path, auth, {
-        request_id: crypto.randomUUID(), ...(submitting ? {} : {message}),
+        request_id: intakeRetry.current.id, ...(submitting ? {} : {message}),
       });
+      if (currentLogin.current !== login) return;
+      if (['clarify', 'confirm'].includes(result.phase)) sessionStorage.setItem(intakeKey(order), result.id);
+      else sessionStorage.removeItem(intakeKey(order));
+      intakeRetry.current = null;
       setIntake(result);
       setIntakeText('');
     } catch (failure) { setIntakeError((failure as Error).message); }
@@ -494,9 +525,7 @@ export function CustomerPortal() {
             </article>
             <div className="account-actions">
               <button type="button" disabled={busy} onClick={() => openSupport(detail, 'My parcel never arrived. Please report it missing.')}>Report a problem</button>
-              {session.structured_intake && <button type="button" onClick={() => {
-                setIntakeOrder(intakeOrder === detail.id ? null : detail.id); setIntake(null); setIntakeText(''); setIntakeError('');
-              }}>Describe a delivery problem</button>}
+              {session.structured_intake && <button type="button" onClick={() => void openIntake(detail)}>Describe a delivery problem</button>}
             </div>
             {session.structured_intake && intakeOrder === detail.id && <form onSubmit={event => {
               event.preventDefault(); void advanceIntake(detail);

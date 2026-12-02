@@ -64,4 +64,6 @@ def test_owned_parcel_still_needs_human_submit_and_low_confidence_flags_staff():
     assert next_intake_step(claim, bound=True, asked=False, submitted=True) == "file"
     raw["claim_type"]["confidence"] = 0.3
     claim = parse_claim(raw, text)
+    assert next_intake_step(claim, bound=True, asked=False, submitted=False) == "clarify"
+    assert next_intake_step(claim, bound=True, asked=True, submitted=False) == "confirm"
     assert next_intake_step(claim, bound=True, asked=True, submitted=True) == "staff_read_bound"

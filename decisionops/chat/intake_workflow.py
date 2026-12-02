@@ -73,7 +73,11 @@ def public(row):
     state = row["state"]
     response = {"id": row["id"], "phase": state["phase"]}
     if state["phase"] == "clarify":
-        response["question"] = QUESTION
+        response["question"] = (
+            "Could you briefly describe what went wrong with this delivery?"
+            if state["binding"]
+            else QUESTION
+        )
     if state.get("case_id"):
         response["case_id"] = state["case_id"]
     return response
@@ -124,7 +128,11 @@ def advance(connection, conversation, owner, store, intake_id, request_id, *, an
     if operation == "answer":
         if state["phase"] != "clarify":
             raise ValueError("No clarification is pending")
-        target = binding(connection, owner, store, answer)
+        original = state["binding"]
+        selection = None
+        if original:
+            selection = {"selected_order_id": original[0], "selected_shipment_id": original[1]}
+        target = binding(connection, owner, store, answer, selection=selection)
         state.update(
             binding=target,
             phase=plan(

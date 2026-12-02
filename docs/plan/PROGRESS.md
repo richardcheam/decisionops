@@ -8,7 +8,7 @@
 | M3 Model layer and Langfuse | NEEDS HUMAN | roadmap/m3-model-layer | Local trace read-back passed. Dashboard evidence and case/staff correlation remain open. |
 | M4 Fresh, time-safe demo data and reset | DONE | roadmap/m4-demo-sweep | Seed, reset, owned display numbers and browser regressions verified. |
 | M5 Close the product loop | DONE | roadmap/m5-product-loop | Browser replies, twelve-case sweep and authorization verified. |
-| M5a Intake understanding | IN PROGRESS | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake API. Browser and held-out evaluation pending. |
+| M5a Intake understanding | IN PROGRESS | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake. Focused API and browser checks passed. Held-out evaluation pending. |
 | M5b Case types and resolution options | TODO |  | |
 | M5c Unstructured evidence and conflict work-up | TODO |  | |
 | M5d Approval policy with shadow mode | TODO |  | |
@@ -248,4 +248,11 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - Decisions: keep rows without an owned exact parcel separate from filed cases. Nonreceipt stays the only case type that can file through the current workflow. Staff can read other intake claims while the additional types wait for M5b.
 - Changed: added a customer report form for configured model mode and a store-scoped staff intake endpoint and queue section.
 - Commands run and results: 38 bounded-model and claim tests, 13 isolated PostgreSQL intake/API/graph tests, and the frontend build passed. The PostgreSQL checks cover one clarification across API recreation, replay, explicit submission and rejection of an unowned order. The fake-provider suite caught and now rejects JSON nested beyond the decoder contract.
-- Pending: browser verification, reopening the draft in the browser after reload, the frozen and scored held-out dataset. No live or paid model calls.
+- Commands run and results: two isolated PostgreSQL intake tests passed with the authenticated draft read. One Playwright test against the built app and a fake API passed for reopening the draft after reload. The frontend build and five claim unit tests passed.
+- Pending: a real browser run against the PostgreSQL-backed intake API, a frozen and scored held-out dataset, and the complete regression suite. No live or paid model calls.
+
+
+### Publication · 2026-12-02
+
+- Decisions: the owner authorized publishing and merging each DONE milestone. The isolated integration worktree kept the original checkout untouched. GitHub accepted M0, M1, M2, M4 and M5 in that order. The M3 implementation reached main as an M4 dependency. M3 stays NEEDS HUMAN.
+- Commands run and results: pushed the five named milestone branches and advanced `origin/main` with fast-forward updates only. `git ls-remote origin refs/heads/main` returned `157e93cca8e103c77f1b23b86bc65d276454c327` after M5.

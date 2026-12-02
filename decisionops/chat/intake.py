@@ -91,6 +91,10 @@ def parse_claim(raw, text):
     return claim
 
 
+def requires_staff_reading(claim):
+    return claim.claim_type.confidence < REVIEW_CONFIDENCE or claim.claim_type.value == "other"
+
+
 def next_intake_step(claim, *, bound, asked, submitted):
     """Determine the next prompt or explicit filing step. This function performs no writes."""
     if claim is None:
@@ -98,7 +102,7 @@ def next_intake_step(claim, *, bound, asked, submitted):
     if not bound:
         return "staff_read_unbound" if asked else "clarify"
     if not submitted:
-        return "confirm"
-    if claim.claim_type.confidence < REVIEW_CONFIDENCE or claim.claim_type.value == "other":
+        return "clarify" if not asked and requires_staff_reading(claim) else "confirm"
+    if requires_staff_reading(claim):
         return "staff_read_bound"
     return "file"

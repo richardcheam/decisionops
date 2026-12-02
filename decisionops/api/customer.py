@@ -172,6 +172,18 @@ def install(
             except (ValueError, TimeoutError):
                 raise HTTPException(422, "Could not read this report. Please try again.") from None
 
+        @api.get("/conversations/{conversation_id}/intake/{draft}")
+        def read_intake(conversation_id: str, draft: str, identity: str = Depends(principal)):
+            def read(connection):
+                row = intake_workflow.find(
+                    connection, conversation_id, identity, store_id, id=draft
+                )
+                if row is None:
+                    raise LookupError("Intake not found")
+                return intake_workflow.public(row)
+
+            return run(read, True)
+
         @api.post(
             "/conversations/{conversation_id}/intake/{draft}/answer",
             dependencies=[Depends(mutation)],

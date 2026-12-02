@@ -50,6 +50,7 @@ def test_owned_clarification_persists_and_filing_requires_submit(sweep):  # noqa
 
     with TestClient(app()) as restarted:
         draft_path = path + "/" + response["id"]
+        assert restarted.get(draft_path, auth=customer).json() == response
         answer = {"message": "#FR-10501", "request_id": "reference-answer"}
         confirmed = restarted.post(draft_path + "/answer", auth=customer, json=answer)
         assert confirmed.status_code == 200, confirmed.text
