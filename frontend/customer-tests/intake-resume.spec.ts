@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-test('a customer can reopen a pending report after refreshing the page', async ({ page }) => {
+for (const loseResponse of [false, true]) {
+test(loseResponse ? 'a customer recovers a report when its first response is lost' :
+  'a customer can reopen a pending report after refreshing the page', async ({ page }) => {
   const draft = { id: 'fixture-draft', phase: 'clarify', question: 'What’s the tracking number?' };
   let submissions = 0;
+  let requestId = "";
   let restored = 0;
   await page.route('**/customer-api/**', route => {
     const path = new URL(route.request().url()).pathname;
@@ -10,9 +13,10 @@ test('a customer can reopen a pending report after refreshing the page', async (
     if (path.endsWith('/orders')) return route.fulfill({ json: [{ id: 'fixture-order', display_number: '#FR-10501', parcels: [] }] });
     if (path.endsWith('/intake')) {
       submissions++;
-      return route.fulfill({ json: draft });
+      requestId = route.request().postDataJSON().request_id;
+      return loseResponse ? route.abort() : route.fulfill({ json: draft });
     }
-    if (path.endsWith('/intake/fixture-draft')) {
+    if (path.endsWith(loseResponse ? '/intake/requests/' + requestId : '/intake/fixture-draft')) {
       restored++;
       return route.fulfill({ json: draft });
     }
@@ -32,13 +36,15 @@ test('a customer can reopen a pending report after refreshing the page', async (
   await open();
   await page.getByLabel('What happened to your delivery?').fill('My parcel never arrived.');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByLabel(draft.question)).toBeVisible();
+  if (loseResponse) await expect(page.getByRole('alert')).toBeVisible();
+  else await expect(page.getByLabel(draft.question)).toBeVisible();
   await page.reload();
   await open();
   await expect(page.getByLabel(draft.question)).toBeVisible();
   expect(submissions).toBe(1);
   expect(restored).toBe(1);
 });
+}
 
 test('owned intake submits once through the PostgreSQL-backed API', async ({ page }) => {
   test.skip(process.env.COMMERCE_INTAKE_BROWSER !== '1', 'Requires an isolated intake fixture.');
