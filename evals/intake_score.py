@@ -10,7 +10,6 @@ import sys
 import time
 
 from intake_cases import ROOT
-from intake_extra import ROOT_V2
 
 sys.path.insert(0, str(ROOT.parents[2]))
 
@@ -79,7 +78,7 @@ def score(records):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", choices=("v1", "v2"), default="v1")
+    parser.add_argument("--dataset", choices=("v1", "v2", "v3"), default="v1")
     parser.add_argument("--split", choices=("dev", "heldout"), required=True)
     parser.add_argument("--model", default="qwen35-local:2b")
     parser.add_argument("--limit", type=int)
@@ -92,7 +91,7 @@ def main():
     from decisionops.llm.model import ChatModel
 
     name = f"{args.split}.jsonl"
-    root = ROOT_V2 if args.dataset == "v2" and args.split == "heldout" else ROOT
+    root = ROOT.with_name("intake-" + args.dataset) if args.split == "heldout" else ROOT
     data = (root / name).read_bytes()
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))[name]
     lines = data.splitlines()

@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 
 from intake_cases import ROOT
-from intake_extra import ROOT_V2
 from intake_score import score
 
 
@@ -18,10 +17,10 @@ def main():
         json.loads(line) for line in args.predictions.read_text(encoding="utf-8").splitlines()
     ]
     versions = {row.get("dataset", "v1") for row in records}
-    if len(versions) != 1 or not versions <= {"v1", "v2"}:
+    if len(versions) != 1 or not versions <= {"v1", "v2", "v3"}:
         raise ValueError("A report must contain one frozen dataset version")
     version = versions.pop()
-    root = ROOT_V2 if version == "v2" else ROOT
+    root = ROOT.with_name("intake-" + version)
     expected = [
         json.loads(line)
         for line in (root / "heldout.jsonl").read_text(encoding="utf-8").splitlines()

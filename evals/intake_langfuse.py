@@ -7,12 +7,11 @@ import os
 from urllib.parse import urlsplit
 
 from intake_cases import ROOT
-from intake_extra import ROOT_V2
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", choices=("v1", "v2"), default="v1")
+    parser.add_argument("--dataset", choices=("v1", "v2", "v3"), default="v1")
     args = parser.parse_args()
 
     from langfuse import Langfuse
@@ -37,8 +36,8 @@ def main():
         timeout=10,
     )
     splits = (
-        ((ROOT_V2, "heldout"),)
-        if args.dataset == "v2"
+        ((ROOT.with_name("intake-" + args.dataset), "heldout"),)
+        if args.dataset != "v1"
         else (
             (ROOT, "dev"),
             (ROOT, "heldout"),
