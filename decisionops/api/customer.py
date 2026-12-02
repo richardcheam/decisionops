@@ -163,7 +163,7 @@ def install(
                 True,
             )
             try:
-                raw = None if saved else intake_extractor(body.message)
+                raw = None if saved else intake_workflow.extract(intake_extractor, body.message)
                 return run(
                     lambda c: intake_workflow.prepare(
                         c, conversation_id, identity, store_id, body.message, body.request_id, raw
@@ -217,7 +217,9 @@ def install(
                 text = saved["message"] + "\n" + body.message
                 if len(text.encode("utf-8")) <= 4000:
                     try:
-                        refinement = intake_workflow.parse_claim(intake_extractor(text), text)
+                        refinement = intake_workflow.parse_claim(
+                            intake_workflow.extract(intake_extractor, text), text
+                        )
                     except (ValueError, TimeoutError):
                         pass
             try:

@@ -74,7 +74,7 @@ def build_graph(
     builder.add_node("creation_gate", creation_gate)
     builder.add_node("execute", execute_node)
     builder.add_node("notify", lambda _: {"phase": "verified"})
-    builder.add_node("customer_intake", lambda state: {"phase": intake(state["intake"])})
+    builder.add_node("customer_intake", lambda state: intake(state["intake"]))
     builder.add_conditional_edges(
         START,
         lambda _: "customer_intake" if entry == "customer" else "intake",

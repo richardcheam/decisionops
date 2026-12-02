@@ -14,13 +14,25 @@ from decisionops.store.delivery import report_nonreceipt
 QUESTION = "What’s the order number? If it has several parcels, include the parcel number shown in your orders."
 
 
-def plan(claim, *, bound, asked, submitted):
+def intake_node(action, payload):
     from decisionops.agents.graph import build_graph
 
-    workflow = build_graph(entry="customer", intake=lambda state: next_intake_step(claim, **state))
-    return workflow.invoke({"intake": {"bound": bound, "asked": asked, "submitted": submitted}})[
-        "phase"
-    ]
+    workflow = build_graph(entry="customer", intake=action)
+    return workflow.invoke({"intake": payload})
+
+
+def extract(extractor, text):
+    return intake_node(
+        lambda payload: {"outcome": {"finding": extractor(payload["text"])}},
+        {"text": text},
+    )["outcome"]["finding"]
+
+
+def plan(claim, *, bound, asked, submitted):
+    return intake_node(
+        lambda payload: {"phase": next_intake_step(claim, **payload)},
+        {"bound": bound, "asked": asked, "submitted": submitted},
+    )["phase"]
 
 
 def find(connection, conversation, owner, store, **key):
