@@ -143,7 +143,8 @@ def main():
             if args.intake:
                 with engine.connect() as c:
                     submitted = c.exec_driver_sql(
-                        "SELECT count(*) FROM commerce_customer_reports WHERE request_id LIKE 'INTAKE-%'"
+                        "SELECT count(*) FROM commerce_customer_reports WHERE request_id LIKE %s",
+                        ("INTAKE-%",),
                     ).scalar_one()
                     assert submitted == 1, "Expected exactly one explicitly submitted report"
                 print(
