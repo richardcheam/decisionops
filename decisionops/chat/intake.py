@@ -86,16 +86,20 @@ def parse_claim(raw, text):
             raise ValueError("A claim reference has no matching source quote")
 
     quoted_claim = canonical(claim.claim_type.quote)
-    if INSTRUCTION_PREFIX.search(quoted_claim) or not CUSTOMER_VOICE.search(quoted_claim):
-        return None
-    signals = {kind for kind, pattern in CLAIM_SIGNALS.items() if pattern.search(quoted_claim)}
-    if not signals:
-        return None
-    if (
-        claim.claim_type.value != "other"
-        and len(signals) == 1
-        and claim.claim_type.value not in signals
-    ):
+    narratives = [
+        clause
+        for line in re.split(r"(?<=[.!?;])\s+|\n+", text)
+        if (clause := canonical(line))
+        and not INSTRUCTION_PREFIX.search(clause)
+        and CUSTOMER_VOICE.search(clause)
+        and (clause in quoted_claim or quoted_claim in clause)
+    ]
+    signals = {
+        kind
+        for kind, pattern in CLAIM_SIGNALS.items()
+        if any(pattern.search(clause) for clause in narratives)
+    }
+    if not signals or (claim.claim_type.value != "other" and claim.claim_type.value not in signals):
         return None
     return claim
 
