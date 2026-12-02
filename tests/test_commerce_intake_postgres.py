@@ -206,3 +206,37 @@ def test_low_confidence_report_stays_visible_to_staff_after_submission(sweep):  
         flagged = next(row for row in reports if row["id"] == draft["id"])
         assert flagged["finding_source"] == "model-read"
         assert flagged["finding"]["claim_type"]["confidence"] == 0.3
+
+        revised = client.post(
+            path,
+            auth=customer,
+            json={
+                "message": "My parcel never arrived. #FR-10501",
+                "request_id": "corrected-claim",
+            },
+        ).json()
+        correction = "It arrived, but it was damaged."
+        answer = client.post(
+            path + "/" + revised["id"] + "/answer",
+            auth=customer,
+            json={
+                "message": correction,
+                "request_id": "correction",
+            },
+        ).json()
+        assert answer["phase"] == "staff_read_bound"
+        assert not answer.get("case_id")
+        rejected_submit = client.post(
+            path + "/" + revised["id"] + "/submit",
+            auth=customer,
+            json={
+                "request_id": "do-not-file",
+            },
+        )
+        assert rejected_submit.status_code == 409
+        corrected = next(
+            row
+            for row in client.get("/api/intakes", auth=staff).json()
+            if row["id"] == revised["id"]
+        )
+        assert corrected["clarification"] == correction

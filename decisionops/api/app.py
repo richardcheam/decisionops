@@ -431,6 +431,7 @@ def create_app(
                     "finding": row["state"]["finding"],
                     "finding_source": row["state"].get("finding_source"),
                     "clarification": row["state"].get("answer", {}).get("message"),
+                    "refined_finding": row["state"].get("refined_finding"),
                 }
                 for row in rows
             ]

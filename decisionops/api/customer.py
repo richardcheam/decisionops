@@ -208,6 +208,18 @@ def install(
             body: ConversationMessage,
             identity: str = Depends(principal),
         ):
+            saved = run(
+                lambda c: intake_workflow.find(c, conversation_id, identity, store_id, id=draft),
+                True,
+            )
+            refinement = None
+            if saved and saved["state"]["phase"] == "clarify" and saved["state"].get("binding"):
+                text = saved["message"] + "\n" + body.message
+                if len(text.encode("utf-8")) <= 4000:
+                    try:
+                        refinement = intake_workflow.parse_claim(intake_extractor(text), text)
+                    except (ValueError, TimeoutError):
+                        pass
             try:
                 return run(
                     lambda c: intake_workflow.advance(
@@ -218,6 +230,7 @@ def install(
                         draft,
                         body.request_id,
                         answer=body.message,
+                        refinement=refinement,
                     )
                 )
             except ValueError as error:

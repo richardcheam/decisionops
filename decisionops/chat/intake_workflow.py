@@ -137,7 +137,9 @@ def prepare(connection, conversation, owner, store, text, request_id, raw):
     return response
 
 
-def advance(connection, conversation, owner, store, intake_id, request_id, *, answer=None):
+def advance(
+    connection, conversation, owner, store, intake_id, request_id, *, answer=None, refinement=None
+):
     customer.owned_conversation(connection, conversation, owner, store, True)
     row = find(connection, conversation, owner, store, id=intake_id)
     if row is None:
@@ -168,12 +170,23 @@ def advance(connection, conversation, owner, store, intake_id, request_id, *, an
             answer,
             re.I,
         )
+        changed_type = (
+            refinement is not None and refinement.claim_type.value != finding.claim_type.value
+        )
+        if refinement is not None:
+            state["refined_finding"] = refinement.model_dump()
+            if (
+                not changed_type
+                and refinement.claim_type.confidence >= finding.claim_type.confidence
+            ):
+                finding = refinement
+                state["finding"] = refinement.model_dump()
         state.update(
             binding=target,
             scope=display_scope(order, target, state["finding"]),
             phase=(
                 "staff_read_bound"
-                if target and contradicts_nonreceipt
+                if target and (contradicts_nonreceipt or changed_type)
                 else plan(finding, bound=bool(target), asked=True, submitted=False)
             ),
         )
