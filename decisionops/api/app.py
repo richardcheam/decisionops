@@ -6,7 +6,7 @@ import hmac
 import os
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -406,13 +406,14 @@ def create_app(
         return reply()
 
     @router.get("/intakes")
-    def pending_intakes():
+    def pending_intakes(after: Annotated[str | None, Query(max_length=128)] = None):
         table = db.customer_intakes
         with transaction(True) as connection:
             rows = connection.execute(
                 sa.select(table.c.id, table.c.message, table.c.state)
                 .where(
                     table.c.store_id == store_id,
+                    table.c.id > after if after else sa.true(),
                     sa.or_(
                         table.c.state["phase"]
                         .as_string()
@@ -429,6 +430,7 @@ def create_app(
                     "message": row["message"],
                     "finding": row["state"]["finding"],
                     "finding_source": row["state"].get("finding_source"),
+                    "clarification": row["state"].get("answer", {}).get("message"),
                 }
                 for row in rows
             ]

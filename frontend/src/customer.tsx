@@ -58,7 +58,7 @@ export function CustomerPortal() {
   const [error, setError] = useState('');
   const currentLogin = useRef(0);
   const [tab, setTab] = useState<AccountTab>('orders');
-  const [intake, setIntake] = useState<{id: string; phase: string; question?: string; case_id?: string} | null>(null);
+  const [intake, setIntake] = useState<{id: string; phase: string; question?: string; case_id?: string; order_number?: string; parcel_number?: number; claim_type?: string} | null>(null);
   const [intakeText, setIntakeText] = useState('');
   const [intakeOrder, setIntakeOrder] = useState<string | null>(null);
   const [intakeBusy, setIntakeBusy] = useState(false);
@@ -72,15 +72,21 @@ export function CustomerPortal() {
     setIntakeOrder(intakeOrder === order.id ? null : order.id);
     setIntake(null); setIntakeText(''); setIntakeError('');
     if (intakeOrder === order.id) return;
-    const saved = sessionStorage.getItem(intakeKey(order));
-    if (!saved) return;
+    const key = intakeKey(order);
+    const saved = sessionStorage.getItem(key);
+    const pendingRequest = sessionStorage.getItem(key + ':request');
+    if (!saved && !pendingRequest) return;
     const login = currentLogin.current;
     setIntakeBusy(true);
     try {
       const draft = await request<NonNullable<typeof intake>>(
-        '/conversations/' + encodeURIComponent(conversation.id) + '/intake/' + encodeURIComponent(saved), auth,
+        '/conversations/' + encodeURIComponent(conversation.id) + '/intake/' +
+          (saved ? encodeURIComponent(saved) : 'requests/' + encodeURIComponent(pendingRequest!)), auth,
       );
-      if (currentLogin.current === login) setIntake(draft);
+      if (currentLogin.current !== login) return;
+      if (['clarify', 'confirm'].includes(draft.phase)) sessionStorage.setItem(key, draft.id);
+      sessionStorage.removeItem(key + ':request');
+      setIntake(draft);
     } catch (failure) {
       if (currentLogin.current !== login) return;
       if (failure instanceof CustomerRequestError && failure.status === 404) sessionStorage.removeItem(intakeKey(order));
@@ -95,7 +101,14 @@ export function CustomerPortal() {
     const path = intake ? base + '/' + encodeURIComponent(intake.id) + (submitting ? '/submit' : '/answer') : base;
     const message = !intake && order.display_number ? order.display_number + ' · ' + intakeText.trim() : intakeText.trim();
     const key = JSON.stringify([path, submitting ? null : message]);
-    if (intakeRetry.current?.key !== key) intakeRetry.current = {key, id: crypto.randomUUID()};
+    const pendingKey = intakeKey(order) + ':request';
+    if (intakeRetry.current?.key !== key) {
+      intakeRetry.current = {
+        key,
+        id: (!intake && sessionStorage.getItem(pendingKey)) || crypto.randomUUID(),
+      };
+    }
+    if (!intake) sessionStorage.setItem(pendingKey, intakeRetry.current.id);
     const login = currentLogin.current;
     setIntakeBusy(true);
     setIntakeError('');
@@ -106,6 +119,7 @@ export function CustomerPortal() {
       if (currentLogin.current !== login) return;
       if (['clarify', 'confirm'].includes(result.phase)) sessionStorage.setItem(intakeKey(order), result.id);
       else sessionStorage.removeItem(intakeKey(order));
+      sessionStorage.removeItem(pendingKey);
       intakeRetry.current = null;
       setIntake(result);
       setIntakeText('');
@@ -538,7 +552,12 @@ export function CustomerPortal() {
                 <textarea maxLength={1700} rows={3} value={intakeText}
                   onChange={event => setIntakeText(event.target.value)} />
               </label>}
-              {intake?.phase === 'confirm' && <p>Submit this report to the shop team?</p>}
+              {intake?.phase === 'confirm' && <p>
+                {intake.order_number && <span>Order {intake.order_number} · </span>}
+                {intake.parcel_number && <span>Parcel {intake.parcel_number} · </span>}
+                {({not_received: 'Parcel not received', damaged: 'Damaged item', wrong_item: 'Wrong item',
+                  missing_item: 'Missing item', very_late: 'Very late parcel'} as Record<string, string>)[intake.claim_type ?? ''] || 'Delivery problem'}
+              </p>}
               {intake?.phase === 'filed' && <p role="status">Report received · {intake.case_id}</p>}
               {intake?.phase.startsWith('staff_read') && <p role="status">The shop team needs to read your report.</p>}
               {intake?.phase === 'ignore' && <p role="status">We couldn’t identify a delivery problem in that message.</p>}

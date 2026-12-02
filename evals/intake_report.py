@@ -25,6 +25,10 @@ def main():
     ]:
         raise ValueError("The predictions must cover the complete frozen held-out split once")
 
+    models = {row.get("model", "qwen35-local:2b") for row in records}
+    if len(models) != 1:
+        raise ValueError("A report must contain one model configuration")
+    model = models.pop()
     results = score(records)
     lines = [
         "# Evaluation",
@@ -35,7 +39,7 @@ def main():
         "It checks the response schema and requires each finding to quote the customer. "
         "The application resolves the parcel against the customer's orders and waits for an explicit submission.",
         "",
-        f"The held-out run used `qwen35-local:2b` through the product adapter on {results['rows']} "
+        f"The held-out run used `{model}` through the product adapter on {results['rows']} "
         "fictional English and French messages. Entire wording families were assigned to one split. "
         "Field scores pool exact positive matches across the held-out examples. "
         "The scorer ignores letter case and accepts order numbers with or without the leading hash.",
@@ -56,7 +60,7 @@ def main():
     lines.extend(
         [
             "",
-            f"The follow-up rate was {results['follow_up_rate']:.0%} "
+            f"The simulated follow-up rate was {results['follow_up_rate']:.0%} "
             f"({results['follow_up_count']} of {results['rows']}). "
             f"The fixture expected {results['expected_follow_up_count']} follow-ups.",
             "",

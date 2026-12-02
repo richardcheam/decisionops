@@ -102,6 +102,7 @@ def main():
             bound = bool(row["gold"]["order_reference"])
             record = {
                 "id": row["id"],
+                "model": model.model,
                 "gold": row["gold"],
                 "prediction": observed,
                 "outcome": outcome,

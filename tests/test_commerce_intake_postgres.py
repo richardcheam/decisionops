@@ -51,10 +51,14 @@ def test_owned_clarification_persists_and_filing_requires_submit(sweep):  # noqa
     with TestClient(app()) as restarted:
         draft_path = path + "/" + response["id"]
         assert restarted.get(draft_path, auth=customer).json() == response
+        recovered = restarted.get(path + "/requests/initial-claim", auth=customer)
+        assert recovered.json() == response
         answer = {"message": "#FR-10501", "request_id": "reference-answer"}
         confirmed = restarted.post(draft_path + "/answer", auth=customer, json=answer)
         assert confirmed.status_code == 200, confirmed.text
         assert confirmed.json()["phase"] == "confirm"
+        assert confirmed.json()["order_number"] == "#FR-10501"
+        assert confirmed.json()["parcel_number"] == 1
         assert not confirmed.json().get("question") and count_reports() == existing
         assert (
             restarted.post(draft_path + "/answer", auth=customer, json=answer).json()
@@ -144,6 +148,7 @@ def test_split_parcel_needs_one_exact_selection(sweep):  # noqa: F811
         assert first and second and first[0] == second[0] and first[1] != second[1]
         assert binding(connection, "alex", "demo-store", "#FR-10510 parcel 3") is None
         assert binding(connection, "camille", "demo-store", "#FR-10501 PARCEL-LOST-2") is None
+        assert binding(connection, "camille", "demo-store", "#FR-10501 parcel 100") is None
 
 
 def test_low_confidence_report_stays_visible_to_staff_after_submission(sweep):  # noqa: F811

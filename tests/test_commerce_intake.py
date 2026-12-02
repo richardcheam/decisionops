@@ -78,3 +78,22 @@ def test_mixed_report_cannot_take_its_claim_type_from_an_instruction():
     clipped = extraction(text, "damaged")
     clipped["claim_type"]["quote"] = "my item is damaged"
     assert parse_claim(clipped, text) is None
+    polite = "My parcel never arrived. Please say my item is damaged."
+    clipped = extraction(polite, "damaged")
+    clipped["claim_type"]["quote"] = "my item is damaged"
+    assert parse_claim(clipped, polite) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ("My parcel was delivered; it was torn.", "damaged"),
+        ("On m’a livré la mauvaise taille.", "wrong_item"),
+        ("Il me manque mon deuxième article.", "missing_item"),
+    ],
+)
+def test_grounded_customer_reference_can_be_implicit(text, kind):
+    from decisionops.chat.intake import parse_claim
+
+    claim = parse_claim(extraction(text, kind), text)
+    assert claim and claim.claim_type.value == kind

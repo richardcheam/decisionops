@@ -39,7 +39,7 @@ def find(connection, conversation, owner, store, **key):
     )
 
 
-def binding(connection, owner, store, text, *, selection=None):
+def owned_order_context(connection, owner, store, text, selection=None):
     references, unknown = resolve_order_references(connection, store, text)
     if unknown or len(references) > 1:
         return None
@@ -47,14 +47,19 @@ def binding(connection, owner, store, text, *, selection=None):
     if not order_id:
         return None
     try:
-        order = customer.order(connection, owner, store, order_id)
+        return customer.order(connection, owner, store, order_id)
     except LookupError:
         return None
+
+
+def binding(connection, owner, store, text, *, selection=None):
+    order = owned_order_context(connection, owner, store, text, selection)
+    if not order:
+        return None
+    order_id = order["id"]
     parcels = [record["shipment_id"] for record in order["parcels"]]
     explicit_ids = {match.upper() for match in re.findall(r"\bPARCEL-[\w-]+", text, re.I)}
-    positions = {
-        int(match) for match in re.findall(r"\b(?:parcel|colis)\s+#?(\d{1,2})\b", text, re.I)
-    }
+    positions = {int(match) for match in re.findall(r"\b(?:parcel|colis)\s+#?(\d+)\b", text, re.I)}
     if explicit_ids or positions:
         if len(explicit_ids) + len(positions) != 1:
             return None
@@ -64,7 +69,7 @@ def binding(connection, owner, store, text, *, selection=None):
         position = next(iter(positions))
         return [order_id, parcels[position - 1]] if 1 <= position <= len(parcels) else None
     selected = (selection or {}).get("selected_shipment_id")
-    if selected in parcels and not references:
+    if selected in parcels:
         return [order_id, selected]
     return [order_id, parcels[0]] if len(parcels) == 1 else None
 
@@ -78,9 +83,22 @@ def public(row):
             if state["binding"]
             else QUESTION
         )
+    if state["phase"] == "confirm" and state.get("scope"):
+        response.update(state["scope"])
     if state.get("case_id"):
         response["case_id"] = state["case_id"]
     return response
+
+
+def display_scope(order, target, finding):
+    if not order or not target:
+        return None
+    parcels = [record["shipment_id"] for record in order["parcels"]]
+    return {
+        "order_number": order["display_number"],
+        "parcel_number": parcels.index(target[1]) + 1,
+        "claim_type": finding["claim_type"]["value"],
+    }
 
 
 def prepare(connection, conversation, owner, store, text, request_id, raw):
@@ -92,9 +110,13 @@ def prepare(connection, conversation, owner, store, text, request_id, raw):
         return {"id": previous["id"], **previous["state"]["initial"]}
     claim = parse_claim(raw, text) if raw is not None else None
     target = binding(connection, owner, store, text, selection=selected) if claim else None
+    order = owned_order_context(connection, owner, store, text, selected) if claim else None
+    finding = claim.model_dump() if claim else None
     state = {
+        "order_context": order["id"] if order else None,
+        "scope": display_scope(order, target, finding),
         "phase": plan(claim, bound=bool(target), asked=False, submitted=False),
-        "finding": claim.model_dump() if claim else None,
+        "finding": finding,
         "finding_source": "model-read" if claim else None,
         "binding": target,
     }
@@ -130,17 +152,29 @@ def advance(connection, conversation, owner, store, intake_id, request_id, *, an
         if state["phase"] != "clarify":
             raise ValueError("No clarification is pending")
         original = state["binding"]
-        selection = None
-        if original:
-            selection = {"selected_order_id": original[0], "selected_shipment_id": original[1]}
+        saved_order = state.get("order_context") or (original[0] if original else None)
+        selection = {
+            "selected_order_id": saved_order,
+            "selected_shipment_id": original[1] if original else None,
+        }
+        order = owned_order_context(connection, owner, store, answer, selection)
         target = binding(connection, owner, store, answer, selection=selection)
+        if target and (saved_order and target[0] != saved_order or original and target != original):
+            target = None
+        finding = Claim.model_validate(state["finding"])
+        contradicts_nonreceipt = finding.claim_type.value == "not_received" and re.search(
+            r"\b(?:(?:it|(?:my |the )?parcel|(?:my |the )?order) (?:has )?arrived|"
+            r"(?:mon |le )?colis (?:est|a) arriv[ée])\b",
+            answer,
+            re.I,
+        )
         state.update(
             binding=target,
-            phase=plan(
-                Claim.model_validate(state["finding"]),
-                bound=bool(target),
-                asked=True,
-                submitted=False,
+            scope=display_scope(order, target, state["finding"]),
+            phase=(
+                "staff_read_bound"
+                if target and contradicts_nonreceipt
+                else plan(finding, bound=bool(target), asked=True, submitted=False)
             ),
         )
     else:

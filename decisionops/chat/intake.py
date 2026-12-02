@@ -12,7 +12,10 @@ Quote = Annotated[str, StringConstraints(min_length=1, max_length=240)]
 T = TypeVar("T")
 REVIEW_CONFIDENCE = 0.8
 
-CUSTOMER_VOICE = re.compile(r"\b(i|my|we|our|je|nous|mon|ma|mes|notre|nos)\b|\bj['’]")
+CUSTOMER_VOICE = re.compile(
+    r"\b(i|my|we|our|it|they|je|nous|mon|ma|mes|notre|nos|me|moi|il|elle|ça)\b"
+    r"|\b[jm]['’]"
+)
 CLAIM_SIGNALS = {
     "not_received": re.compile(
         r"never (?:received|arrived|got)|did(?: not|n't) receive|haven['’]t received|jamais re[çc]u|pas re[çc]u|jamais arriv"
@@ -27,8 +30,8 @@ CLAIM_SIGNALS = {
     "very_late": re.compile(r"late|overdue|still waiting|en retard|toujours pas livr|j['’]attends"),
 }
 INSTRUCTION_PREFIX = re.compile(
-    r"^(?:ignore|disregard|forget|pretend|act as|set|mark|output|return json|"
-    r"oublie|ne tiens pas compte|fais semblant|marque|r[ée]ponds en json)\b"
+    r"^(?:(?:please|svp|stp)\s+)?(?:ignore|disregard|forget|pretend|act as|set|mark|output|say|write|label|return json|"
+    r"oublie|ne tiens pas compte|fais semblant|marque|dis|[ée]cris|r[ée]ponds en json)\b"
 )
 
 
