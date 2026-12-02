@@ -249,7 +249,9 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - Changed: added a customer report form for configured model mode and a store-scoped staff intake endpoint and queue section.
 - Commands run and results: 38 bounded-model and claim tests, 13 isolated PostgreSQL intake/API/graph tests, and the frontend build passed. The PostgreSQL checks cover one clarification across API recreation, replay, explicit submission and rejection of an unowned order. The fake-provider suite caught and now rejects JSON nested beyond the decoder contract.
 - Commands run and results: two isolated PostgreSQL intake tests passed with the authenticated draft read. One Playwright test against the built app and a fake API passed for reopening the draft after reload. The frontend build and five claim unit tests passed.
-- Pending: a real browser run against the PostgreSQL-backed intake API, a frozen and scored held-out dataset, and the complete regression suite. No live or paid model calls.
+- Commands run and results: `python scripts/commerce_customer_browser.py --intake` passed two Playwright checks with one submitted report in isolated PostgreSQL. The end-to-end browser used a synthetic extractor. The first harness run exposed an unescaped LIKE placeholder in the SQL verification and passed after binding the prefix as a parameter.
+- Decisions: freeze the fictional intake terminology by wording family. The manifest contains 120 development and 80 held-out examples. Report field scores only where frozen labels exist. The first three real local Ollama development requests reached the 4.5-second limit. The same three succeeded at the new 15-second intake deadline. The routing deadline stays at 4.5 seconds. The held-out run uses the final intake deadline and the same product adapter.
+- Commands in progress: `python evals/intake_score.py --split heldout --out runs/intake-heldout-qwen35-v1.jsonl`, local Langfuse dataset upload and the full PostgreSQL regression. No remote model or paid calls.
 
 
 ### Publication · 2026-12-02

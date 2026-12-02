@@ -187,6 +187,7 @@ def advance(connection, conversation, owner, store, intake_id, request_id, *, an
                 next_intake_step(claim, bound=True, asked=True, submitted=True)
                 == "staff_read_bound"
             ):
+                state["needs_staff_reading"] = True
                 event(
                     connection,
                     case_id,

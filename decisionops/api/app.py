@@ -413,9 +413,12 @@ def create_app(
                 sa.select(table.c.id, table.c.message, table.c.state)
                 .where(
                     table.c.store_id == store_id,
-                    table.c.state["phase"]
-                    .as_string()
-                    .in_(("staff_read_bound", "staff_read_unbound")),
+                    sa.or_(
+                        table.c.state["phase"]
+                        .as_string()
+                        .in_(("staff_read_bound", "staff_read_unbound")),
+                        table.c.state["needs_staff_reading"].as_boolean().is_(True),
+                    ),
                 )
                 .order_by(table.c.id)
                 .limit(50)

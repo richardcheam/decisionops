@@ -144,3 +144,57 @@ def test_split_parcel_needs_one_exact_selection(sweep):  # noqa: F811
         assert first and second and first[0] == second[0] and first[1] != second[1]
         assert binding(connection, "alex", "demo-store", "#FR-10510 parcel 3") is None
         assert binding(connection, "camille", "demo-store", "#FR-10501 PARCEL-LOST-2") is None
+
+
+def test_low_confidence_report_stays_visible_to_staff_after_submission(sweep):  # noqa: F811
+    from fastapi.testclient import TestClient
+
+    from decisionops.api.app import create_app
+
+    engine, _ = sweep
+    customer = ("camille", "fictional-intake-camille")
+    staff = ("operator", "fictional-intake-manager")
+
+    def uncertain(text):
+        result = extraction(text)
+        result["claim_type"]["confidence"] = 0.3
+        return result
+
+    app = create_app(
+        engine,
+        password=staff[1],
+        customer_accounts={customer[0]: {"password": customer[1], "customer_id": customer[0]}},
+        intake_extractor=uncertain,
+    )
+    with TestClient(app) as client:
+        conversation = client.post("/customer-api/conversations", auth=customer, json={}).json()[
+            "id"
+        ]
+        path = "/customer-api/conversations/" + conversation + "/intake"
+        draft = client.post(
+            path,
+            auth=customer,
+            json={
+                "message": "My parcel never arrived. #FR-10501",
+                "request_id": "uncertain-claim",
+            },
+        ).json()
+        assert draft["phase"] == "clarify"
+        answer = client.post(
+            path + "/" + draft["id"] + "/answer",
+            auth=customer,
+            json={
+                "message": "It still has not arrived.",
+                "request_id": "uncertain-answer",
+            },
+        ).json()
+        assert answer["phase"] == "confirm"
+        filed = client.post(
+            path + "/" + draft["id"] + "/submit",
+            auth=customer,
+            json={
+                "request_id": "uncertain-submit",
+            },
+        ).json()
+        assert filed["phase"] == "filed"
+        assert draft["id"] in {row["id"] for row in client.get("/api/intakes", auth=staff).json()}

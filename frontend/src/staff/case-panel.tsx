@@ -15,6 +15,7 @@ const requirements: Record<string, string> = {
 const events: Record<string, string> = {
   opened: "Case opened",
   customer_report_received: "Customer reported a missing parcel",
+  customer_intake_needs_reading: "Read the customer’s report before deciding",
   adaptive_started: "Shipment investigation started",
   staff_investigation_requested: "Shipment report received",
   adaptive_proposed: "Evidence checked — proposal prepared",
