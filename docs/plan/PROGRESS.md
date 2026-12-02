@@ -3,7 +3,7 @@
 | Milestone | Status (TODO / IN PROGRESS / DONE / BLOCKED / NEEDS HUMAN) | Branch | Notes |
 |---|---|---|---|
 | M0 Baseline and archive | DONE | roadmap/m0-baseline | Baseline recorded and archive tag verified on GitHub. |
-| M1 Clean sweep and restructure | NEEDS HUMAN | roadmap/m1-cleanup | Code checks passed. Owner licence choice pending. |
+| M1 Clean sweep and restructure | DONE | roadmap/m1-cleanup | Code checks passed. MIT licence added. |
 | M2 One LangGraph graph | IN PROGRESS | roadmap/m2-unified-graph | Unified topology in worktree, verification in progress. |
 | M3 Model layer and Langfuse | TODO |  | |
 | M4 Fresh, time-safe demo data and reset | TODO |  | |
@@ -38,7 +38,7 @@
 - Changed: moved the live modules into `api`, `agents`, `domain`, `chat`, `llm` and `store`. Added Make targets, pinned pytest/Ruff/mypy/pre-commit, and updated CI and its PostgreSQL and browser commands.
 - Commands run and results: `make setup` and `make lint` passed. `python scripts/audit_imports.py` found 52 first-party modules, 52 reachable across declared runtime/test/operator sources, zero orphans. `python -m pytest --collect-only -q` collected 360 tests. Focused legacy experiment cleanup passed 51 tests with two PostgreSQL-dependent skips before the relocation.
 - Decisions: catalog and returns implement independent SQL state machines, so both leave the live delivery product. Historical receipts stay in PostgreSQL. Do not fast-forward or merge over the dirty original checkout. The M1 candidate has a separate worktree.
-- Needs human: choose a licence for M1. Suggested MIT. Licence publication remains pending the owner's selection.
+- Decisions: the owner selected MIT, copyright 2026 Richard Cheam. Added the licence text, README badge and Python and npm metadata. `uv lock --check` and `git diff --check` passed.
 - Commands run and results: `make test` passed 360/360 on PostgreSQL. `make test-unit` passed 127 with 233 database- or feature-gated skips. Customer (23) and staff (11) browser checks passed with one verified replacement and reservation. Fresh isolated Compose reached ready. Recovery killed the worker after two committed reads, resumed the same run, and produced one verified set of effects after duplicate confirmation.
 - Commands run and results: Knip initially identified two unused exports, the unused Prettier dependency and two staff Playwright files. Kept the staff tests by declaring their separate valid npm entry point. Removed the unused exports and dependency. Knip rerun passed, and active local Markdown destinations resolve. Logs have the prefix `/tmp/decisionops-roadmap-m1-`.
 
