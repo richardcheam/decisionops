@@ -1,6 +1,7 @@
 """Authenticated single-store API; background work is queued, never run on polling."""
 
 from contextlib import asynccontextmanager, contextmanager
+import logging
 import hmac
 import os
 from typing import Annotated, Literal
@@ -565,6 +566,9 @@ def create_app(
 
     @router.post("/cases/{case_id}/review", dependencies=[Depends(mutation)])
     def review(case_id: str, body: ReviewRequest, actor: str = Depends(approver)):
+        from decisionops.agents.checkpoints import CheckpointFailure
+        from decisionops.agents.graph import resume_review
+
         with transaction() as connection:
             authorize_case(connection, case_id, True)
             result = review_case(
@@ -576,6 +580,12 @@ def create_app(
                 body.decision,
                 actor=actor,
             )
+        try:
+            resume_review(engine, result)
+        except CheckpointFailure:
+            # The review has committed. The execution worker can recover this
+            # checkpoint from the exact stored review and confirmation.
+            logging.getLogger(__name__).warning("Could not resume reviewed case checkpoint")
         return result
 
     @router.post("/cases/{case_id}/escalate", dependencies=[Depends(mutation)])

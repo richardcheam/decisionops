@@ -23,7 +23,7 @@ class SpecialistAcceptanceTests(unittest.TestCase):
 
     def test_branches_have_bound_prerequisites_and_correct_read_ownership(self):
         from decisionops.agents import specialists as multi
-        from decisionops.agents import specialist_graph as graph
+        from decisionops.agents import graph as graph
         from decisionops.agents.contracts import MockSpecialist
 
         test = self
@@ -52,7 +52,7 @@ class SpecialistAcceptanceTests(unittest.TestCase):
         self.assertEqual(len(result["observations"]), 7)
 
     def test_restart_after_committed_branch_reuses_results_and_execution_is_once(self):
-        from decisionops.agents import specialist_graph as graph
+        from decisionops.agents import graph as graph
         from decisionops.agents import run_jobs as jobs
         from decisionops.domain.cases import show_case, review_case
         from decisionops.domain.execution import execute, reconcile
@@ -212,7 +212,7 @@ class SpecialistAcceptanceTests(unittest.TestCase):
         from datetime import datetime, timezone
         from decisionops.store import delivery_seed
         from decisionops.store import delivery
-        from decisionops.agents import specialist_graph as graph
+        from decisionops.agents import graph as graph
         from decisionops.domain.cases import open_case
         from decisionops.domain.read_tools import AssessmentRequest
 
@@ -237,7 +237,7 @@ class SpecialistAcceptanceTests(unittest.TestCase):
 
     def test_bounded_model_transport_runs_graph_with_explicit_trace_label(self):
         from decisionops.agents import specialists as multi
-        from decisionops.agents import specialist_graph as graph
+        from decisionops.agents import graph as graph
         from decisionops.agents.contracts import ModelDirectedSpecialist
 
         def local_transport(payload, *, timeout_ms, cancel):
@@ -257,7 +257,7 @@ class SpecialistAcceptanceTests(unittest.TestCase):
     def test_transient_carrier_read_retries_once_without_repeating_sibling_work(self):
         import sqlalchemy as sa
         from decisionops.agents import specialists as multi
-        from decisionops.agents import specialist_graph as graph
+        from decisionops.agents import graph as graph
         from decisionops.store import schema as db
 
         failed = []

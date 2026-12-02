@@ -113,7 +113,7 @@ class AdaptiveJobTests(unittest.TestCase):
 
     def test_checkpoint_loss_reconstructs_without_duplicate_publication(self):
         from decisionops.agents import run_jobs as j
-        from decisionops.agents import checkpoint_graph as w
+        from decisionops.agents import checkpoints as w
         from decisionops.agents.runner import run_until_pause
         from decisionops.store import schema as db
 
@@ -485,7 +485,7 @@ class AdaptiveJobTests(unittest.TestCase):
 
     def test_terminal_graph_resume_repairs_job_after_lease_expiry(self):
         from decisionops.agents import run_jobs as j
-        from decisionops.agents import checkpoint_graph as w
+        from decisionops.agents import checkpoints as w
         from decisionops.agents.runner import tick, Interrupted
 
         owned = self.claim(self.queued())
@@ -565,7 +565,7 @@ class AdaptiveJobTests(unittest.TestCase):
 
     def test_graph_resume_pauses_unknown_dispatch_without_redispatch(self):
         from decisionops.agents import run_jobs as j
-        from decisionops.agents import checkpoint_graph as w
+        from decisionops.agents import checkpoints as w
         from decisionops.agents import accounting as a
         from decisionops.agents.runner import tick, Interrupted
 
@@ -648,7 +648,7 @@ class AdaptiveJobTests(unittest.TestCase):
 
     def test_checkpoint_lock_is_bounded_after_domain_commit_and_recovery_does_not_repeat(self):
         from concurrent.futures import ThreadPoolExecutor
-        from decisionops.agents import checkpoint_graph as w
+        from decisionops.agents import checkpoints as w
         from decisionops.agents import run_jobs as j
         from decisionops.agents import accounting as a
         from decisionops.agents.runner import tick
@@ -759,7 +759,7 @@ class AdaptiveJobTests(unittest.TestCase):
 
     def test_checkpoint_metadata_connection_has_real_statement_and_lock_limits(self):
         import psycopg
-        from decisionops.agents import checkpoint_graph as w
+        from decisionops.agents import checkpoints as w
 
         w.setup_checkpoints(self.engine)
         _, url = w.checkpoint_url(self.engine)
@@ -768,7 +768,7 @@ class AdaptiveJobTests(unittest.TestCase):
             self.assertNotEqual(c.execute("SHOW lock_timeout").fetchone()[0], "0")
 
     def test_checkpoint_write_timeout_preserves_committed_publication(self):
-        from decisionops.agents import checkpoint_graph as w
+        from decisionops.agents import checkpoints as w
         from decisionops.agents import run_jobs as j
         from decisionops.agents import accounting as a
         from decisionops.agents.runner import tick

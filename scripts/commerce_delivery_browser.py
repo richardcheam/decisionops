@@ -26,8 +26,7 @@ def main():
     from decisionops.store.database import database_engine
     from tests.support.seed_orders import seed
     from decisionops.store.delivery_seed import seed as delivery_seed
-    from decisionops.agents.rules_graph import setup_checkpoints, graph_schema
-    from decisionops.agents.specialist_graph import checkpoint_url
+    from decisionops.agents.graph import setup_checkpoints, graph_schema
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8157)
@@ -42,7 +41,6 @@ def main():
     with admin.begin() as c:
         c.exec_driver_sql("CREATE SCHEMA " + schema)
     child = None
-    specialist_schema = None
     try:
         config = Config(str(ROOT / "alembic.ini"))
         with engine.begin() as c:
@@ -103,7 +101,6 @@ def main():
                 .where(db.inventory.c.variant_id == "shirt-blue-M")
                 .values(on_hand=20)
             )
-        specialist_schema = checkpoint_url(engine)[0]
         subprocess.run(["npm", "--prefix", "frontend", "run", "build"], cwd=ROOT, check=True)
         env = dict(
             os.environ,
@@ -183,7 +180,7 @@ def main():
                 child.wait()
         engine.dispose()
         with admin.begin() as c:
-            for name in (specialist_schema, graph_schema(schema), schema):
+            for name in (graph_schema(schema), schema):
                 if name:
                     c.exec_driver_sql(
                         "DROP SCHEMA IF EXISTS "

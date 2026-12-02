@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from decisionops.store.database import database_engine
 from decisionops.domain import jobs
 from decisionops.domain.read_tools import canonical
-from decisionops.agents.rules_graph import setup_checkpoints, run_graph, resume_graph, inspect_graph
+from decisionops.agents.graph import setup_checkpoints, run_graph, resume_graph, inspect_graph
 
 
 def claim_one(engine, lease_seconds=30):

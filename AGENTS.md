@@ -35,6 +35,7 @@ one milestone at a time, in order, until every milestone is done or blocked.
 - Full Python suite: set `COMMERCE_TEST_DATABASE_URL` to an isolated test database, then `make test`.
 - Python lint, format, type checking and frontend build: `make lint`
 - Smoke the decision logic before running larger evaluation suites: `make eval`
+- Regenerate the architecture diagram: `.venv/bin/python scripts/export_workflow_diagram.py`.
 - Browser journeys: `.venv/bin/python -B scripts/commerce_customer_browser.py --compact` and
   `.venv/bin/python -B scripts/commerce_delivery_browser.py`.
 - Demo: `make demo`. Remove the selected local fictional database with `make demo-reset`.
