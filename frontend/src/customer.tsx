@@ -14,20 +14,28 @@ type CustomerConversation = {
   id: string;
   selected_order_id: string | null;
   selected_shipment_id: string | null;
-  messages: { message: string; response: CustomerReply }[];
+  messages: { message: string; response: CustomerReply; support_message_id?: string }[];
   cases: CaseUpdate[];
 };
+
+type Update = { id: string; case_id: string; order_id: string; kind: 'message' | 'status';
+  title: string; body: string; created_at: string; read_at: string | null };
+type Updates = { items: Update[]; unread: number };
+const updateTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
 
 type DraftTurn = { id: string; message: string; text: string; conversationId: string; orderId: string | null; shipmentId: string | null; historyLength: number };
 
 const accountTabs = { orders: 'My orders', cases: 'My cases', account: 'Account details' };
 type AccountTab = keyof typeof accountTabs;
 
-function statusOf(order: CustomerOrder) {
+function statusOf(order: CustomerOrder, cases: CaseUpdate[] = []) {
+  const relevant = cases.filter(update => update.order_id === order.id);
+  if (relevant.some(update => update.replacement_created)) return { label: 'Replacement being prepared', tone: 'ok' };
+  if (relevant.some(update => update.status === 'in_review')) return { label: 'We’re looking into it', tone: 'warning' };
   const statuses = order.parcels.map(parcel => parcel.status);
   if (statuses.length && statuses.every(status => status === 'delivered')) return { label: 'Delivered', tone: 'ok' };
-  if (statuses.some(status => status === 'lost')) return { label: 'Needs attention', tone: 'urgent' };
-  if (statuses.some(status => status === 'unknown')) return { label: 'Tracking needs review', tone: 'warning' };
+  if (statuses.some(status => status === 'lost')) return { label: 'We’re looking into it', tone: 'warning' };
+  if (statuses.some(status => status === 'unknown')) return { label: 'Checking your tracking', tone: 'warning' };
   if (statuses.some(status => status === 'in_transit' || status === 'shipped')) return { label: 'Shipped', tone: 'neutral' };
   return { label: 'Processing', tone: 'neutral' };
 }
@@ -147,6 +155,59 @@ export function CustomerPortal() {
     const timer = window.setTimeout(() => setFreshReply(null), 1_000);
     return () => window.clearTimeout(timer);
   }, [freshReply]);
+
+  const [updates, setUpdates] = useState<Updates>({items: [], unread: 0});
+  const [updateToast, setUpdateToast] = useState<Update | null>(null);
+  const updatesMenu = useRef<HTMLDetailsElement>(null);
+  const knownUpdates = useRef<Set<string> | null>(null);
+  const updateRevision = useRef(0);
+
+  useEffect(() => {
+    knownUpdates.current = null;
+    setUpdates({items: [], unread: 0});
+    setUpdateToast(null);
+    if (!auth) return;
+    let disposed = false;
+    let loading = false;
+    async function poll() {
+      if (loading) return;
+      loading = true;
+      const revision = updateRevision.current;
+      try {
+        const feed = await request<Updates>('/notifications', auth!);
+        if (disposed || revision !== updateRevision.current) return;
+        const previous = knownUpdates.current;
+        const latest = previous && feed.items.find(item => !item.read_at && !previous.has(item.id));
+        knownUpdates.current = new Set(feed.items.map(item => item.id));
+        setUpdates(feed);
+        if (latest) setUpdateToast(latest);
+      } catch {
+        // A temporary update-feed outage does not block the order page.
+      } finally { loading = false; }
+    }
+    void poll();
+    const timer = window.setInterval(() => void poll(), 5_000);
+    return () => { disposed = true; window.clearInterval(timer); };
+  }, [auth]);
+
+  async function readUpdates(update?: Update) {
+    if (!auth) return;
+    const login = currentLogin.current;
+    try {
+      updateRevision.current += 1;
+      const feed = await request<Updates>('/notifications/read', auth, update ? {ids: [update.id]} : {all: true});
+      if (login !== currentLogin.current) return;
+      updateRevision.current += 1;
+      setUpdates(feed);
+      if (!update || updateToast?.id === update.id) setUpdateToast(null);
+      if (update) {
+        updatesMenu.current?.removeAttribute('open');
+        const order = orders.find(item => item.id === update.order_id);
+        if (order) openOrder(order);
+        if (update.kind === 'message') setChatOpen(true);
+      }
+    } catch { if (login === currentLogin.current) setError('We couldn’t mark the update as read. Try again.'); }
+  }
 
   async function select(order: CustomerOrder, parcel: string | null) {
     if (!auth || !conversation || busy) return;
@@ -314,7 +375,29 @@ export function CustomerPortal() {
       <div className="account-top-inner">
         <a className="account-brand" href="/customer"><span aria-hidden="true">M</span> Maison Paris</a>
         {session && <div className="account-profile">
-          <AssistantToggle id="customer-ask" panelId="support-chat" open={chatOpen} toggle={toggleAssistant} />
+          <AssistantToggle id="customer-ask" panelId="support-chat" open={chatOpen} toggle={toggleAssistant} unread={updates.unread} />
+          <details className="customer-updates" ref={updatesMenu}>
+            <summary aria-label={`Updates, ${updates.unread} unread`}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <path d="M5 18h14l-2-3V9a5 5 0 0 0-10 0v6l-2 3Zm5 3h4" />
+              </svg>
+              {updates.unread > 0 && <span className="customer-update-count">{updates.unread}</span>}
+            </summary>
+            <section aria-label="Updates">
+              <h2>Updates</h2>
+              {!updates.items.length && <p>No updates yet.</p>}
+              <ul>{updates.items.map(item => {
+                const order = orders.find(order => order.id === item.order_id);
+                const names = orderDetails(order?.lines).items.map(line => line.name);
+                return <li key={item.id}><button type="button" data-unread={!item.read_at || undefined} onClick={() => void readUpdates(item)}>
+                  <strong>{[orderNumber(item.order_id), ...new Set(names)].join(' · ')}</strong>
+                  <span>{item.body}</span>
+                  <small>Maison Paris team · {updateTime.format(new Date(item.created_at))}</small>
+                </button></li>;
+              })}</ul>
+              {!!updates.unread && <button type="button" onClick={() => void readUpdates()}>Mark all as read</button>}
+            </section>
+          </details>
           <button type="button" onClick={signOut}>Sign out</button>
         </div>}
       </div>
@@ -334,7 +417,7 @@ export function CustomerPortal() {
           {(Object.keys(accountTabs) as AccountTab[]).map(key =>
             <button key={key} type="button" aria-current={tab === key ? 'page' : undefined}
               onClick={() => { setTab(key); if (key === 'orders') setDetailId(null); }}>
-              {accountTabs[key]}
+              {accountTabs[key]}{key === "cases" && updates.unread > 0 && <span className="customer-update-count" aria-hidden="true">{updates.unread}</span>}
             </button>)}
         </nav>
         <div className="account-content">
@@ -344,9 +427,14 @@ export function CustomerPortal() {
             {!orders.length && <p>No orders are linked to this account.</p>}
             {[...orders].sort((a, b) => (b.display_number ?? "").localeCompare(a.display_number ?? "")).map(order => {
               const data = orderDetails(order.lines);
+              const update = updates.items.find(item => item.order_id === order.id && !item.read_at);
               return <article className="account-order" key={order.id}>
                 <div className="account-order-meta"><div><h3>Order {orderNumber(order.id)}</h3></div>
-                  <span className="account-badge" data-case-tone={statusOf(order).tone}>{statusOf(order).label}</span></div>
+                  <span className="account-badge" data-case-tone={statusOf(order, conversation?.cases).tone}>{statusOf(order, conversation?.cases).label}</span></div>
+                {update && <div className="customer-order-update">
+                  <div><strong>New update</strong><p>{update.body}</p></div>
+                  <button type="button" onClick={() => void readUpdates(update)}>Read</button>
+                </div>}
                 <div className="account-order-row">
                   <div className="account-items">{data?.items.map((item, index) => <div key={index} className="account-item">
                     {item.image ? <img src={item.image} alt="" width="56" height="56" /> : <span className="account-item-placeholder" aria-hidden="true">{item.name.split(" ").slice(0, 2).map(word => word.charAt(0)).join("").toUpperCase()}</span>}<span>{item.name}</span>
@@ -369,7 +457,7 @@ export function CustomerPortal() {
             </div>}
             <div className="account-order">
               <div className="account-order-meta"><span>Order items</span>
-                <span className="account-badge" data-case-tone={statusOf(detail).tone}>{statusOf(detail).label}</span></div>
+                <span className="account-badge" data-case-tone={statusOf(detail, conversation?.cases).tone}>{statusOf(detail, conversation?.cases).label}</span></div>
               {detailData?.items.map((item, index) => <div className="account-detail-item account-item" key={index}>
                 {item.image ? <img src={item.image} alt="" width="56" height="56" /> : <span className="account-item-placeholder" aria-hidden="true">{item.name.split(" ").slice(0, 2).map(word => word.charAt(0)).join("").toUpperCase()}</span>}
                 <span>{item.name}</span><strong>{currency.format(item.price)}</strong>
@@ -399,11 +487,17 @@ export function CustomerPortal() {
           </section>}
         </div>
       </main>
+      {updateToast && <aside className="customer-update-toast" role="status">
+        {updateToast.kind === 'message' ? 'New message from Maison Paris' : 'New update from Maison Paris'} about order {orderNumber(updateToast.order_id)}
+        <button type="button" onClick={() => void readUpdates(updateToast)}>View</button>
+        <button type="button" aria-label="Dismiss update" onClick={() => setUpdateToast(null)}>×</button>
+      </aside>}
       <SupportChatWidget open={chatOpen} restoreFocus={() => document.getElementById('customer-ask')?.focus()}
         onClose={() => { setChatOpen(false); setFreshReply(null); }} conversationId={conversation?.id}
         entries={[
           ...(conversation?.messages.map((entry, index) => ({
-            message: customerOrderReferences(entry.message), reply: customerOrderReferences(entry.response.text),
+            id: entry.support_message_id, message: customerOrderReferences(entry.message), reply: customerOrderReferences(entry.response.text),
+            replyLabel: entry.response.intent === "staff_reply" ? "From the Maison Paris team" : undefined,
             reference: entry.response.case_id, replyExtra: trackingReply(entry.response), welcome: welcomes[conversation.id + ':' + index],
             fresh: freshReply !== null && freshReply.conversationId === conversation.id &&
               freshReply.index === index && freshReply.message === entry.message,

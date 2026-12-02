@@ -7,7 +7,7 @@
 | M2 One LangGraph graph | DONE | roadmap/m2-unified-graph | Implementation `222b127`, verification `5bc80a6`. |
 | M3 Model layer and Langfuse | NEEDS HUMAN | roadmap/m3-model-layer | Local trace read-back passed. Dashboard evidence and case/staff correlation remain open. |
 | M4 Fresh, time-safe demo data and reset | DONE | roadmap/m4-demo-sweep | Seed, reset, owned display numbers and browser regressions verified. |
-| M5 Close the product loop | TODO |  | |
+| M5 Close the product loop | DONE | roadmap/m5-product-loop | Browser replies, twelve-case sweep and authorization verified. |
 | M5a Intake understanding | TODO |  | |
 | M5b Case types and resolution options | TODO |  | |
 | M5c Unstructured evidence and conflict work-up | TODO |  | |
@@ -233,4 +233,11 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - Commands run and results: 15 focused seed, clock and upgrade checks passed, including every scenario. The related original delivery and fake Ollama checks passed. The full database `alembic check` reported no drift. Reset and API tests passed 10/10 on the candidate before frontend-only adjustments. The customer browser suite passed all 23, including one replacement, one stock reservation and one canonical case link for Lyon.
 - Fixes during verification: updated the UI test fixture to supply the server-owned display order number. In the staff suite, one reason assertion needed the existing customer-facing wording, and one click was lost while the case queue was still finding its initial order. The latest candidate waits for stable queue ordering before accepting case selection. Final staff browser passed 11/11 after the queue-ordering fix. The full PostgreSQL run passed 400/400 on the same backend. Logs: `/tmp/decisionops-roadmap-m4-staff-loaded.log` and `/tmp/decisionops-roadmap-m4-full.log`.
 - Decisions: the demo reset uses a single PostgreSQL transaction behind a dedicated seed and store check. A non-demo or mixed-store database refuses reset. Other request identifiers remain for API operations and are kept separate from displayed labels.
+- Needs human: none identified.
+
+### M5 · 2026-12-02
+
+- Changed: transactional staff replies, customer notifications and read receipts, shared modal dialogs and a batch queue with per-proposal review. Batch jobs respect the store concurrency limit. Corrected the inherited staff chat route so an unrelated message cannot start an investigation even when the router selects that intent.
+- Commands run and results: the full PostgreSQL regression run passed 410. The later authority patch passed the focused 24-test conversation, fake Ollama and batch run. The model-free browser profiles passed 24 customer tests and 11 staff tests, plus a separate twelve-case sweep with one replacement and one reservation after separate confirmation. The sweep yielded 4 ready, 2 no action, 1 not allowed and 5 needing human review. See `/tmp/decisionops-roadmap-m5-*`.
+- Decisions: shared modal and delivered message flows reuse existing authority checks. Batch review can select the next case, and each approval and creation remains an explicit per-case action.
 - Needs human: none identified.

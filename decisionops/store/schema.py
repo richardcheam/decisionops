@@ -395,6 +395,34 @@ sa.Index(
     unique=True,
     postgresql_where=adaptive_runs.c.state == "active",
 )
+investigation_batches = sa.Table(
+    "commerce_investigation_batches",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("actor", sa.String(128), nullable=False),
+    sa.Column("request_key", sa.String(130), nullable=False),
+    sa.Column("selection_hash", sa.String(64), nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("mode", sa.String(32), nullable=False),
+    sa.Column("model", sa.String),
+    sa.Column("entries", JSONB, nullable=False),
+    sa.Column("pending_count", sa.Integer, nullable=False),
+    sa.UniqueConstraint("store_id", "actor", "request_key", name="uq_batch_request"),
+    sa.CheckConstraint(
+        "jsonb_typeof(entries) = 'array' AND jsonb_array_length(entries) BETWEEN 1 AND 32 "
+        "AND pending_count BETWEEN 0 AND jsonb_array_length(entries)",
+        name="ck_batch_entries",
+    ),
+)
+sa.Index(
+    "ix_investigation_batches_pending",
+    investigation_batches.c.store_id,
+    investigation_batches.c.created_at,
+    investigation_batches.c.id,
+    postgresql_where=investigation_batches.c.pending_count > 0,
+)
+
 adaptive_steps = sa.Table(
     "commerce_adaptive_steps",
     metadata,
@@ -816,6 +844,63 @@ customer_reports = sa.Table(
         ["conversation_id", "customer_id"],
         ["commerce_customer_conversations.id", "commerce_customer_conversations.customer_id"],
     ),
+)
+
+case_messages = sa.Table(
+    "commerce_case_messages",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column("case_id", sa.String, nullable=False),
+    sa.Column("order_id", sa.String, nullable=False),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("customer_id", sa.String(128), nullable=False),
+    sa.Column("conversation_id", sa.String, nullable=False),
+    sa.Column("request_id", sa.String(128), nullable=False),
+    sa.Column("author", sa.String(128), nullable=False),
+    sa.Column("text", sa.String(1000), nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.UniqueConstraint("case_id", "request_id", name="uq_case_message_request"),
+    sa.ForeignKeyConstraint(
+        ["case_id", "order_id"], ["commerce_cases.id", "commerce_cases.order_id"]
+    ),
+    sa.ForeignKeyConstraint(
+        ["customer_id", "store_id"], ["commerce_customers.id", "commerce_customers.store_id"]
+    ),
+    sa.ForeignKeyConstraint(
+        ["customer_id", "order_id"],
+        ["commerce_customer_orders.customer_id", "commerce_customer_orders.order_id"],
+    ),
+    sa.ForeignKeyConstraint(
+        ["conversation_id", "customer_id"],
+        ["commerce_customer_conversations.id", "commerce_customer_conversations.customer_id"],
+    ),
+    sa.Index("ix_case_messages_account", "store_id", "customer_id", "created_at"),
+)
+customer_notifications = sa.Table(
+    "commerce_customer_notifications",
+    metadata,
+    sa.Column("id", sa.String, sa.ForeignKey("commerce_case_events.id"), primary_key=True),
+    sa.Column("case_id", sa.String, nullable=False),
+    sa.Column("order_id", sa.String, nullable=False),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("customer_id", sa.String(128), nullable=False),
+    sa.Column("kind", sa.String, nullable=False),
+    sa.Column("title", sa.String(120), nullable=False),
+    sa.Column("body", sa.String(200), nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("read_at", sa.DateTime(timezone=True)),
+    sa.ForeignKeyConstraint(
+        ["case_id", "order_id"], ["commerce_cases.id", "commerce_cases.order_id"]
+    ),
+    sa.ForeignKeyConstraint(
+        ["customer_id", "store_id"], ["commerce_customers.id", "commerce_customers.store_id"]
+    ),
+    sa.ForeignKeyConstraint(
+        ["customer_id", "order_id"],
+        ["commerce_customer_orders.customer_id", "commerce_customer_orders.order_id"],
+    ),
+    sa.CheckConstraint("kind IN ('message', 'status')"),
+    sa.Index("ix_customer_notifications_account", "store_id", "customer_id", "created_at"),
 )
 
 # Historical tables retained in Alembic metadata to preserve existing audit receipts.

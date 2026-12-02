@@ -1,3 +1,6 @@
+import { BatchBoard } from "./batch-board";
+import { CustomerReplyDialog, draftCustomerReply } from "./customer-reply";
+import { Dialog } from "./dialog";
 import React, { useEffect, useRef, useState } from "react";
 import { readChatReply, type ChatUpdate } from "../chat-stream";
 import { AssistantToggle } from "../support-chat-widget";
@@ -56,6 +59,17 @@ export function StaffWorkspace() {
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
+  const [reply, setReply] = useState<{ caseId: string; name: string; message: string; requestId: string } | null>(null);
+  const [replyError, setReplyError] = useState("");
+  const [replySending, setReplySending] = useState(false);
+  const [replyNotice, setReplyNotice] = useState("");
+  const [batchId, setBatchId] = useState("");
+  const [batchVisible, setBatchVisible] = useState(false);
+  const [reviewCases, setReviewCases] = useState<string[]>([]);
+  const [reviewIndex, setReviewIndex] = useState(0);
+  const [batchEscalation, setBatchEscalation] = useState("");
+
+
   const [demoData, setDemoData] = useState<{aging: boolean; can_reset: boolean} | null>(null);
   useEffect(() => {
     if (!auth) return;
@@ -88,6 +102,28 @@ export function StaffWorkspace() {
     observer.observe(header);
     return () => observer.disconnect();
   }, [auth]);
+
+  useEffect(() => {
+    if (!reviewCases.length || batchVisible) return;
+    function keyboard(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || busy || confirm || reply || document.querySelector("dialog[open]") ||
+          (event.target instanceof HTMLElement && (event.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)))) return;
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        void nextBatchCase();
+      } else if (role === "approver" && active?.status === "awaiting_review" && active.id === reviewCases[reviewIndex]) {
+        if (event.key.toLowerCase() === "a") {
+          event.preventDefault();
+          confirmation("approve");
+        } else if (event.key.toLowerCase() === "r") {
+          event.preventDefault();
+          void review("reject");
+        }
+      }
+    }
+    window.addEventListener("keydown", keyboard);
+    return () => window.removeEventListener("keydown", keyboard);
+  });
 
   async function request<T>(
     path: string,
@@ -138,6 +174,71 @@ export function StaffWorkspace() {
       );
     return data as T;
   }
+  async function investigateBatch(caseIds: string[]) {
+    setBusy(true);
+    try {
+      const result = await request<{batch_id: string}>("/api/cases/investigate-batch",
+        {case_ids: caseIds, request_id: crypto.randomUUID()});
+      setBatchId(result.batch_id);
+      setBatchVisible(true);
+      setReviewCases([]);
+    } finally { setBusy(false); }
+  }
+
+  async function openBatchCase(caseId: string, action?: "reply" | "escalate") {
+    setBatchVisible(false);
+    try {
+      await selectCase(caseId);
+      if (action === "escalate") {
+        setBatchEscalation(caseId);
+      } else if (action === "reply") {
+        const row = await request<Case>("/api/cases/" + encodeURIComponent(caseId));
+        const firstName = orders.find(order => order.id === row.request.order_id)?.customer_name?.split(/\s+/)[0] || "";
+        openReply(row, firstName);
+      }
+    } catch (failure) { setError((failure as Error).message); }
+  }
+
+  async function reviewBatch(caseIds: string[]) {
+    if (!caseIds.length) return;
+    setReviewCases(caseIds);
+    setReviewIndex(0);
+    setBatchVisible(false);
+    await selectCase(caseIds[0]);
+  }
+
+  async function nextBatchCase() {
+    if (busy || confirm) return;
+    const index = reviewIndex + 1;
+    if (index >= reviewCases.length) {
+      setReviewCases([]);
+      setBatchVisible(true);
+      return;
+    }
+    setReviewIndex(index);
+    await selectCase(reviewCases[index]);
+  }
+
+  function openReply(openCase: Case, name: string) {
+    setReplyError("");
+    setReply({caseId: openCase.id, name, message: draftCustomerReply(openCase, name), requestId: crypto.randomUUID()});
+  }
+
+  async function sendReply() {
+    if (!reply || replySending || !reply.message.trim()) return;
+    setReplySending(true);
+    setReplyError("");
+    try {
+      await request("/api/cases/" + encodeURIComponent(reply.caseId) + "/customer-messages",
+        {message: reply.message, request_id: reply.requestId});
+      setReply(null);
+      setReplyNotice(reply.name ? "Sent to " + reply.name : "Message sent");
+      void refresh().catch(failure => setError((failure as Error).message));
+    } catch (failure) {
+      setReplyError((failure as Error).message);
+    } finally { setReplySending(false); }
+  }
+
   async function resetDemo() {
     if (!window.confirm("Reset the fictional store to its starting data?")) return;
     await perform(async () => {
@@ -149,6 +250,7 @@ export function StaffWorkspace() {
       setConversationId(conversation.id);
       setChatCase(null);
       setChatOpen(false);
+      setBatchId(""); setBatchVisible(false); setReviewCases([]); setBatchEscalation("");
       await refresh("");
     });
   }
@@ -446,7 +548,7 @@ export function StaffWorkspace() {
           <details className="staff-user-menu"><summary><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small>{store === "Maison Paris" && <span className="staff-demo-tag">Demo store</span>}</summary>
             {demoData?.can_reset && <button type="button" disabled={busy} onClick={() => void resetDemo()}>Reset demo data</button>}
             <button type="button" onClick={() => {
-              setDemoData(null); setAuth(""); setConversationId(""); setRole("staff");
+              setReply(null); setReplyNotice(""); setBatchId(""); setBatchVisible(false); setReviewCases([]); setBatchEscalation(""); setDemoData(null); setAuth(""); setConversationId(""); setRole("staff");
               setActive(null); setSelected(""); setCases([]); setError(""); setConfirm(null);
               setChatOpen(false); setChatCase(null); setSearch("");
             }}>Sign out</button>
@@ -454,6 +556,7 @@ export function StaffWorkspace() {
         </div>
       </header>
       <main className="staff-operations" ref={staffMain}>
+        {replyNotice && <p role="status">{replyNotice}</p>}
         {demoData?.aging && <p role="status">Carrier updates expire after 24 hours. {demoData.can_reset ? <button type="button" disabled={busy} onClick={() => void resetDemo()}>Reset demo data</button> : "Ask your manager to reset the demo data."}</p>}
         {error && (
           <div role="alert" className="error workspace-error">
@@ -470,10 +573,24 @@ export function StaffWorkspace() {
             </button>
           </div>
         )}
+        {batchId && !batchVisible && <div className="staff-batch-shortcuts">
+          <button type="button" className="quiet" disabled={busy || Boolean(confirm)} onClick={() => {
+            setReviewCases([]); setBatchVisible(true);
+          }}>Back to batch</button>
+          {reviewCases.length > 0 && <>
+            <span>Review {reviewIndex + 1} of {reviewCases.length}</span>
+            <button type="button" className="quiet" disabled={busy || Boolean(confirm)} onClick={() => void nextBatchCase()}>Skip →</button>
+          </>}
+        </div>}
         <DeliveryWorkspace key={conversationId} conversationId={conversationId} request={request}
-          cases={cases} orders={orders} selected={selected} chatCase={chatCase} chatOpen={chatOpen} search={search}
+          cases={cases} orders={orders} selected={selected} loadedCaseId={active?.id} chatCase={chatCase} chatOpen={chatOpen} search={search}
           investigation={active?.id === chatCase ? active?.shipment_investigation : undefined}
           disabled={busy || Boolean(confirm)} onSelect={selectCase} onMessage={sendMessage} onOpenOrder={openCase}
+          onInvestigateBatch={investigateBatch}
+          batchBoard={batchId && batchVisible ? <BatchBoard id={batchId} request={request}
+            onBack={() => setBatchVisible(false)}
+            onOpen={(id, action) => void openBatchCase(id, action)}
+            onReview={ids => void reviewBatch(ids)} /> : undefined}
           onClearContext={async () => { await setAssistantContext(null); }} onCloseChat={() => setChatOpen(false)}
           proposal={active?.proposal && active.status === "awaiting_review" && <CaseRecommendation
             compact active={active} busy={busy || Boolean(confirm)} mayApprove={role === "approver"}
@@ -481,6 +598,11 @@ export function StaffWorkspace() {
             onApprove={() => confirmation("approve")} onDecline={() => void review("reject")} onCreateReplacement={() => {}} />}>
           {caseTag => <CasePanel
             orderDisplayNumber={orders.find(order => order.id === active?.request.order_id)?.display_number}
+            onReply={active && orders.some(order => order.id === active.request.order_id && order.customer_name)
+              ? () => openReply(active, orders.find(order => order.id === active.request.order_id)?.customer_name?.split(/\s+/)[0] || "")
+              : undefined}
+            requestEscalation={Boolean(active && batchEscalation === active.id)}
+            onCloseEscalation={() => setBatchEscalation("")}
             caseTag={caseTag}
             active={active}
             customerName={orders.find(order => order.id === active?.request.order_id)?.customer_name}
@@ -503,15 +625,15 @@ export function StaffWorkspace() {
           />}
         </DeliveryWorkspace>
       </main>
+      {reply && <CustomerReplyDialog name={reply.name} message={reply.message} error={replyError} sending={replySending}
+        onText={message => {
+          setReplyError("");
+          setReply(previous => previous ? {...previous, message, requestId: crypto.randomUUID()} : null);
+        }}
+        onClose={() => setReply(null)} onSend={() => void sendReply()} />}
       {confirm && active && (
-        <div className="modal-backdrop">
-          <section
-            className="modal card"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="confirm-title"
-          >
-            <h2 id="confirm-title">
+        <Dialog labelledBy="confirm-title" busy={busy} onClose={() => setConfirm(null)}>
+            <h2 id="confirm-title" tabIndex={-1} data-dialog-focus>
               {confirm.action === "approve"
                 ? "Approve this replacement?"
                 : "Create this replacement?"}
@@ -544,8 +666,7 @@ export function StaffWorkspace() {
                   : "Confirm replacement"}
               </button>
             </div>
-          </section>
-        </div>
+        </Dialog>
       )}
     </>
   );

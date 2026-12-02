@@ -131,3 +131,59 @@
 
 @keyframes staff-drawer-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
 @media (prefers-reduced-motion: reduce) { .staff-support .support-panel { animation: none; } }
+dialog.staff-dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  border: none;
+  padding: 24px;
+  border-radius: 16px;
+  width: calc(100% - 32px);
+  max-width: 560px;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  background: #fff;
+  color: #1d1d1f;
+  box-shadow: 0 16px 48px rgb(0 0 0 / .18);
+}
+dialog.staff-dialog::backdrop { background: rgb(0 0 0 / .35); }
+.staff-dialog h2 { padding-right: 36px; }
+.staff-dialog .staff-dialog-close { position: absolute; right: 12px; top: 12px; }
+.staff-dialog footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.staff-dialog button { border-radius: 999px; }
+.staff-dialog button.quiet { background: #fff; border: 1px solid #d2d2d7; color: #1d1d1f; }
+.staff-dialog button.primary { background: #0071e3; border-color: #0071e3; color: #fff; }
+.staff-dialog :is(button:disabled, textarea:disabled) { opacity: .6; }
+dialog.staff-dialog textarea { display: block; width: 100%; border: 1px solid #d2d2d7; border-radius: 12px; outline: none; }
+dialog.staff-dialog textarea:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; box-shadow: none; }
+.staff-reply-count { text-align: right; font-variant-numeric: tabular-nums; }
+.staff-reply-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
+.staff-case-rows > li:has(> .staff-batch-check) {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
+}
+.staff-batch-check { margin: 14px 0 0 4px; }
+.staff-batch-selection, .staff-batch-shortcuts, .staff-batch-outcomes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-block: 8px;
+}
+.staff-batch-board { padding: 24px; }
+.staff-batch-board progress { width: 100%; }
+.staff-batch-outcomes span { background: var(--panel-raised); padding: 4px 12px; border-radius: 999px; }
+.staff-batch-rows { list-style: none; padding: 0; }
+.staff-batch-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.staff-batch-rows p { margin: 4px 0 0; }
+.staff-batch-drafts textarea { display: block; width: 100%; margin: 6px 0 12px; border-radius: 12px; }

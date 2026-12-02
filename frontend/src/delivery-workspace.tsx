@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { orderNumbers, type PublicOrderNumber } from "./customer-account-data";
 import type { ChatUpdate } from "./chat-stream";
 import { InvestigationProgress } from "./staff/investigation-panel";
@@ -25,10 +25,13 @@ type Props = {
   cases: Case[];
   orders: (PublicOrderNumber & { customer_name?: string | null; shipments: { id: string }[] })[];
   selected: string;
+  loadedCaseId?: string;
   chatCase: string | null;
   chatOpen: boolean;
   search: string;
   proposal: React.ReactNode;
+  onInvestigateBatch: (caseIds: string[]) => Promise<void>;
+  batchBoard?: React.ReactNode;
   investigation?: Case["shipment_investigation"];
   disabled: boolean;
   onCloseChat: () => void;
@@ -51,8 +54,9 @@ function badge(row: Case, parcel?: Exception) {
 }
 
 export function DeliveryWorkspace({
-  conversationId, request, cases, orders, selected, chatCase, chatOpen, search, proposal,
+  conversationId, request, cases, orders, selected, loadedCaseId, chatCase, chatOpen, search, proposal,
   disabled, onSelect, onMessage, investigation, onOpenOrder, onCloseChat, onClearContext, children,
+  onInvestigateBatch, batchBoard,
 }: Props) {
   const { orderNumber, customerOrderReferences } = orderNumbers(orders);
   const [report, setReport] = useState<DeliveryReport | null>(null);
@@ -62,6 +66,8 @@ export function DeliveryWorkspace({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [filter, setFilter] = useState("action");
+  const [caseToReveal, setCaseToReveal] = useState<string | null>(null);
+  const [checked, setChecked] = useState<string[]>([]);
   const reportDetails = useRef<HTMLDetailsElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const messageFlight = useRef(false);
@@ -89,6 +95,17 @@ export function DeliveryWorkspace({
   const newOrders = query ? orders.filter(order => !linkedOrders.has(order.id) &&
     [order.id, orderNumber(order.id), order.customer_name ?? "", ...order.shipments.map(shipment => shipment.id)]
       .some(value => includes(value, query))) : [];
+  const actionable = rows.filter(({row}) => !resolved.has(row.status)).map(({row}) => row.id);
+  const selectedIds = checked.filter(id => actionable.includes(id));
+  function toggleBatch(id: string) {
+    setChecked(previous => previous.includes(id) ? previous.filter(value => value !== id) : [...previous, id]);
+  }
+  async function submitBatch() {
+    try {
+      await onInvestigateBatch(selectedIds);
+      setChecked([]);
+    } catch (failure) { setError((failure as Error).message); }
+  }
   const chatRow = rows.find(entry => entry.row.id === chatCase);
   const currentMatch = matches.some(({row}) => row.id === selected);
   const first = matches[0]?.row.id;
@@ -145,21 +162,23 @@ export function DeliveryWorkspace({
     setError("");
     try {
       await onSelect(id);
-      requestAnimationFrame(() => {
-        // The assistant may have opened while the case was loading.
-        if (document.getElementById("staff-ask")?.getAttribute("aria-expanded") === "true") return;
-        const panel = document.getElementById("staff-case");
-        panel?.focus({ preventScroll: true });
-        const heading = panel?.querySelector(".caseheader");
-        const topBar = document.querySelector(".staff-operations-top");
-        const headerBottom = topBar?.getBoundingClientRect().bottom ?? 0;
-        const top = heading?.getBoundingClientRect().top;
-        if (top !== undefined && (top < headerBottom || top > window.innerHeight - 160)) {
-          panel?.scrollIntoView({ block: "start" });
-        }
-      });
+      setCaseToReveal(id);
     } catch (failure) { setError((failure as Error).message); }
   }
+
+  useLayoutEffect(() => {
+    if (!caseToReveal || caseToReveal !== loadedCaseId) return;
+    setCaseToReveal(null);
+    if (chatOpen || batchBoard) return;
+    const panel = document.getElementById("staff-case");
+    panel?.focus({ preventScroll: true });
+    const heading = panel?.querySelector(".caseheader");
+    const headerBottom = document.querySelector(".staff-operations-top")?.getBoundingClientRect().bottom ?? 0;
+    const top = heading?.getBoundingClientRect().top;
+    if (top !== undefined && (top < headerBottom || top > window.innerHeight - 160)) {
+      panel?.scrollIntoView({ block: "start" });
+    }
+  }, [batchBoard, caseToReveal, chatOpen, loadedCaseId]);
 
   const [progress, setProgress] = useState("");
   const [partial, setPartial] = useState("");
@@ -236,9 +255,24 @@ export function DeliveryWorkspace({
             </> : label}</button>)}</div>
           {metrics.some(metric => metric.key === filter) && <p className="staff-active-filter">Showing {metrics.find(metric => metric.key === filter)?.label.toLocaleLowerCase()} cases</p>}
           {!matches.length && !newOrders.length && <p className="staff-empty">{!query && filter === "action" ? "No exceptions — all parcels on track." : "No cases match these filters."}</p>}
+          {actionable.length > 0 && <div className="staff-batch-selection">
+            <label><input type="checkbox" disabled={disabled || Boolean(batchBoard)}
+              checked={selectedIds.length === actionable.length}
+              onChange={event => setChecked(event.target.checked ? actionable : [])} />
+              Select all needing action
+            </label>
+            {!!selectedIds.length && <button type="button" disabled={disabled || Boolean(batchBoard)}
+              onClick={() => void submitBatch()}>
+              {selectedIds.length} selected · Investigate {selectedIds.length} {selectedIds.length === 1 ? "case" : "cases"}
+            </button>}
+          </div>}
           <ul className="staff-case-rows" ref={list}>{matches.map(({row, parcel, badge:tag, customer, city:location}) => {
             const age = parcel && report ? Math.max(0, Math.floor((Date.parse(report.as_of)-Date.parse(parcel.promised_at))/86_400_000)) : 0;
-            return <li key={row.id}><button type="button" aria-pressed={row.id === selected}
+            return <li key={row.id}>
+              {!resolved.has(row.status) && <input type="checkbox" className="staff-batch-check"
+                aria-label={`Select ${orderNumber(row.request.order_id)} for investigation`} checked={selectedIds.includes(row.id)}
+                disabled={disabled || Boolean(batchBoard)} onChange={() => toggleBatch(row.id)} />}
+              <button type="button" aria-pressed={row.id === selected}
               disabled={disabled || report === null} onClick={() => void choose(row.id)} onKeyDown={event => {
                 if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
                 event.preventDefault();
@@ -260,7 +294,7 @@ export function DeliveryWorkspace({
           </div>)}
         </section>
         <div className="staff-case-detail">
-          {!first && !(selected && lastAutoScope.current === scope) ? <div className="card staff-empty">No case to show for these filters.</div> : children(rows.find(entry => entry.row.id === selected)?.badge)}
+          {batchBoard ?? (!first && !(selected && lastAutoScope.current === scope) ? <div className="card staff-empty">No case to show for these filters.</div> : children(rows.find(entry => entry.row.id === selected)?.badge))}
         </div>
       </div>
     </div>

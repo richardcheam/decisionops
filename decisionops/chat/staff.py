@@ -2,6 +2,7 @@
 
 from datetime import datetime
 import json
+import re
 import sqlalchemy as sa
 from decisionops.store import schema as db
 from decisionops.domain.cases import clock, identifier
@@ -219,6 +220,11 @@ def message(c, engine, conversation, text, request_id, mode, router=None, now=No
         intent = Intent("clarify")
     else:
         intent = (router or DemoRouter()).choose(text)
+    if intent.kind == "investigate" and not re.match(
+        r"^(?:please |can you |could you )?(?:investigate|fix|check|handle)\b",
+        " ".join(text.casefold().split()),
+    ):
+        intent = Intent("status")
     if not unknown_display_number and len(references) == 1:
         intent = Intent(intent.kind, references[0])
     elif not references and intent.order_id is not None:

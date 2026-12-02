@@ -1,3 +1,4 @@
+import { Dialog } from "./dialog";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CaseStatusTag, caseStatusLabels, formatCaseItems, formatCaseTime, type Case } from "./case-data";
 import { ParcelTracker } from "../parcel-tracker";
@@ -24,6 +25,7 @@ const events: Record<string, string> = {
   proposal_stale: "Information changed — check again",
   executed: "Replacement created and items set aside",
   escalated: "Marked for manager review",
+  staff_replied_to_customer: "Staff replied to the customer",
 };
 const missingInformation: Record<string, string> = {
   paid: "We need confirmation that this order was paid.",
@@ -63,6 +65,9 @@ function nextStep(value: Case) {
 
 type Props = {
   orderDisplayNumber?: string | null;
+  onReply?: () => void;
+  requestEscalation?: boolean;
+  onCloseEscalation?: () => void;
   active: Case | null;
   customerName?: string | null;
   caseTag?: { label: string; tone: string };
@@ -185,9 +190,9 @@ function CaseTimeline({ active, conflict }: { active: Case; conflict: boolean })
     ...(active.events ?? []).filter(event => events[event.kind]).map(event => ({
       id: event.id, at: event.created_at,
       source: event.kind === "customer_report_received" ? "Customer" :
-        ["reviewed", "escalated", "staff_investigation_requested"].includes(event.kind) ? "Staff" : "Coordinator",
+        ["reviewed", "escalated", "staff_investigation_requested", "staff_replied_to_customer"].includes(event.kind) ? "Staff" : "Coordinator",
       label: events[event.kind], note: "", conflict: false,
-      quote: event.kind === "customer_report_received" && typeof event.details.message === "string" ? event.details.message : "",
+      quote: ["customer_report_received", "staff_replied_to_customer"].includes(event.kind) && typeof event.details.message === "string" ? event.details.message : "",
     })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 
@@ -236,7 +241,11 @@ function CopyCaseId({ caseId }: { caseId: string }) {
 
 export function CasePanel(props: Props) {
   const { active, caseTag, customerName, onAsk, hasSelection, busy, evidenceNeedsRefresh } = props;
-  const escalation = useRef<HTMLDialogElement>(null);
+  const [escalation, setEscalation] = useState(false);
+  function closeEscalation() {
+    setEscalation(false);
+    props.onCloseEscalation?.();
+  }
   const metadata = active ? [
     customerName || "Customer unknown",
     active.delivery && [active.delivery.dispatch_origin, active.delivery.city].filter(Boolean).join(" → "),
@@ -255,6 +264,7 @@ export function CasePanel(props: Props) {
         <div className="staff-case-header-actions">
           <CaseStatusTag {...(caseTag ?? { label: caseStatusLabels[active.status] ?? "Needs review", tone: "neutral" })} />
           <button type="button" className="quiet staff-ask-case" onClick={onAsk}>Ask about this case</button>
+          {props.onReply && <button type="button" className="quiet" onClick={props.onReply}>Reply to {customerName?.split(/\s+/)[0] || "customer"}</button>}
           <CopyCaseId key={active.id} caseId={active.id} />
         </div>
       </section>
@@ -264,15 +274,15 @@ export function CasePanel(props: Props) {
           <CaseTimeline key={active.id} active={active} conflict={caseTag?.label === "Carrier conflict"} />
         </div>
         <div className="staff-case-decision">
-          <CaseRecommendation {...props} active={active} onEscalate={() => escalation.current?.showModal()} />
+          <CaseRecommendation {...props} active={active} onEscalate={() => setEscalation(true)} />
         </div>
       </div>
-      <dialog className="card staff-escalation" ref={escalation} aria-labelledby="staff-escalation-title">
+      {(escalation || props.requestEscalation) && <Dialog className="staff-escalation" labelledBy="staff-escalation-title" onClose={closeEscalation} busy={busy}>
         <form onSubmit={event => {
           event.preventDefault();
           if (active.status === "executed" || !props.reason.trim() || busy) return;
           props.onEscalate(active.id, props.reason);
-          escalation.current?.close();
+          closeEscalation();
         }}>
           <h2 id="staff-escalation-title">Escalate to manager</h2>
           <p>This saves your note and marks the case for manager review.</p>
@@ -280,11 +290,11 @@ export function CasePanel(props: Props) {
             <textarea value={props.reason} maxLength={500} required onChange={event => props.onReasonChange(event.target.value)} />
           </label>
           <div className="actions">
-            <button type="button" className="quiet" onClick={() => escalation.current?.close()}>Cancel</button>
+            <button type="button" className="quiet" onClick={closeEscalation}>Cancel</button>
             <button type="submit" className="quiet" disabled={busy || !props.reason.trim()}>Send to manager</button>
           </div>
         </form>
-      </dialog>
+      </Dialog>}
     </>}
   </section>;
 }
