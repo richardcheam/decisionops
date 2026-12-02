@@ -50,7 +50,7 @@ def main():
             config.attributes["connection"] = c
             command.upgrade(config, "head")
         if args.compact:
-            portfolio_seed(engine)
+            portfolio_seed(engine, compact=True)
         else:
             seed(engine)
             delivery_seed(engine)

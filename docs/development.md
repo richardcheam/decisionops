@@ -31,3 +31,20 @@ and the browser journey. If sign-in fails, compare the account configured in
 `.env` with the one shown in the demo instructions. Check health before retrying.
 
 [Previous releases and experiments](https://github.com/richardcheam/decisionops/tree/archive/pre-cleanup)
+
+## Local Langfuse
+
+Tracing is optional. Start the local dashboard with
+`docker compose --profile langfuse up -d langfuse-web langfuse-worker`. It
+listens at `http://127.0.0.1:8134` and uses its own database and object store.
+Before starting, set `LANGFUSE_LOCAL_AUTH_SECRET`, `LANGFUSE_LOCAL_SALT`, and
+`LANGFUSE_LOCAL_ENCRYPTION_KEY` in your ignored `.env` file. Generate each
+with `openssl rand -hex 32`. Create a local project in the dashboard and add
+its `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` to the same file.
+Recreate the API and investigation worker to pick up the keys.
+
+The app queues allowlisted event metadata. Prompts, customer messages, raw
+tool output, credentials, and source records stay out of traces. Missing keys
+or an unavailable collector leave the normal workflow running. Stop the
+collector with `docker compose --profile langfuse stop langfuse-web
+langfuse-worker trace-db trace-events trace-objects trace-queue`.

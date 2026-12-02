@@ -251,7 +251,7 @@ def run(engine, fence, adapters=None, cancel=None, after_node=None, node_delay=0
         METADATA_TIMEOUT_SECONDS,
         checkpoint_saver,
     )
-    from decisionops.agents.observability import observe
+    from decisionops.agents.observability import model_trace_config, observe
     from decisionops.domain.cases import clock
     from contextlib import contextmanager
 
@@ -263,11 +263,19 @@ def run(engine, fence, adapters=None, cancel=None, after_node=None, node_delay=0
     if model_name:
         if adapters:
             raise ValueError("A local model investigation uses its saved model")
-        from decisionops.llm.local import LocalModel
         from decisionops.agents.contracts import ModelDirectedSpecialist
+        from decisionops.llm.model import ChatModel
+
+        model = ChatModel.from_environment(model=model_name)
 
         def choose(request, **limits):
-            return LocalModel.from_environment(model=model_name).specialist(request, **limits)
+            config = model_trace_config(
+                initial["id"],
+                tracer=tracer,
+                node=request["features"]["specialist"],
+                attempt=attempt,
+            )
+            return model.specialist(request, config=config, **limits)
 
         adapter = ModelDirectedSpecialist(choose, enabled=True)
         adapters = {"order": adapter, "shipment": adapter}

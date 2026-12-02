@@ -7,6 +7,7 @@ import { CasePanel, CaseRecommendation } from "./case-panel";
 import "./operations.css";
 
 type Order = {
+  display_number?: string | null;
   id: string;
   customer_name?: string | null;
   lines: { variant_id: string; quantity: number }[];
@@ -37,6 +38,7 @@ export function StaffWorkspace() {
   const [conversationId, setConversationId] = useState("");
   const [staleEvidence, setStaleEvidence] = useState<{caseId:string;generation:number} | null>(null);
   const selectionFlight = useRef(false);
+  const caseSelectionFlight = useRef<Promise<void> | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
@@ -54,6 +56,17 @@ export function StaffWorkspace() {
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
+  const [demoData, setDemoData] = useState<{aging: boolean; can_reset: boolean} | null>(null);
+  useEffect(() => {
+    if (!auth) return;
+    let active = true;
+    void request<{aging: boolean; can_reset: boolean}>("/api/demo-data").then(
+      data => { if (active) setDemoData(data); },
+      () => { if (active) setDemoData(null); },
+    );
+    return () => { active = false; };
+  }, [auth]);
+
   useEffect(() => {
     if (!auth) return;
     function shortcut(event: KeyboardEvent) {
@@ -125,6 +138,21 @@ export function StaffWorkspace() {
       );
     return data as T;
   }
+  async function resetDemo() {
+    if (!window.confirm("Reset the fictional store to its starting data?")) return;
+    await perform(async () => {
+      const data = await request<{aging: boolean}>("/api/demo-data/reset", {});
+      const conversation = await request<{id: string}>("/api/conversations", {});
+      setDemoData({aging: data.aging, can_reset: true});
+      setSelected("");
+      setActive(null);
+      setConversationId(conversation.id);
+      setChatCase(null);
+      setChatOpen(false);
+      await refresh("");
+    });
+  }
+
   async function refresh(id = selected) {
     const list = await request<Case[]>("/api/cases");
     setCases(list);
@@ -229,12 +257,15 @@ export function StaffWorkspace() {
       setBusy(false);
     }
   }
-  async function selectCase(id: string) {
-    if (selectionFlight.current || busy || confirm || (id === selected && id === active?.id && id === chatCase)) return;
+  async function selectCase(id: string, automatic = false) {
+    const earlier = caseSelectionFlight.current;
+    if (earlier && automatic) return;
+    if (earlier) await earlier.catch(() => {});
+    if ((!earlier && (busy || selectionFlight.current)) || confirm || (id === selected && id === active?.id && id === chatCase)) return;
     selectionFlight.current = true;
-    setBusy(true);
-    setError("");
-    try {
+    const selection = (async () => {
+      setBusy(true);
+      setError("");
       const binding = await request<{selected_case_id: string}>("/api/conversations/" + conversationId + "/select", {case_id: id});
       setStaleEvidence(null);
       setSelected(binding.selected_case_id);
@@ -242,7 +273,15 @@ export function StaffWorkspace() {
       setActive(null);
       setReport("");
       await refresh(binding.selected_case_id);
-    } finally { selectionFlight.current = false; setBusy(false); }
+    })();
+    caseSelectionFlight.current = selection;
+    try { await selection; } finally {
+      if (caseSelectionFlight.current === selection) {
+        caseSelectionFlight.current = null;
+        selectionFlight.current = false;
+        setBusy(false);
+      }
+    }
   }
   async function sendMessage(message: string, requestId: string, update?: (event: ChatUpdate) => void): Promise<ChatReply> {
     setBusy(true);
@@ -405,8 +444,9 @@ export function StaffWorkspace() {
             value={search} onChange={event => setSearch(event.target.value)} />
           <AssistantToggle id="staff-ask" panelId="staff-support-chat" open={chatOpen} toggle={() => setChatOpen(value => !value)} />
           <details className="staff-user-menu"><summary><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small>{store === "Maison Paris" && <span className="staff-demo-tag">Demo store</span>}</summary>
+            {demoData?.can_reset && <button type="button" disabled={busy} onClick={() => void resetDemo()}>Reset demo data</button>}
             <button type="button" onClick={() => {
-              setAuth(""); setConversationId(""); setRole("staff");
+              setDemoData(null); setAuth(""); setConversationId(""); setRole("staff");
               setActive(null); setSelected(""); setCases([]); setError(""); setConfirm(null);
               setChatOpen(false); setChatCase(null); setSearch("");
             }}>Sign out</button>
@@ -414,6 +454,7 @@ export function StaffWorkspace() {
         </div>
       </header>
       <main className="staff-operations" ref={staffMain}>
+        {demoData?.aging && <p role="status">Carrier updates expire after 24 hours. {demoData.can_reset ? <button type="button" disabled={busy} onClick={() => void resetDemo()}>Reset demo data</button> : "Ask your manager to reset the demo data."}</p>}
         {error && (
           <div role="alert" className="error workspace-error">
             {error}
@@ -439,6 +480,7 @@ export function StaffWorkspace() {
             evidenceNeedsRefresh={evidenceNeedsRefresh} onStartInvestigation={() => {}} onCheckOrder={() => {}}
             onApprove={() => confirmation("approve")} onDecline={() => void review("reject")} onCreateReplacement={() => {}} />}>
           {caseTag => <CasePanel
+            orderDisplayNumber={orders.find(order => order.id === active?.request.order_id)?.display_number}
             caseTag={caseTag}
             active={active}
             customerName={orders.find(order => order.id === active?.request.order_id)?.customer_name}

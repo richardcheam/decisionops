@@ -119,12 +119,19 @@ def create_app(
             adapter is not None
             for adapter in (action_adapter, conversation_router, customer_router)
         ):
-            raise ValueError("LLM mode uses the configured local model")
-        from decisionops.llm.local import LocalModel
+            raise ValueError("LLM mode uses the configured model")
+        from uuid import uuid4
 
-        model = LocalModel.from_environment()
+        from decisionops.agents.observability import model_trace_config
+        from decisionops.llm.model import ChatModel
+
+        model = ChatModel.from_environment()
         model_name = model.model
-        action_adapter = ModelActionAdapter(model.route, timeout_seconds=5, fallback=False)
+
+        def route_with_metrics(request):
+            return model.route(request, config=model_trace_config(uuid4().hex))
+
+        action_adapter = ModelActionAdapter(route_with_metrics, timeout_seconds=5, fallback=False)
     if action_adapter is not None:
         if conversation_router is not None or customer_router is not None:
             raise ValueError("Configure one action adapter")
@@ -292,6 +299,31 @@ def create_app(
 
     router = APIRouter(prefix="/api", dependencies=[Depends(staff)])
 
+    demo_reset_enabled = (
+        store_id == "demo-store" and os.environ.get("COMMERCE_ENABLE_DEMO_RESET") == "1"
+    )
+
+    @router.get("/demo-data")
+    def demo_data_status(actor: str = Depends(staff)):
+        if not demo_reset_enabled:
+            raise HTTPException(404, "Demo data controls are unavailable.")
+        from decisionops.store.demo_data import status
+
+        with transaction(readonly=True) as connection:
+            return {**status(connection), "can_reset": accounts[actor]["role"] == "approver"}
+
+    @router.post("/demo-data/reset", dependencies=[Depends(mutation)])
+    def reset_demo_data(actor: str = Depends(approver)):
+        if not demo_reset_enabled:
+            raise HTTPException(404, "Demo data controls are unavailable.")
+        from decisionops.store.demo_data import reset
+
+        try:
+            with transaction() as connection:
+                return reset(connection, engine)
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from None
+
     @router.get("/session")
     def session(actor: str = Depends(staff)):
         return {
@@ -414,6 +446,7 @@ def create_app(
                 result.append(
                     {
                         "id": row["id"],
+                        "display_number": row["display_number"],
                         "currency": row["currency"],
                         "customer_name": row["customer_name"],
                         "lines": lines,

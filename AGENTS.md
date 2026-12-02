@@ -43,12 +43,28 @@ one milestone at a time, in order, until every milestone is done or blocked.
 ## Invariants (never break these)
 
 - Models choose; they never act. No model, router, assistant, agent framework or MCP
-  client may approve, create, execute, escalate, start an investigation or message a
-  customer on its own. Those happen only through an explicit, authenticated human action.
-  Add a test whenever you add a new entry point.
+  client may approve, create, execute, escalate, start an investigation or send a
+  model-written message to a customer on its own. Add a test whenever you add a new entry
+  point.
+- Only two things may act:
+  1. an authenticated human, through an explicit action;
+  2. the deterministic approval policy (milestone M5d). It is versioned Python/config
+     written by people and switched off / shadow / on only by an authenticated manager.
+     It auto-approves only when all conditions are met and the case is within its limits.
+     It never treats model-read evidence as the sole basis, and never handles conflicts.
+     It records `actor = policy:<version>`, binds to the exact proposal like a human
+     would, and keeps an undo window.
+  The scheduled sweep (M5e) may open cases and send customers **fixed templates** about
+  facts the system recorded (for example "We noticed a problem with your parcel").
+  Free-text, model-drafted messages always need a human to send them.
+- Model outputs that read unstructured evidence (customer messages, carrier notes,
+  photos) are stored as labelled "model-read" findings with a confidence. They inform
+  people and the conditions, but low confidence always routes to a person.
 - Tools exposed to models are read-only.
 - Approval binds to the exact proposal (hash/generation); creation is a separate
-  confirmation. Never merge them, including in batch flows.
+  confirmation. Never merge them, including in batch flows. When the approval policy acts
+  (M5d), it records both steps separately under `actor = policy:<version>`, inside the
+  undo window.
 - Customer-facing text never contains staff notes, policy internals, tool names or raw ids.
 - Never fabricate results. Every number in docs, README, UI or CV text is produced by a
   script from saved run outputs. Never hand-edit a results table.

@@ -82,3 +82,60 @@ class TracingTests(unittest.TestCase):
             observe(object(), "server-run", tracer=trace)
             self.assertLess(time.monotonic() - start, 0.08)
             self.assertTrue(trace.flush(1))
+
+
+def test_langfuse_groups_sanitized_events_by_investigation():
+    from unittest.mock import Mock
+
+    from decisionops.agents.observability import LangfuseSink, SafeTracer
+
+    client = Mock()
+    client.create_trace_id.return_value = "0" * 32
+    tracer = SafeTracer(enabled=True, sink=LangfuseSink(client))
+    tracer.emit("synthetic-run", "tool", tool="payment", prompt="private", status="accepted")
+    assert tracer.flush()
+    client.create_trace_id.assert_called_once_with(seed="synthetic-run")
+    observation = client.start_observation.call_args.kwargs
+    assert observation["as_type"] == "tool"
+    assert observation["trace_context"] == {"trace_id": "0" * 32}
+    assert "prompt" not in observation["metadata"]
+    client.start_observation.return_value.end.assert_called_once()
+
+
+def test_model_trace_counts_usage_without_exporting_message():
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatGeneration, LLMResult
+
+    from decisionops.agents.observability import SafeTracer, model_trace_config
+
+    events = []
+    trace = SafeTracer(enabled=True, sink=events.append)
+    config = model_trace_config("synthetic-run", tracer=trace)
+    callback = config["callbacks"][0]
+    message = AIMessage(
+        content="Do not record this",
+        usage_metadata={"input_tokens": 4, "output_tokens": 3, "total_tokens": 7},
+    )
+    callback.on_llm_end(LLMResult(generations=[[ChatGeneration(message=message)]]))
+    assert trace.flush()
+    assert events[0]["input_tokens"] == 4
+    assert events[0]["output_tokens"] == 3
+    assert events[0]["total_tokens"] == 7
+    assert "Do not record this" not in repr(events)
+
+
+def test_langfuse_nests_tool_under_the_run_attempt():
+    from unittest.mock import Mock
+
+    from decisionops.agents.observability import LangfuseSink
+
+    client = Mock()
+    client.create_trace_id.return_value = "1" * 32
+    client.start_observation.return_value.id = "2" * 16
+    sink = LangfuseSink(client)
+    sink({"investigation_id": "synthetic-run", "event": "start", "attempt": 2})
+    sink({"investigation_id": "synthetic-run", "event": "tool", "attempt": 2})
+    assert client.start_observation.call_args.kwargs["trace_context"] == {
+        "trace_id": "1" * 32,
+        "parent_span_id": "2" * 16,
+    }

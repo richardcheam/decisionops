@@ -29,6 +29,8 @@ orders = sa.Table(
     sa.Column("currency", sa.String(3), nullable=False),
     sa.Column("resolution_history_complete", sa.Boolean, nullable=False),
     sa.Column("compensation_revision", sa.BigInteger, nullable=False, server_default="0"),
+    sa.Column("display_number", sa.String(9)),
+    sa.UniqueConstraint("store_id", "display_number", name="uq_order_display_number"),
     sa.CheckConstraint("compensation_revision >= 0", name="ck_compensation_revision"),
     sa.ForeignKeyConstraint(
         ["store_id", "policy_id"], ["policy_versions.store_id", "policy_versions.id"]
@@ -110,7 +112,12 @@ resolutions = sa.Table(
     ),
     sa.CheckConstraint("quantity BETWEEN 1 AND 1000 AND kind IN ('refund', 'replacement')"),
 )
-seed_versions = sa.Table("seed_versions", metadata, sa.Column("id", sa.String, primary_key=True))
+seed_versions = sa.Table(
+    "seed_versions",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column("created_at", sa.DateTime(timezone=True)),
+)
 
 # Audit snapshots are append-only; migration 0002 installs mutation guards.
 investigations = sa.Table(

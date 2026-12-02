@@ -70,8 +70,8 @@ class DeliveryTests(unittest.TestCase):
         from decisionops.store import schema as db
         import sqlalchemy as sa
 
-        seed(self.engine, NOW)
-        seed(self.engine, NOW)
+        seed(self.engine, NOW, compact=True)
+        seed(self.engine, NOW, compact=True)
         full_seed(self.engine, NOW)
         with self.engine.connect() as c:
             cases = queue(c, "demo-store", NOW)
@@ -127,6 +127,32 @@ class DeliveryTests(unittest.TestCase):
         seed(self.engine, NOW)
         with self.engine.connect() as c:
             self.assertEqual(queue(c, "demo-store", NOW), before)
+
+    def test_demo_schema_upgrade_recovers_historical_order_number_and_seed_time(self):
+        from alembic import command
+        import sqlalchemy as sa
+
+        from decisionops.store import schema as db
+        from decisionops.store.delivery_seed import COMPACT_SEED_ID
+        from decisionops.store.portfolio_seed import seed
+
+        seed(self.engine, NOW, compact=True)
+        with self.engine.begin() as c:
+            self.config.attributes["connection"] = c
+            command.downgrade(self.config, "0013")
+            command.upgrade(self.config, "head")
+            self.assertEqual(
+                c.scalar(sa.select(db.orders.c.display_number).where(db.orders.c.id == "LYON")),
+                "#FR-10482",
+            )
+            self.assertEqual(
+                c.scalar(
+                    sa.select(db.seed_versions.c.created_at).where(
+                        db.seed_versions.c.id == COMPACT_SEED_ID
+                    )
+                ),
+                NOW,
+            )
 
     def test_seed_replay_known_totals_and_eligible_lyon(self):
         from decisionops.store.delivery import report, queue

@@ -57,6 +57,34 @@ def explicit_orders(message):
     )
 
 
+def resolve_order_references(connection, store, message):
+    """Resolve human order numbers against the store before routing a request."""
+    import sqlalchemy as sa
+
+    from decisionops.store.schema import orders
+
+    numbers = tuple(
+        dict.fromkeys(
+            "#" + value.upper()
+            for value in re.findall(r"(?<![\w-])(FR-\d{5})(?![\w-])", message, re.I)
+        )
+    )
+    resolved = {}
+    if numbers:
+        resolved = dict(
+            connection.execute(
+                sa.select(orders.c.display_number, orders.c.id).where(
+                    orders.c.store_id == store, orders.c.display_number.in_(numbers)
+                )
+            )
+            .tuples()
+            .all()
+        )
+    return tuple(
+        dict.fromkeys((*explicit_orders(message), *(resolved[n] for n in numbers if n in resolved)))
+    ), len(resolved) != len(numbers)
+
+
 @dataclass(frozen=True)
 class StaffAction:
     kind: str
