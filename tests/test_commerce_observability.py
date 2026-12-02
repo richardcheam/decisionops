@@ -241,3 +241,26 @@ def test_fake_run_exports_named_timed_work_and_root_result():
     for name in ("node: order", "Order specialist", "tool: payment", "model: ollama/local-test"):
         span = captured[name].attributes
         assert span["ended"] > span["started"]
+
+
+def test_generation_model_id_survives_free_text_masking(monkeypatch):
+    from unittest.mock import Mock
+
+    from decisionops.agents.observability import LangfuseSink, SafeTracer
+
+    monkeypatch.setenv("COMMERCE_LLM_MODEL", "qwen3:0.6b")
+    monkeypatch.setenv("LANGFUSE_REDACT_FREE_TEXT", "1")
+    client = Mock()
+    trace = SafeTracer(enabled=True, sink=LangfuseSink(client))
+    trace.emit(
+        "fake-run",
+        "model",
+        model="ollama/qwen3:0.6b",
+        input="private prompt",
+        output="private choice",
+    )
+    assert trace.flush()
+    observation = client.start_observation.call_args.kwargs
+    assert observation["model"] == "ollama/qwen3:0.6b"
+    assert observation["name"] == "model: ollama/qwen3:0.6b"
+    assert observation["input"] == observation["output"] == "[redacted]"

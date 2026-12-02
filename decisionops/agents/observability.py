@@ -10,6 +10,7 @@ from contextvars import ContextVar
 from uuid import uuid4
 from datetime import datetime, timezone
 import os
+import json
 from queue import Queue, Full
 import re
 from threading import Thread, current_thread
@@ -123,9 +124,12 @@ class SafeTracer:
             value = fields.get(key)
             if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value):
                 record[key] = value
-        for key in ("span_id", "phase", "model"):
+        for key in ("span_id", "phase"):
             if key in fields:
-                record[key] = mask_payload(data=fields[key])
+                record[key] = fields[key]
+        model = fields.get("model")
+        if isinstance(model, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}", model):
+            record["model"] = model
         if current_thread() is self.consumer:
             self.sink(record)
             return
@@ -217,10 +221,12 @@ class LangfuseSink:
                         trace_context=context,
                         name=node.capitalize() + " specialist",
                         as_type="agent",
+                        input=record.get("input"),
                     )
                     branches[node] = branch
                 context = {**context, "parent_span_id": branches[node].id}
                 if event == "node" and record.get("phase") == "end":
+                    branches[node].update(output=record.get("output"))
                     branches[node].end()
         span_type = {"tool": "tool", "model": "generation"}.get(event, "span")
         usage = {
@@ -246,6 +252,15 @@ class LangfuseSink:
             "node": "node: " + record.get("node", "worker"),
             "model": "model: " + record.get("model", "unknown"),
         }
+        payload.setdefault("input", {"event": event, "node": record.get("node")})
+        if not span_id:
+            payload.setdefault(
+                "output",
+                {
+                    "status": record.get("status"),
+                    "reason_code": record.get("reason"),
+                },
+            )
         observation = self.client.start_observation(
             trace_context=context,
             name=names.get(event, "DecisionOps " + event),
@@ -268,16 +283,27 @@ _TRACE_NODE = ContextVar("trace_node", default=None)
 
 
 @contextmanager
-def traced_node(tracer, run_id, attempt, node):
+def traced_node(tracer, run_id, attempt, node, *, input=None):
     trace = tracer if tracer is not None else configured_tracer()
     if not trace.enabled:
-        yield
+        yield {}
         return
-    scope = (trace, run_id, attempt, node)
+    scope = (trace, run_id, attempt, node, [])
     token = _TRACE_NODE.set(scope)
     try:
-        with traced_work("node"):
-            yield
+        with traced_work("node", input=input) as output:
+            try:
+                yield output
+            finally:
+                if node in {"order", "shipment"} and input:
+                    observed = {check["tool"]: check for check in scope[4]}
+                    output["checks"] = [
+                        observed.get(
+                            tool, {"tool": tool, "result": "unknown", "reason_code": "not_checked"}
+                        )
+                        for tool in input.get("assigned_checks", ())
+                    ]
+                    output["evidence_summary"] = {"reads_completed": len(scope[4])}
     finally:
         _TRACE_NODE.reset(token)
 
@@ -286,15 +312,21 @@ def traced_node(tracer, run_id, attempt, node):
 def traced_work(event, **fields):
     scope = _TRACE_NODE.get()
     if scope is None:
-        yield
+        yield None
         return
-    trace, run_id, attempt, node = scope
+    trace, run_id, attempt, node, checks = scope
+    output = {}
     span_id = uuid4().hex
     start = time.monotonic()
     trace.emit(run_id, event, attempt=attempt, node=node, span_id=span_id, phase="start", **fields)
     try:
-        yield
+        yield output
+    except BaseException:
+        output.update(status="failed", reason_code="worker_error")
+        raise
     finally:
+        if event == "tool":
+            checks.append({"tool": fields["tool"], **output})
         trace.emit(
             run_id,
             event,
@@ -302,6 +334,7 @@ def traced_work(event, **fields):
             node=node,
             span_id=span_id,
             phase="end",
+            output=output,
             latency_ms=round((time.monotonic() - start) * 1000),
             **fields,
         )
@@ -356,7 +389,12 @@ def mask_payload(*, data, **kwargs):
         return "[redacted]"
     if isinstance(data, dict):
         return {
-            key: "[redacted]" if _SECRET_FIELD.search(str(key)) else mask_payload(data=value)
+            key: value
+            if (key == "tool" and isinstance(value, str) and value in TOOLS)
+            or (key == "reason_code" and isinstance(value, str) and value in REASONS)
+            else "[redacted]"
+            if _SECRET_FIELD.search(str(key))
+            else mask_payload(data=value)
             for key, value in data.items()
         }
     if isinstance(data, (tuple, list)):
@@ -554,6 +592,20 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None, model=
                 for name in ("input_tokens", "output_tokens", "total_tokens")
                 if name in usage
             }
+            outputs = []
+            for group in response.generations:
+                for generation in group:
+                    text = getattr(generation, "text", "")
+                    try:
+                        choice = json.loads(text)
+                        prompt = json.loads(self.messages[-1]["content"]) if self.messages else {}
+                        index = choice.get("index")
+                        actions = prompt.get("allowed_actions", ())
+                        if type(index) is int and 0 <= index < len(actions):
+                            choice["chosen_action"] = actions[index]
+                    except (ValueError, TypeError, AttributeError, KeyError):
+                        choice = text
+                    outputs.append(choice)
             trace.emit(
                 trace_id,
                 "model",
@@ -564,11 +616,7 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None, model=
                 **({"span_id": self.span_id, "phase": "end"} if self.span_id else {}),
                 latency_ms=round((time.monotonic() - self.started) * 1000),
                 input=self.messages,
-                output=[
-                    getattr(generation, "text", "")
-                    for group in response.generations
-                    for generation in group
-                ],
+                output=outputs,
                 **counters,
             )
 
@@ -577,6 +625,7 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None, model=
                 trace_id,
                 "model",
                 status="failed",
+                output={"status": "failed", "reason_code": "worker_error"},
                 node=node,
                 attempt=attempt,
                 model=model or "unknown",

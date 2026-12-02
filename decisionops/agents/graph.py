@@ -329,9 +329,26 @@ def run(engine, fence, adapters=None, cancel=None, after_node=None, node_delay=0
         current = multi.current(engine, fence)
         if current["state"] == "active" and not multi.stopped(cancel):
             jobs.renew(engine, fence.job_id, fence.token)
-            with traced_node(tracer, initial["id"], attempt, name):
+            from decisionops.agents.registry import LOST_SHIPMENT
+
+            with traced_node(
+                tracer,
+                initial["id"],
+                attempt,
+                name,
+                input={
+                    "case_id": initial["case_id"],
+                    "request": initial["request"],
+                    "state": current["state"],
+                    "assigned_checks": dict(LOST_SHIPMENT.branches).get(name, ()),
+                },
+            ) as output:
                 actions[name]()
-        current = multi.current(engine, fence)
+                current = multi.current(engine, fence)
+                output.update(
+                    state=current["state"],
+                    stop_reason=(current.get("terminal") or {}).get("reason"),
+                )
         observe(engine, initial["id"], tracer=tracer, node=name, attempt=attempt)
         if after_node is not None:
             after_node(name, current)

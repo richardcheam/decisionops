@@ -74,10 +74,26 @@ def unique(rows, fields):
 def read_tool(connection, tool, request, history, now, *, dependencies=(), stream="primary"):
     from decisionops.agents.observability import traced_work
 
-    with traced_work("tool", tool=tool):
-        return _read_tool(
+    with traced_work(
+        "tool", tool=tool, input={"request": asdict(request), "stream": stream}
+    ) as output:
+        result = _read_tool(
             connection, tool, request, history, now, dependencies=dependencies, stream=stream
         )
+        if output is not None:
+            record = result.record()
+            value = record["value"]
+            output.update(
+                status=record["status"],
+                result="met" if value is True else "not met" if value is False else "unknown",
+                reason_code=record["reason"],
+                evidence_rows={
+                    key: len(rows)
+                    for key, rows in record["payload"].items()
+                    if isinstance(rows, list)
+                },
+            )
+        return result
 
 
 def _read_tool(connection, tool, request, history, now, *, dependencies=(), stream="primary"):
