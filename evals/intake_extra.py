@@ -96,7 +96,6 @@ def main():
     records = list(heldout())
     payload = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in records)
     data = {
-        "dev.jsonl": (ROOT / "dev.jsonl").read_bytes(),
         "heldout.jsonl": payload.encode("utf-8"),
     }
     manifest = {}

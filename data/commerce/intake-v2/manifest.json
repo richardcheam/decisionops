@@ -1,8 +1,4 @@
 {
-  "dev.jsonl": {
-    "count": 120,
-    "sha256": "5732077cf4dffedbe1ede479237cf5f12f9b80064799c6302ad7460568c42546"
-  },
   "heldout.jsonl": {
     "count": 80,
     "sha256": "cb2530148b8db77def34aaef7ae9c2f253f1bdf1eb6901cacf921e41e0e4bf35"
