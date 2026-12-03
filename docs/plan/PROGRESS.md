@@ -11,6 +11,7 @@
 | M5a Intake understanding | DONE | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake. Focused API and browser checks passed. 80 held-out records tracked and 442 serial tests passed. |
 | M5b Case types and resolution options | DONE | roadmap/m5b-resolution-options | Bound resolutions verified in PostgreSQL and the staff browser. |
 | M5c Unstructured evidence and conflict work-up | DONE |  | |
+| M5c-fix Vision parser evaluation | DONE | roadmap/m5c-vision-parser | Paired held-out records, raw response capture and serial verification. |
 | M5d Approval policy with shadow mode | DONE | roadmap/m5d-approval-policy | Serial PostgreSQL, exact policy approval, undo and reconciliation verified. |
 | M5e Detect, resolve, recover | DONE | roadmap/m5e-detect-resolve-recover | Simulated-clock sweep, proactive notice, separate policy confirmation and staff-filed fictional claims verified. |
 | M5f Root causes and learning from overrides | DONE | roadmap/m5f-overrides-insights | Structured overrides, grounded insights, local dataset sync and serial/browser checks verified. |
@@ -433,6 +434,16 @@ Passes serially
 - M5f browser follow-up: `uv run --locked --all-groups python scripts/commerce_customer_browser.py --sweep --port 18568` passed (1/1) in /tmp/m5f-customer.log, EXIT=0. The browser exercised the twelve-case queue, isolated customer sessions, and separate approval and creation, with one operation, replacement and reservation in PostgreSQL.
 
 - M5f DONE at product candidate fe6558b. After `uv sync --locked --all-groups`, `make lint` and `uv run --locked --all-groups pytest -p no:xdist -q` passed (502 tests on disposable PostgreSQL, EXIT=0 in /tmp/m5f-exact.log). The merge changed documentation only after verification. Both browser suites and the local Langfuse upsert/read-back passed, and Compose configuration and diff checks passed. No paid calls or AWS resource changes were made for M5d–M5f. The next roadmap item is M6, starting with the independent oracle against the retained 19 labelled scenarios.
+
+- M5c parser follow-up at base 0e53090. Capture raw provider text and stop status in the synthetic evaluation records before validation, with tracing off. Run the existing parser on development examples first and inspect the errors there. The matched comparison explicitly uses vision only for images. tmux m5c-parser-probe logs to /tmp/m5c-parser-probe.log.
+
+- Development probe showed that Pixtral returned parseable damage and slip JSON with omitted regions. The shared schema described regions as optional for text, while visual evidence requires them. Use a typed image-only schema with mandatory region coordinates and field-specific value types. Prompts request the inspected area even for a negative finding. Frozen labels and strict evidence checks stay in place. Nine offline tests passed. The corrected dev run waits for the probe, then writes runs/m5c-dev-parser-fix.jsonl with its log at /tmp/m5c-dev-parser-fix.log.
+
+- M5c parser follow-up froze the corrected prompt and schema at 539a4f2. All 15 corrected development responses passed validation. The preceding diagnostic run completed 15 and exposed four missing-region failures from Pixtral. Both development runs are frozen under results/. Start the one final held-out rerun with --split heldout --vision-only --cap 3 --out runs/m5c-heldout-parser-fix.jsonl --resume in tmux m5c-heldout-parser-fix with /tmp/m5c-heldout-parser-fix.log. Max reservation estimate $1.6871 using catalog rates, tracing off.
+
+- M5c parser follow-up completed the one frozen held-out rerun, 15 attempted and 15 settled responses in /tmp/m5c-heldout-parser-fix.log (EXIT=0). All six damage rows passed validation, while one Pixtral slip still had invalid JSON. It stays in the wrong-answer denominator. Original held-out JSONL is intact. Both runs and field-level comparisons now regenerate from tracked results in docs/evaluation.md. Full serial/lint gate runs in tmux m5c-parser-exact, log /tmp/m5c-parser-exact.log.
+
+- M5c-fix DONE at tested candidate 944114c. Locked all-group sync, make lint and the full serial PostgreSQL suite passed (505 tests, EXIT=0 in /tmp/m5c-parser-exact.log). The report and raw inherited/fixed fixtures are available from the worktree and main.
 
 - M6 independent work while the vision dev runs are serial: freeze the 400-case generated split with SHA-256 digests and read the 19 archived human labels from their original manifest. The oracle imports no product decision code. Run isolated PostgreSQL oracle verification in tmux m6-oracle, /tmp/m6-oracle.log.
 

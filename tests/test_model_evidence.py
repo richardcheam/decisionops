@@ -133,3 +133,16 @@ def test_visual_reader_falls_back_when_ocr_cannot_verify_all_fields(tmp_path):
     assert result["method"] == "vision"
     assert result["findings"][0]["region"] == region
     assert result["findings"][0]["needs_staff_review"]
+
+
+def test_vision_schema_requires_a_region_and_separates_date_from_boolean():
+    from decisionops.domain.visual_evidence import _vision_schema
+
+    schema = _vision_schema({"delivered_date", "signature_present"})
+    date, signed = schema["properties"]["findings"]["items"]["oneOf"]
+    assert date["properties"]["value"]["type"] == "string"
+    assert signed["properties"]["value"] == {"type": "boolean"}
+    for option in (date, signed):
+        assert "region" in option["required"]
+        assert set(option["properties"]["region"]["required"]) == {"left", "top", "right", "bottom"}
+        assert "quote" not in option["properties"]
