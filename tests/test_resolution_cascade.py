@@ -10,3 +10,35 @@ def test_agreement_and_invalid_output_escalate_without_expanding_scope():
     invalid = summarize(["refund", "refund", "approve"], {"replace", "refund"})
     assert choose(invalid, "approve", ("replace", "refund"), 0.5) == ("replace", True)
     assert choose(decision, "refund", (), 0.5) == (None, False)
+
+
+def test_measured_cascade_never_calls_models_for_an_ineligible_case(monkeypatch):
+    from types import SimpleNamespace
+    from evals import cascade
+
+    monkeypatch.setattr(cascade, "populate", lambda *args: ("fictional", object()))
+    monkeypatch.setattr(
+        cascade, "assessment_for", lambda *args: {"facts": {"policy_permits": False}}
+    )
+    monkeypatch.setattr(
+        cascade,
+        "resolution_eligibility",
+        lambda *args, **kwargs: {"claim_type": "not_received"},
+    )
+    monkeypatch.setattr(cascade, "reason_for", lambda *args: "policy_refused")
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("Ineligible data reached a model or proposal")
+
+    monkeypatch.setattr(cascade, "permitted_resolutions", unexpected)
+    monkeypatch.setattr(cascade, "BedrockEvidenceModel", unexpected)
+    row = {
+        "id": "test",
+        "expected": {},
+        "setup": {"claim": "not_received", "policy": "denies"},
+    }
+    result = cascade.measure(
+        SimpleNamespace(), row, {"small": "a", "large": "b"}, None, None, "test"
+    )
+    assert result["trusted"] == {"actions": (), "state": "blocked", "reason": "policy_refused"}
+    assert result["calls"] == {}
