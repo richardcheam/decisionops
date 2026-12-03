@@ -283,6 +283,49 @@ class DeliveryTests(unittest.TestCase):
                     2,
                 )
 
+    def test_conflict_investigation_persists_staff_workup(self):
+        from datetime import UTC
+
+        from decisionops.agents.investigation_worker import enqueue, work_once
+        from decisionops.domain.cases import show_case
+        from decisionops.store.delivery import queue
+        from decisionops.store.delivery_seed import seed
+
+        current = datetime.now(UTC)
+        seed(self.engine, current)
+        with self.engine.begin() as c:
+            case_id = next(
+                row["case_id"]
+                for row in queue(c, "demo-store", current)
+                if row["order_id"] == "CONFLICT"
+            )
+            case = show_case(c, case_id)
+            enqueue(
+                c,
+                self.engine,
+                case_id,
+                "Check the conflicting records.",
+                "REQ-conflict",
+                case["generation"],
+                "mock-specialists",
+                actor="fictional-reviewer",
+            )
+        work_once(self.engine)
+        with self.engine.connect() as c:
+            case = show_case(c, case_id)
+            summary = next(
+                row["details"]
+                for row in case["events"]
+                if row["kind"] == "carrier_conflict_reviewed"
+            )
+        self.assertIsNone(case["proposal"])
+        self.assertEqual(summary["status"], "needs_staff_review")
+        self.assertEqual(
+            {row["source"] for row in summary["source_summary"]}, {"carrier", "proof", "pickup"}
+        )
+        self.assertTrue(summary["draft_question"].endswith("?"))
+        self.assertTrue(summary["suggestion"])
+
     def test_portfolio_seed_has_three_cases_and_keeps_existing_fixture_profile(self):
         from decisionops.store.delivery import queue
         from decisionops.store.delivery_seed import seed as full_seed

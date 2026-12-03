@@ -20,6 +20,7 @@ const events: Record<string, string> = {
   staff_investigation_requested: "Shipment report received",
   adaptive_proposed: "Evidence checked — proposal prepared",
   adaptive_finished: "Shipment investigation finished",
+  carrier_conflict_reviewed: "Carrier conflict reviewed",
   investigated: "Order checked",
   reviewed: "Review decision saved",
   approval_invalidated: "Information changed — approval needed again",
@@ -222,6 +223,21 @@ function CaseTimeline({ active, conflict }: { active: Case; conflict: boolean })
   </section>;
 }
 
+function ConflictWorkup({ active }: { active: Case }) {
+  const details = active.events?.slice().reverse().find(event => event.kind === "carrier_conflict_reviewed")?.details;
+  if (!details || !Array.isArray(details.source_summary)) return null;
+  const sourceLabels: Record<string, string> = { carrier: "Carrier", proof: "Proof of delivery", pickup: "Pickup point", customer_reply: "Customer" };
+  return <section className="card">
+    <h2>Carrier conflict</h2>
+    <ul>{details.source_summary.map((record: { source: string; status: string }) =>
+      <li key={record.source + record.status}>{sourceLabels[record.source] ?? record.source} · {record.status}</li>
+    )}</ul>
+    <p>{String(details.unresolved)}</p>
+    <p>{String(details.suggestion)}</p>
+    {typeof details.draft_question === "string" && <p>Suggested question · {details.draft_question}</p>}
+  </section>;
+}
+
 function CopyCaseId({ caseId }: { caseId: string }) {
   const [message, setMessage] = useState("");
   const hide = useRef<number | undefined>(undefined);
@@ -330,6 +346,7 @@ export function CasePanel(props: Props) {
       <div className="staff-case-zones">
         <div className="staff-case-evidence">
           <Conditions active={active} stale={evidenceNeedsRefresh} />
+          <ConflictWorkup active={active} />
           <CaseTimeline key={active.id} active={active} conflict={caseTag?.label === "Carrier conflict"} />
         </div>
         <div className="staff-case-decision">

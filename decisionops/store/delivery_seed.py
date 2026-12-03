@@ -251,7 +251,12 @@ def seed(engine, now=None, *, compact=False, sweep=False, connection=None):
                         "conflicting-delivery",
                         "delivered",
                         start - timedelta(hours=2),
-                        {"verified": True, "note": "Opposing authoritative terminal record"},
+                        {
+                            "verified": True,
+                            "note": "Opposing authoritative terminal record",
+                            "proof_of_delivery": "Carrier records a signature, but the recipient is unidentified.",
+                            "pickup_record": "The pickup point has no collection record for this parcel.",
+                        },
                         now=now,
                     )
                 if suffix == "OUTAGE":
