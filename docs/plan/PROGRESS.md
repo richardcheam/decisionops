@@ -349,3 +349,4 @@ Passes serially
 
 - M5c independent preparation during the M5b verification run: added a strict model-read evidence contract with verbatim source quotes, positive-area image regions and a low-confidence staff-review flag. Two focused tests passed. Resume after the M5b merge by connecting this contract to carrier notes, synthetic image assets, and the conflict subgraph.
 - M5c: connected sourced findings to typed, read-only carrier note extraction with a bounded input, an explicit field allow-list and a fake model regression. Resume by persisting scoped findings and connecting the conflict graph to them.
+- M5c: added the read-only conflict subgraph with scoped carrier-proof and pickup lookup ports, a review summary, and one draft question that disappears when a customer answer is supplied. Four focused tests passed. Resume with durable case wiring and fixture-backed adapters.

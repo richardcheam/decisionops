@@ -50,3 +50,28 @@ def test_carrier_note_uses_structured_read_only_extraction():
     )
     assert findings[0]["source_id"] == "fixture-note"
     assert not findings[0]["needs_staff_review"]
+
+
+def test_conflict_playbook_reads_both_sources_and_prepares_only_one_question():
+    from decisionops.agents.conflict_playbook import build_conflict_playbook
+
+    graph = build_conflict_playbook(
+        lambda case: "Signature on slip" if case == "owned-case" else None,
+        lambda case: "No pickup recorded" if case == "owned-case" else None,
+    )
+    state = {"case_id": "owned-case", "carrier_statuses": ["lost", "delivered"]}
+    result = graph.invoke(state)["result"]
+    assert result["status"] == "needs_staff_review"
+    assert result["draft_question"].endswith("?")
+    assert result["source_summary"] == [
+        {"source": "carrier", "status": "delivered"},
+        {"source": "carrier", "status": "lost"},
+        {"source": "proof", "status": "Signature on slip"},
+        {"source": "pickup", "status": "No pickup recorded"},
+    ]
+    assert (
+        graph.invoke({**state, "customer_reply": "No neighbour accepted it."})["result"][
+            "draft_question"
+        ]
+        is None
+    )
