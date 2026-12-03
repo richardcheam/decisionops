@@ -376,3 +376,4 @@ Passes serially
 
 - M5d independent preparation while M5c verification runs: added the pure approval decision and shadow agreement calculation with Wilson intervals. Focused tests passed. Resume after merging M5c with database-backed settings and audit, exact approval, delayed confirmation and undo.
 - M5d independent preparation: added activation guard for clean shadow results, with an explicit bounded manager override. Three focused tests passed. Resume with versioned settings and authenticated audit writes.
+- M5d independent preparation: added versioned settings and proposal observation schema plus a store-scoped manager settings service. Same-rule shadow decisions gate activation, and a manager override is stored with its reason. Migration 0022 follows the pending M5c migration 0021. Resume by merging M5c before database checks and hooking observations to review/execution.
