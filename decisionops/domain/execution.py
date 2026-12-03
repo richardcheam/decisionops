@@ -158,6 +158,8 @@ def execute(connection, case_id, operation_id, now=None):
         or proposal["document"]["request"] != case["request"]
     ):
         raise ValueError("Approval/proposal/request binding is inconsistent")
+    if proposal["document"].get("schema_version") == 2:
+        raise ValueError("Selected resolution has no execution handler")
     request = AssessmentRequest(**case["request"])
     order = lock_business(connection, request)
     now = clock(connection, now)
