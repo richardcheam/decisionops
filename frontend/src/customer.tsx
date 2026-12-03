@@ -9,7 +9,13 @@ type CustomerSession = { customer_id: string; display_name: string; store_id: st
 type Parcel = ParcelTracking;
 type CustomerOrder = PublicOrderNumber & { parcels: Parcel[]; lines?: AccountOrderLine[] };
 type CustomerReply = { intent: string; text: string; shipment_id?: string; status?: string; case_id?: string; parcels?: Parcel[] };
-type CaseUpdate = { case_id: string; order_id: string; shipment_id: string; status: string; text: string; replacement_created: boolean; shipped: boolean };
+const resolutionStatusLabels: Record<string, string> = {
+  replacement_created: "Replacement created",
+  refund_recorded: "Refund recorded",
+  voucher_issued: "Voucher issued",
+  recheck_scheduled: "Follow-up check scheduled",
+};
+type CaseUpdate = { case_id: string; order_id: string; shipment_id: string; status: string; text: string; conflict_question?: string; replacement_created: boolean; shipped: boolean };
 type CustomerConversation = {
   id: string;
   selected_order_id: string | null;
@@ -31,6 +37,8 @@ type AccountTab = keyof typeof accountTabs;
 function statusOf(order: CustomerOrder, cases: CaseUpdate[] = []) {
   const relevant = cases.filter(update => update.order_id === order.id);
   if (relevant.some(update => update.replacement_created)) return { label: 'Replacement being prepared', tone: 'ok' };
+  const resolved = relevant.find(update => resolutionStatusLabels[update.status]);
+  if (resolved) return { label: resolutionStatusLabels[resolved.status], tone: 'ok' };
   if (relevant.some(update => update.status === 'in_review')) return { label: 'We’re looking into it', tone: 'warning' };
   const statuses = order.parcels.map(parcel => parcel.status);
   if (statuses.length && statuses.every(status => status === 'delivered')) return { label: 'Delivered', tone: 'ok' };
@@ -169,6 +177,26 @@ export function CustomerPortal() {
       }
       return update ? await readChatReply<T>(response, update) : await response.json() as T;
     } finally { window.clearTimeout(timer); }
+  }
+
+  async function answerConflict(event: React.FormEvent<HTMLFormElement>, caseId: string) {
+    event.preventDefault();
+    if (!auth || !conversation || busy) return;
+    const answer = new FormData(event.currentTarget).get("answer")?.toString().trim();
+    if (!answer) return;
+    setBusy(true);
+    setError("");
+    try {
+      await request("/cases/" + encodeURIComponent(caseId) + "/conflict-answer", auth, { answer });
+      setConversation(previous => previous && {
+        ...previous, cases: previous.cases.map(item => item.case_id === caseId
+          ? { ...item, conflict_question: undefined } : item),
+      });
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function signIn(event: React.FormEvent) {
@@ -526,7 +554,7 @@ export function CustomerPortal() {
             {detail.parcels.length > 0 && <div className="account-parcel-trackers">
               {detail.parcels.map(parcel => <ParcelTracker key={parcel.shipment_id}
                 parcel={{ ...parcel, itemName: detailData?.items.length === 1 ? detailData.items[0].name : undefined,
-                  checkingReplacement: conversation?.cases.some(update => update.shipment_id === parcel.shipment_id && !update.replacement_created) }}
+                  checkingReplacement: conversation?.cases.some(update => update.shipment_id === parcel.shipment_id && !resolutionStatusLabels[update.status]) }}
                 size="full" action={trackingAction(detail, parcel)} />)}
             </div>}
             <div className="account-order">
@@ -574,8 +602,12 @@ export function CustomerPortal() {
             {!conversation?.cases.length && <p>No cases yet.</p>}
             {conversation?.cases.map(update => <article className="account-case" key={update.case_id}>
               <div><h3>Missing parcel</h3><p>Case {update.case_id} · Order {orderNumber(update.order_id)}</p></div>
-              <span className="account-badge" data-case-tone={update.replacement_created ? "ok" : "warning"}>{update.replacement_created ? 'Replacement created' : update.status === 'received' ? 'Received' : 'In review'}</span>
+              <span className="account-badge" data-case-tone={resolutionStatusLabels[update.status] ? "ok" : "warning"}>{resolutionStatusLabels[update.status] ?? (update.status === 'received' ? 'Received' : 'In review')}</span>
               <p><strong>Latest update</strong> · {update.text}</p>
+              {update.conflict_question && <form onSubmit={event => void answerConflict(event, update.case_id)}>
+                <label>{update.conflict_question}<textarea name="answer" required maxLength={1000} rows={2} /></label>
+                <button type="submit" disabled={busy}>Send answer</button>
+              </form>}
             </article>)}
           </section>}
           {tab === 'account' && <section aria-label="Account details">

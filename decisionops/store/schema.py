@@ -224,6 +224,20 @@ operations = sa.Table(
         ["case_id", "order_id"], ["commerce_cases.id", "commerce_cases.order_id"]
     ),
 )
+visual_evidence = sa.Table(
+    "commerce_visual_evidence",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column("case_id", sa.String, sa.ForeignKey("commerce_cases.id"), nullable=False),
+    sa.Column("generation", sa.Integer, nullable=False),
+    sa.Column("actor", sa.String(128), nullable=False),
+    sa.Column("kind", sa.String, nullable=False),
+    sa.Column("preview", sa.LargeBinary, nullable=False),
+    sa.Column("result", JSONB, nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.CheckConstraint("kind IN ('slip', 'damage')"),
+    sa.CheckConstraint("octet_length(preview) BETWEEN 24 AND 2000000"),
+)
 verified_resolution_claims = sa.Table(
     "commerce_verified_resolution_claims",
     metadata,
@@ -236,6 +250,50 @@ verified_resolution_claims = sa.Table(
     sa.Column("verified_at", sa.DateTime(timezone=True), nullable=False),
     sa.CheckConstraint("claim_type IN ('damaged', 'wrong_item', 'missing_item')"),
     sa.CheckConstraint("claim_type <> 'damaged' OR photo_reference IS NOT NULL"),
+)
+approval_policy_versions = sa.Table(
+    "commerce_approval_policy_versions",
+    metadata,
+    sa.Column("store_id", sa.String, primary_key=True),
+    sa.Column("version", sa.Integer, primary_key=True),
+    sa.Column("mode", sa.String, nullable=False),
+    sa.Column("rules", JSONB, nullable=False),
+    sa.Column("actor", sa.String(128), nullable=False),
+    sa.Column("activation", JSONB, nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.CheckConstraint("version > 0 AND mode IN ('off', 'shadow', 'on')"),
+)
+approval_policy_observations = sa.Table(
+    "commerce_approval_policy_observations",
+    metadata,
+    sa.Column("proposal_id", sa.String, sa.ForeignKey("commerce_proposals.id"), nullable=True),
+    sa.Column("case_id", sa.String, sa.ForeignKey("commerce_cases.id"), primary_key=True),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("generation", sa.Integer, primary_key=True),
+    sa.Column("version", sa.Integer, primary_key=True),
+    sa.Column("decision", sa.String, nullable=False),
+    sa.Column("reason", sa.String, nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.ForeignKeyConstraint(
+        ["store_id", "version"],
+        ["commerce_approval_policy_versions.store_id", "commerce_approval_policy_versions.version"],
+    ),
+    sa.CheckConstraint("decision IN ('manual', 'would_approve', 'approve')"),
+)
+policy_confirmations = sa.Table(
+    "commerce_policy_confirmations",
+    metadata,
+    sa.Column("review_id", sa.String, sa.ForeignKey("commerce_reviews.id"), primary_key=True),
+    sa.Column("case_id", sa.String, sa.ForeignKey("commerce_cases.id"), nullable=False),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("version", sa.Integer, nullable=False),
+    sa.Column("due_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("status", sa.String, nullable=False),
+    sa.ForeignKeyConstraint(
+        ["store_id", "version"],
+        ["commerce_approval_policy_versions.store_id", "commerce_approval_policy_versions.version"],
+    ),
+    sa.CheckConstraint("status IN ('pending', 'confirmed', 'cancelled')"),
 )
 refund_receipts = sa.Table(
     "commerce_refund_receipts",

@@ -20,6 +20,8 @@ const events: Record<string, string> = {
   staff_investigation_requested: "Shipment report received",
   adaptive_proposed: "Evidence checked — proposal prepared",
   adaptive_finished: "Shipment investigation finished",
+  carrier_conflict_reviewed: "Carrier conflict reviewed",
+  carrier_note_read: "Carrier note read by model",
   investigated: "Order checked",
   reviewed: "Review decision saved",
   approval_invalidated: "Information changed — approval needed again",
@@ -66,7 +68,7 @@ function nextStep(value: Case) {
 
 type Props = {
   orderDisplayNumber?: string | null;
-  onReply?: () => void;
+  onReply?: (conflictQuestion?: string) => void;
   requestEscalation?: boolean;
   onCloseEscalation?: () => void;
   active: Case | null;
@@ -84,6 +86,10 @@ type Props = {
   onApprove: () => void;
   onDecline: () => void;
   onCreateReplacement: () => void;
+  onUndoPolicyApproval?: () => void;
+  onReadCarrierNote: (sourceId: string) => Promise<void>;
+  onReadVisual: (kind: "slip" | "damage", format: "png" | "pdf", encoded: string) => Promise<void>;
+  onEvidencePreview: (sourceId: string) => Promise<{encoded: string}>;
   onLoadResolutions: () => Promise<{generation: number; options: Resolution[]; excluded?: Record<string, string[]>}>;
   onSelectResolution: (generation: number, action: ResolutionAction) => Promise<void>;
   onVerifyIssue: (claim: "damaged" | "wrong_item" | "missing_item", photo: string) => Promise<void>;
@@ -182,7 +188,9 @@ const carrierLabels: Record<string, string> = {
   shipped: "Shipped", dispatched: "Dispatched", unknown: "Tracking status unknown",
 };
 
-function CaseTimeline({ active, conflict }: { active: Case; conflict: boolean }) {
+function CaseTimeline({ active, conflict, busy, onReadCarrierNote }: {
+  active: Case; conflict: boolean; busy: boolean; onReadCarrierNote: Props["onReadCarrierNote"];
+}) {
   const [expanded, setExpanded] = useState(false);
   const pair = terminalConflict(active);
   const conflicts = new Set(pair ? [pair.lost.id, pair.delivered.id] : []);
@@ -214,11 +222,110 @@ function CaseTimeline({ active, conflict }: { active: Case; conflict: boolean })
         {row.conflict && <span className="staff-conflict-tag">Conflict</span>}
         {row.note && <small>{row.note}</small>}
         {row.quote && <blockquote>{row.quote}</blockquote>}
+        {row.source === "Carrier" && active.delivery?.carrier_events.some(
+          entry => entry.id === row.id && typeof entry.original.note === "string" && entry.original.note.trim()
+        ) && <button className="quiet" type="button" disabled={busy} onClick={() => void onReadCarrierNote(row.id)}>Read carrier note</button>}
+        {active.events?.find(event => event.id === row.id && event.kind === "carrier_note_read")?.details.findings instanceof Array &&
+          (active.events.find(event => event.id === row.id)?.details.findings as {
+            field: string; value: string | boolean; quote?: string; needs_staff_review: boolean;
+          }[]).map(finding => <div key={finding.field}>
+            <span>{finding.field.replaceAll("_", " ")} · {String(finding.value)}</span>
+            {finding.needs_staff_review && <small>Needs staff verification</small>}
+            {finding.quote && <blockquote>{finding.quote}</blockquote>}
+          </div>)}
       </div>
     </li>)}</ol>
     {rows.length > 3 && <button className="quiet" type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
       {expanded ? "Show latest three" : "Show all events"}
     </button>}
+  </section>;
+}
+
+function VisualEvidence({active, busy, onReadVisual, onEvidencePreview}: Pick<Props, "busy" | "onReadVisual" | "onEvidencePreview"> & {active: Case}) {
+  type Region = {left: number; top: number; right: number; bottom: number};
+  const [preview, setPreview] = useState<{id: string; encoded: string}>();
+  const [failure, setFailure] = useState("");
+  const [reading, setReading] = useState(false);
+  const records = (active.events ?? []).filter(event => event.kind === "visual_evidence_read");
+  return <section className="card">
+    <h2>Visual evidence</h2>
+    <details>
+      <summary>Read a proof of delivery or damage photo</summary>
+      <form onSubmit={event => {
+        event.preventDefault();
+        const fields = new FormData(event.currentTarget);
+        const file = fields.get("file");
+        if (!(file instanceof File) || !file.size || file.size > 2000000) {
+          setFailure("Choose a PNG or single-page PDF up to 2 MB.");
+          return;
+        }
+        setFailure("");
+        setReading(true);
+        const reader = new FileReader();
+        reader.onerror = () => { setFailure("Could not read the file."); setReading(false); };
+        reader.onload = () => {
+          const encoded = String(reader.result).split(",", 2)[1] ?? "";
+          void onReadVisual(
+            fields.get("kind") === "damage" ? "damage" : "slip",
+            file.name.toLowerCase().endsWith(".pdf") ? "pdf" : "png", encoded,
+          ).finally(() => setReading(false));
+        };
+        reader.readAsDataURL(file);
+      }}>
+        <label>Evidence type <select name="kind"><option value="slip">Proof of delivery</option><option value="damage">Damage photo</option></select></label>
+        <label>Evidence file <input type="file" name="file" accept=".png,.pdf" required /></label>
+        <button type="submit" className="quiet" disabled={busy || reading}>{reading ? "Reading…" : "Read evidence"}</button>
+      </form>
+    </details>
+    {failure && <p role="alert">{failure}</p>}
+    {records.map(event => {
+      const id = String(event.details.source_id);
+      const findings = Array.isArray(event.details.findings) ? event.details.findings as {
+        field: string; value: string | boolean; region: Region; needs_staff_review: boolean;
+      }[] : [];
+      return <article key={id}>
+        <h3>{event.details.kind === "damage" ? "Damage photo" : "Proof of delivery"}</h3>
+        <p>Model-read findings</p>
+        <ul>{findings.map(finding => <li key={finding.field}>
+          {finding.field.replaceAll("_", " ")} · {String(finding.value)}
+          {finding.needs_staff_review && " · needs staff verification"}
+        </li>)}</ul>
+        <button type="button" className="quiet" onClick={() => {
+          setFailure("");
+          void onEvidencePreview(id).then(image => setPreview({ id, ...image })).catch(error => setFailure(String(error.message)));
+        }}>Show highlighted evidence</button>
+        {preview?.id === id && <figure className="staff-evidence-highlight">
+          <img src={"data:image/png;base64," + preview.encoded} alt="Case evidence" />
+          <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-label="Highlighted findings">
+            {findings.map(({field, region}) => <rect key={field} x={region.left} y={region.top}
+              width={region.right - region.left} height={region.bottom - region.top}><title>{field.replaceAll("_", " ")}</title></rect>)}
+          </svg>
+        </figure>}
+      </article>;
+    })}
+  </section>;
+}
+
+function ConflictWorkup({ active, onReply }: { active: Case; onReply?: Props["onReply"] }) {
+  const details = active.events?.slice().reverse().find(event => event.kind === "carrier_conflict_reviewed")?.details;
+  if (!details || !Array.isArray(details.source_summary)) return null;
+  const answer = active.events?.find(event => event.kind === "conflict_question_answered")?.details.answer;
+  const questionSent = active.events?.some(event => event.kind === "conflict_question_sent");
+  const question = typeof details.draft_question === "string" ? details.draft_question : null;
+  const sourceLabels: Record<string, string> = { carrier: "Carrier", proof: "Proof of delivery", pickup: "Pickup point", customer_reply: "Customer" };
+  return <section className="card">
+    <h2>Carrier conflict</h2>
+    <ul>{details.source_summary.map((record: { source: string; status: string }) =>
+      <li key={record.source + record.status}>{sourceLabels[record.source] ?? record.source} · {record.status}</li>
+    )}</ul>
+    <p>{String(details.unresolved)}</p>
+    <p>{String(details.suggestion)}</p>
+    {typeof answer === "string" ? <blockquote>{answer}</blockquote> :
+      questionSent ? <p>Waiting for the customer’s answer.</p> :
+      question && <>
+        <p>Suggested question · {question}</p>
+        {onReply && <button className="quiet" type="button" onClick={() => onReply(question)}>Review customer question</button>}
+      </>}
   </section>;
 }
 
@@ -323,14 +430,16 @@ export function CasePanel(props: Props) {
         <div className="staff-case-header-actions">
           <CaseStatusTag {...(caseTag ?? { label: caseStatusLabels[active.status] ?? "Needs review", tone: "neutral" })} />
           <button type="button" className="quiet staff-ask-case" onClick={onAsk}>Ask about this case</button>
-          {props.onReply && <button type="button" className="quiet" onClick={props.onReply}>Reply to {customerName?.split(/\s+/)[0] || "customer"}</button>}
+          {props.onReply && <button type="button" className="quiet" onClick={() => props.onReply?.()}>Reply to {customerName?.split(/\s+/)[0] || "customer"}</button>}
           <CopyCaseId key={active.id} caseId={active.id} />
         </div>
       </section>
       <div className="staff-case-zones">
         <div className="staff-case-evidence">
           <Conditions active={active} stale={evidenceNeedsRefresh} />
-          <CaseTimeline key={active.id} active={active} conflict={caseTag?.label === "Carrier conflict"} />
+          <ConflictWorkup active={active} onReply={props.onReply} />
+          <VisualEvidence key={active.id} {...props} active={active} />
+          <CaseTimeline key={active.id} active={active} conflict={caseTag?.label === "Carrier conflict"} busy={busy} onReadCarrierNote={props.onReadCarrierNote} />
         </div>
         <div className="staff-case-decision">
           <CaseRecommendation {...props} active={active} onEscalate={() => setEscalation(true)} />
@@ -361,10 +470,10 @@ export function CasePanel(props: Props) {
 
 export function CaseRecommendation({
   active, busy, mayApprove, evidenceNeedsRefresh, onStartInvestigation, onCheckOrder, onApprove, onDecline,
-  onCreateReplacement, compact = false, caseTag, report, onReportChange, onSubmitReport, onEscalate,
+  onCreateReplacement, onUndoPolicyApproval, compact = false, caseTag, report, onReportChange, onSubmitReport, onEscalate,
 }: Pick<Props, "busy" | "mayApprove" | "evidenceNeedsRefresh" | "onStartInvestigation" |
   "onCheckOrder" | "onApprove" | "onDecline" | "onCreateReplacement"> &
-  Partial<Pick<Props, "caseTag" | "report" | "onReportChange" | "onSubmitReport">> &
+  Partial<Pick<Props, "caseTag" | "report" | "onReportChange" | "onSubmitReport" | "onUndoPolicyApproval">> &
   { active: Case; compact?: boolean; onEscalate?: () => void }) {
   const pending = ["queued", "running"].includes(active.latest_job?.status ?? "");
   const locked = busy || pending;
@@ -389,7 +498,9 @@ export function CaseRecommendation({
     pending ? "Checking the order" : conflict ? "Carriers disagree on this parcel" :
     overdue ? "This parcel is overdue" : lost ? "The carrier marked this parcel lost" :
     initial ? "Next step: check the evidence" : "Can’t propose a fix yet";
-  const guidance = ready ? "Nothing is created yet." :
+  const automatic = active.policy_confirmation?.status === "pending";
+  const guidance = automatic ? "The approval policy will confirm this after the undo window." :
+    ready ? "Nothing is created yet." :
     resolution && action !== "replace" && ["approved", "executed"].includes(active.status)
       ? resolutionSummary(resolution) :
     pending ? "You can leave this page and come back when the checks finish." :
@@ -424,7 +535,8 @@ export function CaseRecommendation({
         {!compact && ready && <button type="button" className="quiet" disabled title="Editing a proposal is not available. Check the order again to prepare a new proposal.">Edit</button>}
         <button type="button" className="quiet" disabled={locked} onClick={onDecline}>Reject</button>
       </>}
-      {!compact && mayApprove && active.status === "approved" &&
+      {!compact && automatic && onUndoPolicyApproval && <button className="quiet" type="button" disabled={locked} onClick={onUndoPolicyApproval}>Undo policy approval</button>}
+      {!compact && !automatic && mayApprove && active.status === "approved" &&
         <button type="button" className={evidenceNeedsRefresh ? "quiet" : "primary"} disabled={locked || evidenceNeedsRefresh}
           onClick={onCreateReplacement}>{action === "replace" ? "Create replacement" : "Confirm " + label}</button>}
     </div>

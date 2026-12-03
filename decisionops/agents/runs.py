@@ -387,6 +387,13 @@ def finish(connection, run, case, history, reason, *, blocker=False, stale=False
             {"run_id": run["id"], "reason": reason, "blocker_report": blocker},
             now,
         )
+    if not stale and case_status == "needs_review":
+        from decisionops.store.conflict_evidence import build_workup
+
+        workup = build_workup(connection, case, now)
+        if workup:
+            event(connection, case["id"], "carrier_conflict_reviewed", workup, now)
+            report["conflict_workup"] = workup
     terminal = {
         **report,
         "reason": reason,

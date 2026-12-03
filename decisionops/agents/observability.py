@@ -117,6 +117,15 @@ class SafeTracer:
             value = fields.get(key)
             if type(value) is int and 0 <= value <= 1_000_000_000:
                 record[key] = value
+        costs = fields.get("cost_nanos")
+        if (
+            isinstance(costs, dict)
+            and set(costs) == {"input", "output"}
+            and all(
+                type(amount) is int and 0 <= amount <= 10_000_000_000 for amount in costs.values()
+            )
+        ):
+            record["cost_nanos"] = costs.copy()
         for key in ("input", "output"):
             if key in fields:
                 record[key] = mask_payload(data=fields[key])
@@ -238,13 +247,24 @@ class LangfuseSink:
             )
             if field in record
         }
-        metadata = {k: v for k, v in record.items() if k not in {"input", "output"}}
+        costs = record.get("cost_nanos")
+        cost_details = (
+            {key: value / 1_000_000_000 for key, value in costs.items()} if costs else None
+        )
+        if cost_details is not None:
+            cost_details["total"] = sum(cost_details.values())
+        metadata = {k: v for k, v in record.items() if k not in {"input", "output", "cost_nanos"}}
         payload = {key: record[key] for key in ("input", "output") if key in record}
         span_id = record.get("span_id")
         if record.get("phase") == "end" and span_id:
             observation = self.live.pop(span_id, None)
             if observation is not None:
-                observation.update(metadata=metadata, usage_details=usage or None, **payload)
+                observation.update(
+                    metadata=metadata,
+                    usage_details=usage or None,
+                    cost_details=cost_details,
+                    **payload,
+                )
                 observation.end()
             return
         names = {
@@ -267,6 +287,7 @@ class LangfuseSink:
             as_type=span_type,
             metadata=metadata,
             usage_details=usage or None,
+            cost_details=cost_details,
             **({"model": record["model"]} if event == "model" and "model" in record else {}),
             **payload,
         )

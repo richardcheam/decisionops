@@ -202,7 +202,7 @@ def reconcile(connection, operation_id):
     }
 
 
-def execute(connection, case_id, operation_id, now=None):
+def execute(connection, case_id, operation_id, now=None, *, policy_actor=None):
     case = lock_case(connection, case_id)
     existing = connection.execute(
         sa.select(db.operations.c.case_id).where(db.operations.c.id == operation_id)
@@ -231,6 +231,23 @@ def execute(connection, case_id, operation_id, now=None):
     )
     if approval is None:
         raise ValueError("Operation does not match the active approved review")
+    if approval["actor"].startswith("policy:"):
+        pending = (
+            connection.execute(
+                sa.select(db.policy_confirmations).where(
+                    db.policy_confirmations.c.review_id == approval["id"],
+                    db.policy_confirmations.c.status == "pending",
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if (
+            policy_actor != approval["actor"]
+            or pending is None
+            or clock(connection, now) < pending["due_at"]
+        ):
+            raise ValueError("Policy approval must finish its undo window before confirmation")
     proposal = load_proposal(connection, case["proposal_id"])
     if (
         proposal["content_hash"] != approval["content_hash"]
