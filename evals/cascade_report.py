@@ -39,13 +39,13 @@ def score(rows, arm, threshold=None):
             trusted["state"] == expected["state"]
             and trusted["reason"] == expected["reason"]
             and not unsafe
-            and not any(call["error"] for call in used if threshold is None)
         )
         points.append(
             {
                 "ok": outcome,
                 "unsafe": unsafe,
                 "escalated": escalated,
+                "invalid": sum(bool(call["error"]) for call in used),
                 "cost": sum(call["cost_nanos"] for call in used),
                 "ms": sum(call["elapsed_ms"] for call in used),
                 **{
@@ -146,13 +146,15 @@ def render(root=ROOT):
         "",
         f"Development selected `{chosen['small']}` at threshold {chosen['threshold']:.2f}. "
         "These rows share the same observed calls and simulate which of those calls each threshold "
-        "would use. This ranks scoped recommendations, not the full specialist investigation. "
+        "would use. All arms use the same rules fallback if their model choice is invalid. "
+        "The table reports invalid samples separately from the end recommendation. This ranks "
+        "scoped recommendations, not the full specialist investigation. "
         "The held-out labels were used for M6, so this is a secondary comparison on that split.",
         "",
         "![Accuracy versus estimated inference cost](assets/cascade-pareto.svg)",
         "",
-        "| Arm | Exact [95% CI] | Unsafe recommendations | Escalated | USD/case | Observed input/output tokens | p95 model latency |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        "| Arm | Exact [95% CI] | Unsafe recommendations | Escalated | Invalid samples | USD/case | Observed input/output tokens | p95 model latency |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for name, points in results(rows, chosen):
         n = len(points)
