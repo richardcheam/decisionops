@@ -1059,3 +1059,21 @@ customer_intakes = sa.Table(
     sa.Column("state", JSONB, nullable=False),
     sa.UniqueConstraint("conversation_id", "request_id", name="uq_customer_intake_request"),
 )
+
+delivery_sweeps = sa.Table(
+    "commerce_delivery_sweeps",
+    metadata,
+    sa.Column("store_id", sa.String, primary_key=True),
+    sa.Column("last_run_at", sa.DateTime(timezone=True), nullable=False),
+)
+carrier_claims = sa.Table(
+    "commerce_carrier_claims",
+    metadata,
+    sa.Column("case_id", sa.String, sa.ForeignKey("commerce_cases.id"), primary_key=True),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("reference", sa.String, nullable=False, unique=True),
+    sa.Column("draft", JSONB, nullable=False),
+    sa.Column("receipt", JSONB, nullable=False),
+    sa.Column("actor", sa.String(128), nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+)

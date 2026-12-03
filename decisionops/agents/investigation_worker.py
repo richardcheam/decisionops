@@ -512,17 +512,26 @@ def work_once(engine, stop=None, step_delay=0, tracer=None):
 
 def main():
     from decisionops.store.database import database_engine
+    from decisionops.store.scheduled_sweep import run as scheduled_sweep
 
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--step-delay", type=float, default=0)
     args = p.parse_args()
     engine = database_engine()
+    mode = os.environ.get("COMMERCE_STAFF_INVESTIGATION_MODE", "rules")
+    model = os.environ.get("COMMERCE_LLM_MODEL") if mode == "llm" else None
+    store = os.environ.get("COMMERCE_STORE_ID", "demo-store")
+    next_sweep_probe = 0.0
     stop = Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
     try:
         while not stop.is_set():
             try:
+                if time.monotonic() >= next_sweep_probe:
+                    with service.transaction(engine) as connection:
+                        scheduled_sweep(connection, engine, store, mode, model)
+                    next_sweep_probe = time.monotonic() + 15
                 result = work_once(engine, stop, args.step_delay)
                 if result["event"] != "idle":
                     print(json.dumps(result, default=str), flush=True)

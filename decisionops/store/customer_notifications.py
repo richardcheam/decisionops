@@ -58,7 +58,12 @@ def record_case_event(connection, event_id, case_id, kind, details, now):
     else:
         if kind == "reviewed":
             kind = "approved" if details.get("decision") == "approve" else "closed"
-        if details.get("action") == "refund" and kind in ("approved", "executed"):
+        if kind == "sweep_detected" and details.get("notify_customer"):
+            template = (
+                "We noticed a parcel problem",
+                f"We noticed a problem with your parcel for order {details['order_number']}. We’re looking into it.",
+            )
+        elif details.get("action") == "refund" and kind in ("approved", "executed"):
             template = (
                 ("Refund approved", "We approved a refund for your order.")
                 if kind == "approved"

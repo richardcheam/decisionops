@@ -619,6 +619,41 @@ def create_app(
             except LookupError:
                 raise HTTPException(404, "No customer conversation is attached") from None
 
+    class CarrierClaimFile(StrictBody):
+        content_hash: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+
+    @router.get("/operations")
+    def operations(actor: str = Depends(staff)):
+        from decisionops.store.operations_metrics import report
+
+        with transaction(readonly=True) as connection:
+            return report(connection, store_id)
+
+    @router.post("/operations/sweep", dependencies=[Depends(mutation)])
+    def sweep_now(body: StrictBody, actor: str = Depends(staff)):
+        from decisionops.store.scheduled_sweep import run
+
+        with transaction() as connection:
+            return run(
+                connection, engine, store_id, staff_investigation_mode, model_name, force=True
+            )
+
+    @router.get("/cases/{case_id}/carrier-claim")
+    def carrier_claim(case_id: str, actor: str = Depends(staff)):
+        from decisionops.store.carrier_claims import claim_view
+
+        with transaction(readonly=True) as connection:
+            authorize_case(connection, case_id)
+            return claim_view(connection, store_id, case_id)
+
+    @router.post("/cases/{case_id}/carrier-claim", dependencies=[Depends(mutation)])
+    def submit_carrier_claim(case_id: str, body: CarrierClaimFile, actor: str = Depends(staff)):
+        from decisionops.store.carrier_claims import file_claim
+
+        with transaction() as connection:
+            authorize_case(connection, case_id)
+            return file_claim(connection, store_id, case_id, body.content_hash, actor)
+
     @router.get("/cases/{case_id}/resolution-options")
     def resolution_options(case_id: str, actor: str = Depends(staff)):
         from decisionops.domain.cases import clock

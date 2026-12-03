@@ -152,6 +152,7 @@ services:
     logging: *bounded_logs
     environment:
       <<: [*store, *local_model, *langfuse_client]
+      COMMERCE_STAFF_INVESTIGATION_MODE: ${COMMERCE_DEMO_MODE:-rules}
     # Bounded display pacing also makes the worker-restart boundary observable.
     command: [python, -B, -m, decisionops.agents.investigation_worker, --step-delay, '0.5']
     depends_on:
