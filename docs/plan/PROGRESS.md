@@ -480,3 +480,4 @@ Passes serially
 
 - M7 merged the verified-scope M6b-fix candidate with no model changes. Its full serial gate is queued after M6b's gate in tmux m7-exact, log /tmp/m7-exact.log. The final docs merge and push follow M6b's publication.
 
+
