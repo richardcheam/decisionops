@@ -19,6 +19,7 @@ export type Resolution = {
   action: ResolutionAction;
   amount_minor?: number;
   recheck_after_hours?: number;
+  reason?: string;
 };
 export const resolutionLabels: Record<ResolutionAction, string> = {
   replace: "replacement",

@@ -84,3 +84,38 @@ def test_selected_resolution_is_bound_to_option_price_and_current_evidence():
             check_proposal(refund, assessment, eligibility={**evidence, **change})["status"]
             == "requires_reinvestigation"
         )
+
+
+def test_model_ranking_preserves_terms_and_rejects_unavailable_or_duplicate_options():
+    from decisionops.domain.resolution_ranking import rank_options
+
+    options = [{"action": "replace"}, {"action": "refund", "amount_minor": 2900}]
+    baseline = rank_options(options)
+
+    def fake(*args, **kwargs):
+        return {
+            "ranking": [
+                {"action": "refund", "reason": "Payment supports a refund."},
+                {"action": "replace", "reason": "Stock is available."},
+            ]
+        }
+
+    ranked = rank_options(options, fake)
+    assert ranked[0] == {
+        "action": "refund",
+        "amount_minor": 2900,
+        "reason": "Payment supports a refund.",
+    }
+    for action in ("voucher", "replace"):
+        assert (
+            rank_options(
+                options,
+                lambda *_, **__: {
+                    "ranking": [
+                        {"action": action, "reason": "First"},
+                        {"action": "replace", "reason": "Second"},
+                    ]
+                },
+            )
+            == baseline
+        )

@@ -271,6 +271,7 @@ function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution
         <button className="quiet" type="button" disabled={busy} onClick={() => void onSelectResolution(roster.generation, option.action)}>
           Propose {resolutionSummary(option)}{index === 0 ? " · recommended" : ""}
         </button>
+        {option.reason && <p>{option.reason}</p>}
       </li>)}</ul> : <p>No resolution is supported by the current evidence.</p>
     )}
     <details>

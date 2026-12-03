@@ -236,6 +236,53 @@ class DeliveryTests(unittest.TestCase):
                 409,
             )
 
+    def test_resolution_demo_examples_stay_visible_and_notify_customers(self):
+        import sqlalchemy as sa
+
+        from decisionops.domain.cases import investigate_case, review_case
+        from decisionops.domain.execution import execute
+        from decisionops.store import schema as db
+        from decisionops.store.delivery import queue, scan
+        from decisionops.store.portfolio_seed import seed
+        from decisionops.store.resolution_seed import EXAMPLES, seed_resolution_cases
+
+        now = datetime.now(timezone.utc)
+        seed(self.engine, now)
+        with self.engine.begin() as c:
+            cases = seed_resolution_cases(c)
+            self.assertEqual(len(set(cases)), 8)
+            self.assertEqual(seed_resolution_cases(c), cases)
+            scan(c, "demo-store", now)
+            self.assertTrue(set(cases) <= {row["case_id"] for row in queue(c, "demo-store", now)})
+            for index, (case_id, claim) in enumerate(zip(cases, EXAMPLES, strict=True)):
+                action = (
+                    ("voucher", "wait_and_recheck")[index % 2]
+                    if claim == "very_late"
+                    else ("refund", "replace")[index % 2]
+                )
+                prepared = investigate_case(c, case_id, now, resolution_action=action)
+                proposal = prepared["proposal"]
+                self.assertEqual(proposal["document"]["claim_type"], claim)
+                approved = review_case(
+                    c,
+                    case_id,
+                    prepared["generation"],
+                    proposal["id"],
+                    proposal["content_hash"],
+                    "approve",
+                    now,
+                )
+                outcome = execute(c, case_id, approved["approval"]["operation_id"], now)
+                self.assertEqual(outcome["status"], "verified")
+                self.assertEqual(
+                    c.scalar(
+                        sa.select(sa.func.count())
+                        .select_from(db.customer_notifications)
+                        .where(db.customer_notifications.c.case_id == case_id)
+                    ),
+                    2,
+                )
+
     def test_portfolio_seed_has_three_cases_and_keeps_existing_fixture_profile(self):
         from decisionops.store.delivery import queue
         from decisionops.store.delivery_seed import seed as full_seed
