@@ -1,9 +1,12 @@
 """Render held-out intake scores from the saved model outputs."""
 
 import argparse
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 
+from evidence_report import summarize
 from intake_cases import ROOT
 from intake_score import score
 
@@ -94,6 +97,27 @@ def main():
             "",
         ]
     )
+    if version == "v3":
+        evidence = Path(__file__).resolve().parents[1] / "results/m5c-evidence-heldout.jsonl"
+        table = StringIO()
+        with redirect_stdout(table):
+            summarize(
+                [json.loads(line) for line in evidence.read_text(encoding="utf-8").splitlines()]
+            )
+        lines.extend(
+            [
+                "## Carrier evidence and images",
+                "",
+                "The held-out fixture uses fictional carrier notes, rendered proof-of-delivery slips, and illustrated damage examples. The runner scores exact field matches. Missing and rejected outputs count as incorrect. The samples are small and should not be used to estimate performance on production attachments.",
+                "",
+                "Both Bedrock vision profiles received the same images from Stockholm. This run used the direct vision fallback because a local Tesseract executable was unavailable. The separate OCR path has a fake-model routing test. Neither vision profile returned usable damage findings on these examples. The proof-of-delivery results are stronger, with failures retained in the denominator.",
+                "",
+                table.getvalue().rstrip(),
+                "",
+                "Regenerate the tables with `uv run --locked --all-groups python evals/evidence_score.py --summary --out results/m5c-evidence-heldout.jsonl`. Settled token usage and illustrative catalog estimates are saved per observation. The report omits USD totals pending independent verification of the EU profile rates. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)",
+                "",
+            ]
+        )
     args.out.write_text("\n".join(lines), encoding="utf-8")
 
 
