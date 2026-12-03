@@ -472,3 +472,5 @@ Passes serially
 - M8 prepared isolated router evaluation. Fictional data uses scoped staff/customer labels, separate phrase families, French and adversarial examples. ABCD v1.1 uses original dev/test boundaries and local delexicalized opening turns only. M5a had no stored ABCD map, so this milestone records the explicit intent/claim mapping. The upstream MIT archive and selected rows are hash pinned, and raw ABCD text is not committed or exported. Resume using tmux m8-measured, log /tmp/m8-measured.log, queued after the M7 held-out model job to avoid simultaneous inference. Local Langfuse verifies only the fictional dataset. Current Ollama decision deadline is preserved.
 
 - M8 local dataset verification finished in `tmux m8-langfuse`, `/tmp/m8-langfuse.log` EXIT=0. Read back 228 fictional dev and 76 fictional test messages by ID after upload with trace export disabled. The model evaluation runner is queued after M7.
+
+- Before any M8 model calls, updated the fictional test families to include French and misspelled examples. The earlier evaluation set and ABCD selection were not used for tuning. Refresh the Langfuse dataset under its new manifest hash.

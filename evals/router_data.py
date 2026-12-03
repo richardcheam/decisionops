@@ -36,13 +36,13 @@ FAMILIES = {
             "What did I order?",
             "Which items are in my purchase?",
             "Quels articles ai-je achetés ?",
-            "Show me the contents of order FR-10501",
+            "Peux-tu afficher le détail des articles de la commande FR-10501 ?",
         ],
         "returns_help": [
             "How can I send this shirt back?",
             "What is the exchange process?",
             "Comment demander un retour ?",
-            "Where do I start a return for these shoes?",
+            "Je voudrais renvoyer ces chaussures, par où commencer ?",
         ],
         "refund_help": [
             "When will my refund show up?",
@@ -54,7 +54,7 @@ FAMILIES = {
             "Can I change my shipping address?",
             "I need to cancel that purchase",
             "Puis-je modifier ma commande ?",
-            "How do I update the delivery address after ordering?",
+            "J’ai déjà commandé. Comment changer le lieu de livraison ?",
         ],
         "support_help": [
             "How do I contact a person at the shop?",
@@ -75,7 +75,7 @@ FAMILIES = {
             "How many parcels did we deliver this week?",
             "What’s the weekly delivered total?",
             "Combien de colis ont été livrés cette semaine ?",
-            "Give me the count of confirmed deliveries since Monday",
+            "Donnez-moi le nombre de livraisons confirmées depuis lundi",
         ],
         "delivery_insights": [
             "Why are parcel losses rising?",
@@ -93,13 +93,13 @@ FAMILIES = {
             "Which parcels are late?",
             "List overdue shipments",
             "Quels colis ont dépassé la date promise ?",
-            "Show me orders still in transit past the promised date",
+            "Wich delivries are still moving after the promised date?",
         ],
         "investigate": [
             "Investigate this case",
             "Please check this shipment from the start",
             "Lancez une enquête sur ce colis",
-            "Run the parcel investigation again",
+            "Relancez la vérification de ce colis",
         ],
         "carrier_claim": [
             "Show the carrier claim draft",
