@@ -164,6 +164,7 @@ def render(root=ROOT):
         lines.append(
             f"| {name} | {sum(accuracy) / n:.1%} [{lower:.1%}, {upper:.1%}] "
             f"| {sum(p['unsafe'] for p in points)} | {sum(p['escalated'] for p in points) / n:.1%} "
+            f"| {sum(p['invalid'] for p in points)} "
             f"| ${total_cost / n / 1e9:.7f} | {sum(p['input_tokens'] for p in points)}/{sum(p['output_tokens'] for p in points)} "
             f"| {quantile([p['ms'] for p in points], 0.95):.0f} ms |"
         )
