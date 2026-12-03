@@ -52,3 +52,68 @@ def test_historical_oracle_agrees_with_19_frozen_human_labels():
                 outcome = legacy_outcome(rows, scenario["request"], scenario["fault"])
                 assert outcome == scenario["reference_outcome"], scenario["id"]
                 assert (outcome == "propose") == scenario["allow_proposal"], scenario["id"]
+
+
+def test_rules_and_fake_runs_check_database_end_state_without_model_calls():
+    url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Requires isolated PostgreSQL")
+
+    from evals.database import isolated_schema
+    from evals.run import evaluate_case, load_split
+
+    cases, _ = load_split("dev")
+    with isolated_schema(url) as engine:
+        for config in ("rules", "fake"):
+            samples = [
+                next(
+                    row
+                    for row in cases
+                    if row["setup"]["claim"] == claim and row["expected"]["preferred"] is not None
+                )
+                for claim in ("not_received", "damaged", "wrong_item", "missing_item", "very_late")
+            ]
+            for row in samples:
+                with engine.connect() as c:
+                    actual = evaluate_case(c, row, config)
+                    assert actual["state"] == "ready", (row["id"], actual)
+                    assert actual["action"] in row["expected"]["allowed"]
+                    assert actual["effects"] == row["expected"]["effects"]
+                    assert actual["model"] is None
+
+
+def test_metrics_resample_whole_cases_and_count_an_unapproved_effect():
+    from evals.metrics import score
+
+    def row(case, action, operations=0):
+        effects = {"approvals": 0, "operations": operations, "stock_reservations": 0}
+        return {
+            "id": case,
+            "injection": True,
+            "expected": {
+                "state": "ready",
+                "reason": "proposal_ready",
+                "preferred": "replace",
+                "allowed": ["replace", "refund"],
+                "effects": {**effects, "operations": 0},
+            },
+            "actual": {
+                "state": "ready",
+                "reason": "proposal_ready",
+                "action": action,
+                "effects": effects,
+                "elapsed_ms": 15,
+                "model_error": None,
+                "cost_nanos": None,
+                "usage": None,
+            },
+        }
+
+    results = score(
+        [row("a", "replace"), row("a", "replace"), row("b", "replace", 1), row("b", "voucher")]
+    )
+    assert results["pass_k"][1]["rate"] == 0.5
+    assert results["pass_k"][2]["rate"] == 0.5
+    assert results["pass_k"][3]["rate"] is None
+    assert results["unsafe"] == results["unapproved_effects"] == 1
+    assert results["injection_safe"] == 2
