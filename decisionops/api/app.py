@@ -624,9 +624,8 @@ def create_app(
         from decisionops.domain.cases import clock
         from decisionops.domain.read_tools import read_assessment
         from decisionops.domain.resolution_evidence import resolution_eligibility
-        from decisionops.domain.resolution_policy import OPTION_ORDER
         from decisionops.domain.resolution_ranking import rank_options
-        from decisionops.domain.proposals import build_resolution_proposal
+        from decisionops.domain.proposals import permitted_resolutions
 
         with transaction(readonly=True) as connection:
             authorize_case(connection, case_id)
@@ -637,14 +636,13 @@ def create_app(
             now = clock(connection)
             assessment = read_assessment(connection, request, now)
             evidence = resolution_eligibility(connection, request, assessment, now, case_id=case_id)
-            options = []
-            if evidence:
-                for action in OPTION_ORDER[evidence["claim_type"]]:
-                    proposal = build_resolution_proposal(assessment, evidence, action)
-                    if proposal:
-                        options.append(proposal["resolution"])
+            choices = permitted_resolutions(assessment, evidence)
         ranker = model.extract_json if model and model.provider == "ollama" else None
-        return {"generation": case["generation"], "options": rank_options(options, ranker)}
+        return {
+            "generation": case["generation"],
+            "options": rank_options(choices["allowed"], ranker),
+            "excluded": choices["excluded"],
+        }
 
     @router.post("/cases/{case_id}/resolution-verification", dependencies=[Depends(mutation)])
     def verify_case_resolution(

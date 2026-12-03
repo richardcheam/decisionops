@@ -32,10 +32,9 @@ def build_proposal(assessment):
     return binding(assessment)
 
 
-def build_resolution_proposal(assessment, eligibility, action):
-    """Build a proposal for a deterministic option using server-derived eligibility."""
+def permitted_resolutions(assessment, eligibility):
     if eligibility is None or not eligibility.get("evidence_versions"):
-        return None
+        return {"allowed": [], "excluded": {"case": ["evidence_unavailable"]}}
     scoped = assess_options(
         eligibility["claim_type"],
         eligibility["facts"],
@@ -43,11 +42,19 @@ def build_resolution_proposal(assessment, eligibility, action):
         item_value_minor=eligibility["item_value_minor"],
         currency=eligibility["currency"],
     )
-    selected = next((option for option in scoped["allowed"] if option["action"] == action), None)
     scope_reasons = set(assessment["scope_reasons"])
     if eligibility["claim_type"] in {"damaged", "wrong_item", "missing_item"}:
         scope_reasons.discard("partial_request")
-    if selected is None or scope_reasons:
+    if scope_reasons:
+        return {"allowed": [], "excluded": {"case": sorted(scope_reasons), **scoped["excluded"]}}
+    return scoped
+
+
+def build_resolution_proposal(assessment, eligibility, action):
+    """Build a proposal for a deterministic option using server-derived eligibility."""
+    scoped = permitted_resolutions(assessment, eligibility)
+    selected = next((option for option in scoped["allowed"] if option["action"] == action), None)
+    if selected is None:
         return None
     return {
         **binding(assessment),

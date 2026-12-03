@@ -84,7 +84,7 @@ type Props = {
   onApprove: () => void;
   onDecline: () => void;
   onCreateReplacement: () => void;
-  onLoadResolutions: () => Promise<{generation: number; options: Resolution[]}>;
+  onLoadResolutions: () => Promise<{generation: number; options: Resolution[]; excluded?: Record<string, string[]>}>;
   onSelectResolution: (generation: number, action: ResolutionAction) => Promise<void>;
   onVerifyIssue: (claim: "damaged" | "wrong_item" | "missing_item", photo: string) => Promise<void>;
   onReportChange: (value: string) => void;
@@ -244,7 +244,7 @@ function CopyCaseId({ caseId }: { caseId: string }) {
 }
 
 function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution, onVerifyIssue }: Pick<Props, "busy" | "onLoadResolutions" | "onSelectResolution" | "onVerifyIssue"> & {active: Case}) {
-  const [roster, setRoster] = useState<{generation: number; options: Resolution[]}>();
+  const [roster, setRoster] = useState<{generation: number; options: Resolution[]; excluded?: Record<string, string[]>}>();
   const [claim, setClaim] = useState<"damaged" | "wrong_item" | "missing_item">("damaged");
   const [photo, setPhoto] = useState("");
   const [loading, setLoading] = useState(false);
@@ -274,6 +274,12 @@ function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution
         {option.reason && <p>{option.reason}</p>}
       </li>)}</ul> : <p>No resolution is supported by the current evidence.</p>
     )}
+    {roster?.generation === active.generation && roster.excluded && Object.keys(roster.excluded).length > 0 && <details>
+      <summary>Why other options are unavailable</summary>
+      <ul>{Object.entries(roster.excluded).map(([action, reasons]) => <li key={action}>
+        {action in resolutionLabels ? resolutionLabels[action as ResolutionAction] : "Case"} · {reasons.map(reason => reason.replaceAll("_", " ")).join(", ")}
+      </li>)}</ul>
+    </details>}
     <details>
       <summary>Verify an item problem</summary>
       <form onSubmit={event => {
