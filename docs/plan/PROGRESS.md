@@ -9,19 +9,19 @@
 | M4 Fresh, time-safe demo data and reset | DONE | roadmap/m4-demo-sweep | Seed, reset, owned display numbers and browser regressions verified. |
 | M5 Close the product loop | DONE | roadmap/m5-product-loop | Browser replies, twelve-case sweep and authorization verified. |
 | M5a Intake understanding | DONE | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake. Focused API and browser checks passed. 80 held-out records tracked and 442 serial tests passed. |
-| M5b Case types and resolution options | TODO |  | |
+| M5b Case types and resolution options | IN PROGRESS | roadmap/m5b-resolution-options | Started from the published M5a and M3 baseline. |
 | M5c Unstructured evidence and conflict work-up | TODO |  | |
 | M5d Approval policy with shadow mode | TODO |  | |
 | M5e Detect, resolve, recover | TODO |  | |
 | M5f Root causes and learning from overrides | TODO |  | |
 | M6 Evaluation suite (τ-bench style, in Langfuse) | TODO |  | Expanded generator, oracle and metrics under v3. |
+| M6b External benchmark (τ²-bench retail) | TODO |  | Core benchmark in v3.1. |
 | M7 Cost-aware cascade | TODO |  | |
 | M8 Calibrated intent routing | TODO |  | |
 | M9 Grounded staff assistant | TODO |  | |
 | M10 MCP server | TODO |  | |
 | M11 Policy retrieval with citations | TODO |  | |
 | M11b Real platform connector (optional) | TODO |  | Local adapter checks first. Shopify development-store access needed for sandbox verification. |
-| M12 External benchmark (optional) | TODO |  | |
 | M12b Production deployment on AWS | TODO |  | Prepare and validate locally or in CI. Terraform apply and live deployment require the owner. |
 | M13 Packaging for reviewers | TODO |  | Expanded portfolio and demo acceptance under v3. |
 
@@ -346,3 +346,10 @@ Passes serially
 - Follow-up after M5b: make the test suite safe for pytest-xdist.
 - Full serial gate: `uv run --all-groups pytest -p no:xdist -q` against disposable PostgreSQL 16, tmux session `m5a-serial-complete`, log `/tmp/m5a-serial-complete.log`.
 - Full serial gate passed: 442 passed in 532.75 seconds, EXIT=0 in `/tmp/m5a-serial-complete.log`.
+
+
+### Roadmap v3.1 and Bedrock handoff
+
+- Published M5a at `bbb863d` after 442 serial tests passed. Merged M3 at `c3f891f` after 22 focused tests passed on the merge. Imported the owner-supplied v3.1 roadmap, including M6b and ABCD.
+- Owner verified text inference in `eu-north-1` for small `eu.amazon.nova-2-lite-v1:0`, large `mistral.devstral-2-123b`, and vision `eu.mistral.pixtral-large-2502-v1:0`. Image inference remains unverified. Keep these runtime IDs in configuration. Use LangChain AWS Converse for M5c vision, M6/M7 large and cascade, and M6b. Use a hard per-run spend cap and send each generation's exact runtime ID and calculated `cost_details` to Langfuse.
+- Before enabling billable runs, verify catalog prices for the selected region and inference profiles. Owner-provided rates per million input/output tokens are Devstral $0.48/$2.40 and Pixtral $2.00/$6.00. Nova 2 Lite pricing remains NEEDS HUMAN. Keep credentials in the owner's local environment.
