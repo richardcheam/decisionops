@@ -11,3 +11,13 @@ def test_router_confidence_only_controls_abstention():
     assert admit("status", "status", estimates, 0.7) == "status"
     assert admit("investigate", "status", estimates, 0.7) == "clarify"
     assert admit(None, "status", estimates, 0.7) == "clarify"
+
+
+def test_isotonic_confidence_pools_inverted_development_bins():
+    from evals.router_metrics import fit
+
+    rows = [
+        {"predicted": "overdue", "expected": "overdue", "signal": "disagree"},
+        {"predicted": "overdue", "expected": "status", "signal": "agree"},
+    ]
+    assert fit(rows) == {"invalid": 0.0, "disagree": 0.5, "agree": 0.5}

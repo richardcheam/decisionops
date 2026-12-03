@@ -9,6 +9,7 @@ from decisionops.chat.actions import (
     DemoCustomerRouter,
     clear_report_intent,
     resolve_order_references,
+    is_help_request,
 )
 
 
@@ -393,6 +394,8 @@ def message(c, identity, customer, store, text, request_id, router=None):
         }
     elif social_reply:
         result = {"intent": "help", "text": social_reply}
+    elif default_action.kind == "help" and not is_help_request(text):
+        result = {"intent": "clarify", "text": CUSTOMER_CLARIFY}
     elif default_action.kind in SHOP_GUIDANCE:
         result = {"intent": default_action.kind, "text": SHOP_GUIDANCE[default_action.kind]}
 
