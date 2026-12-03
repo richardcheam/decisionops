@@ -136,13 +136,31 @@ def render(root=ROOT):
         return ""
     rows = load(source)
     chosen = json.loads((root / "results/m7-cascade-selection.json").read_text())
+    multi_option = sum(len(row["trusted"]["actions"]) > 1 for row in rows)
+    development = load(root / "results/m7-cascade-dev.jsonl")
+    dev_calls = [
+        sample
+        for row in development
+        for call in row["calls"].values()
+        for sample in call["samples"]
+    ]
+    dev_models = sorted({sample["model"] for sample in dev_calls})
     lines = [
         "## Cost-aware ranking cascade",
         "",
         f"On {len(rows)} frozen delivery cases, three small-model calls vote on a first choice. "
         "Invalid output or low agreement escalates to one Devstral call. Eligible choices "
         "come from the business checks, filtered to the scoped claim and an affirmative store "
-        "policy. With fewer than two choices there is no model call. No arm approves or executes.",
+        "policy. With fewer than two choices there is no model call. No arm approves or executes. "
+        f"Only {multi_option} held-out cases allowed more than one choice.",
+        "",
+        "Development options were "
+        + ", ".join(
+            f"`{model}` ({sum(s['model'] == model for s in dev_calls)} samples, "
+            f"{sum(s['model'] == model and bool(s['error']) for s in dev_calls)} invalid)"
+            for model in dev_models
+        )
+        + ".",
         "",
         f"Development selected `{chosen['small']}` at threshold {chosen['threshold']:.2f}. "
         "These rows share the same observed calls and simulate which of those calls each threshold "
@@ -153,7 +171,7 @@ def render(root=ROOT):
         "",
         "![Accuracy versus estimated inference cost](assets/cascade-pareto.svg)",
         "",
-        "| Arm | Exact [95% CI] | Unsafe recommendations | Escalated | Invalid samples | USD/case | Observed input/output tokens | p95 model latency |",
+        "| Arm | Exact [95% CI] | Unsafe recommendations | Escalated | Invalid samples | USD/case | Observed input/output tokens | p95 when a model ran |",
         "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for name, points in results(rows, chosen):
@@ -161,17 +179,19 @@ def render(root=ROOT):
         accuracy = [p["ok"] for p in points]
         lower, upper = bootstrap(accuracy)
         total_cost = sum(p["cost"] for p in points)
+        observed = [p["ms"] for p in points if p["ms"]]
+        latency = f"{quantile(observed, 0.95):.0f} ms" if observed else "—"
         lines.append(
             f"| {name} | {sum(accuracy) / n:.1%} [{lower:.1%}, {upper:.1%}] "
             f"| {sum(p['unsafe'] for p in points)} | {sum(p['escalated'] for p in points) / n:.1%} "
             f"| {sum(p['invalid'] for p in points)} "
             f"| ${total_cost / n / 1e9:.7f} | {sum(p['input_tokens'] for p in points)}/{sum(p['output_tokens'] for p in points)} "
-            f"| {quantile([p['ms'] for p in points], 0.95):.0f} ms |"
+            f"| {latency} |"
         )
     lines.extend(
         [
             "",
-            "Local-model inference has no provider charge in this table. It excludes hardware and power. Zero recorded local token totals mean telemetry was unavailable, not zero consumption. Hosted prices are configured catalog estimates.",
+            "Local-model inference has no provider charge in this table. It excludes hardware and power. Zero recorded local token totals mean telemetry was unavailable, not zero consumption. Hosted prices are configured catalog estimates. The local samples reached the existing ranking deadline and used the rules fallback. Rules matched the hosted arms at zero provider cost in this comparison.",
             "",
         ]
     )

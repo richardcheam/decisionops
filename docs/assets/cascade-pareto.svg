@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="360" viewBox="0 0 720 360" role="img" aria-labelledby="title">
+<title id="title">Cascade accuracy and estimated inference cost per case</title>
+<rect width="720" height="360" fill="white"/>
+<text x="64" y="24" font-family="sans-serif" font-size="15">Exact match (%)</text>
+<path d="M66 42V282H675" stroke="#52525b" fill="none"/>
+<text x="250" y="339" font-family="sans-serif" font-size="15">Estimated inference cost (microdollars / case)</text>
+<path d="M66 282H675" stroke="#d4d4d8"/>
+<text x="30" y="286" font-size="12">0%</text>
+<text x="66" y="302" font-size="12">0</text>
+<path d="M66 222.0H675" stroke="#d4d4d8"/>
+<text x="30" y="226.0" font-size="12">25%</text>
+<text x="208.5" y="302" font-size="12">0</text>
+<path d="M66 162.0H675" stroke="#d4d4d8"/>
+<text x="30" y="166.0" font-size="12">50%</text>
+<text x="351.0" y="302" font-size="12">1</text>
+<path d="M66 102.0H675" stroke="#d4d4d8"/>
+<text x="30" y="106.0" font-size="12">75%</text>
+<text x="493.5" y="302" font-size="12">1</text>
+<path d="M66 42H675" stroke="#d4d4d8"/>
+<text x="30" y="46" font-size="12">100%</text>
+<text x="636" y="302" font-size="12">2</text>
+<circle cx="66.0" cy="48.0" r="5" fill="#2563eb"/>
+<text x="74.0" y="39.0" text-anchor="start" font-family="sans-serif" font-size="12">rules, local</text>
+<circle cx="636.0" cy="48.0" r="5" fill="#2563eb"/>
+<text x="628.0" y="55.0" text-anchor="end" font-family="sans-serif" font-size="12">large</text>
+<circle cx="201.98479729729732" cy="48.0" r="5" fill="#2563eb"/>
+<text x="209.98479729729732" y="71.0" text-anchor="start" font-family="sans-serif" font-size="12">Cascade 0.33, Cascade 0.67, Cascade 1.00</text>
+</svg>
