@@ -30,3 +30,34 @@ Reproduce locally with the installed model running.
 uv run --locked --group commerce python evals/intake_score.py --dataset v3 --split heldout --out runs/intake-heldout.jsonl --resume
 python3 evals/intake_report.py
 ```
+
+## Carrier evidence and images
+
+The held-out fixture uses fictional carrier notes, rendered proof-of-delivery slips, and illustrated damage examples. The runner scores exact field matches. Missing and rejected outputs count as incorrect. The samples are small and should not be used to estimate performance on production attachments.
+
+Both Bedrock vision profiles received the same images from Stockholm. This run used the direct vision fallback because a local Tesseract executable was unavailable. The separate OCR path has a fake-model routing test. Neither vision profile returned usable damage findings on these examples. The proof-of-delivery results are stronger, with failures retained in the denominator.
+
+| Model | Field | Correct | Labelled |
+|---|---|---:|---:|
+| `eu.amazon.nova-lite-v1:0` | address_match | 3 | 3 |
+| `eu.amazon.nova-lite-v1:0` | damage_visible | 0 | 3 |
+| `eu.amazon.nova-lite-v1:0` | delivered_date | 3 | 3 |
+| `eu.amazon.nova-lite-v1:0` | item_match | 0 | 3 |
+| `eu.amazon.nova-lite-v1:0` | signature_present | 2 | 3 |
+| `eu.amazon.nova-micro-v1:0` | delivered_to | 1 | 1 |
+| `eu.amazon.nova-micro-v1:0` | location_type | 0 | 1 |
+| `eu.amazon.nova-micro-v1:0` | problem_stated | 0 | 1 |
+| `eu.amazon.nova-micro-v1:0` | signature_present | 1 | 1 |
+| `eu.mistral.pixtral-large-2502-v1:0` | address_match | 2 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | damage_visible | 0 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | delivered_date | 2 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | item_match | 0 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | signature_present | 2 | 3 |
+
+| Model | Examples | Usable responses | Settled calls |
+|---|---:|---:|---:|
+| `eu.amazon.nova-lite-v1:0` | 6 | 3 | 6 |
+| `eu.amazon.nova-micro-v1:0` | 3 | 3 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | 6 | 2 | 6 |
+
+Regenerate the tables with `uv run --locked --all-groups python evals/evidence_score.py --summary --out results/m5c-evidence-heldout.jsonl`. Settled token usage and illustrative catalog estimates are saved per observation. The report omits USD totals pending independent verification of the EU profile rates. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)

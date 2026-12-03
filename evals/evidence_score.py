@@ -20,7 +20,7 @@ from decisionops.llm.bedrock import BedrockEvidenceModel  # noqa: E402
 from decisionops.llm.spend import RunSpend, charge_nanos, model_catalog  # noqa: E402
 
 
-def summarize(rows):
+def summarize(rows, *, show_estimated_cost=False):
     fields = defaultdict(lambda: [0, 0])
     totals = defaultdict(lambda: {"rows": 0, "calls_settled": 0, "cost_nanos": 0})
     for row in rows:
@@ -40,12 +40,17 @@ def summarize(rows):
     for (model, field), (correct, total) in sorted(fields.items()):
         print(f"| `{model}` | {field} | {correct} | {total} |")
     print()
-    print("| Model | Rows | Settled calls | Estimated USD |")
+    print("| Model | Examples | Usable responses | Settled calls |")
     print("|---|---:|---:|---:|")
     for model, total in sorted(totals.items()):
-        print(
-            f"| `{model}` | {total['rows']} | {total['calls_settled']} | ${total['cost_nanos'] / 1e9:.6f} |"
-        )
+        usable = sum(row["model"] == model and row["outcome"] == "ok" for row in rows)
+        print(f"| `{model}` | {total['rows']} | {usable} | {total['calls_settled']} |")
+    if show_estimated_cost:
+        print()
+        print("| Model | Illustrative catalog estimate (USD) |")
+        print("|---|---:|")
+        for model, total in sorted(totals.items()):
+            print(f"| `{model}` | ${total['cost_nanos'] / 1e9:.6f} |")
 
 
 def main():
@@ -62,9 +67,13 @@ def main():
         help="Minimum seconds between calls to the same vision profile",
     )
     parser.add_argument("--summary", action="store_true")
+    parser.add_argument("--show-estimated-cost", action="store_true")
     args = parser.parse_args()
     if args.summary:
-        summarize([json.loads(line) for line in args.out.read_text().splitlines()])
+        summarize(
+            [json.loads(line) for line in args.out.read_text().splitlines()],
+            show_estimated_cost=args.show_estimated_cost,
+        )
         return
     if not args.split or os.environ.get("DECISIONOPS_BEDROCK_LIVE") != "1":
         parser.error("Live execution requires --split and DECISIONOPS_BEDROCK_LIVE=1")
