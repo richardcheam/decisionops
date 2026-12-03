@@ -56,6 +56,7 @@ export type Case = {
     content_hash: string;
     document: { policy_id: string; resolution?: Resolution; request: { items: Record<string, number> } };
   } | null;
+  policy_confirmation?: {due_at: string; status: string} | null;
   approval?: { operation_id: string; actor: string } | null;
   events?: {
     id: string;

@@ -86,6 +86,8 @@ type Props = {
   onApprove: () => void;
   onDecline: () => void;
   onCreateReplacement: () => void;
+  onClaim?: () => void;
+  onUndoPolicyApproval?: () => void;
   onReadCarrierNote: (sourceId: string) => Promise<void>;
   onReadVisual: (kind: "slip" | "damage", format: "png" | "pdf", encoded: string) => Promise<void>;
   onEvidencePreview: (sourceId: string) => Promise<{encoded: string}>;
@@ -430,6 +432,7 @@ export function CasePanel(props: Props) {
           <CaseStatusTag {...(caseTag ?? { label: caseStatusLabels[active.status] ?? "Needs review", tone: "neutral" })} />
           <button type="button" className="quiet staff-ask-case" onClick={onAsk}>Ask about this case</button>
           {props.onReply && <button type="button" className="quiet" onClick={() => props.onReply?.()}>Reply to {customerName?.split(/\s+/)[0] || "customer"}</button>}
+          {props.onClaim && <button type="button" className="quiet" onClick={props.onClaim}>Carrier claim</button>}
           <CopyCaseId key={active.id} caseId={active.id} />
         </div>
       </section>
@@ -469,10 +472,10 @@ export function CasePanel(props: Props) {
 
 export function CaseRecommendation({
   active, busy, mayApprove, evidenceNeedsRefresh, onStartInvestigation, onCheckOrder, onApprove, onDecline,
-  onCreateReplacement, compact = false, caseTag, report, onReportChange, onSubmitReport, onEscalate,
+  onCreateReplacement, onUndoPolicyApproval, compact = false, caseTag, report, onReportChange, onSubmitReport, onEscalate,
 }: Pick<Props, "busy" | "mayApprove" | "evidenceNeedsRefresh" | "onStartInvestigation" |
   "onCheckOrder" | "onApprove" | "onDecline" | "onCreateReplacement"> &
-  Partial<Pick<Props, "caseTag" | "report" | "onReportChange" | "onSubmitReport">> &
+  Partial<Pick<Props, "caseTag" | "report" | "onReportChange" | "onSubmitReport" | "onUndoPolicyApproval">> &
   { active: Case; compact?: boolean; onEscalate?: () => void }) {
   const pending = ["queued", "running"].includes(active.latest_job?.status ?? "");
   const locked = busy || pending;
@@ -497,7 +500,9 @@ export function CaseRecommendation({
     pending ? "Checking the order" : conflict ? "Carriers disagree on this parcel" :
     overdue ? "This parcel is overdue" : lost ? "The carrier marked this parcel lost" :
     initial ? "Next step: check the evidence" : "Can’t propose a fix yet";
-  const guidance = ready ? "Nothing is created yet." :
+  const automatic = active.policy_confirmation?.status === "pending";
+  const guidance = automatic ? "The approval policy will confirm this after the undo window." :
+    ready ? "Nothing is created yet." :
     resolution && action !== "replace" && ["approved", "executed"].includes(active.status)
       ? resolutionSummary(resolution) :
     pending ? "You can leave this page and come back when the checks finish." :
@@ -532,7 +537,8 @@ export function CaseRecommendation({
         {!compact && ready && <button type="button" className="quiet" disabled title="Editing a proposal is not available. Check the order again to prepare a new proposal.">Edit</button>}
         <button type="button" className="quiet" disabled={locked} onClick={onDecline}>Reject</button>
       </>}
-      {!compact && mayApprove && active.status === "approved" &&
+      {!compact && automatic && onUndoPolicyApproval && <button className="quiet" type="button" disabled={locked} onClick={onUndoPolicyApproval}>Undo policy approval</button>}
+      {!compact && !automatic && mayApprove && active.status === "approved" &&
         <button type="button" className={evidenceNeedsRefresh ? "quiet" : "primary"} disabled={locked || evidenceNeedsRefresh}
           onClick={onCreateReplacement}>{action === "replace" ? "Create replacement" : "Confirm " + label}</button>}
     </div>

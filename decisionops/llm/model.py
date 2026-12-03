@@ -27,7 +27,8 @@ ROUTE_INSTRUCTIONS = {
     "staff": (
         "Classify a staff message. Choose investigate only when asked to start checking a case, "
         "status to read existing progress or ask about replacement eligibility, overdue for late parcels, "
-        "problems for the exceptions queue, weekly_deliveries for weekly totals, help for a greeting or "
+        "problems for the exceptions queue, weekly_deliveries for weekly totals, "
+        "carrier_claim to read a fictional carrier claim draft or receipt, help for a greeting or "
         "a capabilities question, and clarify for ambiguity or unrelated topics. You cannot approve or execute."
     ),
 }

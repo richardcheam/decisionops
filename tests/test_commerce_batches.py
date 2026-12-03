@@ -177,6 +177,125 @@ def test_sweep_reproduces_seed_outcomes_with_no_batch_approval_or_creation(batch
             assert c.scalar(sa.select(sa.func.count()).select_from(table)) == 0
 
 
+@pytest.mark.parametrize("mode", ["shadow", "on"])
+def test_policy_sweep_records_shadow_decisions_or_confirms_only_ready_cases(batch_app, mode):
+    from datetime import timedelta
+
+    import sqlalchemy as sa
+
+    from decisionops.agents.investigation_worker import work_once
+    from decisionops.domain.cases import clock
+    from decisionops.store import schema as db
+    from decisionops.store.approval_automation import advance
+
+    store = "demo-store"
+    engine, api, other = batch_app
+    manager = ("batch-manager", "fictional-manager-only")
+    settings = {
+        "mode": mode,
+        "expected_version": 0,
+        "rules": {"actions": ["replace", "refund"], "limit_minor": 3000, "undo_minutes": 1},
+        "override_reason": "Isolated fictional acceptance run" if mode == "on" else None,
+    }
+    assert api.post("/api/approval-policy", json=settings, headers=AUTH).status_code == 403
+    response = api.post("/api/approval-policy", json=settings, auth=manager)
+    assert response.status_code == 200, response.text
+    assert other.get("/api/approval-policy", auth=manager).json()["policy"]["mode"] == "off"
+
+    cases = ids_for(engine)
+    body = {"case_ids": cases, "request_id": "policy-sweep"}
+    response = api.post(START, json=body, headers=AUTH)
+    assert response.status_code == 202, response.text
+    for _ in cases:
+        work_once(engine)
+    with engine.begin() as c:
+        now = clock(c)
+        decisions = [result for _ in cases if (result := advance(c, store, now))]
+        count = sa.select(sa.func.count()).select_from(db.replacement_orders)
+        assert c.scalar(count) == 0
+
+    if mode == "shadow":
+        assert len(decisions) == 12
+        assert sum(row["decision"] == "would_approve" for row in decisions) == 3
+        for case_id in cases[:4]:
+            path = "/api/cases/" + case_id
+            detail = api.get(path, auth=manager).json()
+            review = api.post(
+                path + "/review",
+                auth=manager,
+                json={
+                    "generation": detail["generation"],
+                    "proposal_id": detail["proposal_id"],
+                    "content_hash": detail["proposal"]["content_hash"],
+                    "decision": "approve",
+                    "reason": "Verified loss and clean compensation history",
+                },
+            )
+            assert review.status_code == 200, review.text
+        dashboard = api.get("/api/approval-policy", auth=manager).json()["shadow"]
+        assert dashboard["statistics"]["agreed"] == 3
+        assert dashboard["statistics"]["reviewed"] == 4
+        disagreement = next(
+            row for row in dashboard["observations"] if row["reason"] == "value_outside_policy"
+        )
+        assert disagreement["human_reason"] == "Verified loss and clean compensation history"
+        assert dashboard["statistics"]["unsafe"] == 0
+        assert len(dashboard["observations"]) == 12
+        enabled = api.post(
+            "/api/approval-policy",
+            auth=manager,
+            json={
+                **settings,
+                "mode": "on",
+                "expected_version": 1,
+            },
+        )
+        assert enabled.status_code == 200, enabled.text
+    else:
+        assert len(decisions) == 4
+        assert sum(row["decision"] == "approve" for row in decisions) == 3
+        assert [row["reason"] for row in decisions if row["decision"] == "manual"] == [
+            "value_outside_policy"
+        ]
+        with engine.begin() as c:
+            due = now + timedelta(minutes=1)
+            confirmations = [advance(c, store, due) for _ in range(3)]
+            assert sorted(row["status"] for row in confirmations) == [
+                "cancelled",
+                "confirmed",
+                "confirmed",
+            ], confirmations
+            # The first canvas tote reservation changes the shared inventory version.
+            # The second canvas tote approval must expire rather than reuse stale evidence.
+            cancelled = next(
+                row["case_id"] for row in confirmations if row["status"] == "cancelled"
+            )
+            assert cancelled in {cases[0], cases[3]}
+            assert (
+                c.scalar(
+                    sa.select(sa.func.count())
+                    .select_from(db.case_events)
+                    .where(
+                        db.case_events.c.case_id == cancelled,
+                        db.case_events.c.kind == "approval_invalidated",
+                    )
+                )
+                == 1
+            )
+            assert advance(c, store, due) is None
+            assert c.scalar(count) == 2
+            assert c.scalar(sa.select(sa.func.count()).select_from(db.reservations)) == 2
+            assert c.scalars(sa.select(db.reviews.c.actor).distinct()).all() == ["policy:1"]
+            assert (
+                c.scalar(
+                    sa.select(sa.func.count())
+                    .select_from(db.cases)
+                    .where(db.cases.c.status != "executed")
+                )
+                == 10
+            )
+
+
 def test_disjoint_batches_share_one_store_admission_limit(batch_app):
     engine, api, _ = batch_app
     cases = ids_for(engine)

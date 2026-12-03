@@ -24,6 +24,7 @@ STAFF_KINDS = (
     "problems",
     "overdue",
     "investigate",
+    "carrier_claim",
     "status",
     "help",
     "clarify",
@@ -108,6 +109,8 @@ class DemoStaffRouter:
         bound = orders[0] if orders else None
         if is_help_request(message):
             kind = "help"
+        elif re.search(r"\bcarrier claims?\b|\bclaims? (?:with|from) the carrier\b", text):
+            kind = "carrier_claim"
         elif any(w in text for w in ("fix", "investigate")):
             kind = "investigate"
         elif re.search(r"\b(replace|replacement)\b", text):

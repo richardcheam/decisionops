@@ -48,12 +48,13 @@ def enqueue(connection, case_id, action, operation_id=None):
     if action == "execute":
         approved = connection.execute(
             sa.select(db.reviews.c.operation_id).where(
+                ~db.reviews.c.actor.startswith("policy:"),
                 sa.and_(
                     db.reviews.c.id == case["approval_id"],
                     db.reviews.c.case_id == case_id,
                     db.reviews.c.generation == case["generation"],
                     db.reviews.c.proposal_id == case["proposal_id"],
-                )
+                ),
             )
         ).scalar_one_or_none()
         if case["status"] != "approved" or approved != operation_id:

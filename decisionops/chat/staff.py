@@ -309,6 +309,17 @@ def message(c, engine, conversation, text, request_id, mode, router=None, now=No
             text=text_reply,
             case_links=[{k: r[k] for k in ("case_id", "order_id", "shipment_id")} for r in rows],
         )
+    elif intent.kind == "carrier_claim" and selected:
+        from decisionops.store.carrier_claims import claim_view
+
+        view = claim_view(c, store, selected, now)
+        if view["receipt"]:
+            text_reply = "A claim was filed. Open Carrier claim to see the receipt."
+        elif view["draft"]:
+            text_reply = view["draft"]["summary"] + " Open Carrier claim to review and file it."
+        else:
+            text_reply = "There is no verified loss or damage to file for this case."
+        result.update(text=text_reply)
     elif intent.kind in ("status", "investigate") and selected:
         case = authorized_case(c, selected, store)
         if case is None:

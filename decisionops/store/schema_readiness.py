@@ -8,7 +8,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import SQLAlchemyError
 from decisionops.store.schema import metadata
 
-SUPPORTED_REVISION = "0021"
+SUPPORTED_REVISION = "0023"
 
 
 class SchemaNotReady(RuntimeError):
@@ -51,6 +51,9 @@ for table in (
     "commerce_customer_messages",
     "commerce_case_messages",
     "commerce_visual_evidence",
+    "commerce_carrier_claims",
+    "commerce_approval_policy_versions",
+    "commerce_approval_policy_observations",
 ):
     GUARDS[(table, "commerce_immutable")] = "commerce_reject_audit_mutation"
 

@@ -12,7 +12,7 @@
 | M5b Case types and resolution options | DONE | roadmap/m5b-resolution-options | Bound resolutions verified in PostgreSQL and the staff browser. |
 | M5c Unstructured evidence and conflict work-up | DONE |  | |
 | M5d Approval policy with shadow mode | TODO |  | |
-| M5e Detect, resolve, recover | TODO |  | |
+| M5e Detect, resolve, recover | IN PROGRESS |  | |
 | M5f Root causes and learning from overrides | IN PROGRESS |  | |
 | M6 Evaluation suite (τ-bench style, in Langfuse) | TODO |  | Expanded generator, oracle and metrics under v3. |
 | M6b External benchmark (τ²-bench retail) | TODO |  | Core benchmark in v3.1. |
@@ -390,6 +390,25 @@ Passes serially
 - M5c verification: the first serial run surfaced health readiness failures at the new BYTEA attachment column. Added the bytea contract and an immutable evidence trigger, then all three focused health checks passed. The Docker app image built and ran Tesseract without network access. It extracted the labelled date from a fixture PNG and from a single-page PDF rasterized through Poppler. Resume by reading the first serial run's exit marker and then running the corrected candidate gate in `/tmp/m5c-exact.log`.
 
 - M5c full suite first pass ended with 464 passed and five failures. Fixed four readiness failures by recognizing binary evidence columns and the fifth by regenerating the carrier evidence section from frozen results. The focused report regression passed. The corrected PostgreSQL gate runs in tmux m5c-exact, with lint and results in /tmp/m5c-exact.log.
+
+
+- M5d independent preparation while M5c verification runs: added the pure approval decision and shadow agreement calculation with Wilson intervals. Focused tests passed. Resume after merging M5c with database-backed settings and audit, exact approval, delayed confirmation and undo.
+- M5d independent preparation: added activation guard for clean shadow results, with an explicit bounded manager override. Three focused tests passed. Resume with versioned settings and authenticated audit writes.
+- M5d independent preparation: added versioned settings and proposal observation schema plus a store-scoped manager settings service. Same-rule shadow decisions gate activation, and a manager override is stored with its reason. Migration 0022 follows the pending M5c migration 0021. Resume by merging M5c before database checks and hooking observations to review/execution.
+- M5d independent preparation: added manager-only settings/dashboard API with exact expected versions and strict request validation. Approval versions and observations have immutable audit triggers. Three pure policy tests and focused Ruff passed. PostgreSQL endpoint coverage awaits M5c's merge.
+- M5d independent preparation: paired approval policy observations with exact saved proposals. The worker rechecks authoritative business and carrier evidence, records an approval under the policy version, and creates a delayed confirmation with an undo deadline. Human execution queueing cannot bypass a policy undo window. Authenticated staff can cancel pending approval. Changed-file Ruff passed. PostgreSQL verification requires M5c migration 0021.
+- M5d independent preparation: added the manager workspace settings and shadow dashboard, with audited override input, agreement interval and disagreements. Pending policy approvals show the staff undo action instead of manual confirmation. Production frontend build passed. Resume with PostgreSQL gates and the scripted shadow-to-on demo once the M5c migration is merged.
+
+- M5d integrated against M5c and migrated to 0022. Added durable shadow observations for all 12 results, including the eight without a proposal, and captured staff reasons even when a review beats the worker. A PostgreSQL regression verified delayed exact confirmation, audit and undo. The first 12-case check found a bad test expectation: the EUR 39 linen shirt exceeds the EUR 30 limit, so only 3 of 4 proposals qualify. Corrected the assertions and queued a focused rerun in /tmp/m5d-batch-recheck.log.
+
+- M5d focused shadow suite passed with 12 observations and 3 of 4 paired approvals agreeing. The fresh on-mode recheck passed: 3 approvals, 2 confirmations, and a third approval revoked when the earlier reservation changed shared canvas tote stock. Added customer cancellation notice and deduplicated exact proposals in the confidence interval. Full serial gate runs in tmux m5d-exact, log /tmp/m5d-exact.log.
+
+
+- M5e preparation while M5c and M5d gates run: added a deterministic, network-free fictional carrier receipt function. The focused simulator tests cover accepted, rejected, needs information and invalid amount. Resume with store-scoped claim persistence and the scheduled sweep from a merged M5d base.
+
+- M5e preparation: added migration 0023, a persisted sweep watermark with bounded batch admission, fixed scoped customer notices, exact carrier claim filing and committed operations metrics. Changed-file lint and diff checks passed. Resume after incorporating M5d migration 0022, then add UI and simulated-clock acceptance.
+
+- M5e added staff Operations and Carrier claim dialogs and a read-only carrier claim assistant intent. The first isolated simulated-clock test passed detection, owner notice, policy confirmation, idempotent staff filing and operational totals. The production frontend build passed. Full serial PostgreSQL and lint gate runs in tmux m5e-exact, log /tmp/m5e-exact.log.
 
 - M5c DONE at candidate 6464af6. The corrected PostgreSQL gate on the unchanged product code passed 469 tests with EXIT=0 in /tmp/m5c-exact.log. The frozen report generator was corrected after the gate began and passed its focused regeneration test and the full suite. make lint was rerun on 6464af6 and passed in /tmp/m5c-final-lint.log. The verified image OCR and the live Bedrock vision evaluation remain separate evidence.
 

@@ -57,11 +57,25 @@ class ResolutionVerification(StrictBody):
     photo_reference: Annotated[str, Field(min_length=1, max_length=128)] | None = None
 
 
+class ApprovalPolicyRules(StrictBody):
+    actions: Annotated[list[Literal["replace", "refund"]], Field(min_length=1, max_length=2)]
+    limit_minor: Annotated[int, Field(ge=1, le=3000)]
+    undo_minutes: Annotated[int, Field(ge=1, le=60)]
+
+
+class ApprovalPolicyUpdate(StrictBody):
+    mode: Literal["off", "shadow", "on"]
+    rules: ApprovalPolicyRules
+    expected_version: Annotated[int, Field(ge=0)]
+    override_reason: Annotated[str, Field(min_length=1, max_length=500)] | None = None
+
+
 class ReviewRequest(StrictBody):
     generation: Annotated[int, Field(ge=1)]
     proposal_id: Annotated[str, Field(min_length=1, max_length=128)]
     content_hash: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
     decision: Literal["approve", "reject"]
+    reason: Annotated[str, Field(min_length=1, max_length=500)] | None = None
 
 
 class ExecutionRequest(StrictBody):
@@ -571,6 +585,18 @@ def create_app(
                 sa.select(db.operations.c.id).where(db.operations.c.case_id == case_id)
             ).scalar_one_or_none()
             result["operation"] = reconcile(connection, operation) if operation else None
+            result["policy_confirmation"] = None
+            if result["approval_id"]:
+                pending = (
+                    connection.execute(
+                        sa.select(
+                            db.policy_confirmations.c.due_at, db.policy_confirmations.c.status
+                        ).where(db.policy_confirmations.c.review_id == result["approval_id"])
+                    )
+                    .mappings()
+                    .one_or_none()
+                )
+                result["policy_confirmation"] = dict(pending) if pending else None
             from decisionops.agents.investigation_worker import view
 
             result["shipment_investigation"] = view(connection, case_id)
@@ -625,6 +651,40 @@ def create_app(
                 )
             except LookupError:
                 raise HTTPException(404, "No customer conversation is attached") from None
+
+    @router.get("/approval-policy")
+    def approval_policy_settings(actor: str = Depends(approver)):
+        from decisionops.store.approval_settings import current, shadow_report
+
+        with transaction(readonly=True) as connection:
+            return {
+                "policy": current(connection, store_id),
+                "shadow": shadow_report(connection, store_id),
+            }
+
+    @router.post("/approval-policy", dependencies=[Depends(mutation)])
+    def update_approval_policy(body: ApprovalPolicyUpdate, actor: str = Depends(approver)):
+        from decisionops.store.approval_settings import save
+
+        with transaction() as connection:
+            return save(
+                connection,
+                store_id,
+                actor,
+                body.mode,
+                body.rules.model_dump(),
+                body.expected_version,
+                override_reason=body.override_reason,
+            )
+
+    @router.post("/cases/{case_id}/policy-undo", dependencies=[Depends(mutation)])
+    def undo_policy_approval(case_id: str, body: StrictBody, actor: str = Depends(staff)):
+        from decisionops.store.approval_automation import cancel_approval
+
+        with transaction() as connection:
+            authorize_case(connection, case_id)
+            cancel_approval(connection, store_id, case_id, actor)
+            return {"status": "cancelled"}
 
     class CarrierNoteRead(StrictBody):
         source_id: Annotated[str, Field(min_length=1, max_length=64)]
@@ -746,6 +806,41 @@ def create_app(
                 raise HTTPException(404, "Case attachment not found")
             return {"encoded": base64.b64encode(preview).decode("ascii")}
 
+    class CarrierClaimFile(StrictBody):
+        content_hash: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+
+    @router.get("/operations")
+    def operations(actor: str = Depends(staff)):
+        from decisionops.store.operations_metrics import report
+
+        with transaction(readonly=True) as connection:
+            return report(connection, store_id)
+
+    @router.post("/operations/sweep", dependencies=[Depends(mutation)])
+    def sweep_now(body: StrictBody, actor: str = Depends(staff)):
+        from decisionops.store.scheduled_sweep import run
+
+        with transaction() as connection:
+            return run(
+                connection, engine, store_id, staff_investigation_mode, model_name, force=True
+            )
+
+    @router.get("/cases/{case_id}/carrier-claim")
+    def carrier_claim(case_id: str, actor: str = Depends(staff)):
+        from decisionops.store.carrier_claims import claim_view
+
+        with transaction(readonly=True) as connection:
+            authorize_case(connection, case_id)
+            return claim_view(connection, store_id, case_id)
+
+    @router.post("/cases/{case_id}/carrier-claim", dependencies=[Depends(mutation)])
+    def submit_carrier_claim(case_id: str, body: CarrierClaimFile, actor: str = Depends(staff)):
+        from decisionops.store.carrier_claims import file_claim
+
+        with transaction() as connection:
+            authorize_case(connection, case_id)
+            return file_claim(connection, store_id, case_id, body.content_hash, actor)
+
     @router.get("/cases/{case_id}/resolution-options")
     def resolution_options(case_id: str, actor: str = Depends(staff)):
         from decisionops.domain.cases import clock
@@ -859,6 +954,7 @@ def create_app(
                 body.content_hash,
                 body.decision,
                 actor=actor,
+                reason=body.reason,
             )
         try:
             resume_review(engine, result)

@@ -62,6 +62,70 @@ class DeliveryTests(unittest.TestCase):
 
         return seed(self.engine, NOW)
 
+    def test_policy_shadow_human_pair_and_explicit_delayed_confirmation(self):
+        import sqlalchemy as sa
+
+        from decisionops.domain.cases import investigate_case, open_case, review_case
+        from decisionops.domain.read_tools import AssessmentRequest
+        from decisionops.store import schema as db
+        from decisionops.store.approval_automation import advance, cancel_approval
+        from decisionops.store.approval_settings import DEFAULT_RULES, save, shadow_report
+
+        self.seeded()
+        with self.engine.begin() as c:
+            store = c.scalar(sa.select(db.orders.c.store_id).where(db.orders.c.id == "LYON"))
+            shadow = save(c, store, "manager", "shadow", DEFAULT_RULES, 0)
+            case = open_case(c, AssessmentRequest("LYON", "PARCEL-LYON", {"canvas-tote": 1}), NOW)
+            case = investigate_case(c, case["id"], NOW)
+            proposal = case["proposal"]
+            review_case(
+                c,
+                case["id"],
+                case["generation"],
+                proposal["id"],
+                proposal["content_hash"],
+                "approve",
+                NOW,
+                actor="manager",
+                reason="Verified carrier loss",
+            )
+            dashboard = shadow_report(c, store)
+            self.assertEqual(dashboard["statistics"]["agreed"], 1)
+            self.assertEqual(dashboard["observations"][0]["human_reason"], "Verified carrier loss")
+            save(c, store, "manager", "on", DEFAULT_RULES, shadow["version"])
+            updated = investigate_case(c, case["id"], NOW)
+            self.assertEqual(updated["status"], "awaiting_review")
+            self.assertEqual(advance(c, store, NOW)["decision"], "approve")
+            self.assertIsNone(advance(c, store, NOW))
+            self.assertEqual(c.scalar(sa.select(sa.func.count()).select_from(db.reservations)), 0)
+            cancel_approval(c, store, case["id"], "investigator", now=NOW)
+            self.assertIsNone(advance(c, store, NOW + timedelta(minutes=10)))
+            self.assertEqual(c.scalar(sa.select(sa.func.count()).select_from(db.reservations)), 0)
+            investigate_case(c, case["id"], NOW)
+            self.assertEqual(advance(c, store, NOW)["decision"], "approve")
+            later = NOW + timedelta(minutes=10)
+            self.assertEqual(advance(c, store, later)["status"], "confirmed")
+            self.assertIsNone(advance(c, store, later))
+            self.assertEqual(c.scalar(sa.select(sa.func.count()).select_from(db.reservations)), 1)
+            self.assertEqual(c.scalar(sa.select(sa.func.count()).select_from(db.operations)), 1)
+            audit = list(
+                c.execute(
+                    sa.select(db.case_events.c.kind, db.case_events.c.details)
+                    .where(db.case_events.c.case_id == case["id"])
+                    .order_by(db.case_events.c.sequence)
+                )
+            )
+            self.assertEqual(
+                [kind for kind, _ in audit if kind.startswith("policy_")],
+                [
+                    "policy_approval_pending",
+                    "policy_approval_cancelled",
+                    "policy_approval_pending",
+                    "policy_confirmation",
+                ],
+            )
+            self.assertEqual(audit[-1][1]["actor"], "policy:2")
+
     def test_bound_refund_requires_approval_and_records_one_effect(self):
         import sqlalchemy as sa
 

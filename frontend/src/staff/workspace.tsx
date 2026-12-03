@@ -1,3 +1,5 @@
+import {CarrierClaimPanel, OperationsPanel} from "./recovery";
+import { ApprovalPolicyPanel } from "./approval-policy";
 import { BatchBoard } from "./batch-board";
 import { CustomerReplyDialog, draftCustomerReply } from "./customer-reply";
 import { Dialog } from "./dialog";
@@ -18,7 +20,7 @@ type Order = {
 };
 
 type Confirmation = {
-  action: "approve" | "execute";
+  action: "approve" | "reject" | "execute";
   caseId: string;
   generation: number;
   proposalId: string;
@@ -59,7 +61,11 @@ export function StaffWorkspace() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
+  const [reviewNote, setReviewNote] = useState("");
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
+  const [operationsOpen, setOperationsOpen] = useState(false);
+  const [claimCase, setClaimCase] = useState<string | null>(null);
+  const [policyOpen, setPolicyOpen] = useState(false);
   const [reply, setReply] = useState<{ caseId: string; name: string; message: string; requestId: string; conflictQuestion?: boolean } | null>(null);
   const [replyError, setReplyError] = useState("");
   const [replySending, setReplySending] = useState(false);
@@ -159,7 +165,7 @@ export function StaffWorkspace() {
           confirmation("approve");
         } else if (event.key.toLowerCase() === "r") {
           event.preventDefault();
-          void review("reject");
+          confirmation("reject");
         }
       }
     }
@@ -496,8 +502,9 @@ export function StaffWorkspace() {
       setBusy(false);
     }
   }
-  function confirmation(action: "approve" | "execute") {
+  function confirmation(action: "approve" | "reject" | "execute") {
     if (!active?.proposal) return;
+    setReviewNote("");
     setConfirm({
       action,
       caseId: active.id,
@@ -526,6 +533,7 @@ export function StaffWorkspace() {
         proposal_id: current.proposalId,
         content_hash: current.hash,
         decision,
+        reason: reviewNote.trim() || undefined,
       }),
     );
     setConfirm(null);
@@ -583,15 +591,17 @@ export function StaffWorkspace() {
         <a className="staff-brand" href="/staff">DecisionOps</a>
         <nav aria-label="Staff navigation">
           <a href="/customer">Customer help</a>
+          <button type="button" className="quiet" onClick={() => setOperationsOpen(true)}>Operations</button>
         </nav>
         <div className="staff-toolbar">
           <input type="search" aria-label="Search order, parcel or customer" placeholder="Search order, parcel or customer…"
             value={search} onChange={event => setSearch(event.target.value)} />
           <AssistantToggle id="staff-ask" panelId="staff-support-chat" open={chatOpen} toggle={() => setChatOpen(value => !value)} />
           <details className="staff-user-menu"><summary><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small>{store === "Maison Paris" && <span className="staff-demo-tag">Demo store</span>}</summary>
+            {role === "approver" && <button type="button" onClick={() => setPolicyOpen(true)}>Approval policy</button>}
             {demoData?.can_reset && <button type="button" disabled={busy} onClick={() => void resetDemo()}>Reset demo data</button>}
             <button type="button" onClick={() => {
-              setReply(null); setReplyNotice(""); setBatchId(""); setBatchVisible(false); setReviewCases([]); setBatchEscalation(""); setDemoData(null); setAuth(""); setConversationId(""); setRole("staff");
+              setPolicyOpen(false); setReply(null); setReplyNotice(""); setBatchId(""); setBatchVisible(false); setReviewCases([]); setBatchEscalation(""); setDemoData(null); setAuth(""); setConversationId(""); setRole("staff");
               setActive(null); setSelected(""); setCases([]); setError(""); setConfirm(null);
               setChatOpen(false); setChatCase(null); setSearch("");
             }}>Sign out</button>
@@ -648,7 +658,7 @@ export function StaffWorkspace() {
           proposal={active?.proposal && active.status === "awaiting_review" && <CaseRecommendation
             compact active={active} busy={busy || Boolean(confirm)} mayApprove={role === "approver"}
             evidenceNeedsRefresh={evidenceNeedsRefresh} onStartInvestigation={() => {}} onCheckOrder={() => {}}
-            onApprove={() => confirmation("approve")} onDecline={() => void review("reject")} onCreateReplacement={() => {}} />}>
+            onApprove={() => confirmation("approve")} onDecline={() => confirmation("reject")} onCreateReplacement={() => {}} />}>
           {caseTag => <CasePanel
             orderDisplayNumber={orders.find(order => order.id === active?.request.order_id)?.display_number}
             onReply={active && orders.some(order => order.id === active.request.order_id && order.customer_name)
@@ -660,6 +670,7 @@ export function StaffWorkspace() {
             active={active}
             customerName={orders.find(order => order.id === active?.request.order_id)?.customer_name}
             onAsk={() => void askAboutCase()}
+            onClaim={active ? () => setClaimCase(active.id) : undefined}
             hasSelection={Boolean(selected)}
             busy={busy}
             mayApprove={role === "approver"}
@@ -669,8 +680,9 @@ export function StaffWorkspace() {
             onStartInvestigation={() => void startInvestigation()}
             onCheckOrder={id => void perform(() => request("/api/cases/" + id + "/investigate", {}))}
             onApprove={() => confirmation("approve")}
-            onDecline={() => void review("reject")}
+            onDecline={() => confirmation("reject")}
             onCreateReplacement={() => confirmation("execute")}
+            onUndoPolicyApproval={() => void perform(() => request("/api/cases/" + active!.id + "/policy-undo", {}))}
             onReadCarrierNote={source_id => perform(() => request("/api/cases/" + active!.id + "/carrier-note-findings", {
               generation: active!.generation, source_id,
             }))}
@@ -690,6 +702,9 @@ export function StaffWorkspace() {
           />}
         </DeliveryWorkspace>
       </main>
+      {operationsOpen && <OperationsPanel request={request} onClose={() => setOperationsOpen(false)} onSweep={() => refresh()} />}
+      {claimCase && <CarrierClaimPanel request={request} caseId={claimCase} onClose={() => setClaimCase(null)} />}
+      {policyOpen && role === "approver" && <ApprovalPolicyPanel request={request} onClose={() => setPolicyOpen(false)} />}
       {reply && <CustomerReplyDialog name={reply.name} message={reply.message} error={replyError} sending={replySending}
         onText={message => {
           setReplyError("");
@@ -699,7 +714,9 @@ export function StaffWorkspace() {
       {confirm && active && (
         <Dialog labelledBy="confirm-title" busy={busy} onClose={() => setConfirm(null)}>
             <h2 id="confirm-title" tabIndex={-1} data-dialog-focus>
-              {confirm.action === "approve"
+              {confirm.action === "reject"
+                ? "Reject this proposal?"
+                : confirm.action === "approve"
                 ? "Approve this " + resolutionLabels[confirm.resolution?.action ?? "replace"] + "?"
                 : confirm.resolution && confirm.resolution.action !== "replace"
                   ? "Confirm this " + resolutionLabels[confirm.resolution.action] + "?"
@@ -707,7 +724,10 @@ export function StaffWorkspace() {
             </h2>
             <p>{formatCaseItems(confirm.items)}</p>
             {confirm.resolution && <p>{resolutionSummary(confirm.resolution)}</p>}
-            <p className="muted">
+            {confirm.action !== "execute" && <label>Reason for your decision <textarea
+              value={reviewNote} onChange={event => setReviewNote(event.target.value)} maxLength={500} />
+            </label>}
+            {confirm.action !== "reject" && <p className="muted">
               {confirm.resolution && confirm.resolution.action !== "replace"
                 ? confirm.action === "approve"
                   ? "This records your approval. Confirm the action separately to complete it."
@@ -715,7 +735,7 @@ export function StaffWorkspace() {
                 : confirm.action === "approve"
                 ? "Approve the items and quantities shown above. You will still need to choose Create replacement to set the items aside."
                 : "Create the replacement for these items and set them aside. This does not ship them."}
-            </p>
+            </p>}
             <div className="modal-actions">
               <button
                 className="quiet"
@@ -728,12 +748,13 @@ export function StaffWorkspace() {
                 className="primary"
                 disabled={busy}
                 onClick={() =>
-                  void (confirm.action === "approve"
-                    ? review("approve", confirm)
-                    : execute(confirm))
+                  void (confirm.action === "execute"
+                    ? execute(confirm)
+                    : review(confirm.action, confirm))
                 }
               >
-                {confirm.action === "approve"
+                {confirm.action === "reject" ? "Reject proposal"
+                  : confirm.action === "approve"
                   ? "Confirm approval"
                   : "Confirm " + resolutionLabels[confirm.resolution?.action ?? "replace"]}
               </button>
