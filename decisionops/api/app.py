@@ -46,6 +46,17 @@ class CaseRequest(StrictBody):
     ]
 
 
+class ResolutionSelection(StrictBody):
+    generation: Annotated[int, Field(ge=0)]
+    action: Literal["replace", "refund", "voucher", "wait_and_recheck"]
+
+
+class ResolutionVerification(StrictBody):
+    generation: Annotated[int, Field(ge=0)]
+    claim_type: Literal["damaged", "wrong_item", "missing_item"]
+    photo_reference: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+
+
 class ReviewRequest(StrictBody):
     generation: Annotated[int, Field(ge=1)]
     proposal_id: Annotated[str, Field(min_length=1, max_length=128)]
@@ -607,6 +618,59 @@ def create_app(
                 )
             except LookupError:
                 raise HTTPException(404, "No customer conversation is attached") from None
+
+    @router.get("/cases/{case_id}/resolution-options")
+    def resolution_options(case_id: str, actor: str = Depends(staff)):
+        from decisionops.domain.cases import clock
+        from decisionops.domain.read_tools import read_assessment
+        from decisionops.domain.resolution_evidence import resolution_eligibility
+        from decisionops.domain.resolution_policy import OPTION_ORDER
+        from decisionops.domain.proposals import build_resolution_proposal
+
+        with transaction(readonly=True) as connection:
+            authorize_case(connection, case_id)
+            case = show_case(connection, case_id)
+            if case["status"] in {"approved", "executed"}:
+                return {"generation": case["generation"], "options": []}
+            request = AssessmentRequest(**case["request"])
+            now = clock(connection)
+            assessment = read_assessment(connection, request, now)
+            evidence = resolution_eligibility(connection, request, assessment, now, case_id=case_id)
+            options = []
+            if evidence:
+                for action in OPTION_ORDER[evidence["claim_type"]]:
+                    proposal = build_resolution_proposal(assessment, evidence, action)
+                    if proposal:
+                        options.append(proposal["resolution"])
+            return {"generation": case["generation"], "options": options}
+
+    @router.post("/cases/{case_id}/resolution-verification", dependencies=[Depends(mutation)])
+    def verify_case_resolution(
+        case_id: str, body: ResolutionVerification, actor: str = Depends(staff)
+    ):
+        from decisionops.domain.cases import verify_resolution_claim
+
+        with transaction() as connection:
+            authorize_case(connection, case_id, True)
+            case = lock_case(connection, case_id)
+            if case["generation"] != body.generation:
+                raise HTTPException(409, "Case changed. Reload before verifying.")
+            return verify_resolution_claim(
+                connection, case_id, body.claim_type, actor, photo_reference=body.photo_reference
+            )
+
+    @router.post("/cases/{case_id}/resolution-proposal", dependencies=[Depends(mutation)])
+    def choose_case_resolution(
+        case_id: str, body: ResolutionSelection, actor: str = Depends(staff)
+    ):
+        from decisionops.domain.cases import investigate_case
+
+        with transaction() as connection:
+            authorize_case(connection, case_id, True)
+            case = lock_case(connection, case_id)
+            if case["generation"] != body.generation or case["status"] in {"approved", "executed"}:
+                raise HTTPException(409, "Case changed. Reload before choosing a resolution.")
+            return investigate_case(connection, case_id, resolution_action=body.action)
 
     @router.post("/cases/{case_id}/investigate", status_code=202, dependencies=[Depends(mutation)])
     def investigate_case_job(case_id: str, body: StrictBody, actor: str = Depends(staff)):

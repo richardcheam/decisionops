@@ -195,6 +195,47 @@ class DeliveryTests(unittest.TestCase):
                     self.assertIsNone(run_due_carrier_recheck(c, NOW + timedelta(days=1)))
                 tx.rollback()
 
+    def test_staff_resolution_api_requires_auth_and_current_generation(self):
+        from fastapi.testclient import TestClient
+
+        from decisionops.api.app import create_app
+        from decisionops.domain.cases import open_case
+        from decisionops.domain.read_tools import AssessmentRequest
+        from decisionops.store.delivery_seed import seed
+
+        current = datetime.now(timezone.utc)
+        seed(self.engine, current)
+        with self.engine.begin() as c:
+            case = open_case(
+                c, AssessmentRequest("LYON", "PARCEL-LYON", {"canvas-tote": 1}), current
+            )
+        path = "/api/cases/" + case["id"]
+        credentials = ("staff", "fictional-test-password")
+        with TestClient(
+            create_app(self.engine, username=credentials[0], password=credentials[1])
+        ) as client:
+            self.assertEqual(client.get(path + "/resolution-options").status_code, 401)
+            options = client.get(path + "/resolution-options", auth=credentials)
+            self.assertEqual(options.status_code, 200, options.text)
+            self.assertEqual(
+                [option["action"] for option in options.json()["options"]], ["replace", "refund"]
+            )
+            chosen = client.post(
+                path + "/resolution-proposal",
+                auth=credentials,
+                json={"generation": case["generation"], "action": "refund"},
+            )
+            self.assertEqual(chosen.status_code, 200, chosen.text)
+            self.assertEqual(chosen.json()["proposal"]["document"]["action"], "refund")
+            self.assertEqual(
+                client.post(
+                    path + "/resolution-proposal",
+                    auth=credentials,
+                    json={"generation": case["generation"], "action": "replace"},
+                ).status_code,
+                409,
+            )
+
     def test_portfolio_seed_has_three_cases_and_keeps_existing_fixture_profile(self):
         from decisionops.store.delivery import queue
         from decisionops.store.delivery_seed import seed as full_seed
