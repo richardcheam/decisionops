@@ -7,7 +7,9 @@ from pydantic import ValidationError
 from tau2.agent.llm_agent import LLMAgent
 from tau2.data_model.message import ToolMessage
 from tau2.orchestrator.orchestrator import Orchestrator
-from tau2.runner import build
+from tau2.runner import build, simulation
+
+from evals.tau2.replay import replay_view
 
 from evals.tau2.policy import (
     AUTH,
@@ -126,6 +128,8 @@ class AuditedRetail(Orchestrator):
                         "tool": call.name,
                         "reasons": reasons,
                         "executed": executed,
+                        "denied": bool(denial),
+                        **({"dispatched_arguments": args} if guarded and not denial else {}),
                     }
                 )
                 if executed and turn is not None:
@@ -143,5 +147,16 @@ def observe_simulation():
             super().__init__(*args, **kwargs)
             captured.append(self)
 
-    with patch.object(build, "Orchestrator", Capture):
+    evaluate = simulation.evaluate_simulation
+
+    def evaluate_actual(simulation, **kwargs):
+        if captured and isinstance(captured[0].agent, RetailGuard):
+            messages = list(replay_view(simulation.messages, captured[0].audit))
+            simulation = simulation.model_copy(update={"messages": messages})
+        return evaluate(simulation=simulation, **kwargs)
+
+    with (
+        patch.object(build, "Orchestrator", Capture),
+        patch.object(simulation, "evaluate_simulation", evaluate_actual),
+    ):
         yield captured

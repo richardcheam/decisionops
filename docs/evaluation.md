@@ -142,6 +142,8 @@ Reproduce an arm with `uv run --locked --all-groups python -m evals.run --config
 
 ## External retail benchmark
 
+### Adapter v1
+
 The pinned retail base split from τ-bench v1.0.1 contains 114 tasks. The paired cost probe drew 20 of them with seed 562026 and one trial for each arm. Both used the same agent model and user simulator.
 The transport pilot used the first two sampled tasks, which were repeated in the cost probe. No scaffold behavior was tuned after the pilot.
 
