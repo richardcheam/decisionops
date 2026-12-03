@@ -222,17 +222,17 @@ def sync_fictional():
         if sha256(payload).hexdigest() != digest:
             raise ValueError("Frozen routing dataset mismatch")
         rows = [json.loads(line) for line in payload.splitlines()]
-        name = f"decisionops/m8-router-{split}-{digest[:8]}"
+        name = f"decisionops/m8-router-v1-{split}-{digest[:8]}"
         client.create_dataset(name=name, metadata={"sha256": digest, "examples": len(rows)})
         for row in rows:
             client.create_dataset_item(
                 dataset_name=name,
-                id=f"m8-{row['id']}",
+                id=f"m8-{digest[:12]}-{row['id']}",
                 input={"role": row["role"], "message": row["message"]},
                 expected_output={"kind": row["expected"]},
             )
         observed = client.get_dataset(name).items
-        if {item.id for item in observed} != {f"m8-{row['id']}" for row in rows}:
+        if {item.id for item in observed} != {f"m8-{digest[:12]}-{row['id']}" for row in rows}:
             raise ValueError("Langfuse read-back differs from the frozen routing split")
         print(f"{name}: verified {len(observed)} items", flush=True)
 

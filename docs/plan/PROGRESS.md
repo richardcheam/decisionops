@@ -474,3 +474,5 @@ Passes serially
 - M8 local dataset verification finished in `tmux m8-langfuse`, `/tmp/m8-langfuse.log` EXIT=0. Read back 228 fictional dev and 76 fictional test messages by ID after upload with trace export disabled. The model evaluation runner is queued after M7.
 
 - Before any M8 model calls, updated the fictional test families to include French and misspelled examples. The earlier evaluation set and ABCD selection were not used for tuning. Refresh the Langfuse dataset under its new manifest hash.
+
+- Updated local Langfuse test sync encountered HTTP 409 because item IDs are project-wide. Version both the dataset name and item IDs by the split digest so old frozen versions remain readable and repeat syncs upsert only the matching version. Retry in tmux m8-langfuse-versioned, log /tmp/m8-langfuse-versioned.log.
