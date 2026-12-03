@@ -27,9 +27,17 @@ def claim_one(engine, lease_seconds=30):
 def work_once(engine, lease_seconds=30):
     owned = claim_one(engine, lease_seconds)
     if owned is None:
+        import os
+
+        from decisionops.store.approval_automation import advance
+
         with engine.begin() as connection:
             connection.exec_driver_sql("SET LOCAL statement_timeout='5s'")
-            return jobs.run_due_carrier_recheck(connection) or {"event": "idle"}
+            return (
+                advance(connection, os.environ.get("COMMERCE_STORE_ID", "demo-store"))
+                or jobs.run_due_carrier_recheck(connection)
+                or {"event": "idle"}
+            )
     try:
         result = run_graph(engine, owned["id"], owned["token"])
         return {

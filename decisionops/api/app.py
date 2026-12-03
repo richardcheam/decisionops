@@ -657,6 +657,15 @@ def create_app(
                 override_reason=body.override_reason,
             )
 
+    @router.post("/cases/{case_id}/policy-undo", dependencies=[Depends(mutation)])
+    def undo_policy_approval(case_id: str, body: StrictBody, actor: str = Depends(staff)):
+        from decisionops.store.approval_automation import cancel_approval
+
+        with transaction() as connection:
+            authorize_case(connection, case_id)
+            cancel_approval(connection, store_id, case_id, actor)
+            return {"status": "cancelled"}
+
     @router.get("/cases/{case_id}/resolution-options")
     def resolution_options(case_id: str, actor: str = Depends(staff)):
         from decisionops.domain.cases import clock

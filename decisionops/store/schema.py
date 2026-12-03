@@ -255,7 +255,7 @@ approval_policy_observations = sa.Table(
     sa.Column("proposal_id", sa.String, sa.ForeignKey("commerce_proposals.id"), primary_key=True),
     sa.Column("case_id", sa.String, sa.ForeignKey("commerce_cases.id"), nullable=False),
     sa.Column("store_id", sa.String, nullable=False),
-    sa.Column("version", sa.Integer, nullable=False),
+    sa.Column("version", sa.Integer, primary_key=True),
     sa.Column("decision", sa.String, nullable=False),
     sa.Column("reason", sa.String, nullable=False),
     sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
@@ -264,6 +264,21 @@ approval_policy_observations = sa.Table(
         ["commerce_approval_policy_versions.store_id", "commerce_approval_policy_versions.version"],
     ),
     sa.CheckConstraint("decision IN ('manual', 'would_approve', 'approve')"),
+)
+policy_confirmations = sa.Table(
+    "commerce_policy_confirmations",
+    metadata,
+    sa.Column("review_id", sa.String, sa.ForeignKey("commerce_reviews.id"), primary_key=True),
+    sa.Column("case_id", sa.String, sa.ForeignKey("commerce_cases.id"), nullable=False),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("version", sa.Integer, nullable=False),
+    sa.Column("due_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("status", sa.String, nullable=False),
+    sa.ForeignKeyConstraint(
+        ["store_id", "version"],
+        ["commerce_approval_policy_versions.store_id", "commerce_approval_policy_versions.version"],
+    ),
+    sa.CheckConstraint("status IN ('pending', 'confirmed', 'cancelled')"),
 )
 refund_receipts = sa.Table(
     "commerce_refund_receipts",

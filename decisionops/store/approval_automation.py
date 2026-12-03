@@ -1,0 +1,222 @@
+"""Evaluate saved proposals and apply the manager's approval policy."""
+
+from datetime import timedelta
+
+import sqlalchemy as sa
+
+from decisionops.domain.approval_policy import evaluate
+from decisionops.domain.cases import clock, event, lock_business, lock_case, review_case
+from decisionops.domain.execution import execute
+from decisionops.domain.investigations import load_proposal, recheck
+from decisionops.domain.read_tools import AssessmentRequest
+from decisionops.domain.resolution_evidence import resolution_eligibility
+from decisionops.store import schema as db
+from decisionops.store.approval_settings import current
+
+
+def _lock_policy(connection, store_id):
+    connection.execute(
+        sa.select(sa.func.pg_advisory_xact_lock(sa.func.hashtext("approval-policy:" + store_id)))
+    )
+
+
+def _cancel(connection, pending, actor, reason, now):
+    connection.execute(
+        db.policy_confirmations.update()
+        .where(db.policy_confirmations.c.review_id == pending["review_id"])
+        .values(status="cancelled")
+    )
+    connection.execute(
+        db.cases.update()
+        .where(db.cases.c.id == pending["case_id"], db.cases.c.approval_id == pending["review_id"])
+        .values(status="needs_review", approval_id=None, updated_at=now)
+    )
+    event(
+        connection,
+        pending["case_id"],
+        "policy_approval_cancelled",
+        {
+            "actor": actor,
+            "version": pending["version"],
+            "reason": reason,
+            "review_id": pending["review_id"],
+        },
+        now,
+    )
+
+
+def cancel_approval(connection, store_id, case_id, actor, *, now=None):
+    lock_case(connection, case_id)
+    now = clock(connection, now)
+    pending = (
+        connection.execute(
+            sa.select(db.policy_confirmations)
+            .where(
+                db.policy_confirmations.c.store_id == store_id,
+                db.policy_confirmations.c.case_id == case_id,
+                db.policy_confirmations.c.status == "pending",
+            )
+            .with_for_update()
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if pending is None or now >= pending["due_at"]:
+        raise ValueError("No approval is within its undo window")
+    _cancel(connection, pending, actor, "staff_undo", now)
+
+
+def advance(connection, store_id, now=None):
+    """Process at most one due confirmation or newly visible proposal."""
+    _lock_policy(connection, store_id)
+    policy = current(connection, store_id)
+    now = clock(connection, now)
+    pending = db.policy_confirmations
+    due = (
+        connection.execute(
+            sa.select(pending)
+            .where(
+                pending.c.store_id == store_id,
+                pending.c.status == "pending",
+                sa.or_(pending.c.due_at <= now, pending.c.version != policy["version"]),
+            )
+            .order_by(pending.c.due_at)
+            .limit(1)
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if due:
+        case = lock_case(connection, due["case_id"])
+        due = (
+            connection.execute(
+                sa.select(pending).where(pending.c.review_id == due["review_id"]).with_for_update()
+            )
+            .mappings()
+            .one()
+        )
+        if due["status"] != "pending":
+            return None
+        actor = f"policy:{due['version']}"
+        if (
+            policy["mode"] != "on"
+            or policy["version"] != due["version"]
+            or case["status"] != "approved"
+            or case["approval_id"] != due["review_id"]
+        ):
+            _cancel(connection, due, actor, "policy_or_proposal_changed", now)
+            return {"event": "policy_approval_cancelled", "case_id": case["id"]}
+        operation_id = connection.scalar(
+            sa.select(db.reviews.c.operation_id).where(db.reviews.c.id == due["review_id"])
+        )
+        result = execute(connection, case["id"], operation_id, now, policy_actor=actor)
+        status = "confirmed" if result["status"] == "verified" else "cancelled"
+        connection.execute(
+            pending.update().where(pending.c.review_id == due["review_id"]).values(status=status)
+        )
+        event(
+            connection,
+            case["id"],
+            "policy_confirmation",
+            {
+                "actor": actor,
+                "operation_id": operation_id,
+                "status": status,
+                "review_id": due["review_id"],
+            },
+            now,
+        )
+        return {"event": "policy_confirmation", "case_id": case["id"], "status": status}
+
+    if policy["mode"] == "off":
+        return None
+    cases = db.cases
+    observations = db.approval_policy_observations
+    case_id = connection.scalar(
+        sa.select(cases.c.id)
+        .join(db.orders, db.orders.c.id == cases.c.order_id)
+        .where(
+            db.orders.c.store_id == store_id,
+            cases.c.status == "awaiting_review",
+            cases.c.proposal_id.is_not(None),
+            ~sa.exists(
+                sa.select(observations.c.proposal_id).where(
+                    observations.c.proposal_id == cases.c.proposal_id,
+                    observations.c.version == policy["version"],
+                    observations.c.store_id == store_id,
+                )
+            ),
+        )
+        .order_by(cases.c.updated_at, cases.c.id)
+        .limit(1)
+        .with_for_update(of=cases, skip_locked=True)
+    )
+    if case_id is None:
+        return None
+    case = lock_case(connection, case_id)
+    request = AssessmentRequest(**case["request"])
+    lock_business(connection, request)
+    now = clock(connection, now)
+    proposal = load_proposal(connection, case["proposal_id"])
+    check = recheck(connection, proposal["id"], now)
+    fresh = check["current_assessment"]
+    evidence = resolution_eligibility(connection, request, fresh, now, case_id=case_id)
+    decision = {"decision": "manual", "reason": "proposal_or_evidence_changed"}
+    if check["status"] == "valid_for_review" and evidence:
+        decision = evaluate(
+            {**policy["rules"], "mode": policy["mode"]},
+            claim_type=evidence["claim_type"],
+            action=proposal["document"].get("resolution", {}).get("action", "replace"),
+            facts=evidence["facts"],
+            amount_minor=evidence["item_value_minor"],
+            currency=evidence["currency"],
+            conflict=evidence["facts"].get("evidence_conflict"),
+            model_only=False,  # Every input above came from fresh deterministic database reads.
+        )
+    connection.execute(
+        observations.insert().values(
+            proposal_id=proposal["id"],
+            case_id=case_id,
+            store_id=store_id,
+            version=policy["version"],
+            created_at=now,
+            **decision,
+        )
+    )
+    if decision["decision"] == "approve":
+        actor = f"policy:{policy['version']}"
+        approved = review_case(
+            connection,
+            case_id,
+            case["generation"],
+            proposal["id"],
+            proposal["content_hash"],
+            "approve",
+            now,
+            actor=actor,
+        )
+        if approved.get("approval"):
+            due_at = now + timedelta(minutes=policy["rules"]["undo_minutes"])
+            connection.execute(
+                pending.insert().values(
+                    review_id=approved["approval"]["id"],
+                    case_id=case_id,
+                    store_id=store_id,
+                    version=policy["version"],
+                    due_at=due_at,
+                    status="pending",
+                )
+            )
+            event(
+                connection,
+                case_id,
+                "policy_approval_pending",
+                {
+                    "actor": actor,
+                    "due_at": due_at.isoformat(),
+                    "review_id": approved["approval"]["id"],
+                    "proposal_hash": proposal["content_hash"],
+                },
+                now,
+            )
+    return {"event": "policy_evaluated", "case_id": case_id, **decision}
