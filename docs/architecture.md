@@ -73,3 +73,33 @@ The checkpoint keeps the workflow position across processes without storing a
 worker lease. The legacy branch projects existing rules jobs and simulated
 Decisions runs through the same gates. Regenerate the diagram with
 `.venv/bin/python scripts/export_workflow_diagram.py`.
+
+## Approval policy, detection and recovery
+
+Managers can leave the policy off, observe it in shadow mode, or enable it.
+Shadow mode records what the current policy would do for each completed check.
+The agreement rate uses exact proposals that also received a human review.
+When enabled, the worker can approve a low-value, clearly evidenced loss.
+It records the policy version, proposal hash and undo deadline. A separate worker
+tick confirms the approved action after the deadline and rechecks the proposal
+against current evidence. A changed proposal, payment, carrier or stock record
+can stop the action. The case returns to staff for review.
+
+The investigation worker scans for new parcel problems every 15 minutes. Staff
+can also choose **Run sweep now** in **Operations**. The first scheduled run
+leaves existing seeded cases for staff to handle. New cases enter the same
+bounded investigation queue. Owners with an order reference receive a fixed
+in-app notice when the sweep detects a problem before a customer report.
+
+Staff can review and file a claim with the fictional carrier from a case. The
+draft uses the parcel and verified loss or damage evidence. Filing checks the
+current draft hash and saves one receipt. Operations totals come from saved
+cases, completed actions and carrier receipts. No carrier claim in the demo
+represents a transfer of real money.
+
+The weekly insights group shipments by Paris dispatch week, carrier and city.
+The current dispatch week is still in progress. The previous four weeks provide
+a baseline. Small groups can appear in the report without an anomaly flag.
+In model mode, the model can summarize the aggregates. The application rejects
+unrecognized numbers, dates and order references and uses a summary built from
+the saved counts if generation fails.
