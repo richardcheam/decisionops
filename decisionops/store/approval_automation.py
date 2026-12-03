@@ -47,7 +47,7 @@ def _cancel(connection, pending, actor, reason, now):
 
 
 def cancel_approval(connection, store_id, case_id, actor, *, now=None):
-    lock_case(connection, case_id)
+    case = lock_case(connection, case_id)
     now = clock(connection, now)
     pending = (
         connection.execute(
@@ -55,6 +55,7 @@ def cancel_approval(connection, store_id, case_id, actor, *, now=None):
             .where(
                 db.policy_confirmations.c.store_id == store_id,
                 db.policy_confirmations.c.case_id == case_id,
+                db.policy_confirmations.c.review_id == case["approval_id"],
                 db.policy_confirmations.c.status == "pending",
             )
             .with_for_update()
