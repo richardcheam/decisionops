@@ -75,3 +75,61 @@ def test_conflict_playbook_reads_both_sources_and_prepares_only_one_question():
         ]
         is None
     )
+
+
+def test_visual_reader_falls_back_when_ocr_cannot_verify_all_fields(tmp_path):
+    import base64
+
+    from decisionops.domain.visual_evidence import read_visual_evidence
+
+    image = tmp_path / "slip.png"
+    image.write_bytes(
+        base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aLfsAAAAASUVORK5CYII="
+        )
+    )
+    region = {"left": 0.1, "top": 0.2, "right": 0.7, "bottom": 0.9}
+
+    class OCRModel:
+        model = "fictional-ocr-reader"
+
+        def extract_json(self, *args):
+            return {
+                "findings": [
+                    {
+                        "field": "delivered_date",
+                        "value": "2026-03-16",
+                        "confidence": 0.98,
+                        "quote": "2026-03-16",
+                    }
+                ]
+            }
+
+    class Vision:
+        model = "fictional-vision"
+
+        def extract_image_json(self, instruction, features, png, schema):
+            assert png == image.read_bytes()
+            return {
+                "findings": [
+                    {
+                        "field": "signature_present",
+                        "value": True,
+                        "confidence": 0.4,
+                        "region": region,
+                    }
+                ]
+            }
+
+    result = read_visual_evidence(
+        image,
+        "slip",
+        source_id="fixture",
+        threshold=0.8,
+        vision=Vision(),
+        text_model=OCRModel(),
+        ocr=lambda *_: [("Delivered: 2026-03-16", region)],
+    )
+    assert result["method"] == "vision"
+    assert result["findings"][0]["region"] == region
+    assert result["findings"][0]["needs_staff_review"]
