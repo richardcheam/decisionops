@@ -15,7 +15,7 @@
 | M5d Approval policy with shadow mode | DONE | roadmap/m5d-approval-policy | Serial PostgreSQL, exact policy approval, undo and reconciliation verified. |
 | M5e Detect, resolve, recover | DONE | roadmap/m5e-detect-resolve-recover | Simulated-clock sweep, proactive notice, separate policy confirmation and staff-filed fictional claims verified. |
 | M5f Root causes and learning from overrides | DONE | roadmap/m5f-overrides-insights | Structured overrides, grounded insights, local dataset sync and serial/browser checks verified. |
-| M6 Evaluation suite (τ-bench style, in Langfuse) | IN PROGRESS |  | Expanded generator, oracle and metrics under v3. |
+| M6 Evaluation suite (τ-bench style, in Langfuse) | DONE | roadmap/m6-evaluation | Frozen comparison and local trace replay verified. Human draft labels tracked separately. |
 | M6 human draft labels | NEEDS HUMAN | roadmap/m6-evaluation | Label the 60 fictional drafts in the local Langfuse queue. |
 | M6b External benchmark (τ²-bench retail) | TODO |  | Core benchmark in v3.1. |
 | M7 Cost-aware cascade | TODO |  | |
@@ -457,3 +457,5 @@ Passes serially
 - M6 measured comparison complete. /tmp/m6-measured.log and each /tmp/m6-<arm>-heldout.log have EXIT=0. Rules, fake, local-small and large each completed 640 trials with 408 exact results and 36 recommendations outside the frozen oracle. None wrote an approval, operation or reservation. All 80 free-form responses failed the output contract and counted wrong. Ollama ran qwen35-local:2b on GPU; Devstral completed the capped paid arm. After a $0.000295 Devstral catalog estimate across 25 development trials, the measured large run settled $0.0115008 under the $3 cap. The six-item local Langfuse score replay passed after fixing its evaluator callback. The 60-draft dataset and Bedrock judge responses are frozen. NEEDS HUMAN: use the exact steps in development.md#label-the-m6-fictional-staff-drafts to complete the local queue, then compare paired labels. Final serial PostgreSQL and lint run are in tmux m6-exact, /tmp/m6-exact.log. Local dataset/score read-back runs separately in /tmp/m6-langfuse-final.log.
 
 - M6 local read-back: /tmp/m6-langfuse-final.log has EXIT=0 after syncing both frozen splits (240 development / 160 held-out items), publishing 128 judge criterion scores from the 32 valid responses, and reading back 60 distinct queue entries. The remaining 28 judge replies failed JSON validation and are retained. The human queue needs labels before agreement can be calculated. Exact main gate still runs with /tmp/m6-exact.log.
+
+- M6: `tmux m6-exact` finished with `EXIT=0` in `/tmp/m6-exact.log`. Locked sync, lint and all 512 serial PostgreSQL tests passed on product candidate `10dbaed`. Published after confirming later changes were documentation only.
