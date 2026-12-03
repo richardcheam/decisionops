@@ -164,3 +164,8 @@ afterward uses the tokens and latency of the stages that threshold would have
 called. Those estimates describe serial model time rather than request latency
 for a deployed service. A live evaluation must use fresh output and ledger paths
 when the protocol changes.
+
+Use `--cascade-only` with the frozen selection and a fresh output path to exercise
+actual selective dispatch. The large model is skipped when the small-model vote
+meets the chosen threshold. Use the paired observation mode above to reproduce the
+comparison and chart.

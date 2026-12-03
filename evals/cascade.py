@@ -9,7 +9,7 @@ from pathlib import Path
 import time
 
 from decisionops.domain.proposals import build_resolution_proposal, permitted_resolutions
-from decisionops.domain.resolution_cascade import summarize
+from decisionops.domain.resolution_cascade import choose, summarize
 from decisionops.domain.resolution_evidence import resolution_eligibility
 from decisionops.llm.bedrock import BedrockEvidenceModel
 from decisionops.llm.spend import RunSpend, SpendLimit, model_catalog
@@ -26,7 +26,7 @@ SCHEMA = {
 }
 
 
-def measure(connection, row, models, spend, catalog, key, *, local=None):
+def measure(connection, row, models, spend, catalog, key, *, local=None, selective=None):
     case_id, request = populate(connection, row["setup"])
     assessment = assessment_for(connection, request, ANCHOR, row["setup"]["policy"] == "missing")
     evidence = resolution_eligibility(connection, request, assessment, ANCHOR, case_id=case_id)
@@ -72,6 +72,11 @@ def measure(connection, row, models, spend, catalog, key, *, local=None):
         )
         evidence_input = {"claim": scope, "options": options}
         for role, name in models.items():
+            if role == "large" and selective:
+                small, threshold = selective["small"], selective["threshold"]
+                _, should_escalate = choose(calls[small]["vote"], None, actions, threshold)
+                if not should_escalate:
+                    continue
             samples = 1 if role in {"large", "local"} else 3
             results = []
             for index in range(samples):
@@ -123,7 +128,13 @@ def measure(connection, row, models, spend, catalog, key, *, local=None):
                 "samples": results,
                 "vote": summarize([sample["action"] for sample in results], actions),
             }
-    return {"id": row["id"], "expected": row["expected"], "trusted": trusted, "calls": calls}
+    record = {"id": row["id"], "expected": row["expected"], "trusted": trusted, "calls": calls}
+    if selective:
+        small = calls.get(selective["small"], {}).get("vote", (None, 0.0))
+        large = calls.get("large", {}).get("vote", (None, 0.0))[0]
+        action, escalated = choose(small, large, actions, selective["threshold"])
+        record["decision"] = {"action": action, "confidence": small[1], "escalated": escalated}
+    return record
 
 
 def main():
@@ -133,19 +144,22 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--cap", default="3")
     parser.add_argument("--selection", type=Path)
+    parser.add_argument("--cascade-only", action="store_true")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     catalog = model_catalog(ROOT / "config/model_costs.toml")
     selection = catalog["selection"]
     if args.split == "heldout" and not args.selection:
         parser.error("Provide the frozen development selection for held-out execution")
+    if args.cascade_only and args.split != "heldout":
+        parser.error("Selective dispatch requires an already frozen configuration")
     if args.split == "dev" and args.selection:
         parser.error("Development compares the configured small-model candidates")
     plan = json.loads(args.selection.read_text()) if args.selection else None
     small = [plan["small"]] if plan else selection["cascade_small_candidates"]
     models = {**{name: name for name in small}, "large": selection["large"]}
     local = None
-    if args.split == "heldout":
+    if args.split == "heldout" and not args.cascade_only:
         from decisionops.llm.model import ChatModel
 
         local = ChatModel.from_environment(provider="ollama")
@@ -162,6 +176,7 @@ def main():
                 "models": models,
                 "selection": plan,
                 "split": args.split,
+                **({"mode": "selective"} if args.cascade_only else {}),
             },
             sort_keys=True,
         ).encode()
@@ -187,6 +202,7 @@ def main():
                         catalog,
                         f"{protocol}:{row['id']}",
                         local=local,
+                        selective=plan if args.cascade_only else None,
                     )
                 output.write(json.dumps({**evidence, "protocol": protocol}) + "\n")
                 output.flush()
