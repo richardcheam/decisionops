@@ -13,7 +13,7 @@
 | M5c Unstructured evidence and conflict work-up | DONE |  | |
 | M5d Approval policy with shadow mode | TODO |  | |
 | M5e Detect, resolve, recover | TODO |  | |
-| M5f Root causes and learning from overrides | TODO |  | |
+| M5f Root causes and learning from overrides | IN PROGRESS |  | |
 | M6 Evaluation suite (τ-bench style, in Langfuse) | TODO |  | Expanded generator, oracle and metrics under v3. |
 | M6b External benchmark (τ²-bench retail) | TODO |  | Core benchmark in v3.1. |
 | M7 Cost-aware cascade | TODO |  | |
@@ -392,3 +392,5 @@ Passes serially
 - M5c full suite first pass ended with 464 passed and five failures. Fixed four readiness failures by recognizing binary evidence columns and the fifth by regenerating the carrier evidence section from frozen results. The focused report regression passed. The corrected PostgreSQL gate runs in tmux m5c-exact, with lint and results in /tmp/m5c-exact.log.
 
 - M5c DONE at candidate 6464af6. The corrected PostgreSQL gate on the unchanged product code passed 469 tests with EXIT=0 in /tmp/m5c-exact.log. The frozen report generator was corrected after the gate began and passed its focused regeneration test and the full suite. make lint was rerun on 6464af6 and passed in /tmp/m5c-final-lint.log. The verified image OCR and the live Bedrock vision evaluation remain separate evidence.
+
+- M5f preparation: added a shared numeric, order-reference and calendar grounding checker, a fallback weekly summary, and Paris dispatch cohort aggregates with a conservative trailing-baseline check. Sixteen focused tests passed. Resume with structured override paths, a sanitized dataset exporter and staff insights.
