@@ -5,7 +5,7 @@ import { readChatReply, type ChatUpdate } from './chat-stream';
 import { ParcelTracker, parcelPresentation, type ParcelTracking } from './parcel-tracker';
 import { AssistantToggle, SupportChatWidget } from './support-chat-widget';
 
-type CustomerSession = { customer_id: string; display_name: string; store_id: string; role: 'customer' };
+type CustomerSession = { customer_id: string; display_name: string; store_id: string; role: 'customer'; structured_intake?: boolean };
 type Parcel = ParcelTracking;
 type CustomerOrder = PublicOrderNumber & { parcels: Parcel[]; lines?: AccountOrderLine[] };
 type CustomerReply = { intent: string; text: string; shipment_id?: string; status?: string; case_id?: string; parcels?: Parcel[] };
@@ -58,6 +58,78 @@ export function CustomerPortal() {
   const [error, setError] = useState('');
   const currentLogin = useRef(0);
   const [tab, setTab] = useState<AccountTab>('orders');
+  const [intake, setIntake] = useState<{id: string; phase: string; question?: string; case_id?: string; order_number?: string; parcel_number?: number; claim_type?: string} | null>(null);
+  const [intakeText, setIntakeText] = useState('');
+  const [intakeOrder, setIntakeOrder] = useState<string | null>(null);
+  const [intakeBusy, setIntakeBusy] = useState(false);
+  const [intakeError, setIntakeError] = useState('');
+  const intakeRetry = useRef<{key: string; id: string} | null>(null);
+  function intakeKey(order: CustomerOrder) {
+    return 'decisionops-intake:' + conversation?.id + ':' + order.id;
+  }
+  async function openIntake(order: CustomerOrder) {
+    if (!auth || !conversation || intakeBusy) return;
+    setIntakeOrder(intakeOrder === order.id ? null : order.id);
+    setIntake(null); setIntakeText(''); setIntakeError('');
+    if (intakeOrder === order.id) return;
+    const key = intakeKey(order);
+    const saved = sessionStorage.getItem(key);
+    const pendingRequest = sessionStorage.getItem(key + ':request');
+    if (!saved && !pendingRequest) return;
+    const login = currentLogin.current;
+    setIntakeBusy(true);
+    try {
+      const draft = await request<NonNullable<typeof intake>>(
+        '/conversations/' + encodeURIComponent(conversation.id) + '/intake/' +
+          (saved ? encodeURIComponent(saved) : 'requests/' + encodeURIComponent(pendingRequest!)), auth,
+      );
+      if (currentLogin.current !== login) return;
+      if (['clarify', 'confirm'].includes(draft.phase)) sessionStorage.setItem(key, draft.id);
+      else sessionStorage.removeItem(key);
+      sessionStorage.removeItem(key + ':request');
+      setIntake(draft);
+    } catch (failure) {
+      if (currentLogin.current !== login) return;
+      if (failure instanceof CustomerRequestError && failure.status === 404) sessionStorage.removeItem(intakeKey(order));
+      else setIntakeError((failure as Error).message);
+    } finally { if (currentLogin.current === login) setIntakeBusy(false); }
+  }
+  async function advanceIntake(order: CustomerOrder) {
+    if (!auth || !conversation || intakeBusy) return;
+    const submitting = intake?.phase === 'confirm';
+    if (!submitting && !intakeText.trim()) return;
+    const base = '/conversations/' + encodeURIComponent(conversation.id) + '/intake';
+    const path = intake ? base + '/' + encodeURIComponent(intake.id) + (submitting ? '/submit' : '/answer') : base;
+    const message = !intake && order.display_number ? order.display_number + ' · ' + intakeText.trim() : intakeText.trim();
+    const key = JSON.stringify([path, submitting ? null : message]);
+    const pendingKey = intakeKey(order) + ':request';
+    if (intakeRetry.current?.key !== key) {
+      intakeRetry.current = {
+        key,
+        id: (!intake && sessionStorage.getItem(pendingKey)) || crypto.randomUUID(),
+      };
+    }
+    if (!intake) sessionStorage.setItem(pendingKey, intakeRetry.current.id);
+    const login = currentLogin.current;
+    setIntakeBusy(true);
+    setIntakeError('');
+    try {
+      const result = await request<NonNullable<typeof intake>>(path, auth, {
+        request_id: intakeRetry.current.id, ...(submitting ? {} : {message}),
+      }, 18_000);
+      if (currentLogin.current !== login) return;
+      if (['clarify', 'confirm'].includes(result.phase)) sessionStorage.setItem(intakeKey(order), result.id);
+      else sessionStorage.removeItem(intakeKey(order));
+      sessionStorage.removeItem(pendingKey);
+      intakeRetry.current = null;
+      setIntake(result);
+      setIntakeText('');
+    } catch (failure) {
+      if (currentLogin.current === login) setIntakeError((failure as Error).message);
+    } finally {
+      if (currentLogin.current === login) setIntakeBusy(false);
+    }
+  }
   const [detailId, setDetailId] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [contextId, setContextId] = useState<string | null>(null);
@@ -285,6 +357,8 @@ export function CustomerPortal() {
   }
 
   function signOut() {
+    setIntakeOrder(null); setIntake(null); setIntakeText(""); setIntakeError(""); setIntakeBusy(false);
+    intakeRetry.current = null;
     ++currentLogin.current;
     setAuth(null); setSession(null); setConversation(null); setOrders([]); setMessage(''); setPassword(''); setError(''); setBusy(false);
     setTab('orders'); setDetailId(null); setChatOpen(false); setContextId(null); setDetached(false);
@@ -470,7 +544,30 @@ export function CustomerPortal() {
             </article>
             <div className="account-actions">
               <button type="button" disabled={busy} onClick={() => openSupport(detail, 'My parcel never arrived. Please report it missing.')}>Report a problem</button>
+              {session.structured_intake && <button type="button" onClick={() => void openIntake(detail)}>Describe a delivery problem</button>}
             </div>
+            {session.structured_intake && intakeOrder === detail.id && <form onSubmit={event => {
+              event.preventDefault(); void advanceIntake(detail);
+            }}>
+              {(!intake || intake.phase === 'clarify') && <label>{intake?.question ?? 'What happened to your delivery?'}
+                <textarea maxLength={1700} rows={3} value={intakeText}
+                  onChange={event => setIntakeText(event.target.value)} />
+              </label>}
+              {intake?.phase === 'confirm' && <p>
+                {intake.order_number && <span>Order {intake.order_number} · </span>}
+                {intake.parcel_number && <span>Parcel {intake.parcel_number} · </span>}
+                {({not_received: 'Parcel not received', damaged: 'Damaged item', wrong_item: 'Wrong item',
+                  missing_item: 'Missing item', very_late: 'Very late parcel'} as Record<string, string>)[intake.claim_type ?? ''] || 'Delivery problem'}
+              </p>}
+              {intake?.phase === 'filed' && <p role="status">Report received · {intake.case_id}</p>}
+              {intake?.phase.startsWith('staff_read') && <p role="status">The shop team needs to read your report.</p>}
+              {intake?.phase === 'ignore' && <p role="status">We couldn’t identify a delivery problem in that message.</p>}
+              {intakeError && <p role="alert">{intakeError}</p>}
+              {(!intake || ['clarify', 'confirm'].includes(intake.phase)) && <button type="submit"
+                disabled={intakeBusy || (intake?.phase !== 'confirm' && !intakeText.trim())}>
+                {intakeBusy ? 'Checking…' : intake?.phase === 'confirm' ? 'Submit report' : 'Continue'}
+              </button>}
+            </form>}
           </section>}
           {tab === 'cases' && <section aria-label="Your case updates" aria-live="polite">
             <h2>My cases</h2>

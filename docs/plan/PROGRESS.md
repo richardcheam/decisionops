@@ -8,7 +8,7 @@
 | M3 Model layer and Langfuse | DONE | roadmap/m3-cloud | EU Cloud read-back verified timed specialist hierarchy, model usage, root summary and case/staff correlation. |
 | M4 Fresh, time-safe demo data and reset | DONE | roadmap/m4-demo-sweep | Seed, reset, owned display numbers and browser regressions verified. |
 | M5 Close the product loop | DONE | roadmap/m5-product-loop | Browser replies, twelve-case sweep and authorization verified. |
-| M5a Intake understanding | TODO |  | |
+| M5a Intake understanding | DONE | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake. Focused API and browser checks passed. 80 held-out records tracked and 442 serial tests passed. |
 | M5b Case types and resolution options | TODO |  | |
 | M5c Unstructured evidence and conflict work-up | TODO |  | |
 | M5d Approval policy with shadow mode | TODO |  | |
@@ -22,6 +22,7 @@
 | M11 Policy retrieval with citations | TODO |  | |
 | M11b Real platform connector (optional) | TODO |  | Local adapter checks first. Shopify development-store access needed for sandbox verification. |
 | M12 External benchmark (optional) | TODO |  | |
+| M12b Production deployment on AWS | TODO |  | Prepare and validate locally or in CI. Terraform apply and live deployment require the owner. |
 | M13 Packaging for reviewers | TODO |  | Expanded portfolio and demo acceptance under v3. |
 
 ## Log
@@ -249,3 +250,99 @@ First-party Python modules fell from 73 to 52, including package initializers. T
 - M3 DONE: confirmed the hierarchy in the UI and read back final EU Cloud trace `f75abb9efd6855c877cb37797ea35c35`. Verified named tools and generations, overlapping specialists, nonzero child durations, masked root input/output and case/staff metadata. Eleven focused tests and two PostgreSQL observability tests passed. The Cloud fixture used a simulated Ollama endpoint.
 
 - M3 final acceptance: EU Cloud trace `f794a313a8140719deb210b5e4f2c812` read back input/output on every observation, decoded specialist actions, unredacted model IDs, nested timed work and case/staff correlation. The fixture used simulated Ollama. Twelve focused tests, two PostgreSQL observability tests and the application investigation passed. M3 remains DONE.
+### M5a · 2026-12-02
+
+- Changed: started typed source-checked claim findings, scoped draft persistence, one recorded clarification, and an explicit submit route reusing the nonreceipt service. The customer-intake branch is part of the existing graph topology.
+- Decisions: keep rows without an owned exact parcel separate from filed cases. Nonreceipt stays the only case type that can file through the current workflow. Staff can read other intake claims while the additional types wait for M5b.
+- Changed: added a customer report form for configured model mode and a store-scoped staff intake endpoint and queue section.
+- Commands run and results: 38 bounded-model and claim tests, 13 isolated PostgreSQL intake/API/graph tests, and the frontend build passed. The PostgreSQL checks cover one clarification across API recreation, replay, explicit submission and rejection of an unowned order. The fake-provider suite caught and now rejects JSON nested beyond the decoder contract.
+- Commands run and results: two isolated PostgreSQL intake tests passed with the authenticated draft read. One Playwright test against the built app and a fake API passed for reopening the draft after reload. The frontend build and five claim unit tests passed.
+- Commands run and results: `python scripts/commerce_customer_browser.py --intake` passed two Playwright checks with one submitted report in isolated PostgreSQL. The end-to-end browser used a synthetic extractor. The first harness run exposed an unescaped LIKE placeholder in the SQL verification and passed after binding the prefix as a parameter.
+- Decisions: freeze the fictional intake terminology by wording family. The manifest contains 120 development and 80 held-out examples. Report field scores only where frozen labels exist. The first three real local Ollama development requests reached the 4.5-second limit. The same three succeeded at the new 15-second intake deadline. The routing deadline stays at 4.5 seconds. The held-out run uses the final intake deadline and the same product adapter.
+- Commands run and results: `python evals/intake_score.py --split heldout --out runs/intake-heldout-qwen35-v1.jsonl` finished all 80 rows on local Ollama 0.40.18 with `qwen35-local:2b` (ID `806d46073db0`, GTX 1050 Ti Max-Q, Ollama reported GPU execution). `python3 evals/intake_report.py runs/intake-heldout-qwen35-v1.jsonl` generated [the measured results](../evaluation.md). Retained failed outputs as scored rows. No remote model or paid calls.
+- Commands run and results: four PostgreSQL intake tests pass, including exact split-parcel selection, rejection of a wrong explicit parcel, and staff visibility after one low-confidence clarification. The low-confidence visibility test failed before the case flag was propagated.
+- Commands run and results: `python evals/intake_langfuse.py` uploaded all 120 development and 80 held-out fictional examples to the isolated local Langfuse project. The collector became ready after its cold start and was stopped after upload.
+- Independent review: a GPT-6.2 Sol medium reviewer found directive text that could influence classification, malformed parcel numbers that could fall back to a real parcel, and corrections that could be lost. Corrected those paths, exposed exact order and parcel confirmation, and added request-key recovery and staff triage paging. The reviewer rechecked the previously reproduced authority issues at `a2b0fa9`. Ten unit tests and the latest focused PostgreSQL and browser runs passed. The browser checks included a lost first response and SQL verification of exactly one report.
+- Verification: the first full PostgreSQL regression passed 436 tests at the earlier implementation. A later full regression is running in `/tmp/m5a-full-reviewed.log`; the final scope and recovery changes have separate targeted evidence in `/tmp/m5a-latest-checks.log`.
+- Decisions: the measured v1 score is a historical diagnostic. A perfect-extractor control exposed false negatives from the parser, including ordinary French wording. The v1 replay and v2 cohort preserve intermediate evidence. The final v3 cohort was frozen after the scope and parser fixes, with different wording and labels for parcel reference and evidence. No model or guard tuning will use the v3 data. Run only one local model experiment at a time.
+- Pending: the v2 diagnostic run, v2 local dataset upload and the queued v3 confirmation run. Logs: `/tmp/m5a-intake-heldout-v2.log`, `/tmp/m5a-langfuse-v2.log`, and `/tmp/m5a-intake-heldout-v3.log`. Regenerate the evaluation page from the full v3 outputs, verify the v3 dataset upload and complete the final regression before marking M5a done or publishing it.
+
+
+### Publication · 2026-12-02
+
+- Decisions: the owner authorized publishing and merging each DONE milestone. The isolated integration worktree kept the original checkout untouched. GitHub accepted M0, M1, M2, M4 and M5 in that order. The M3 implementation reached main as an M4 dependency. M3 stays NEEDS HUMAN.
+- Commands run and results: pushed the five named milestone branches and advanced `origin/main` with fast-forward updates only. `git ls-remote origin refs/heads/main` returned `157e93cca8e103c77f1b23b86bc65d276454c327` after M5.
+
+
+### Roadmap update · 2026-12-02
+
+- Changed: fetched `origin/main` at `157e93c` and imported the newer owner-supplied roadmap from `~/projects/PORTFOLIO_ROADMAP.md`. M12b sits between M12 and M13 and adds deployment evidence to the final definition of done.
+- Decisions: no agent may create, change or destroy billable AWS resources or deploy to the live server. M12b will prepare and validate the infrastructure, deployment pipeline, backups and runbook. The billable apply and live deploy will be marked NEEDS HUMAN with exact commands for the owner.
+- Deferred cleanup: audit `decisionops/agents/retired_sessions.py` and `decisionops/llm/session_contract.py` for fresh-database use. Verify runtime imports, migration compatibility and regression coverage before removing either. Re-run the affected tests before recording a removal.
+
+### M5a verification resumed
+
+- V2 finished and all 80 fictional v2 held-out examples uploaded to the isolated local Langfuse collector.
+- The previous v3 run and final PostgreSQL rerun stopped before emitting complete results. The partial v3 outputs are retained under ignored `runs/` and excluded from scoring. Restarted the frozen 80-example run with `PYTHONPATH=. ../decisionops-roadmap-m5/.venv/bin/python evals/intake_score.py --dataset v3 --split heldout --out runs/intake-heldout-v3.jsonl` on local Ollama. A fresh PostgreSQL 16 container runs `python -m pytest -q`; see `/tmp/m5a-full-verify.log`.
+- Finish gates: confirm 80 final results, regenerate `docs/evaluation.md`, verify the local v3 dataset upload in `/tmp/m5a-langfuse-v3.log`, and record the full suite result before pushing M5a. Continue with M5b after M5a is closed.
+- Cleanup: stopped the stale `/tmp/m5a-full-final.log` tail watcher and removed `decisionops-roadmap-m5a-full-final-db`; confirmed removal.
+- M5a saved evaluation: committed the evaluation runner `--resume` support, the 80 completed v3 JSONL items (ignored local artifact, retained at `runs/intake-heldout-v3.jsonl`) and regenerated `docs/evaluation.md`. The previous PostgreSQL attempt first failed at test 441 because the host filesystem was full (`No space left on device`). A later session-managed attempt stopped after 27 tests without an exit summary; the runner/session termination cause is unconfirmed. The earlier stale container and tail watcher were removed in the cleanup step.
+- Reproducible evaluation: `results/intake-heldout-v3.jsonl` is the tracked 80-row record; `python3 evals/intake_report.py` now reads it by default. `tests/test_intake_report.py` verifies report regeneration from tracked results. Targeted command `../decisionops-roadmap-m5/.venv/bin/python -m pytest -q tests/test_intake_report.py` passed (1 test).
+- Full suite resumed with xdist installed as a locked dev dependency. Command is `../decisionops-roadmap-m5/.venv/bin/python -m pytest -n auto -q` against an isolated PostgreSQL 16 container. Session `m5a-xdist`, log `/tmp/m5a-full-xdist.log`; result pending until the log contains `EXIT=<code>`.
+- Xdist retry setup: `uv sync --locked` installed the locked dev dependencies in this worktree. `uv run pytest -VV` listed pytest-xdist 3.8.0. Smoke test `uv run pytest -n 2 tests/test_intake_report.py` passed (1 test, 2 workers). Full run launched using `uv run pytest -n auto -q`, session `m5a-xdist`, log `/tmp/m5a-full-xdist.log`; awaiting EXIT marker and checking the log after startup.
+- Xdist first full attempt: `uv sync --locked` omitted the separately declared Commerce group, yielding 180 failed tests and 76 collection errors from missing `httpx` and other app dependencies. Corrected with `uv sync --locked --all-groups`; imports for Commerce and xdist now pass. Restarting full suite with the same tmux/log protocol.
+
+### Serial regression and xdist follow-up
+
+- Serial failure rerun: 40 passed, 1 failed, EXIT=1. The timeout test gave SDK setup only 50 ms and sometimes never reached fake dispatch. It now gives setup one second and keeps the fake request pending until cancellation.
+
+Fails serially
+
+- `tests/test_commerce_api_decisions.py::SDKDecisionTests::test_total_deadline_cancels_possible_dispatch_without_retry`
+
+Passes serially
+
+- `tests/test_commerce_adaptive_jobs.py::AdaptiveJobTests::test_checkpoint_lock_is_bounded_after_domain_commit_and_recovery_does_not_repeat`
+- `tests/test_commerce_adaptive_jobs.py::AdaptiveJobTests::test_checkpoint_loss_reconstructs_without_duplicate_publication`
+- `tests/test_commerce_adaptive_jobs.py::AdaptiveJobTests::test_checkpoint_metadata_connection_has_real_statement_and_lock_limits`
+- `tests/test_commerce_adaptive_jobs.py::AdaptiveJobTests::test_checkpoint_write_timeout_preserves_committed_publication`
+- `tests/test_commerce_adaptive_jobs.py::AdaptiveJobTests::test_graph_resume_pauses_unknown_dispatch_without_redispatch`
+- `tests/test_commerce_adaptive_jobs.py::AdaptiveJobTests::test_terminal_graph_resume_repairs_job_after_lease_expiry`
+- `tests/test_commerce_batches.py::test_start_limits_parallel_admission_and_replays_the_same_request`
+- `tests/test_commerce_batches.py::test_sweep_reproduces_seed_outcomes_with_no_batch_approval_or_creation`
+- `tests/test_commerce_conversations.py::ConversationTests::test_expired_persisted_evidence_is_explicit_in_followup`
+- `tests/test_commerce_conversations.py::ConversationTests::test_older_run_generation_is_never_current_in_detail_or_chat`
+- `tests/test_commerce_conversations.py::ConversationTests::test_rules_refresh_supersedes_historical_specialist_guidance`
+- `tests/test_commerce_conversations.py::ConversationTests::test_status_and_detail_identify_source_drift_without_destroying_approval`
+- `tests/test_commerce_conversations.py::ConversationTests::test_status_preserves_proposal_and_approval_without_new_run`
+- `tests/test_commerce_customers.py::CustomerTests::test_customer_text_is_untrusted_staff_context_not_loss_evidence`
+- `tests/test_commerce_delivery.py::DeliveryTests::test_incomplete_parcel_manifest_cannot_stall_other_staff_work`
+- `tests/test_commerce_jobs.py::JobTests::test_checkpoint_failure_after_commit_replays_without_new_investigation`
+- `tests/test_commerce_jobs.py::JobTests::test_durable_review_interrupt_resumes_only_after_real_approval`
+- `tests/test_commerce_jobs.py::JobTests::test_execution_reprojects_a_pre_unification_approval_checkpoint`
+- `tests/test_commerce_jobs.py::JobTests::test_worker_cli_restart_inspects_persisted_interrupt`
+- `tests/test_commerce_local_llm.py::LLMFlowTests::test_invalid_chat_output_is_unavailable_and_invalid_specialists_require_review`
+- `tests/test_commerce_local_llm.py::LLMFlowTests::test_normal_api_and_worker_use_model_choices_without_giving_it_write_authority`
+- `tests/test_commerce_observability_postgres.py::GraphTracingTests::test_exporter_outage_leaves_same_proposal_and_no_business_effects`
+- `tests/test_commerce_observability_postgres.py::GraphTracingTests::test_graph_failure_resume_and_tool_events_are_correlated_and_redacted`
+- `tests/test_commerce_specialist_acceptance.py::SpecialistAcceptanceTests::test_actual_conflicting_carrier_events_force_review_at_join`
+- `tests/test_commerce_specialist_acceptance.py::SpecialistAcceptanceTests::test_bounded_model_transport_runs_graph_with_explicit_trace_label`
+- `tests/test_commerce_specialist_acceptance.py::SpecialistAcceptanceTests::test_branches_have_bound_prerequisites_and_correct_read_ownership`
+- `tests/test_commerce_specialist_acceptance.py::SpecialistAcceptanceTests::test_restart_after_committed_branch_reuses_results_and_execution_is_once`
+- `tests/test_commerce_specialist_acceptance.py::SpecialistAcceptanceTests::test_transient_carrier_read_retries_once_without_repeating_sibling_work`
+- `tests/test_commerce_specialists.py::SpecialistTests::test_actual_graph_interrupt_after_order_commit_replays_no_effects`
+- `tests/test_commerce_specialists.py::SpecialistTests::test_completed_order_branch_is_not_dispatched_again_on_graph_resume`
+- `tests/test_commerce_specialists.py::SpecialistTests::test_conflicting_authority_and_expired_tracking_do_not_pass_join`
+- `tests/test_commerce_specialists.py::SpecialistTests::test_existing_parent_caps_stop_without_new_specialist_dispatch`
+- `tests/test_commerce_specialists.py::SpecialistTests::test_reclaimed_coordinator_reservation_recovers_before_graph_advancement`
+- `tests/test_commerce_specialists.py::SpecialistTests::test_seven_facts_publish_existing_proposal_and_require_exact_approval`
+- `tests/test_commerce_staff_investigation.py::StaffInvestigationTests::test_all_accepted_request_ids_replay_after_completion`
+- `tests/test_commerce_staff_investigation.py::StaffInvestigationTests::test_discarded_true_read_is_not_displayed_as_confirmed`
+- `tests/test_commerce_staff_investigation.py::StaffInvestigationTests::test_duplicate_admission_refresh_and_rules_proposal`
+- `tests/test_commerce_staff_investigation.py::StaffInvestigationTests::test_duplicate_execution_queues_one_job_after_exact_approval`
+- `tests/test_commerce_staff_investigation.py::StaffInvestigationTests::test_mock_early_review_continues_with_separate_audit`
+- `tests/test_commerce_staff_investigation.py::StaffInvestigationTests::test_new_staff_request_revokes_exact_old_proposal_approval`
+
+- Follow-up after M5b: make the test suite safe for pytest-xdist.
+- Full serial gate: `uv run --all-groups pytest -p no:xdist -q` against disposable PostgreSQL 16, tmux session `m5a-serial-complete`, log `/tmp/m5a-serial-complete.log`.
+- Full serial gate passed: 442 passed in 532.75 seconds, EXIT=0 in `/tmp/m5a-serial-complete.log`.

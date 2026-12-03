@@ -498,7 +498,9 @@ class ConversationTests(unittest.TestCase):
             headers=client.headers,
         ) as routed:
             conversation = self.conversation(routed)
-            routed.post("/api/conversations/" + conversation + "/select", json={"case_id": case["id"]})
+            routed.post(
+                "/api/conversations/" + conversation + "/select", json={"case_id": case["id"]}
+            )
             response = self.say(routed, conversation, "Tell me about the weekend.")
             self.assertEqual(response.status_code, 200, response.text)
             self.assertNotIn("investigation", response.json())

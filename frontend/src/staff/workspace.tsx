@@ -63,6 +63,47 @@ export function StaffWorkspace() {
   const [replyError, setReplyError] = useState("");
   const [replySending, setReplySending] = useState(false);
   const [replyNotice, setReplyNotice] = useState("");
+  const [intakes, setIntakes] = useState<{id: string; message: string; clarification?: string; scope?: {order_number?: string; parcel_number?: number}; case_id?: string}[]>([]);
+  const [intakeCursor, setIntakeCursor] = useState<string | null>(null);
+  const [hasMoreIntakes, setHasMoreIntakes] = useState(false);
+  const intakeBrowsing = useRef(false);
+  const intakeAuth = useRef(auth);
+  intakeAuth.current = auth;
+  async function loadMoreIntakes() {
+    if (!intakeCursor) return;
+    intakeBrowsing.current = true;
+    try {
+      const rows = await request<typeof intakes>("/api/intakes?after=" + encodeURIComponent(intakeCursor));
+      if (intakeAuth.current !== auth) return;
+      setIntakeCursor(rows.at(-1)?.id ?? null);
+      setHasMoreIntakes(rows.length === 50);
+      setIntakes(previous => [...new Map([...previous, ...rows].map(row => [row.id, row])).values()]);
+    } catch (failure) { setError((failure as Error).message); }
+  }
+  useEffect(() => {
+    setIntakes([]);
+    setIntakeCursor(null);
+    setHasMoreIntakes(false);
+    intakeBrowsing.current = false;
+    if (!auth) return;
+    let active = true;
+    const load = () => {
+      if (intakeBrowsing.current) return;
+      void request<typeof intakes>("/api/intakes").then(
+        rows => {
+          if (!active || intakeBrowsing.current) return;
+          setIntakes(rows);
+          setIntakeCursor(rows.at(-1)?.id ?? null);
+          setHasMoreIntakes(rows.length === 50);
+        },
+        () => {},
+      );
+    };
+    load();
+    const timer = window.setInterval(load, 15_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [auth]);
+
   const [batchId, setBatchId] = useState("");
   const [batchVisible, setBatchVisible] = useState(false);
   const [reviewCases, setReviewCases] = useState<string[]>([]);
@@ -557,6 +598,16 @@ export function StaffWorkspace() {
       </header>
       <main className="staff-operations" ref={staffMain}>
         {replyNotice && <p role="status">{replyNotice}</p>}
+        {!!intakes.length && <details className="card">
+          <summary>Customer reports to read ({intakes.length})</summary>
+          <ul>{intakes.map(intake => <li key={intake.id}>{intake.scope
+            ? <p>{intake.scope.order_number ?? "Order"} · Parcel {intake.scope.parcel_number}</p>
+            : <p>Parcel needs to be identified</p>}
+            <blockquote>{intake.message}</blockquote>
+            {intake.clarification && <p>Customer clarification: {intake.clarification}</p>}
+            {intake.case_id && <button type="button" className="quiet" onClick={() => void selectCase(intake.case_id!)}>Open case</button>}</li>)}</ul>
+          {hasMoreIntakes && intakeCursor && <button type="button" className="quiet" onClick={() => void loadMoreIntakes()}>Load more reports</button>}
+        </details>}
         {demoData?.aging && <p role="status">Carrier updates expire after 24 hours. {demoData.can_reset ? <button type="button" disabled={busy} onClick={() => void resetDemo()}>Reset demo data</button> : "Ask your manager to reset the demo data."}</p>}
         {error && (
           <div role="alert" className="error workspace-error">

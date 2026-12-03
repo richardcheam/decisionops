@@ -19,10 +19,18 @@ class State(TypedDict, total=False):
     committed_steps: list
     reservations: list
     session_phases: list
+    intake: dict
 
 
 def build_graph(
-    saver=None, *, entry="specialists", collect=None, case_for=None, confirmed=None, execute=None
+    saver=None,
+    *,
+    entry="specialists",
+    collect=None,
+    case_for=None,
+    confirmed=None,
+    execute=None,
+    intake=None,
 ):
     """Compile the topology with process-local I/O scoped to one owned workflow."""
 
@@ -66,7 +74,13 @@ def build_graph(
     builder.add_node("creation_gate", creation_gate)
     builder.add_node("execute", execute_node)
     builder.add_node("notify", lambda _: {"phase": "verified"})
-    builder.add_edge(START, "intake")
+    builder.add_node("customer_intake", lambda state: intake(state["intake"]))
+    builder.add_conditional_edges(
+        START,
+        lambda _: "customer_intake" if entry == "customer" else "intake",
+        ["customer_intake", "intake"],
+    )
+    builder.add_edge("customer_intake", END)
     builder.add_conditional_edges(
         "intake",
         lambda _: "coordinator" if entry == "specialists" else "legacy",

@@ -6,7 +6,7 @@ import hmac
 import os
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -104,6 +104,7 @@ def create_app(
     customer_accounts=None,
     customer_router=None,
     action_adapter=None,
+    intake_extractor=None,
 ):
     from decisionops.agents.investigation_worker import MODES
 
@@ -406,6 +407,40 @@ def create_app(
             return stream_reply(reply, progress="Checking your delivery question")
         return reply()
 
+    @router.get("/intakes")
+    def pending_intakes(after: Annotated[str | None, Query(max_length=128)] = None):
+        table = db.customer_intakes
+        with transaction(True) as connection:
+            rows = connection.execute(
+                sa.select(table.c.id, table.c.message, table.c.state)
+                .where(
+                    table.c.store_id == store_id,
+                    table.c.id > after if after else sa.true(),
+                    sa.or_(
+                        table.c.state["phase"]
+                        .as_string()
+                        .in_(("staff_read_bound", "staff_read_unbound")),
+                        table.c.state["needs_staff_reading"].as_boolean().is_(True),
+                    ),
+                )
+                .order_by(table.c.id)
+                .limit(50)
+            ).mappings()
+            return [
+                {
+                    "id": row["id"],
+                    "message": row["message"],
+                    "finding": row["state"]["finding"],
+                    "finding_source": row["state"].get("finding_source"),
+                    "clarification": row["state"].get("answer", {}).get("message"),
+                    "refined_finding": row["state"].get("refined_finding"),
+                    "phase": row["state"]["phase"],
+                    "scope": row["state"].get("scope"),
+                    "case_id": row["state"].get("case_id"),
+                }
+                for row in rows
+            ]
+
     @router.get("/orders")
     def orders():
         with transaction(True) as connection:
@@ -685,6 +720,12 @@ def create_app(
     app.include_router(router)
     from decisionops.api.customer import install as install_customer_api
 
+    if model is not None and intake_extractor is None:
+        from decisionops.chat.intake import extract_delivery_claim
+
+        def intake_extractor(text):
+            return extract_delivery_claim(model, text)
+
     install_customer_api(
         app,
         transaction=transaction,
@@ -697,6 +738,7 @@ def create_app(
         router=customer_router,
         valid_password=valid_password,
         narrator=model.introduction if model else None,
+        intake_extractor=intake_extractor,
     )
     web_dist = os.environ.get("COMMERCE_WEB_DIST")
     if web_dist:

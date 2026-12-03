@@ -186,10 +186,10 @@ class SDKDecisionTests(unittest.TestCase):
 
         async def handler(request):
             seen.append(request)
-            await asyncio.sleep(0.3)
+            await asyncio.Event().wait()
             return httpx.Response(200, json=self.response())
 
-        r = replace(self.request(), max_runtime_ms=50)
+        r = replace(self.request(), max_runtime_ms=1000)
         with self.assertRaises(ApiUncertain):
             self.invoke(handler, r)
         self.assertEqual(len(seen), 1)
