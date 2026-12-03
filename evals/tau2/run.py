@@ -6,7 +6,6 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
-import random
 import time
 import tomllib
 import traceback
@@ -100,8 +99,6 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--cap", default="3.00")
-    parser.add_argument("--official-judge", action="store_true")
-    parser.add_argument("--projection", type=Path)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     protocol = tomllib.loads(POLICY.read_text())
@@ -121,7 +118,7 @@ def main():
     from tau2.utils import llm_utils
     from tau2.utils.utils import DATA_DIR
 
-    from evals.tau2.scaffold import factory
+    from evals.tau2.scaffold import factory, observe_simulation
 
     if version("tau2") != protocol["tag"].removeprefix("v"):
         raise ValueError("Install the pinned benchmark version")
@@ -132,17 +129,41 @@ def main():
     registry.register_agent_factory(factory, "decisionops_retail")
     logger.remove()
     all_tasks = sorted(get_tasks(protocol["split"]), key=lambda task: str(task.id))
-    probe = random.Random(protocol["seed"]).sample(all_tasks, protocol["probe_tasks"])
-    tasks = {"smoke": probe[:1], "pilot": probe[:2], "probe": probe, "full": all_tasks}[args.phase]
+    partition = json.loads(POLICY.with_name("partition.json").read_text())
+    source = {
+        str(item["id"]): item for item in json.loads((retail_data / "tasks.json").read_text())
+    }
+    lookup = {str(task.id): task for task in all_tasks}
+    if set(partition["development"]) & set(partition["reporting"]):
+        raise ValueError("Retail partitions overlap")
+    if set(partition["development"] + partition["reporting"]) != set(lookup):
+        raise ValueError("Retail partitions do not cover the pinned base split")
+    for group in ("development", "reporting"):
+        payload = json.dumps(
+            [source[key] for key in partition[group]],
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        if sha256(payload.encode()).hexdigest() != partition[f"{group}_sha256"]:
+            raise ValueError(f"Retail {group} partition changed")
+    probe = [lookup[key] for key in partition["development"]]
+    tasks = {
+        "smoke": probe[:1],
+        "pilot": probe[:2],
+        "probe": probe,
+        "full": [lookup[key] for key in partition["reporting"]],
+    }[args.phase]
     trials = protocol["full_trials"] if args.phase == "full" else 1
     agent_id, user_id = (
         catalog["selection"][protocol[key]] for key in ("agent_model_key", "user_model_key")
     )
     models = {"bedrock/converse/" + identity: identity for identity in (agent_id, user_id)}
     agent_model, user_model = "bedrock/converse/" + agent_id, "bedrock/converse/" + user_id
-    evaluation = EvaluationType.ALL if args.official_judge else EvaluationType.ENV
+    evaluation = EvaluationType.ENV
     identity = {
         "upstream": protocol["commit"],
+        "adapter": "v2",
         "model": agent_id,
         "user_model": user_id,
         "mode": evaluation.value,
@@ -172,29 +193,8 @@ def main():
         )
         if not any(row["arm"] == "scaffold" and row["reward"] is not None for row in observed):
             parser.error("Complete the scaffold's paid preflight before running the probe")
-    if args.phase == "full" and not args.projection:
-        parser.error("Provide the approved full-run cost projection")
     if args.phase == "full":
-        projection = json.loads(args.projection.read_text())
-        if not 0 < float(projection["full_usd"]) <= min(10, float(args.cap)):
-            parser.error("The projected run exceeds the approved spend cap")
-    if args.phase == "full" and not args.official_judge:
-        parser.error(
-            "Full benchmark uses the official natural-language judge; use probe for database-only"
-        )
-    if args.official_judge:
-        if os.environ.get("DECISIONOPS_TAU2_OFFICIAL_JUDGE") != "1" or not os.environ.get(
-            "OPENAI_API_KEY"
-        ):
-            parser.error("The official paid judge needs explicit approval and an OpenAI API key")
-        from tau2.config import DEFAULT_LLM_NL_ASSERTIONS
-
-        judge = DEFAULT_LLM_NL_ASSERTIONS
-        price = protocol["official_judge"]
-        if judge != price["model"]:
-            parser.error("Upstream judge changed; verify its pricing before dispatch")
-        models[judge] = judge
-        catalog["models"][judge] = price
+        parser.error("Reporting tasks are frozen. Full scoring needs explicit owner approval.")
     if args.phase == "smoke":
         meter = None
         llm_utils.completion = fixture_completion
@@ -255,9 +255,10 @@ def main():
                     }
                     started = time.monotonic()
                     try:
-                        result = run_single_task(
-                            config, task, seed=seed, evaluation_type=evaluation
-                        )
+                        with observe_simulation() as captured:
+                            result = run_single_task(
+                                config, task, seed=seed, evaluation_type=evaluation
+                            )
                         record.update(
                             reward=result.reward_info.reward if result.reward_info else None,
                             termination=result.termination_reason.value,
@@ -276,7 +277,15 @@ def main():
                                 for frame in traceback.extract_tb(error.__traceback__)
                             ],
                         )
+                    simulation = captured[0] if captured else None
                     record.update(
+                        transcript=[
+                            message.model_dump(mode="json", exclude_none=True)
+                            for message in simulation.trajectory
+                        ]
+                        if simulation
+                        else [],
+                        writes=simulation.audit if simulation else [],
                         calls=meter.calls if meter else [],
                         elapsed_ms=round((time.monotonic() - started) * 1000),
                     )

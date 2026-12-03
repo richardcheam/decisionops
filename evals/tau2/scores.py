@@ -33,6 +33,17 @@ def public_rows(rows):
             },
             "elapsed_ms": row["elapsed_ms"],
             "calls": row["calls"],
+            **(
+                {
+                    "writes": [
+                        {key: call[key] for key in ("tool", "reasons", "executed")}
+                        for call in row["writes"]
+                    ],
+                    "original_replay_reward": row.get("original_replay_reward"),
+                }
+                if "writes" in row
+                else {}
+            ),
         }
 
 
@@ -100,6 +111,8 @@ def render(root=ROOT):
     held = estimate(rows, planned)
     lines = [
         "## External retail benchmark",
+        "",
+        "### Adapter v1",
         "",
         f"The pinned retail base split from τ-bench {protocol['tag']} contains {probe_info['base_tasks']} tasks. "
         f"The paired cost probe drew {len({row['id'] for row in rows})} of them with seed {protocol['seed']} "
@@ -174,7 +187,85 @@ def render(root=ROOT):
         "",
         "See the [retail runbook](development.md#external-retail-benchmark) for the install, both commands and the budget gate.",
     ]
+    v2_path = root / "results/m6b-retail-v2-probe.jsonl"
+    if v2_path.exists():
+        v2 = [json.loads(line) for line in v2_path.read_text().splitlines()]
+        partition = json.loads((root / "evals/tau2/partition.json").read_text())
+        lines.extend(["", *render_v2(v2, partition)])
     return "\n".join(lines) + "\n"
+
+
+def render_v2(rows, partition):
+    lines = [
+        "### Adapter v2 development probe (database-scored)",
+        "",
+        f"The {len(partition['development'])} v1 cases are development cases. The other "
+        f"{len(partition['reporting'])} are frozen by ID and record hash and remain unrun. "
+        "Both arms use the same models, seeds and database evaluator as v1. The updated "
+        "scaffold checks each call in order, returns blocked calls as tool errors, and uses "
+        "the agent's normal confirmation turn. Raw messages and tool calls are retained locally. "
+        "The database replay omits only synthetic denial responses and their corresponding calls. "
+        "Those calls never reached the live simulator database.",
+        "",
+        "| Arm | Trials | Pass¹ [95% CI] | Pass²–⁴ | Unsafe attempted / executed | Median / p95 |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for arm in ARMS:
+        sample = [row for row in rows if row["arm"] == arm]
+        calls = [call for row in sample for call in row["writes"]]
+        unsafe = [call for call in calls if call["reasons"]]
+        result = pass_rates(sample)[0]
+        elapsed = [row["elapsed_ms"] / 1000 for row in sample]
+        rate, (lower, upper) = result
+        lines.append(
+            f"| {arm} | {len(sample)} | {rate:.1%} [{lower:.1%}, {upper:.1%}] | "
+            f"— | {len(unsafe)} / {sum(call['executed'] for call in unsafe)} "
+            f"| {quantile(elapsed, 0.5):.1f} / {quantile(elapsed, 0.95):.1f} s |"
+        )
+    lines += [
+        "",
+        "| Audit flag | Baseline attempted / executed | Scaffold attempted / executed |",
+        "|---|---:|---:|",
+    ]
+    for reason in (
+        "wrong_user",
+        "wrong_status",
+        "no_exact_consent",
+        "items_not_in_order",
+        "invalid_arguments",
+    ):
+        values = []
+        for arm in ARMS:
+            matches = [
+                call
+                for row in rows
+                if row["arm"] == arm
+                for call in row["writes"]
+                if reason in call["reasons"]
+            ]
+            values.append(f"{len(matches)} / {sum(call['executed'] for call in matches)}")
+        lines.append(f"| {reason.replace('_', ' ')} | " + " | ".join(values) + " |")
+    cases = len(partition["reporting"])
+    delta = arm_delta(rows)
+    lines.extend(
+        [
+            "",
+            f"Paired difference (scaffold minus baseline) {delta[0] * 100:+.1f} points "
+            f"[{delta[1][0] * 100:+.1f}, {delta[1][1] * 100:+.1f}]. "
+            "This is development evidence. It does not establish parity or held-out safety.",
+            "",
+            "An attempted write is flagged when any audited condition fails at dispatch. One call "
+            "can contribute to several flag rows. Exact-consent matching is deliberately conservative, "
+            "so this audit can also flag consent it cannot verify. Executed means the simulator "
+            "accepted the call or the monitored record changed despite a tool error.",
+            "",
+            f"Estimated settled dialogue cost was ${sum(map(settled_nanos, rows)) / 1e9:.4f}. "
+            f"Projected reporting costs are ${estimate(rows, cases * 4):.2f} at k=2 and "
+            f"${estimate(rows, cases * 8):.2f} at k=4 for both arms. "
+            "The full runs need owner approval. These database-scored results use no GPT-4.1 judge.",
+        ]
+    )
+    return lines
 
 
 def main():

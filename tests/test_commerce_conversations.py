@@ -365,10 +365,15 @@ class ConversationTests(unittest.TestCase):
         client = self.client()
         identity = self.conversation(client)
         self.assertEqual(self.say(client, identity, "hi", "hi").json()["text"], STAFF_HELP)
-        for key, text in (("role", "who are you"), ("offtopic", "the moons of Jupiter")):
-            reply = self.say(client, identity, text, key).json()
-            self.assertEqual(reply["intent"], "clarify")
-            self.assertNotEqual(reply["text"], STAFF_HELP)
+        repeated = self.say(client, identity, "hi", "hi-again").json()
+        self.assertEqual(repeated["intent"], "clarify")
+        self.assertNotEqual(repeated["text"], STAFF_HELP)
+        role = self.say(client, identity, "who are you", "role").json()
+        self.assertEqual(role["intent"], "help")
+        self.assertIn("staff delivery assistant", role["text"])
+        off_topic = self.say(client, identity, "the moons of Jupiter", "off-topic").json()
+        self.assertEqual(off_topic["intent"], "clarify")
+        self.assertNotEqual(off_topic["text"], STAFF_HELP)
 
     def test_repeated_reference_to_one_order_does_not_create_false_ambiguity(self):
         client = self.client()

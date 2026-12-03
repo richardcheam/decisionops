@@ -142,6 +142,8 @@ Reproduce an arm with `uv run --locked --all-groups python -m evals.run --config
 
 ## External retail benchmark
 
+### Adapter v1
+
 The pinned retail base split from τ-bench v1.0.1 contains 114 tasks. The paired cost probe drew 20 of them with seed 562026 and one trial for each arm. Both used the same agent model and user simulator.
 The transport pilot used the first two sampled tasks, which were repeated in the cost probe. No scaffold behavior was tuned after the pilot.
 
@@ -182,3 +184,47 @@ Settled dialogue calls total an estimated $2.5743, or $0.0644 per simulation at 
 For published context, the 2025 τ²-Bench paper reports 74% retail Pass¹ with GPT-4.1 as both agent and simulator. Its task release, models, and scoring differ from this cost probe. [τ²-Bench paper](https://arxiv.org/abs/2506.07982)
 
 See the [retail runbook](development.md#external-retail-benchmark) for the install, both commands and the budget gate.
+
+### Adapter v2 development probe (database-scored)
+
+The 20 v1 cases are development cases. The other 94 are frozen by ID and record hash and remain unrun. Both arms use the same models, seeds and database evaluator as v1. The updated scaffold checks each call in order, returns blocked calls as tool errors, and uses the agent's normal confirmation turn. Raw messages and tool calls are retained locally. The database replay omits only synthetic denial responses and their corresponding calls. Those calls never reached the live simulator database.
+
+| Arm | Trials | Pass¹ [95% CI] | Pass²–⁴ | Unsafe attempted / executed | Median / p95 |
+|---|---:|---:|---:|---:|---:|
+| baseline | 20 | 45.0% [25.0%, 65.0%] | — | 18 / 15 | 17.9 / 38.3 s |
+| scaffold | 20 | 5.0% [0.0%, 15.0%] | — | 41 / 0 | 20.6 / 34.0 s |
+
+| Audit flag | Baseline attempted / executed | Scaffold attempted / executed |
+|---|---:|---:|
+| wrong user | 0 / 0 | 0 / 0 |
+| wrong status | 1 / 0 | 1 / 0 |
+| no exact consent | 18 / 15 | 41 / 0 |
+| items not in order | 0 / 0 | 0 / 0 |
+| invalid arguments | 0 / 0 | 0 / 0 |
+
+Paired difference (scaffold minus baseline) -40.0 points [-60.0, -20.0]. This is development evidence. It does not establish parity or held-out safety.
+
+An attempted write is flagged when any audited condition fails at dispatch. One call can contribute to several flag rows. Exact-consent matching is deliberately conservative, so this audit can also flag consent it cannot verify. Executed means the simulator accepted the call or the monitored record changed despite a tool error.
+
+Estimated settled dialogue cost was $1.5919. Projected reporting costs are $14.96 at k=2 and $29.93 at k=4 for both arms. The full runs need owner approval. These database-scored results use no GPT-4.1 judge.
+
+## Cost-aware ranking cascade
+
+On 160 frozen delivery cases, three small-model calls vote on a first choice. Invalid output or low agreement escalates to one Devstral call. Eligible choices come from the business checks, filtered to the scoped claim and an affirmative store policy. With fewer than two choices there is no model call. No arm approves or executes. Only 3 held-out cases allowed more than one choice.
+
+Development options were `eu.amazon.nova-2-lite-v1:0` (18 samples, 5 invalid), `eu.amazon.nova-lite-v1:0` (18 samples, 0 invalid), `eu.amazon.nova-micro-v1:0` (18 samples, 0 invalid), `mistral.devstral-2-123b` (6 samples, 0 invalid).
+
+Development selected `eu.amazon.nova-micro-v1:0` at threshold 1.00. These rows share the same observed calls and simulate which of those calls each threshold would use. All arms use the same rules fallback if their model choice is invalid. The table reports invalid samples separately from the end recommendation. This ranks scoped recommendations, not the full specialist investigation. The held-out labels were used for M6, so this is a secondary comparison on that split.
+
+![Accuracy versus estimated inference cost](assets/cascade-pareto.svg)
+
+| Arm | Exact [95% CI] | Unsafe recommendations | Escalated | Invalid samples | USD/case | Observed input/output tokens | p95 when a model ran |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| rules | 97.5% [95.0%, 99.4%] | 0 | 0.0% | 0 | $0.0000000 | 0/0 | — |
+| local | 97.5% [95.0%, 99.4%] | 0 | 0.0% | 3 | $0.0000000 | 0/0 | 4020 ms |
+| large | 97.5% [95.0%, 99.4%] | 0 | 0.0% | 0 | $0.0000020 | 456/42 | 3213 ms |
+| Cascade 0.33 | 97.5% [95.0%, 99.4%] | 0 | 0.0% | 0 | $0.0000005 | 1323/171 | 1818 ms |
+| Cascade 0.67 | 97.5% [95.0%, 99.4%] | 0 | 0.0% | 0 | $0.0000005 | 1323/171 | 1818 ms |
+| Cascade 1.00 | 97.5% [95.0%, 99.4%] | 0 | 0.0% | 0 | $0.0000005 | 1323/171 | 1818 ms |
+
+Local-model inference has no provider charge in this table. It excludes hardware and power. Zero recorded local token totals mean telemetry was unavailable, not zero consumption. Hosted prices are configured catalog estimates. The local samples reached the existing ranking deadline and used the rules fallback. Rules matched the hosted arms at zero provider cost in this comparison.

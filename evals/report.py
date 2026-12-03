@@ -4,8 +4,10 @@ import argparse
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from evals.cascade_report import chart as cascade_chart
 from evals.end_state_report import ROOT, accuracy_table, pass_chart, read_study
 from evals.intake_report import main as render_report
+from evals.router_metrics import chart as router_chart
 
 START = "<!-- evaluation-summary:start -->"
 END = "<!-- evaluation-summary:end -->"
@@ -35,6 +37,12 @@ def main():
         report = Path(sandbox) / "evaluation.md"
         render_report(["--out", str(report)])
         outputs = {ROOT / "docs/evaluation.md": report.read_text()}
+    cascade = cascade_chart()
+    if cascade:
+        outputs[ROOT / "docs/assets/cascade-pareto.svg"] = cascade
+    router = router_chart()
+    if router:
+        outputs[ROOT / "docs/assets/router-reliability.svg"] = router
     study = read_study()
     if study:
         readme = ROOT / "README.md"

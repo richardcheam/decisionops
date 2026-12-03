@@ -299,7 +299,14 @@ def message(
             selected = None
             select(c, conversation, None)
     result = {"intent": intent.kind, "selected_case_id": selected}
-    if intent.kind == "help":
+    if intent.kind == "help" and " ".join(text.casefold().split()).rstrip(".!?") in (
+        "who are you",
+        "qui êtes-vous",
+    ):
+        result.update(
+            text="I’m the staff delivery assistant. I can check the queue or help with an open case."
+        )
+    elif intent.kind == "help":
         latest_text = c.scalar(
             sa.select(db.conversation_messages.c.response["text"].astext)
             .where(db.conversation_messages.c.conversation_id == conversation["id"])

@@ -21,3 +21,15 @@ def test_isotonic_confidence_pools_inverted_development_bins():
         {"predicted": "overdue", "expected": "status", "signal": "agree"},
     ]
     assert fit(rows) == {"invalid": 0.0, "disagree": 0.5, "agree": 0.5}
+
+
+def test_saved_calibration_applies_only_to_the_measured_model(monkeypatch):
+    from decisionops.chat import calibration
+
+    profile = {"variant": "boundaries", "threshold": 0.6}
+    monkeypatch.setattr(
+        calibration, "_load", lambda: {"model": "measured", "roles": {"staff": profile}}
+    )
+    assert calibration.routing_profile("measured", "staff") == profile
+    assert calibration.routing_profile("another", "staff") is None
+    assert calibration.routing_profile("measured", "customer") is None

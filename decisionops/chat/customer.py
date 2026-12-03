@@ -522,7 +522,7 @@ def message(c, identity, customer, store, text, request_id, router=None):
             .order_by(db.customer_messages.c.created_at.desc())
             .limit(1)
         )
-        if latest_text == CUSTOMER_HELP:
+        if not is_help_request(text) or latest_text == CUSTOMER_HELP:
             result = {"intent": "clarify", "text": CUSTOMER_CLARIFY}
     c.execute(
         db.customer_messages.insert().values(

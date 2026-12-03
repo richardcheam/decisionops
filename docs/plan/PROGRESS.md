@@ -17,9 +17,10 @@
 | M5f Root causes and learning from overrides | DONE | roadmap/m5f-overrides-insights | Structured overrides, grounded insights, local dataset sync and serial/browser checks verified. |
 | M6 Evaluation suite (τ-bench style, in Langfuse) | DONE | roadmap/m6-evaluation | Frozen comparison and local trace replay verified. Human draft labels tracked separately. |
 | M6 human draft labels | NEEDS HUMAN | roadmap/m6-evaluation | Label the 60 fictional drafts in the local Langfuse queue. |
-| M6b External benchmark (τ²-bench retail) | DONE | roadmap/m6b-tau2-retail | Paired probe and offline smoke verified. Full official scoring tracked separately. |
-| M6b full official scoring | NEEDS HUMAN | roadmap/m6b-tau2-retail | $58.69 dialogue estimate before judge exceeds the $10 rule. Budget, judge approval and credentials needed. See development.md#external-retail-benchmark. |
-| M7 Cost-aware cascade | TODO |  | |
+| M6b External benchmark (τ²-bench retail) | DONE | roadmap/m6b-tau2-retail | Adapter v1 paired probe and offline smoke verified. |
+| M6b-fix Retail adapter v2 | DONE | roadmap/m6b-adapter-v2 | Development rerun and simulator write audit verified. Task success did not reach parity. |
+| M6b reporting split at k=2 / k=4 | NEEDS HUMAN | roadmap/m6b-adapter-v2 | Database-scored only. Dialogue projections $14.96 / $29.93 exceed $10. The 94 cases are frozen; the runbook gives a no-call plan command. |
+| M7 Cost-aware cascade | IN PROGRESS | roadmap/m7-cascade | Prepared scoped ranking and calibrated agreement protocol. |
 | M8 Calibrated intent routing | IN PROGRESS | roadmap/m8-router-calibration | Frozen fictional and pinned ABCD splits. |
 | M9 Grounded staff assistant | TODO |  | |
 | M10 MCP server | TODO |  | |
@@ -469,6 +470,28 @@ Passes serially
 
 - M6b DONE at tested candidate `72ba4c1`. The `m6b-exact` tmux gate ran `uv sync --locked --all-groups`, `make lint` and `uv run --locked --all-groups pytest -p no:xdist -q`. All 515 serial PostgreSQL tests passed and `/tmp/m6b-exact.log` records `EXIT=0`. The pinned upstream fake smoke verified both arms and exact confirmation of one simulator write (`/tmp/m6b-final-offline.log`). A fresh Git archive regenerated the report. The full command rejected the over-cap projection before dispatch (`/tmp/m6b-full-budget-guard.log`). Later changes were documentation only. Next scoped milestone is M7.
 
+- M6b-fix starts from `80176eb`. The 20 v1 probe tasks are development only; `evals/tau2/partition.json` freezes those IDs and the other 94 reporting IDs and record digests. Both arms use the same simulator, transport and audit. V2 gates writes at dispatch without injecting user-visible prompts. Raw transcripts stay in `runs/m6b-v2/`. Scripted upstream smoke passed. Run the two-task paid pilot capped at $1, followed by the paired development probe capped at $5. V1 dialogue cost $2.5743 across 40 trials. Trace export is off. Resume in tmux m6b-v2-measured and inspect /tmp/m6b-v2-measured.log.
+
+- M6b-fix development exposed an upstream strict-replay bug: the reward calculator reissued a guarded write that live dispatch blocked, then raised ValueError on the different result. Preserve the running v2 raw transcripts and replay the recorded trajectories offline, omitting only virtual denials from scoring. The block remains in both the raw transcript and safety counts. This changes scoring, not the measured adapter, and does not call a model. A captured development prefix replayed successfully; resume by replaying the complete JSONL once tmux exits.
+
+- M6b-fix: real paired development rerun `/tmp/m6b-v2-measured.log` finished EXIT=0 at measured adapter `0b65e32`. Preserved a transcript for all 40 simulations in `runs/m6b-v2/m6b-retail-probe.jsonl`, including partial transcripts for provider failures. Replayed gated calls offline in `/tmp/m6b-v2-replay-final.log`, then regenerated the report from 40 frozen score rows. Stock 9/20, v2 scaffold 1/20. The common audit flagged 18 attempted/15 executed baseline writes and 41 attempted/0 executed scaffold writes. Consent matching could not verify exact scope for the scaffold attempts. The measured adapter did not reach parity. Adapter v1 and its raw results are unchanged. Estimated settled v2 dialogue $1.5919; over 94 reporting tasks and both arms this projects $14.96 at k=2 or $29.93 at k=4. Both NEEDS HUMAN, no judge and no reporting calls. Current serial code gate remains in `tmux m6b-v2-exact`, `/tmp/m6b-v2-exact.log`.
+
+- M6b-fix DONE on product candidate `40bc8a5`. `uv sync --locked --all-groups`, `make lint` and serial `uv run --locked --all-groups pytest -p no:xdist -q` passed (517 tests on disposable PostgreSQL, EXIT=0 in /tmp/m6b-v2-exact.log). Offline pinned smoke and scripted positive and denied writes passed. The committed score records and report preserve provider failures and the strict-replay correction. Publication adds evidence and documentation to the tested code. Full database-scored reporting still requires budget approval. M7 exact gate is /tmp/m7-exact.log.
+
+- M7 merged the verified-scope M6b-fix candidate with no model changes. Its full serial gate is queued after M6b's gate in tmux m7-exact, log /tmp/m7-exact.log. The final docs merge and push follow M6b's publication.
+
+- M7: retain the M6 rubric and compare contemporary rule/local/large/cascade arms on the same fixtures, with a claim-matched, affirmative-policy gate. Development compares Nova Micro, Nova Lite and Nova 2 Lite and picks threshold by zero unsafe recommendations, exact accuracy, then estimated cost. Held-out reuses the already published M6 split and is labeled a secondary evaluation. Use `python -m evals.cascade --split dev --limit 80 --out runs/m7-dev.jsonl --cap 3 --resume` in the serial measured tmux, then freeze selection before the held-out call set. Traces off. The new two-model cascade is an evaluation mode; the running demonstration keeps its current model setup.
+
+- M7 added the model-free gate test and queued development under tmux m7-dev with /tmp/m7-dev.log after M6b model calls stop.
+
+- The stratified 80-case M7 development smoke finished with EXIT=0 in /tmp/m7-dev.log but had no multi-option cases and made zero model calls. The complete development split contains six multi-option cases under the real gates. Run the full development split in `tmux m7-dev-full`, `/tmp/m7-dev-full.log`, using `--split dev --out runs/m7-dev-full.jsonl --cap 3 --resume`. No held-out inspection informed this change.
+
+- M7 full development completed 240 scenarios in /tmp/m7-dev-full.log (EXIT=0). Six admitted multiple choices. Measured 60 hosted calls, including five invalid Nova 2 Lite outputs, retained in the frozen development file. No recommendation went outside the development rubric under the scoped eligibility gate. The frozen selection is Nova Micro with three unanimous samples. Launch `tmux m7-heldout`, /tmp/m7-heldout.log, `--split heldout --selection results/m7-cascade-selection.json --out runs/m7-heldout.jsonl --cap 3 --resume`. Do not tune from held-out.
+
+- M7 added the executable `--cascade-only` path and a scripted test confirming unanimous scoped results skip large inference. The paired evaluation remains unchanged.
+
+- M7 held-out comparison completed all 160 scenarios at EXIT=0 in /tmp/m7-heldout.log. Three cases admitted competing choices. Nova Micro returned nine valid samples, Devstral three. Qwen's three ranking calls hit the 4s deadline and are retained as failures with the rules fallback. Each arm matched 156/160 with zero unsafe recommendations. The three cascade thresholds made equivalent recommendations and no large-tier escalations under this sample. Freeze evidence and report all ties, costs, tokens, latency and the restricted denominator. Rules remain the recommendation for this demo.
+
 - M8 prepared isolated router evaluation. Fictional data uses scoped staff/customer labels, separate phrase families, French and adversarial examples. ABCD v1.1 uses original dev/test boundaries and local delexicalized opening turns only. M5a had no stored ABCD map, so this milestone records the explicit intent/claim mapping. The upstream MIT archive and selected rows are hash pinned, and raw ABCD text is not committed or exported. Resume using tmux m8-measured, log /tmp/m8-measured.log, queued after the M7 held-out model job to avoid simultaneous inference. Local Langfuse verifies only the fictional dataset. Current Ollama decision deadline is preserved.
 
 - M8 local dataset verification finished in `tmux m8-langfuse`, `/tmp/m8-langfuse.log` EXIT=0. Read back 228 fictional dev and 76 fictional test messages by ID after upload with trace export disabled. The model evaluation runner is queued after M7.
@@ -476,3 +499,5 @@ Passes serially
 - Before any M8 model calls, updated the fictional test families to include French and misspelled examples. The earlier evaluation set and ABCD selection were not used for tuning. Refresh the Langfuse dataset under its new manifest hash.
 
 - Updated local Langfuse test sync encountered HTTP 409 because item IDs are project-wide. Version both the dataset name and item IDs by the split digest so old frozen versions remain readable and repeat syncs upsert only the matching version. Retry in tmux m8-langfuse-versioned, log /tmp/m8-langfuse-versioned.log.
+
+- M8 verified the final fictional Langfuse splits in `/tmp/m8-langfuse-versioned.log` (EXIT=0): 228 development and 76 test messages. The isolated focused PostgreSQL conversation and customer suites finished 38/38 in /tmp/m8-focused.log. Ollama lists qwen35-local:2b (806d46073db0) on GPU during the serial local measurement, which has tracing off.
