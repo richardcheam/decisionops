@@ -53,3 +53,25 @@ def shadow_statistics(observations):
         "agreement": rate,
         "interval_95": [max(0, center - margin), min(1, center + margin)],
     }
+
+
+def activation_blockers(statistics):
+    """Explain why a shadow report is not ready to activate."""
+    if statistics["reviewed"] == 0:
+        return ["no_reviewed_shadow_decisions"]
+    if statistics["unsafe"]:
+        return ["unsafe_shadow_approvals"]
+    return []
+
+
+def authorize_mode_change(current, new_mode, statistics, *, override_reason=None):
+    """Validate a manager's requested mode before an audited settings write."""
+    if new_mode not in {"off", "shadow", "on"}:
+        raise ValueError("Invalid approval policy mode")
+    if current == new_mode or new_mode != "on":
+        return {"override_reason": None, "blockers": []}
+    blockers = activation_blockers(statistics)
+    reason = override_reason.strip() if isinstance(override_reason, str) else ""
+    if blockers and not 1 <= len(reason) <= 500:
+        raise ValueError("Activation needs clean shadow results or a recorded manager override")
+    return {"override_reason": reason if blockers else None, "blockers": blockers}

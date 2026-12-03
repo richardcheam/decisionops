@@ -38,3 +38,22 @@ def test_shadow_dashboard_separates_mismatches_and_unsafe_approvals():
     assert (result["reviewed"], result["agreed"], result["unsafe"]) == (3, 2, 1)
     assert result["interval_95"][0] < result["agreement"] < result["interval_95"][1]
     assert shadow_statistics([])["interval_95"] is None
+
+
+def test_activation_requires_reviewed_shadow_results_or_an_audited_override():
+    import pytest
+
+    from decisionops.domain.approval_policy import authorize_mode_change
+
+    for statistics in ({"reviewed": 0, "unsafe": 0}, {"reviewed": 4, "unsafe": 1}):
+        with pytest.raises(ValueError, match="shadow"):
+            authorize_mode_change("shadow", "on", statistics)
+        override = authorize_mode_change(
+            "shadow", "on", statistics, override_reason="Manager reviewed the four trial cases"
+        )
+        assert override["override_reason"]
+        assert override["blockers"]
+    assert authorize_mode_change("shadow", "on", {"reviewed": 4, "unsafe": 0}) == {
+        "override_reason": None,
+        "blockers": [],
+    }
