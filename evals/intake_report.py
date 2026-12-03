@@ -11,7 +11,8 @@ from intake_score import score
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "predictions", type=Path,
+        "predictions",
+        type=Path,
         nargs="?",
         default=Path(__file__).resolve().parents[1] / "results/intake-heldout-v3.jsonl",
     )

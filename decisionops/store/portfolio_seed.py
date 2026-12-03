@@ -1,6 +1,7 @@
 """Seed the default sweep demo and preserve any existing delivery fixture."""
 
 from contextlib import ExitStack
+import argparse
 import json
 
 from decisionops.store.customer_seed import seed as seed_customers, seed_sweep_threads
@@ -36,8 +37,17 @@ def seed(engine, now=None, *, compact=False, connection=None):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--resolution-cases", action="store_true")
+    args = parser.parse_args()
     engine = database_engine()
     try:
-        print(json.dumps(seed(engine)))
+        with engine.begin() as connection:
+            result = seed(engine, connection=connection)
+            if args.resolution_cases:
+                from decisionops.store.resolution_seed import seed_resolution_cases
+
+                result["resolution_cases"] = seed_resolution_cases(connection)
+        print(json.dumps(result))
     finally:
         engine.dispose()

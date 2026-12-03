@@ -62,6 +62,227 @@ class DeliveryTests(unittest.TestCase):
 
         return seed(self.engine, NOW)
 
+    def test_bound_refund_requires_approval_and_records_one_effect(self):
+        import sqlalchemy as sa
+
+        from decisionops.domain.cases import investigate_case, open_case, review_case
+        from decisionops.domain.execution import execute, reconcile
+        from decisionops.domain.read_tools import AssessmentRequest
+        from decisionops.store import schema as db
+
+        self.seeded()
+        with self.engine.begin() as c:
+            case = open_case(c, AssessmentRequest("LYON", "PARCEL-LYON", {"canvas-tote": 1}), NOW)
+            case = investigate_case(c, case["id"], NOW, resolution_action="refund")
+            document = case["proposal"]
+            self.assertEqual(
+                document["document"]["resolution"], {"action": "refund", "amount_minor": 2900}
+            )
+            with self.assertRaisesRegex(ValueError, "requires an active staff approval"):
+                execute(c, case["id"], "OP-unapproved", NOW)
+            case = review_case(
+                c,
+                case["id"],
+                case["generation"],
+                document["id"],
+                document["content_hash"],
+                "approve",
+                NOW,
+            )
+            self.assertEqual(
+                c.scalar(sa.select(sa.func.count()).select_from(db.refund_receipts)), 0
+            )
+            operation_id = case["approval"]["operation_id"]
+            first = execute(c, case["id"], operation_id, NOW)
+            self.assertEqual(first["status"], "verified")
+            self.assertEqual(execute(c, case["id"], operation_id, NOW), first)
+            self.assertEqual(
+                c.scalar(sa.select(sa.func.count()).select_from(db.refund_receipts)), 1
+            )
+            self.assertEqual(c.scalar(sa.select(sa.func.count()).select_from(db.reservations)), 0)
+        with self.engine.connect() as c:
+            c.exec_driver_sql("SET TRANSACTION READ ONLY")
+            self.assertEqual(reconcile(c, operation_id), first)
+
+    def test_delivered_damage_requires_verified_photo_and_revokes_old_approval(self):
+        from decisionops.domain.cases import (
+            investigate_case,
+            open_case,
+            review_case,
+            verify_resolution_claim,
+        )
+        from decisionops.domain.execution import execute
+        from decisionops.domain.read_tools import AssessmentRequest
+
+        self.seeded()
+        with self.engine.begin() as c:
+            case = open_case(
+                c, AssessmentRequest("NONRECEIPT", "PARCEL-NONRECEIPT", {"canvas-tote": 1}), NOW
+            )
+            with self.assertRaisesRegex(ValueError, "photo"):
+                verify_resolution_claim(c, case["id"], "damaged", "reviewer")
+            with self.assertRaisesRegex(ValueError, "not permitted"):
+                investigate_case(c, case["id"], NOW, resolution_action="refund")
+            verify_resolution_claim(
+                c, case["id"], "damaged", "reviewer", photo_reference="fixture-photo"
+            )
+            proposed = investigate_case(c, case["id"], NOW, resolution_action="refund")
+            proposal = proposed["proposal"]
+            self.assertEqual(proposal["document"]["claim_type"], "damaged")
+            approved = review_case(
+                c,
+                case["id"],
+                proposed["generation"],
+                proposal["id"],
+                proposal["content_hash"],
+                "approve",
+                NOW,
+            )
+            self.assertEqual(approved["status"], "approved")
+            verify_resolution_claim(c, case["id"], "wrong_item", "reviewer")
+            with self.assertRaisesRegex(ValueError, "requires an active staff approval"):
+                execute(c, case["id"], approved["approval"]["operation_id"], NOW)
+
+    def test_late_wait_and_voucher_have_separate_verified_effects(self):
+        import sqlalchemy as sa
+
+        from decisionops.domain.cases import investigate_case, open_case, review_case
+        from decisionops.domain.execution import execute
+        from decisionops.domain.jobs import run_due_carrier_recheck
+        from decisionops.domain.read_tools import AssessmentRequest
+        from decisionops.store import schema as db
+
+        self.seeded()
+        for action in ("voucher", "wait_and_recheck"):
+            with self.subTest(action=action), self.engine.connect() as c, c.begin() as tx:
+                case = open_case(
+                    c, AssessmentRequest("OVERDUE", "PARCEL-OVERDUE", {"canvas-tote": 1}), NOW
+                )
+                prepared = investigate_case(c, case["id"], NOW, resolution_action=action)
+                proposal = prepared["proposal"]
+                approved = review_case(
+                    c,
+                    case["id"],
+                    prepared["generation"],
+                    proposal["id"],
+                    proposal["content_hash"],
+                    "approve",
+                    NOW,
+                )
+                self.assertEqual(
+                    c.scalar(sa.select(sa.func.count()).select_from(db.resolution_followups)), 0
+                )
+                operation = approved["approval"]["operation_id"]
+                result = execute(c, case["id"], operation, NOW)
+                self.assertEqual(result["status"], "verified")
+                self.assertEqual(result["resolution"]["action"], action)
+                self.assertEqual(execute(c, case["id"], operation, NOW), result)
+                self.assertEqual(
+                    c.scalar(sa.select(sa.func.count()).select_from(db.resolution_followups)), 1
+                )
+                if action == "voucher":
+                    self.assertEqual(result["resolution"]["amount_minor"], 500)
+                    self.assertTrue(result["resolution"]["voucher_code"].startswith("MP-"))
+                else:
+                    self.assertEqual(
+                        result["resolution"]["due_at"], (NOW + timedelta(days=1)).isoformat()
+                    )
+                    self.assertIsNone(run_due_carrier_recheck(c, NOW))
+                    self.assertEqual(
+                        run_due_carrier_recheck(c, NOW + timedelta(days=1))["event"],
+                        "carrier_recheck_completed",
+                    )
+                    self.assertIsNone(run_due_carrier_recheck(c, NOW + timedelta(days=1)))
+                tx.rollback()
+
+    def test_staff_resolution_api_requires_auth_and_current_generation(self):
+        from fastapi.testclient import TestClient
+
+        from decisionops.api.app import create_app
+        from decisionops.domain.cases import open_case
+        from decisionops.domain.read_tools import AssessmentRequest
+        from decisionops.store.delivery_seed import seed
+
+        current = datetime.now(timezone.utc)
+        seed(self.engine, current)
+        with self.engine.begin() as c:
+            case = open_case(
+                c, AssessmentRequest("LYON", "PARCEL-LYON", {"canvas-tote": 1}), current
+            )
+        path = "/api/cases/" + case["id"]
+        credentials = ("staff", "fictional-test-password")
+        with TestClient(
+            create_app(self.engine, username=credentials[0], password=credentials[1])
+        ) as client:
+            self.assertEqual(client.get(path + "/resolution-options").status_code, 401)
+            options = client.get(path + "/resolution-options", auth=credentials)
+            self.assertEqual(options.status_code, 200, options.text)
+            self.assertEqual(
+                [option["action"] for option in options.json()["options"]], ["replace", "refund"]
+            )
+            chosen = client.post(
+                path + "/resolution-proposal",
+                auth=credentials,
+                json={"generation": case["generation"], "action": "refund"},
+            )
+            self.assertEqual(chosen.status_code, 200, chosen.text)
+            self.assertEqual(chosen.json()["proposal"]["document"]["action"], "refund")
+            self.assertEqual(
+                client.post(
+                    path + "/resolution-proposal",
+                    auth=credentials,
+                    json={"generation": case["generation"], "action": "replace"},
+                ).status_code,
+                409,
+            )
+
+    def test_resolution_demo_examples_stay_visible_and_notify_customers(self):
+        import sqlalchemy as sa
+
+        from decisionops.domain.cases import investigate_case, review_case
+        from decisionops.domain.execution import execute
+        from decisionops.store import schema as db
+        from decisionops.store.delivery import queue, scan
+        from decisionops.store.portfolio_seed import seed
+        from decisionops.store.resolution_seed import EXAMPLES, seed_resolution_cases
+
+        now = datetime.now(timezone.utc)
+        seed(self.engine, now)
+        with self.engine.begin() as c:
+            cases = seed_resolution_cases(c)
+            self.assertEqual(len(set(cases)), 8)
+            self.assertEqual(seed_resolution_cases(c), cases)
+            scan(c, "demo-store", now)
+            self.assertTrue(set(cases) <= {row["case_id"] for row in queue(c, "demo-store", now)})
+            for index, (case_id, claim) in enumerate(zip(cases, EXAMPLES, strict=True)):
+                action = (
+                    ("voucher", "wait_and_recheck")[index % 2]
+                    if claim == "very_late"
+                    else ("refund", "replace")[index % 2]
+                )
+                prepared = investigate_case(c, case_id, now, resolution_action=action)
+                proposal = prepared["proposal"]
+                self.assertEqual(proposal["document"]["claim_type"], claim)
+                approved = review_case(
+                    c,
+                    case_id,
+                    prepared["generation"],
+                    proposal["id"],
+                    proposal["content_hash"],
+                    "approve",
+                    now,
+                )
+                outcome = execute(c, case_id, approved["approval"]["operation_id"], now)
+                self.assertEqual(outcome["status"], "verified")
+                self.assertEqual(
+                    c.scalar(
+                        sa.select(sa.func.count())
+                        .select_from(db.customer_notifications)
+                        .where(db.customer_notifications.c.case_id == case_id)
+                    ),
+                    2,
+                )
+
     def test_portfolio_seed_has_three_cases_and_keeps_existing_fixture_profile(self):
         from decisionops.store.delivery import queue
         from decisionops.store.delivery_seed import seed as full_seed

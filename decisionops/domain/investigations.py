@@ -6,11 +6,17 @@ import uuid
 import sqlalchemy as sa
 
 from decisionops.store import schema as db
-from decisionops.domain.proposals import build_proposal, check_proposal, document_hash
+from decisionops.domain.proposals import (
+    build_proposal,
+    build_resolution_proposal,
+    check_proposal,
+    document_hash,
+)
+from decisionops.domain.resolution_evidence import resolution_eligibility
 from decisionops.domain.read_tools import AssessmentRequest, canonical, read_assessment
 
 
-def investigate(connection, request, now):
+def investigate(connection, request, now, *, resolution_action=None, case_id=None):
     assessment = json.loads(canonical(read_assessment(connection, request, now)))
     investigation_id = "INV-" + uuid.uuid4().hex
     connection.execute(
@@ -18,7 +24,13 @@ def investigate(connection, request, now):
             id=investigation_id, order_id=request.order_id, created_at=now, assessment=assessment
         )
     )
-    document = build_proposal(assessment)
+    if resolution_action is None:
+        document = build_proposal(assessment)
+    else:
+        eligibility = resolution_eligibility(connection, request, assessment, now, case_id=case_id)
+        document = build_resolution_proposal(assessment, eligibility, resolution_action)
+        if document is None:
+            raise ValueError("Selected resolution is not permitted by current evidence")
     proposal_id = None
     if document is not None:
         proposal_id = "PROP-" + uuid.uuid4().hex
@@ -77,7 +89,14 @@ def recheck(connection, proposal_id, now):
     saved = load_proposal(connection, proposal_id)
     request = AssessmentRequest(**saved["document"]["request"])
     current = read_assessment(connection, request, now)
-    result = check_proposal(saved["document"], current)
+    eligibility = (
+        resolution_eligibility(
+            connection, request, current, now, case_id=saved["document"].get("case_id")
+        )
+        if saved["document"].get("schema_version") == 2
+        else None
+    )
+    result = check_proposal(saved["document"], current, eligibility=eligibility)
     result.update(
         proposal_id=proposal_id,
         investigation_id=saved["investigation_id"],

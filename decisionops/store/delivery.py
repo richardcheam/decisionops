@@ -362,7 +362,16 @@ def scan(connection, store_id, now=None):
                 {"shipment_id": row["shipment_id"], "trigger": kind},
                 now,
             )
-        active = bool(kinds)
+        verified_claim = (
+            connection.scalar(
+                sa.select(db.verified_resolution_claims.c.case_id).where(
+                    db.verified_resolution_claims.c.case_id == case["id"]
+                )
+            )
+            if not closed and not kinds
+            else None
+        )
+        active = bool(kinds or verified_claim)
         if link["active"] != active:
             connection.execute(db.delivery_case_links.update().where(*scope).values(active=active))
             event(

@@ -14,6 +14,27 @@ type Assessment = {
   read_tools: Evidence[];
   scope_reasons?: string[];
 };
+export type ResolutionAction = "replace" | "refund" | "voucher" | "wait_and_recheck";
+export type Resolution = {
+  action: ResolutionAction;
+  amount_minor?: number;
+  recheck_after_hours?: number;
+  reason?: string;
+};
+export const resolutionLabels: Record<ResolutionAction, string> = {
+  replace: "replacement",
+  refund: "refund",
+  voucher: "voucher",
+  wait_and_recheck: "carrier recheck",
+};
+export function resolutionSummary(option: Resolution): string {
+  const title = resolutionLabels[option.action];
+  if (option.amount_minor !== undefined) {
+    return title + " · " + new Intl.NumberFormat("en", { style: "currency", currency: "EUR" }).format(option.amount_minor / 100);
+  }
+  return option.recheck_after_hours === undefined ? title : title + " · in " + option.recheck_after_hours + " hours";
+}
+
 export type Case = {
   id: string;
   status: string;
@@ -33,7 +54,7 @@ export type Case = {
   proposal?: {
     id: string;
     content_hash: string;
-    document: { policy_id: string; request: { items: Record<string, number> } };
+    document: { policy_id: string; resolution?: Resolution; request: { items: Record<string, number> } };
   } | null;
   approval?: { operation_id: string; actor: string } | null;
   events?: {

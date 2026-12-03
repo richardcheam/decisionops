@@ -1,5 +1,7 @@
 """Approved local replacement, atomic stock reservation, and ledger reconciliation."""
 
+from datetime import timedelta
+
 import sqlalchemy as sa
 
 from decisionops.store import schema as db
@@ -60,6 +62,83 @@ def reconcile(connection, operation_id):
         for row in resolutions
         if row["kind"] == "replacement" and row["order_id"] == operation["order_id"]
     }
+    refund_amount = connection.scalar(
+        sa.select(db.refund_receipts.c.amount_minor).where(
+            db.refund_receipts.c.operation_id == operation_id
+        )
+    )
+    followup = (
+        connection.execute(
+            sa.select(db.resolution_followups).where(
+                db.resolution_followups.c.operation_id == operation_id
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if refund_amount is not None or followup is not None:
+        review = (
+            connection.execute(
+                sa.select(db.reviews).where(db.reviews.c.id == operation["review_id"])
+            )
+            .mappings()
+            .one()
+        )
+        proposal = load_proposal(connection, review["proposal_id"])
+        case = (
+            connection.execute(sa.select(db.cases).where(db.cases.c.id == operation["case_id"]))
+            .mappings()
+            .one()
+        )
+        refund_lines = {
+            row["variant_id"]: row["quantity"]
+            for row in resolutions
+            if row["kind"] == "refund" and row["order_id"] == operation["order_id"]
+        }
+        resolution = proposal["document"].get("resolution", {})
+        if followup is None:
+            effect_matches = (
+                resolution == {"action": "refund", "amount_minor": refund_amount}
+                and refund_lines == expected
+                and len(resolutions) == len(expected)
+            )
+            result_details = {"action": "refund", "amount_minor": refund_amount}
+        else:
+            action = followup["action"]
+            result_details = {"action": action}
+            if action == "voucher":
+                result_details.update(
+                    amount_minor=followup["amount_minor"], voucher_code=followup["voucher_code"]
+                )
+                effect_matches = resolution == {
+                    "action": "voucher",
+                    "amount_minor": followup["amount_minor"],
+                } and followup["voucher_code"] == "MP-" + operation_id.removeprefix("OP-")
+            else:
+                result_details["due_at"] = followup["due_at"].isoformat()
+                effect_matches = (
+                    resolution.get("action") == "wait_and_recheck"
+                    and type(resolution.get("recheck_after_hours")) is int
+                    and followup["due_at"]
+                    == operation["completed_at"]
+                    + timedelta(hours=resolution["recheck_after_hours"])
+                )
+            effect_matches = effect_matches and refund_amount is None and not resolutions
+        valid = (
+            effect_matches
+            and proposal["content_hash"] == review["content_hash"]
+            and proposal["document"]["request"] == operation["request"] == case["request"]
+            and not (heads or lines or held)
+            and case["status"] == "executed"
+            and case["approval_id"] == review["id"]
+        )
+        return {
+            "status": "verified" if valid else "inconsistent",
+            "operation_id": operation_id,
+            "case_id": operation["case_id"],
+            "order_id": operation["order_id"],
+            "resolution": result_details,
+        }
     inventory_issues = []
     for reservation in held:
         condition = sa.and_(
@@ -158,6 +237,9 @@ def execute(connection, case_id, operation_id, now=None):
         or proposal["document"]["request"] != case["request"]
     ):
         raise ValueError("Approval/proposal/request binding is inconsistent")
+    resolution = proposal["document"].get("resolution", {"action": "replace"})
+    if resolution["action"] not in {"replace", "refund", "voucher", "wait_and_recheck"}:
+        raise ValueError("Selected resolution has no execution handler")
     request = AssessmentRequest(**case["request"])
     order = lock_business(connection, request)
     now = clock(connection, now)
@@ -174,6 +256,58 @@ def execute(connection, case_id, operation_id, now=None):
             completed_at=now,
         )
     )
+    action = resolution["action"]
+    if action != "replace":
+        if action == "refund":
+            connection.execute(
+                db.refund_receipts.insert().values(
+                    operation_id=operation_id, amount_minor=resolution["amount_minor"]
+                )
+            )
+            connection.execute(
+                db.resolutions.insert(),
+                [
+                    {
+                        "id": "RES-" + operation_id + "-" + variant,
+                        "order_id": case["order_id"],
+                        "variant_id": variant,
+                        "quantity": quantity,
+                        "kind": "refund",
+                        "operation_id": operation_id,
+                    }
+                    for variant, quantity in sorted(request.items.items())
+                ],
+            )
+        else:
+            fields = (
+                {
+                    "amount_minor": resolution["amount_minor"],
+                    "voucher_code": "MP-" + operation_id.removeprefix("OP-"),
+                }
+                if action == "voucher"
+                else {"due_at": now + timedelta(hours=resolution["recheck_after_hours"])}
+            )
+            connection.execute(
+                db.resolution_followups.insert().values(
+                    operation_id=operation_id, action=action, **fields
+                )
+            )
+        connection.execute(
+            db.cases.update()
+            .where(db.cases.c.id == case_id)
+            .values(status="executed", updated_at=now)
+        )
+        result = reconcile(connection, operation_id)
+        if result["status"] != "verified":
+            raise ValueError("Resolution records inconsistent; roll back and investigate")
+        event(
+            connection,
+            case_id,
+            "executed",
+            {"operation_id": operation_id, **result["resolution"]},
+            now,
+        )
+        return result
     replacement_id = "REPL-" + operation_id
     connection.execute(
         db.replacement_orders.insert().values(

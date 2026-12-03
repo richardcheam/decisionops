@@ -454,3 +454,32 @@ test('queue and case keep a 24px gap as the available width changes', async ({ p
   await expect(page.getByRole('button', { name: 'To do', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Needs action', exact: true })).toHaveCount(0);
 });
+
+test('staff verifies a delivered item problem, then approves and confirms its refund separately', async ({ page, request }) => {
+  const cases = await (await request.get('/api/exceptions', { headers })).json();
+  const delivered = cases.find((row: { order_id: string }) => row.order_id === 'NONRECEIPT');
+  expect(delivered).toBeTruthy();
+  await login(page, '/staff#case=' + delivered.case_id);
+  const panel = page.getByTestId('selected-case');
+  await expect(panel).toHaveAttribute('data-case-id', delivered.case_id);
+  await panel.getByText('Verify an item problem', { exact: true }).click();
+  await panel.getByLabel('Verified issue').selectOption('wrong_item');
+  const verification = page.waitForResponse(response => response.url().endsWith('/resolution-verification'));
+  await panel.getByRole('button', { name: 'Record verified issue' }).click();
+  expect((await verification).ok()).toBeTruthy();
+  await panel.getByRole('button', { name: 'Check available options' }).click();
+  await panel.getByRole('button', { name: /Propose refund/ }).click();
+  await panel.getByRole('button', { name: 'Approve refund', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('Approve this refund?');
+  const review = page.waitForResponse(response => response.url().endsWith('/review') && response.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Confirm approval', exact: true }).click();
+  expect((await review).ok()).toBeTruthy();
+  const before = await (await request.get('/api/cases/' + delivered.case_id, { headers })).json();
+  expect(before.status).toBe('approved');
+  expect(before.operation).toBeNull();
+  await panel.getByRole('button', { name: 'Confirm refund', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm refund', exact: true }).click();
+  await expect(panel.getByRole('heading', { name: 'Resolution confirmed' })).toBeVisible({ timeout: 30000 });
+  const executed = await (await request.get('/api/cases/' + delivered.case_id, { headers })).json();
+  expect(executed.operation.resolution).toEqual({ action: 'refund', amount_minor: 2900 });
+});

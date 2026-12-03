@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { readChatReply, type ChatUpdate } from "../chat-stream";
 import { AssistantToggle } from "../support-chat-widget";
 import { DeliveryWorkspace, type ChatReply } from "../delivery-workspace";
-import { formatCaseItems, type Case } from "./case-data";
+import { formatCaseItems, resolutionLabels, resolutionSummary, type Resolution, type Case } from "./case-data";
 import { CasePanel, CaseRecommendation } from "./case-panel";
 import "./operations.css";
 
@@ -25,6 +25,7 @@ type Confirmation = {
   hash: string;
   items: Record<string, number>;
   operationId?: string;
+  resolution?: Resolution;
 };
 
 class StaffRequestError extends Error {
@@ -505,6 +506,7 @@ export function StaffWorkspace() {
       hash: active.proposal.content_hash,
       items: { ...active.request.items },
       operationId: active.approval?.operation_id,
+      resolution: active.proposal.document.resolution,
     });
   }
   async function review(
@@ -669,6 +671,11 @@ export function StaffWorkspace() {
             onApprove={() => confirmation("approve")}
             onDecline={() => void review("reject")}
             onCreateReplacement={() => confirmation("execute")}
+            onLoadResolutions={() => request("/api/cases/" + active!.id + "/resolution-options")}
+            onSelectResolution={(generation, action) => perform(() => request("/api/cases/" + active!.id + "/resolution-proposal", { generation, action }))}
+            onVerifyIssue={(claim_type, photo) => perform(() => request("/api/cases/" + active!.id + "/resolution-verification", {
+              generation: active!.generation, claim_type, photo_reference: claim_type === "damaged" ? photo : null,
+            }))}
             onReportChange={setReport}
             onSubmitReport={investigateShipment}
             onReasonChange={setReason}
@@ -686,12 +693,19 @@ export function StaffWorkspace() {
         <Dialog labelledBy="confirm-title" busy={busy} onClose={() => setConfirm(null)}>
             <h2 id="confirm-title" tabIndex={-1} data-dialog-focus>
               {confirm.action === "approve"
-                ? "Approve this replacement?"
-                : "Create this replacement?"}
+                ? "Approve this " + resolutionLabels[confirm.resolution?.action ?? "replace"] + "?"
+                : confirm.resolution && confirm.resolution.action !== "replace"
+                  ? "Confirm this " + resolutionLabels[confirm.resolution.action] + "?"
+                  : "Create this replacement?"}
             </h2>
             <p>{formatCaseItems(confirm.items)}</p>
+            {confirm.resolution && <p>{resolutionSummary(confirm.resolution)}</p>}
             <p className="muted">
-              {confirm.action === "approve"
+              {confirm.resolution && confirm.resolution.action !== "replace"
+                ? confirm.action === "approve"
+                  ? "This records your approval. Confirm the action separately to complete it."
+                  : "This records the approved action for the items shown above."
+                : confirm.action === "approve"
                 ? "Approve the items and quantities shown above. You will still need to choose Create replacement to set the items aside."
                 : "Create the replacement for these items and set them aside. This does not ship them."}
             </p>
@@ -714,7 +728,7 @@ export function StaffWorkspace() {
               >
                 {confirm.action === "approve"
                   ? "Confirm approval"
-                  : "Confirm replacement"}
+                  : "Confirm " + resolutionLabels[confirm.resolution?.action ?? "replace"]}
               </button>
             </div>
         </Dialog>

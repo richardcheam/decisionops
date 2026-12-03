@@ -164,14 +164,63 @@ def open_case(connection, request, now=None):
     return show_case(connection, case_id)
 
 
-def investigate_case(connection, case_id, now=None):
+def verify_resolution_claim(connection, case_id, claim_type, actor, *, photo_reference=None):
+    """Record an explicit, scoped staff verification and invalidate any old approval."""
+    case = lock_case(connection, case_id)
+    if case["status"] == "executed":
+        raise ValueError("An executed case cannot be changed")
+    if claim_type not in {"damaged", "wrong_item", "missing_item"} or not actor:
+        raise ValueError("A supported claim and authenticated reviewer are required")
+    if claim_type == "damaged" and not photo_reference:
+        raise ValueError("Verified damage requires a photo reference")
+    now = clock(connection)
+    connection.execute(
+        db.verified_resolution_claims.delete().where(
+            db.verified_resolution_claims.c.case_id == case_id
+        )
+    )
+    connection.execute(
+        db.verified_resolution_claims.insert().values(
+            case_id=case_id,
+            revision=identifier("CLAIM"),
+            claim_type=claim_type,
+            actor=actor,
+            request=case["request"],
+            photo_reference=photo_reference,
+            verified_at=now,
+        )
+    )
+    connection.execute(
+        db.cases.update()
+        .where(db.cases.c.id == case_id)
+        .values(
+            status="open",
+            generation=case["generation"] + 1,
+            proposal_id=None,
+            approval_id=None,
+            updated_at=now,
+        )
+    )
+    event(
+        connection,
+        case_id,
+        "resolution_claim_verified",
+        {"claim_type": claim_type, "actor": actor},
+        now,
+    )
+    return show_case(connection, case_id)
+
+
+def investigate_case(connection, case_id, now=None, *, resolution_action=None):
     case = lock_case(connection, case_id)
     if case["status"] == "executed":
         raise ValueError("Executed cases cannot be reinvestigated")
     request = AssessmentRequest(**case["request"])
     lock_business(connection, request)
     now = clock(connection, now)
-    saved = investigate(connection, request, now)
+    saved = investigate(
+        connection, request, now, resolution_action=resolution_action, case_id=case_id
+    )
     status = (
         "awaiting_review"
         if saved["proposal_id"]
@@ -310,6 +359,7 @@ def review_case(
             "content_hash": content_hash,
             "operation_id": operation_id,
             "actor": actor,
+            "action": proposal["document"].get("resolution", {}).get("action"),
         },
         now,
     )

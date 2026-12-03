@@ -83,7 +83,9 @@ def main():
     parser.add_argument("--model", default="qwen35-local:2b")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--resume", action="store_true", help="skip case ids already recorded in --out")
+    parser.add_argument(
+        "--resume", action="store_true", help="skip case ids already recorded in --out"
+    )
     args = parser.parse_args()
     if args.limit is not None and (args.split != "dev" or args.limit < 1):
         parser.error("--limit is available only for a positive-sized development slice")

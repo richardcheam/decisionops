@@ -105,7 +105,8 @@ resolutions = sa.Table(
     ),
     sa.UniqueConstraint("operation_id", "variant_id", name="uq_resolution_operation_variant"),
     sa.CheckConstraint(
-        "operation_id IS NULL OR kind = 'replacement'", name="ck_resolution_operation_kind"
+        "operation_id IS NULL OR kind IN ('replacement', 'refund')",
+        name="ck_resolution_operation_kind",
     ),
     sa.ForeignKeyConstraint(
         ["order_id", "variant_id"], ["order_lines.order_id", "order_lines.variant_id"]
@@ -221,6 +222,52 @@ operations = sa.Table(
     ),
     sa.ForeignKeyConstraint(
         ["case_id", "order_id"], ["commerce_cases.id", "commerce_cases.order_id"]
+    ),
+)
+verified_resolution_claims = sa.Table(
+    "commerce_verified_resolution_claims",
+    metadata,
+    sa.Column("case_id", sa.String, sa.ForeignKey("commerce_cases.id"), primary_key=True),
+    sa.Column("revision", sa.String, nullable=False),
+    sa.Column("claim_type", sa.String, nullable=False),
+    sa.Column("actor", sa.String(128), nullable=False),
+    sa.Column("request", JSONB, nullable=False),
+    sa.Column("photo_reference", sa.String(128)),
+    sa.Column("verified_at", sa.DateTime(timezone=True), nullable=False),
+    sa.CheckConstraint("claim_type IN ('damaged', 'wrong_item', 'missing_item')"),
+    sa.CheckConstraint("claim_type <> 'damaged' OR photo_reference IS NOT NULL"),
+)
+refund_receipts = sa.Table(
+    "commerce_refund_receipts",
+    metadata,
+    sa.Column(
+        "operation_id",
+        sa.String,
+        sa.ForeignKey("commerce_operations.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    sa.Column("amount_minor", sa.Integer, nullable=False),
+    sa.CheckConstraint("amount_minor > 0"),
+)
+resolution_followups = sa.Table(
+    "commerce_resolution_followups",
+    metadata,
+    sa.Column(
+        "operation_id",
+        sa.String,
+        sa.ForeignKey("commerce_operations.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    sa.Column("action", sa.String, nullable=False),
+    sa.Column("voucher_code", sa.String, unique=True),
+    sa.Column("amount_minor", sa.Integer),
+    sa.Column("due_at", sa.DateTime(timezone=True)),
+    sa.Column("checked_at", sa.DateTime(timezone=True)),
+    sa.CheckConstraint(
+        "(action = 'voucher' AND voucher_code IS NOT NULL AND amount_minor IS NOT NULL "
+        "AND amount_minor > 0 AND due_at IS NULL AND checked_at IS NULL) OR "
+        "(action = 'wait_and_recheck' AND voucher_code IS NULL AND amount_minor IS NULL "
+        "AND due_at IS NOT NULL)"
     ),
 )
 replacement_orders = sa.Table(

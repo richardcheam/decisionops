@@ -27,7 +27,9 @@ def claim_one(engine, lease_seconds=30):
 def work_once(engine, lease_seconds=30):
     owned = claim_one(engine, lease_seconds)
     if owned is None:
-        return {"event": "idle"}
+        with engine.begin() as connection:
+            connection.exec_driver_sql("SET LOCAL statement_timeout='5s'")
+            return jobs.run_due_carrier_recheck(connection) or {"event": "idle"}
     try:
         result = run_graph(engine, owned["id"], owned["token"])
         return {
