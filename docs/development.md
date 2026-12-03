@@ -94,8 +94,9 @@ uv run --locked --all-groups python -m evals.draft_review \
 ## External retail benchmark
 
 The retail probe uses the pinned τ²-Bench release in its own Python environment.
-It scores the final simulator database state. No official natural-language judge
-runs in the probe.
+It uses database scoring for both arms. The historical adapter v1 is preserved at
+commit `80176eb`. The current adapter is v2. Both probes use the same 20 development
+tasks, and the 94 reporting tasks remain frozen.
 
 ```bash
 tau_source="$PWD/runs/tau2-bench"
@@ -114,23 +115,21 @@ dispatch. Use `--resume` after interruptions. Raw dialogues stay in ignored
 ```bash
 uv pip install --python "$tau_source/.venv/bin/python" boto3==1.44.18 botocore==1.44.18
 export AWS_REGION=eu-north-1 DECISIONOPS_BEDROCK_LIVE=1
-uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase pilot --out runs/m6b-pilot.jsonl --cap 1 --resume
-uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase probe --out runs/m6b-retail-probe.jsonl --cap 3 --resume
+uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase pilot --out runs/m6b-v2/m6b-pilot.jsonl --cap 1 --resume
+uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase probe --out runs/m6b-v2/m6b-retail-probe.jsonl --cap 5 --resume
 python3 -m evals.report --check
 ```
 
-**Full run needs approval.** The measured dialogue projection alone exceeds the
-current $10 ceiling, before the required GPT-4.1 judge. Approve a budget and the
-judge provider, supply its credentials through the environment, and review a cap
-change and total dialogue-plus-judge estimate. Store that approved total as
-`full_usd` in the projection file. The runner currently rejects projections above
-$10. After the approved changes, the full command is:
+**Full run needs approval.** The two reporting projections and spend limits are
+recorded in [Evaluation](evaluation.md#adapter-v2-development-probe-database-scored)
+and the roadmap progress log. The runner refuses to dispatch reporting tasks.
+To inspect the frozen full-run plan without model calls:
 
 ```bash
-DECISIONOPS_TAU2_OFFICIAL_JUDGE=1 uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase full --official-judge --projection runs/m6b-approved-projection.json --out runs/m6b-full.jsonl --cap "$approved_cap" --resume
+uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase full --dry-run --out runs/m6b-v2/reporting.jsonl
 ```
 
-In the completed probe, an exchange stalled when the simulator answered with a
+In the adapter v1 probe, an exchange stalled when the simulator answered with a
 full sentence of consent and a conversation-stop marker after the scaffold asked
 for a standalone confirmation. A different exchange ended out of scope after the
 model attempted multiple tool calls and the scaffold asked which to check first.

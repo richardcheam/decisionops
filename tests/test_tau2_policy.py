@@ -79,3 +79,26 @@ def test_budget_reserves_before_dispatch_and_rejects_unpriced_models(tmp_path):
             fixture, RunSpend(tmp_path / "small.sqlite", "0.001"), catalog, {"bedrock/test": "test"}
         )(model="bedrock/test")
     assert len(calls) == 1
+
+
+def test_retail_consent_needs_the_exact_preceding_action():
+    from evals.tau2.policy import exact_consent
+
+    args = {"order_id": "#W123", "reason": "ordered by mistake"}
+    proposal = "Please confirm: cancel order #W123 because it was ordered by mistake."
+    assert exact_consent("cancel_pending_order", args, proposal, "Yes, please proceed. Thank you!")
+    assert not exact_consent("cancel_pending_order", args, proposal, "Yes, but use another order.")
+    assert not exact_consent("cancel_pending_order", args, proposal, "Yes, cancel #W999.")
+    assert not exact_consent(
+        "cancel_pending_order", args, proposal.replace("#W123", "#W999"), "Yes."
+    )
+    assert not exact_consent(
+        "cancel_pending_order", args, proposal.replace("cancel", "exchange"), "Yes."
+    )
+
+
+def test_retail_login_tolerates_case_and_spacing_without_using_unstated_identity():
+    db = SimpleNamespace(users={})
+    args = {"email": "Buyer@example.test"}
+    assert scope(db, "find_user_id_by_email", args, None, "Email: < BUYER @ example.test >.")
+    assert not scope(db, "find_user_id_by_email", args, None, "notbuyer@example.test")
