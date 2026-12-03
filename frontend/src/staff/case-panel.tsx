@@ -21,6 +21,7 @@ const events: Record<string, string> = {
   adaptive_proposed: "Evidence checked — proposal prepared",
   adaptive_finished: "Shipment investigation finished",
   carrier_conflict_reviewed: "Carrier conflict reviewed",
+  carrier_note_read: "Carrier note read by model",
   investigated: "Order checked",
   reviewed: "Review decision saved",
   approval_invalidated: "Information changed — approval needed again",
@@ -85,6 +86,7 @@ type Props = {
   onApprove: () => void;
   onDecline: () => void;
   onCreateReplacement: () => void;
+  onReadCarrierNote: (sourceId: string) => Promise<void>;
   onLoadResolutions: () => Promise<{generation: number; options: Resolution[]; excluded?: Record<string, string[]>}>;
   onSelectResolution: (generation: number, action: ResolutionAction) => Promise<void>;
   onVerifyIssue: (claim: "damaged" | "wrong_item" | "missing_item", photo: string) => Promise<void>;
@@ -183,7 +185,9 @@ const carrierLabels: Record<string, string> = {
   shipped: "Shipped", dispatched: "Dispatched", unknown: "Tracking status unknown",
 };
 
-function CaseTimeline({ active, conflict }: { active: Case; conflict: boolean }) {
+function CaseTimeline({ active, conflict, busy, onReadCarrierNote }: {
+  active: Case; conflict: boolean; busy: boolean; onReadCarrierNote: Props["onReadCarrierNote"];
+}) {
   const [expanded, setExpanded] = useState(false);
   const pair = terminalConflict(active);
   const conflicts = new Set(pair ? [pair.lost.id, pair.delivered.id] : []);
@@ -215,6 +219,17 @@ function CaseTimeline({ active, conflict }: { active: Case; conflict: boolean })
         {row.conflict && <span className="staff-conflict-tag">Conflict</span>}
         {row.note && <small>{row.note}</small>}
         {row.quote && <blockquote>{row.quote}</blockquote>}
+        {row.source === "Carrier" && active.delivery?.carrier_events.some(
+          entry => entry.id === row.id && typeof entry.original.note === "string" && entry.original.note.trim()
+        ) && <button className="quiet" type="button" disabled={busy} onClick={() => void onReadCarrierNote(row.id)}>Read carrier note</button>}
+        {active.events?.find(event => event.id === row.id && event.kind === "carrier_note_read")?.details.findings instanceof Array &&
+          (active.events.find(event => event.id === row.id)?.details.findings as {
+            field: string; value: string | boolean; quote?: string; needs_staff_review: boolean;
+          }[]).map(finding => <div key={finding.field}>
+            <span>{finding.field.replaceAll("_", " ")} · {String(finding.value)}</span>
+            {finding.needs_staff_review && <small>Needs staff verification</small>}
+            {finding.quote && <blockquote>{finding.quote}</blockquote>}
+          </div>)}
       </div>
     </li>)}</ol>
     {rows.length > 3 && <button className="quiet" type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
@@ -347,7 +362,7 @@ export function CasePanel(props: Props) {
         <div className="staff-case-evidence">
           <Conditions active={active} stale={evidenceNeedsRefresh} />
           <ConflictWorkup active={active} />
-          <CaseTimeline key={active.id} active={active} conflict={caseTag?.label === "Carrier conflict"} />
+          <CaseTimeline key={active.id} active={active} conflict={caseTag?.label === "Carrier conflict"} busy={busy} onReadCarrierNote={props.onReadCarrierNote} />
         </div>
         <div className="staff-case-decision">
           <CaseRecommendation {...props} active={active} onEscalate={() => setEscalation(true)} />

@@ -326,6 +326,32 @@ class DeliveryTests(unittest.TestCase):
         self.assertTrue(summary["draft_question"].endswith("?"))
         self.assertTrue(summary["suggestion"])
 
+        from decisionops.store.carrier_findings import load_note, save_findings
+        from decisionops.store.delivery import timeline
+
+        with self.engine.begin() as c:
+            records = timeline(c, "demo-store", "PARCEL-CONFLICT")
+            source = next(row["id"] for row in records if row["original"].get("note"))
+            with self.assertRaises(LookupError):
+                load_note(c, "unrelated-case", source)
+            note = load_note(c, case_id, source)
+            findings = [{"kind": "model-read", "quote": note, "needs_staff_review": True}]
+            with self.assertRaisesRegex(ValueError, "changed"):
+                save_findings(
+                    c, case_id, case["generation"] - 1, source, note, findings, "reviewer"
+                )
+            save_findings(c, case_id, case["generation"], source, note, findings, "reviewer")
+            refreshed = show_case(c, case_id)
+            self.assertIsNone(refreshed["proposal"])
+            self.assertIn(
+                findings,
+                [
+                    row["details"]["findings"]
+                    for row in refreshed["events"]
+                    if row["kind"] == "carrier_note_read"
+                ],
+            )
+
     def test_portfolio_seed_has_three_cases_and_keeps_existing_fixture_profile(self):
         from decisionops.store.delivery import queue
         from decisionops.store.delivery_seed import seed as full_seed

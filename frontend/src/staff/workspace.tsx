@@ -671,6 +671,9 @@ export function StaffWorkspace() {
             onApprove={() => confirmation("approve")}
             onDecline={() => void review("reject")}
             onCreateReplacement={() => confirmation("execute")}
+            onReadCarrierNote={source_id => perform(() => request("/api/cases/" + active!.id + "/carrier-note-findings", {
+              generation: active!.generation, source_id,
+            }))}
             onLoadResolutions={() => request("/api/cases/" + active!.id + "/resolution-options")}
             onSelectResolution={(generation, action) => perform(() => request("/api/cases/" + active!.id + "/resolution-proposal", { generation, action }))}
             onVerifyIssue={(claim_type, photo) => perform(() => request("/api/cases/" + active!.id + "/resolution-verification", {

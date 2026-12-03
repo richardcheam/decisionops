@@ -619,6 +619,33 @@ def create_app(
             except LookupError:
                 raise HTTPException(404, "No customer conversation is attached") from None
 
+    class CarrierNoteRead(StrictBody):
+        source_id: Annotated[str, Field(min_length=1, max_length=64)]
+        generation: Annotated[int, Field(ge=0)]
+
+    @router.post("/cases/{case_id}/carrier-note-findings", dependencies=[Depends(mutation)])
+    def extract_carrier_note(case_id: str, body: CarrierNoteRead, actor: str = Depends(staff)):
+        from decisionops.domain.model_evidence import read_carrier_note
+        from decisionops.store.carrier_findings import load_note, save_findings
+
+        if model is None or model.provider != "ollama":
+            raise HTTPException(503, "Configure the local model to read carrier notes")
+        with transaction(readonly=True) as connection:
+            authorize_case(connection, case_id)
+            try:
+                note = load_note(connection, case_id, body.source_id)
+            except LookupError:
+                raise HTTPException(404, "Carrier note not found for this case") from None
+        try:
+            findings = read_carrier_note(model, note, source_id=body.source_id, threshold=0.8)
+        except (ValueError, TimeoutError):
+            raise HTTPException(503, "The model could not read this carrier note") from None
+        with transaction() as connection:
+            authorize_case(connection, case_id)
+            return save_findings(
+                connection, case_id, body.generation, body.source_id, note, findings, actor
+            )
+
     @router.get("/cases/{case_id}/resolution-options")
     def resolution_options(case_id: str, actor: str = Depends(staff)):
         from decisionops.domain.cases import clock
