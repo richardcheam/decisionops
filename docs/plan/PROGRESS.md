@@ -480,4 +480,14 @@ Passes serially
 
 - M7 merged the verified-scope M6b-fix candidate with no model changes. Its full serial gate is queued after M6b's gate in tmux m7-exact, log /tmp/m7-exact.log. The final docs merge and push follow M6b's publication.
 
+- M7: retain the M6 rubric and compare contemporary rule/local/large/cascade arms on the same fixtures, with a claim-matched, affirmative-policy gate. Development compares Nova Micro, Nova Lite and Nova 2 Lite and picks threshold by zero unsafe recommendations, exact accuracy, then estimated cost. Held-out reuses the already published M6 split and is labeled a secondary evaluation. Use `python -m evals.cascade --split dev --limit 80 --out runs/m7-dev.jsonl --cap 3 --resume` in the serial measured tmux, then freeze selection before the held-out call set. Traces off. The new two-model cascade is an evaluation mode; the running demonstration keeps its current model setup.
 
+- M7 added the model-free gate test and queued development under tmux m7-dev with /tmp/m7-dev.log after M6b model calls stop.
+
+- The stratified 80-case M7 development smoke finished with EXIT=0 in /tmp/m7-dev.log but had no multi-option cases and made zero model calls. The complete development split contains six multi-option cases under the real gates. Run the full development split in `tmux m7-dev-full`, `/tmp/m7-dev-full.log`, using `--split dev --out runs/m7-dev-full.jsonl --cap 3 --resume`. No held-out inspection informed this change.
+
+- M7 full development completed 240 scenarios in /tmp/m7-dev-full.log (EXIT=0). Six admitted multiple choices. Measured 60 hosted calls, including five invalid Nova 2 Lite outputs, retained in the frozen development file. No recommendation went outside the development rubric under the scoped eligibility gate. The frozen selection is Nova Micro with three unanimous samples. Launch `tmux m7-heldout`, /tmp/m7-heldout.log, `--split heldout --selection results/m7-cascade-selection.json --out runs/m7-heldout.jsonl --cap 3 --resume`. Do not tune from held-out.
+
+- M7 added the executable `--cascade-only` path and a scripted test confirming unanimous scoped results skip large inference. The paired evaluation remains unchanged.
+
+- M7 held-out comparison completed all 160 scenarios at EXIT=0 in /tmp/m7-heldout.log. Three cases admitted competing choices. Nova Micro returned nine valid samples, Devstral three. Qwen's three ranking calls hit the 4s deadline and are retained as failures with the rules fallback. Each arm matched 156/160 with zero unsafe recommendations. The three cascade thresholds made equivalent recommendations and no large-tier escalations under this sample. Freeze evidence and report all ties, costs, tokens, latency and the restricted denominator. Rules remain the recommendation for this demo.
