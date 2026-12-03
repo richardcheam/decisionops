@@ -141,7 +141,10 @@ def read_visual_evidence(
     extracted = FindingSet.model_validate(
         vision.extract_image_json(
             instruction
-            + " Give a normalized bounding box for the region that supports each finding.",
+            + " Each region must be an object with left, top, right, and bottom as fractions "
+            "between 0 and 1, with origin in the top left. Do not return pixel coordinates. "
+            "Use JSON booleans for signature_present, address_match, damage_visible and item_match. "
+            "Use a YYYY-MM-DD string for delivered_date.",
             features,
             image,
             schema,

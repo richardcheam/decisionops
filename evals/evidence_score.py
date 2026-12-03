@@ -55,6 +55,12 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--cap", default="3.00")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument(
+        "--pace",
+        type=float,
+        default=35,
+        help="Minimum seconds between calls to the same vision profile",
+    )
     parser.add_argument("--summary", action="store_true")
     args = parser.parse_args()
     if args.summary:
@@ -112,9 +118,15 @@ def main():
             raise ValueError("Saved results do not match this evaluation split")
         spend = RunSpend(args.out.with_suffix(".sqlite"), args.cap)
         run_id = hashlib.sha256(str(args.out.resolve()).encode()).hexdigest()[:16]
+        last_vision_call = {}
         for index, (row, model_id) in enumerate(pairs):
             if (row["id"], model_id) in completed:
                 continue
+            if row["kind"] != "note":
+                remaining = args.pace - (time.monotonic() - last_vision_call.get(model_id, 0))
+                if remaining > 0:
+                    time.sleep(remaining)
+                last_vision_call[model_id] = time.monotonic()
             calls = []
             started = time.monotonic()
 
