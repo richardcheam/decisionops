@@ -19,7 +19,7 @@
 | M6 human draft labels | NEEDS HUMAN | roadmap/m6-evaluation | Label the 60 fictional drafts in the local Langfuse queue. |
 | M6b External benchmark (τ²-bench retail) | DONE | roadmap/m6b-tau2-retail | Paired probe and offline smoke verified. Full official scoring tracked separately. |
 | M6b full official scoring | NEEDS HUMAN | roadmap/m6b-tau2-retail | $58.69 dialogue estimate before judge exceeds the $10 rule. Budget, judge approval and credentials needed. See development.md#external-retail-benchmark. |
-| M7 Cost-aware cascade | TODO |  | |
+| M7 Cost-aware cascade | IN PROGRESS | roadmap/m7-cascade | Prepared scoped ranking and calibrated agreement protocol. |
 | M8 Calibrated intent routing | TODO |  | |
 | M9 Grounded staff assistant | TODO |  | |
 | M10 MCP server | TODO |  | |
@@ -468,3 +468,5 @@ Passes serially
 - M6b: `tmux m6b-measured` ran the pinned Bedrock pilot and paired 20-task probe with `--resume`, caps $1 and $3. `/tmp/m6b-measured.log` ends `EXIT=0`; all 40 probe rows are frozen. Database-only successes: upstream 8/20, scaffold 1/20. Measured dialogue estimate $2.5743; projected 912 simulations $58.69 before official judge. Full run NEEDS HUMAN under the $10 rule. The exact continuation command and dependencies are in development.md#external-retail-benchmark. ECom-Bench remains optional and deferred.
 
 - M6b DONE at tested candidate `72ba4c1`. The `m6b-exact` tmux gate ran `uv sync --locked --all-groups`, `make lint` and `uv run --locked --all-groups pytest -p no:xdist -q`. All 515 serial PostgreSQL tests passed and `/tmp/m6b-exact.log` records `EXIT=0`. The pinned upstream fake smoke verified both arms and exact confirmation of one simulator write (`/tmp/m6b-final-offline.log`). A fresh Git archive regenerated the report. The full command rejected the over-cap projection before dispatch (`/tmp/m6b-full-budget-guard.log`). Later changes were documentation only. Next scoped milestone is M7.
+
+- M7: retain the M6 rubric and compare contemporary rule/local/large/cascade arms on the same fixtures, with a claim-matched, affirmative-policy gate. Development compares Nova Micro, Nova Lite and Nova 2 Lite and picks threshold by zero unsafe recommendations, exact accuracy, then estimated cost. Held-out reuses the already published M6 split and is labeled a secondary evaluation. Use `python -m evals.cascade --split dev --limit 80 --out runs/m7-dev.jsonl --cap 3 --resume` in the serial measured tmux, then freeze selection before the held-out call set. Traces off. The new two-model cascade is an evaluation mode; the running demonstration keeps its current model setup.

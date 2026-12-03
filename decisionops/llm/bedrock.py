@@ -11,7 +11,16 @@ from decisionops.llm.spend import charge_nanos
 
 class BedrockEvidenceModel:
     def __init__(
-        self, model, catalog, spend, call_id, *, transport=None, tracer=None, capture_raw=False
+        self,
+        model,
+        catalog,
+        spend,
+        call_id,
+        *,
+        transport=None,
+        tracer=None,
+        capture_raw=False,
+        temperature=0,
     ):
         self.model = model
         self.catalog = catalog
@@ -38,7 +47,7 @@ class BedrockEvidenceModel:
                 model=model,
                 region_name=catalog["region"],
                 max_tokens=self.output_limit,
-                temperature=0,
+                temperature=temperature,
                 disable_streaming=True,
                 config=Config(
                     retries={"total_max_attempts": 1, "mode": "standard"},
