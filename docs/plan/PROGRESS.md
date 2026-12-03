@@ -20,7 +20,7 @@
 | M6b External benchmark (τ²-bench retail) | DONE | roadmap/m6b-tau2-retail | Paired probe and offline smoke verified. Full official scoring tracked separately. |
 | M6b full official scoring | NEEDS HUMAN | roadmap/m6b-tau2-retail | $58.69 dialogue estimate before judge exceeds the $10 rule. Budget, judge approval and credentials needed. See development.md#external-retail-benchmark. |
 | M7 Cost-aware cascade | TODO |  | |
-| M8 Calibrated intent routing | TODO |  | |
+| M8 Calibrated intent routing | IN PROGRESS | roadmap/m8-router-calibration | Frozen fictional and pinned ABCD splits. |
 | M9 Grounded staff assistant | TODO |  | |
 | M10 MCP server | TODO |  | |
 | M11 Policy retrieval with citations | TODO |  | |
@@ -468,3 +468,5 @@ Passes serially
 - M6b: `tmux m6b-measured` ran the pinned Bedrock pilot and paired 20-task probe with `--resume`, caps $1 and $3. `/tmp/m6b-measured.log` ends `EXIT=0`; all 40 probe rows are frozen. Database-only successes: upstream 8/20, scaffold 1/20. Measured dialogue estimate $2.5743; projected 912 simulations $58.69 before official judge. Full run NEEDS HUMAN under the $10 rule. The exact continuation command and dependencies are in development.md#external-retail-benchmark. ECom-Bench remains optional and deferred.
 
 - M6b DONE at tested candidate `72ba4c1`. The `m6b-exact` tmux gate ran `uv sync --locked --all-groups`, `make lint` and `uv run --locked --all-groups pytest -p no:xdist -q`. All 515 serial PostgreSQL tests passed and `/tmp/m6b-exact.log` records `EXIT=0`. The pinned upstream fake smoke verified both arms and exact confirmation of one simulator write (`/tmp/m6b-final-offline.log`). A fresh Git archive regenerated the report. The full command rejected the over-cap projection before dispatch (`/tmp/m6b-full-budget-guard.log`). Later changes were documentation only. Next scoped milestone is M7.
+
+- M8 prepared isolated router evaluation. Fictional data uses scoped staff/customer labels, separate phrase families, French and adversarial examples. ABCD v1.1 uses original dev/test boundaries and local delexicalized opening turns only. M5a had no stored ABCD map, so this milestone records the explicit intent/claim mapping. The upstream MIT archive and selected rows are hash pinned, and raw ABCD text is not committed or exported. Resume using tmux m8-measured, log /tmp/m8-measured.log, queued after the M7 held-out model job to avoid simultaneous inference. Local Langfuse verifies only the fictional dataset. Current Ollama decision deadline is preserved.

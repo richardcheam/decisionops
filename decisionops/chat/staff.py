@@ -12,6 +12,7 @@ from decisionops.chat.actions import (
     StaffAction as Intent,
     DemoStaffRouter as DemoRouter,
     resolve_order_references,
+    is_help_request,
 )
 
 STAFF_HELP = (
@@ -230,6 +231,8 @@ def message(
     # choose a case or request an investigation on their behalf.
     if unknown_display_number or len(references) > 1:
         intent = Intent("clarify")
+    elif is_help_request(text):
+        intent = Intent("help")
     else:
         intent = (router or DemoRouter()).choose(text)
     if intent.kind == "investigate" and not re.match(
@@ -297,7 +300,18 @@ def message(
             select(c, conversation, None)
     result = {"intent": intent.kind, "selected_case_id": selected}
     if intent.kind == "help":
-        result.update(text=STAFF_HELP)
+        latest_text = c.scalar(
+            sa.select(db.conversation_messages.c.response["text"].astext)
+            .where(db.conversation_messages.c.conversation_id == conversation["id"])
+            .order_by(db.conversation_messages.c.created_at.desc())
+            .limit(1)
+        )
+        if not is_help_request(text) or latest_text == STAFF_HELP:
+            result.update(
+                intent="clarify", text="What would you like to check? Choose a suggestion below."
+            )
+        else:
+            result.update(text=STAFF_HELP)
     elif intent.kind == "weekly_deliveries":
         from decisionops.store.delivery import report
 
@@ -376,7 +390,7 @@ def message(
         else:
             result.update(status(c, case))
     elif intent.kind == "clarify" and not references:
-        result.update(text=STAFF_HELP)
+        result.update(text="What would you like to check? Choose a suggestion below.")
     else:
         result.update(
             intent="clarify",

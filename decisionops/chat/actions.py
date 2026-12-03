@@ -39,7 +39,7 @@ def is_help_request(message):
     return bool(
         re.fullmatch(
             r"(?:hello(?: there)?|hi(?: there)?|hey|help(?: me)?|i need help|how does this work|"
-            r"(?:what|how) can you help me(?: with)?|how can you help|what can you (?:do|help with))",
+            r"(?:what|how) can you help me(?: with)?|how can you help|what can you (?:do|help with)|who are you|qui êtes-vous)",
             text,
         )
     )

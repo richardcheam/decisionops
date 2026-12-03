@@ -359,6 +359,17 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(response["intent"], "clarify")
         self.assertEqual(response["case_links"], [])
 
+    def test_staff_greetings_and_off_topic_return_distinct_help_and_clarification(self):
+        from decisionops.chat.staff import STAFF_HELP
+
+        client = self.client()
+        identity = self.conversation(client)
+        self.assertEqual(self.say(client, identity, "hi", "hi").json()["text"], STAFF_HELP)
+        for key, text in (("role", "who are you"), ("offtopic", "the moons of Jupiter")):
+            reply = self.say(client, identity, text, key).json()
+            self.assertEqual(reply["intent"], "clarify")
+            self.assertNotEqual(reply["text"], STAFF_HELP)
+
     def test_repeated_reference_to_one_order_does_not_create_false_ambiguity(self):
         client = self.client()
         case = self.case()

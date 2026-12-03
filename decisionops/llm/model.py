@@ -400,9 +400,9 @@ class ChatModel:
             return metadata.get("done") is True and metadata.get("done_reason") in (None, "stop")
         return metadata.get("finish_reason") == "stop"
 
-    def route(self, request, *, config: RunnableConfig | None = None):
+    def route(self, request, *, config: RunnableConfig | None = None, guidance=""):
         return self._choose(
-            ROUTE_INSTRUCTIONS[request["role"]],
+            (ROUTE_INSTRUCTIONS[request["role"]] + " " + guidance).strip(),
             request,
             "kind",
             request["allowed_actions"],

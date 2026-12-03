@@ -23,6 +23,8 @@ def _social_reply(message):
     text = " ".join(message.casefold().split()).strip(" .!?")
     if re.fullmatch(r"hi(?: there)?|hello(?: there)?|hey|good (?:morning|afternoon|evening)", text):
         return "Hi! I’m your shop support assistant. How can I help today?"
+    if text in ("who are you", "qui êtes-vous"):
+        return "I’m the shop’s support assistant. What would you like to check?"
     if text in ("thanks", "thank you", "thanks a lot"):
         return "You’re welcome! Let me know if you need anything else."
     return None
@@ -510,6 +512,15 @@ def message(c, identity, customer, store, text, request_id, router=None):
                     result = {"intent": action.kind, "text": SHOP_GUIDANCE[action.kind]}
                 else:
                     result = {"intent": "clarify", "text": CUSTOMER_CLARIFY}
+    if result["text"] == CUSTOMER_HELP:
+        latest_text = c.scalar(
+            sa.select(db.customer_messages.c.response["text"].astext)
+            .where(db.customer_messages.c.conversation_id == identity)
+            .order_by(db.customer_messages.c.created_at.desc())
+            .limit(1)
+        )
+        if latest_text == CUSTOMER_HELP:
+            result = {"intent": "clarify", "text": CUSTOMER_CLARIFY}
     c.execute(
         db.customer_messages.insert().values(
             conversation_id=identity,

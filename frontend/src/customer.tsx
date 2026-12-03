@@ -467,7 +467,7 @@ export function CustomerPortal() {
     return () => window.removeEventListener('keydown', shortcut);
   }, [session, chatOpen, tab, detached, detailId, busy, conversation?.selected_order_id]);
 
-  const suggestions = !conversation?.messages.length && !pending && !failed.length && !needsAttachment ? [
+  const suggestions = (!conversation?.messages.length || conversation.messages.at(-1)?.response.intent === 'clarify') && !pending && !failed.length && !needsAttachment ? [
     { label: 'Track a parcel', action: () => setMessage('What is my delivery status?') },
     { label: 'Report a missing parcel', action: () => setMessage('My parcel never arrived. Please report it missing.') },
   ] : [];

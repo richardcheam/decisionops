@@ -165,9 +165,25 @@ def create_app(
         model_name = model.model
 
         def route_with_metrics(request):
-            return model.route(
-                request, config=model_trace_config(uuid4().hex, model=f"ollama/{model_name}")
-            )
+            from decisionops.chat.calibration import VARIANTS, admit, reference, routing_profile
+
+            role = request["role"]
+            profile = routing_profile(model_name, role)
+            config = model_trace_config(uuid4().hex, model=f"ollama/{model_name}")
+            if profile is None:
+                return model.route(request, config=config)
+            try:
+                reply = model.route(request, config=config, guidance=VARIANTS[profile["variant"]])
+            except (ValueError, TypeError, TimeoutError):
+                return {"kind": "clarify"}
+            return {
+                "kind": admit(
+                    reply["kind"],
+                    reference(role, request["message"]),
+                    profile["estimates"],
+                    profile["threshold"],
+                )
+            }
 
         action_adapter = ModelActionAdapter(route_with_metrics, timeout_seconds=5, fallback=False)
     if action_adapter is not None:

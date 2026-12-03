@@ -1,0 +1,18 @@
+{
+  "abcd_revision": "6b8700ce67c6b37b062dd7a60abc76d7ef832a97",
+  "abcd_sha256": "2bdf53ac359543dcdc38d55bc6513e78df120363f8f44870716e909f4606de15",
+  "splits": {
+    "dev": {
+      "count": 228,
+      "sha256": "2c5e77fc54b3dc857cef489d8afb3221b6ce19a4442f08f49605fe2a943b76ed",
+      "abcd_count": 84,
+      "abcd_reference_sha256": "4e6a307147016463d28d944e1ee38535d94064db3681465450aa355130309dff"
+    },
+    "test": {
+      "count": 76,
+      "sha256": "faa14207f530b09561ce9e8da8adffbe3436498d96225f2e9b10b21b743cdfb0",
+      "abcd_count": 84,
+      "abcd_reference_sha256": "bde5e6330295ecc8704424bad7c0d6ace3f4a43136847706f38ea94232063b2f"
+    }
+  }
+}
