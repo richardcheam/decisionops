@@ -353,3 +353,8 @@ Passes serially
 - Published M5a at `bbb863d` after 442 serial tests passed. Merged M3 at `c3f891f` after 22 focused tests passed on the merge. Imported the owner-supplied v3.1 roadmap, including M6b and ABCD.
 - The owner verified text inference for all five runtime IDs in `eu-north-1`. Nova Micro is the default small model. M7 compares Micro, Lite and Nova 2 Lite as first tiers before Devstral. M5c compares Pixtral Large and Nova Lite on the same image evidence and reports accuracy and cost. Image inference remains unverified.
 - `config/model_costs.toml` records all five rates, including Nova 2 Lite. AWS public pricing confirms the Stockholm on-demand Devstral rate. The four EU profile rates are illustrative Stockholm console values pending public pricing verification before publication. Use LangChain AWS Converse, cap spend per run, and send the exact runtime ID and calculated cost details to Langfuse when the relevant milestones run.
+
+### M5b · Session checkpoint
+
+- NEEDS HUMAN for the instructions update: `~/projects/AGENTS.md` does not contain “Operating rules for long autonomous sessions”. Its only differences from the merged repository copy restore obsolete M1 commands. The updated file containing the section and fixed reporting template is needed to publish the intended instructions.
+- M5b inspection: intake persists typed claims with exact order/parcel binding, but only nonreceipt files into the existing workflow. Proposal binding and execution assume replacement. Reuse the current review and separate confirmation gates for the selected resolution, with deterministic eligibility and an execution-time recheck. Keep the existing lost-parcel route compatible.
