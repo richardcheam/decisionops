@@ -29,6 +29,7 @@ def run(connection, engine, store, mode, model=None, *, now=None, force=False):
     links = db.delivery_case_links
     events = db.case_events
     reports = db.customer_reports
+    owners = db.customer_orders
     # The first run excludes seeded/older alerts, while still including cases created
     # in this scan. Later ticks cover cases created by a read-path scan since last tick.
     rows = connection.execute(
@@ -62,7 +63,16 @@ def run(connection, engine, store, mode, model=None, *, now=None, force=False):
                 )
             )
         )
-        proactive = not reported and bool(order_number)
+        owned = connection.scalar(
+            sa.select(
+                sa.exists(
+                    sa.select(owners.c.order_id)
+                    .join(cases, cases.c.order_id == owners.c.order_id)
+                    .where(cases.c.id == case_id, owners.c.store_id == store)
+                )
+            )
+        )
+        proactive = not reported and bool(order_number) and owned
         event(
             connection,
             case_id,

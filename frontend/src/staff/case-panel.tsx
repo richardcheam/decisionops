@@ -86,6 +86,7 @@ type Props = {
   onApprove: () => void;
   onDecline: () => void;
   onCreateReplacement: () => void;
+  onClaim?: () => void;
   onUndoPolicyApproval?: () => void;
   onReadCarrierNote: (sourceId: string) => Promise<void>;
   onReadVisual: (kind: "slip" | "damage", format: "png" | "pdf", encoded: string) => Promise<void>;
@@ -431,6 +432,7 @@ export function CasePanel(props: Props) {
           <CaseStatusTag {...(caseTag ?? { label: caseStatusLabels[active.status] ?? "Needs review", tone: "neutral" })} />
           <button type="button" className="quiet staff-ask-case" onClick={onAsk}>Ask about this case</button>
           {props.onReply && <button type="button" className="quiet" onClick={() => props.onReply?.()}>Reply to {customerName?.split(/\s+/)[0] || "customer"}</button>}
+          {props.onClaim && <button type="button" className="quiet" onClick={props.onClaim}>Carrier claim</button>}
           <CopyCaseId key={active.id} caseId={active.id} />
         </div>
       </section>

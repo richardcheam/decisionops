@@ -1,3 +1,4 @@
+import {CarrierClaimPanel, OperationsPanel} from "./recovery";
 import { ApprovalPolicyPanel } from "./approval-policy";
 import { BatchBoard } from "./batch-board";
 import { CustomerReplyDialog, draftCustomerReply } from "./customer-reply";
@@ -62,6 +63,8 @@ export function StaffWorkspace() {
   const [reason, setReason] = useState("");
   const [reviewNote, setReviewNote] = useState("");
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
+  const [operationsOpen, setOperationsOpen] = useState(false);
+  const [claimCase, setClaimCase] = useState<string | null>(null);
   const [policyOpen, setPolicyOpen] = useState(false);
   const [reply, setReply] = useState<{ caseId: string; name: string; message: string; requestId: string; conflictQuestion?: boolean } | null>(null);
   const [replyError, setReplyError] = useState("");
@@ -588,6 +591,7 @@ export function StaffWorkspace() {
         <a className="staff-brand" href="/staff">DecisionOps</a>
         <nav aria-label="Staff navigation">
           <a href="/customer">Customer help</a>
+          <button type="button" className="quiet" onClick={() => setOperationsOpen(true)}>Operations</button>
         </nav>
         <div className="staff-toolbar">
           <input type="search" aria-label="Search order, parcel or customer" placeholder="Search order, parcel or customer…"
@@ -666,6 +670,7 @@ export function StaffWorkspace() {
             active={active}
             customerName={orders.find(order => order.id === active?.request.order_id)?.customer_name}
             onAsk={() => void askAboutCase()}
+            onClaim={active ? () => setClaimCase(active.id) : undefined}
             hasSelection={Boolean(selected)}
             busy={busy}
             mayApprove={role === "approver"}
@@ -697,6 +702,8 @@ export function StaffWorkspace() {
           />}
         </DeliveryWorkspace>
       </main>
+      {operationsOpen && <OperationsPanel request={request} onClose={() => setOperationsOpen(false)} onSweep={() => refresh()} />}
+      {claimCase && <CarrierClaimPanel request={request} caseId={claimCase} onClose={() => setClaimCase(null)} />}
       {policyOpen && role === "approver" && <ApprovalPolicyPanel request={request} onClose={() => setPolicyOpen(false)} />}
       {reply && <CustomerReplyDialog name={reply.name} message={reply.message} error={replyError} sending={replySending}
         onText={message => {

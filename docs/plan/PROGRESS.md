@@ -12,7 +12,7 @@
 | M5b Case types and resolution options | DONE | roadmap/m5b-resolution-options | Bound resolutions verified in PostgreSQL and the staff browser. |
 | M5c Unstructured evidence and conflict work-up | IN PROGRESS |  | |
 | M5d Approval policy with shadow mode | TODO |  | |
-| M5e Detect, resolve, recover | TODO |  | |
+| M5e Detect, resolve, recover | IN PROGRESS |  | |
 | M5f Root causes and learning from overrides | TODO |  | |
 | M6 Evaluation suite (τ-bench style, in Langfuse) | TODO |  | Expanded generator, oracle and metrics under v3. |
 | M6b External benchmark (τ²-bench retail) | TODO |  | Core benchmark in v3.1. |
@@ -407,3 +407,5 @@ Passes serially
 - M5e preparation while M5c and M5d gates run: added a deterministic, network-free fictional carrier receipt function. The focused simulator tests cover accepted, rejected, needs information and invalid amount. Resume with store-scoped claim persistence and the scheduled sweep from a merged M5d base.
 
 - M5e preparation: added migration 0023, a persisted sweep watermark with bounded batch admission, fixed scoped customer notices, exact carrier claim filing and committed operations metrics. Changed-file lint and diff checks passed. Resume after incorporating M5d migration 0022, then add UI and simulated-clock acceptance.
+
+- M5e added staff Operations and Carrier claim dialogs and a read-only carrier claim assistant intent. The first isolated simulated-clock test passed detection, owner notice, policy confirmation, idempotent staff filing and operational totals. The production frontend build passed. Full serial PostgreSQL and lint gate runs in tmux m5e-exact, log /tmp/m5e-exact.log.
