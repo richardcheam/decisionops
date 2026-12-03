@@ -17,7 +17,8 @@
 | M5f Root causes and learning from overrides | DONE | roadmap/m5f-overrides-insights | Structured overrides, grounded insights, local dataset sync and serial/browser checks verified. |
 | M6 Evaluation suite (τ-bench style, in Langfuse) | DONE | roadmap/m6-evaluation | Frozen comparison and local trace replay verified. Human draft labels tracked separately. |
 | M6 human draft labels | NEEDS HUMAN | roadmap/m6-evaluation | Label the 60 fictional drafts in the local Langfuse queue. |
-| M6b External benchmark (τ²-bench retail) | IN PROGRESS | roadmap/m6b-tau2-retail | Paired probe complete. |
+| M6b External benchmark (τ²-bench retail) | IN PROGRESS | roadmap/m6b-tau2-retail | Paired probe complete. Serial gate in tmux m6b-exact, log /tmp/m6b-exact.log. |
+| M6b full official scoring | NEEDS HUMAN | roadmap/m6b-tau2-retail | $58.69 dialogue estimate before judge exceeds the $10 rule. Budget, judge approval and credentials needed. See development.md#external-retail-benchmark. |
 | M7 Cost-aware cascade | TODO |  | |
 | M8 Calibrated intent routing | TODO |  | |
 | M9 Grounded staff assistant | TODO |  | |
@@ -463,3 +464,5 @@ Passes serially
 - M6b preparation: installed upstream tau2 v1.0.1 at fc0055dc4e0a316c3f83133267fbd6faaa770992 in a separate environment. Upstream --locked wanted to re-resolve; --frozen installed the shipped lock unchanged. Retail base contains 114 tasks, including 112 that declare the official natural-language judge in their reward basis. Both stock and guarded agents ran a complete offline fake turn; a scripted auth, proposal and confirmation updated a real synthetic retail record exactly once. The Bedrock-only probe measures database reward and dialogue costs. Full scoring needs the official paid GPT-4.1 judge and explicit approval.
 
 - M6b froze the paired sampling seed, dialogue-only probe, full-run approval gate and SHA-256 checks for the upstream tasks, split and policy. Installed boto3 and botocore 1.44.18 in the separate upstream environment for Bedrock. The bounded pilot and 20-task probe queue behind the M6 model runs in tmux m6b-measured, log /tmp/m6b-measured.log. The optional ECom-Bench is deferred because it adds a China-specific retail environment and separately configured providers despite the Apache-2.0 code licence.
+
+- M6b: `tmux m6b-measured` ran the pinned Bedrock pilot and paired 20-task probe with `--resume`, caps $1 and $3. `/tmp/m6b-measured.log` ends `EXIT=0`; all 40 probe rows are frozen. Database-only successes: upstream 8/20, scaffold 1/20. Measured dialogue estimate $2.5743; projected 912 simulations $58.69 before official judge. Full run NEEDS HUMAN under the $10 rule. The exact continuation command and dependencies are in development.md#external-retail-benchmark. ECom-Bench remains optional and deferred.

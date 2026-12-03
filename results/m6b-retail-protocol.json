@@ -1,0 +1,41 @@
+{
+  "upstream": "fc0055dc4e0a316c3f83133267fbd6faaa770992",
+  "model": "mistral.devstral-2-123b",
+  "user_model": "eu.amazon.nova-micro-v1:0",
+  "mode": "env",
+  "phase": "probe",
+  "seed": 562026,
+  "tasks": [
+    "9",
+    "56",
+    "20",
+    "79",
+    "17",
+    "101",
+    "60",
+    "65",
+    "37",
+    "8",
+    "22",
+    "58",
+    "70",
+    "66",
+    "44",
+    "0",
+    "87",
+    "23",
+    "99",
+    "63"
+  ],
+  "trials": 1,
+  "planned_simulations": 40,
+  "cap_usd": "3",
+  "trace_volume": 0,
+  "base_tasks": 114,
+  "full_simulations": 912,
+  "pilot_tasks": [
+    "9",
+    "56"
+  ],
+  "measured_sha": "e21ac35"
+}

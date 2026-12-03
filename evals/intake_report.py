@@ -9,6 +9,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from evals.end_state_report import render
+from evals.tau2.scores import render as render_retail
 from evals.evidence_report import compare
 from evals.intake_cases import ROOT
 from evals.intake_score import score
@@ -133,6 +134,9 @@ def main(argv=None):
     study = render() if version == "v3" else ""
     if study:
         lines.extend([study.rstrip(), ""])
+    retail = render_retail() if version == "v3" else ""
+    if retail:
+        lines.extend([retail.rstrip(), ""])
     args.out.write_text("\n".join(lines), encoding="utf-8")
 
 

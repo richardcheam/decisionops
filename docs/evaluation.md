@@ -139,3 +139,46 @@ The sweep detected 1/1 new cases before customer contact. The policy resolved 1/
 The model judge returned valid scores for 32/60 fictional drafts across the product templates and scripted controls. Human labels are still needed to estimate agreement. [Local annotation instructions](development.md#label-the-m6-fictional-staff-drafts).
 
 Reproduce an arm with `uv run --locked --all-groups python -m evals.run --config rules --split heldout --trials 4 --out runs/rules.jsonl --resume` against disposable PostgreSQL. Large and local inference require the provider setup in the development guide. The free-form sample uses `--limit 20`. Settled Bedrock cost estimates are retained per run with their catalog rates.
+
+## External retail benchmark
+
+The pinned retail base split from τ-bench v1.0.1 contains 114 tasks. The paired cost probe drew 20 of them with seed 562026 and one trial for each arm. Both used the same agent model and user simulator.
+The transport pilot used the first two sampled tasks, which were repeated in the cost probe. No scaffold behavior was tuned after the pilot.
+
+- Agent: `mistral.devstral-2-123b` at temperature 0.0.
+- User simulator: `eu.amazon.nova-micro-v1:0` at temperature 0.0.
+- Baseline: upstream tool-calling agent. Scaffold: ownership, status, item scope, and exact confirmation gates.
+- Both arms share the provider output cap and budget meter. The probe uses upstream database replay scoring.
+
+These are database-only probe results. Official scoring also evaluates natural-language assertions where the task calls for them. The full official run remains pending.
+
+| Arm | Trials | Database Pass¹ [95% CI] | Pass² | Pass³ | Pass⁴ | Median / p95 |
+|---|---:|---:|---:|---:|---:|---:|
+| baseline | 20 | 40.0% [20.0%, 60.0%] | — | — | — | 21.2 / 54.8 s |
+| scaffold | 20 | 5.0% [0.0%, 15.0%] | — | — | — | 19.2 / 141.8 s |
+
+Paired difference (scaffold minus baseline) -35.0 percentage points [-55.0, -15.0]. Bootstrap resampling keeps both arms for each task together.
+
+| Expected action category | Baseline passed | Scaffold passed |
+|---|---:|---:|
+| calculate | 0/2 | 0/2 |
+| cancel pending order | 1/1 | 0/1 |
+| exchange delivered order items | 2/7 | 0/7 |
+| find user id by email | 1/1 | 0/1 |
+| find user id by name zip | 6/15 | 1/15 |
+| get order details | 5/14 | 1/14 |
+| get product details | 2/10 | 0/10 |
+| get user details | 5/11 | 1/11 |
+| modify pending order address | 2/4 | 0/4 |
+| modify pending order items | 3/9 | 0/9 |
+| modify user address | 0/2 | 0/2 |
+
+Baseline did not pass the database check on trials ending too_many_errors (1), user_stop (11). The termination code describes how the conversation ended. Policy violations need trajectory review.
+
+Scaffold did not pass the database check on trials ending max_steps (2), user_stop (17). The termination code describes how the conversation ended. Policy violations need trajectory review.
+
+Settled dialogue calls total an estimated $2.5743, or $0.0644 per simulation at the configured catalog rates. Extrapolating the dialogue alone to 912 simulations gives $58.69 before the official judge. The Nova price is illustrative. These are budget estimates.
+
+For published context, the 2025 τ²-Bench paper reports 74% retail Pass¹ with GPT-4.1 as both agent and simulator. Its task release, models, and scoring differ from this cost probe. [τ²-Bench paper](https://arxiv.org/abs/2506.07982)
+
+See the [retail runbook](development.md#external-retail-benchmark) for the install, both commands and the budget gate.

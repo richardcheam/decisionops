@@ -15,7 +15,6 @@ ARMS = ("baseline", "scaffold")
 
 def public_rows(rows):
     for row in rows:
-        minutes = row["elapsed_ms"]
         yield {
             **{
                 key: row[key]
@@ -32,7 +31,7 @@ def public_rows(rows):
                     "seed",
                 )
             },
-            "elapsed_ms": minutes,
+            "elapsed_ms": row["elapsed_ms"],
             "calls": row["calls"],
         }
 
@@ -105,6 +104,8 @@ def render(root=ROOT):
         f"The pinned retail base split from τ-bench {protocol['tag']} contains {probe_info['base_tasks']} tasks. "
         f"The paired cost probe drew {len({row['id'] for row in rows})} of them with seed {protocol['seed']} "
         "and one trial for each arm. Both used the same agent model and user simulator.",
+        "The transport pilot used the first two sampled tasks, which were repeated in the cost probe. "
+        "No scaffold behavior was tuned after the pilot.",
         "",
         f"- Agent: `{probe_info['model']}` at temperature {protocol['agent_temperature']}.",
         f"- User simulator: `{probe_info['user_model']}` at temperature {protocol['user_temperature']}.",

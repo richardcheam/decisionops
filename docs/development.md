@@ -90,3 +90,42 @@ endpoint and run:
 uv run --locked --all-groups python -m evals.draft_review \
   --records results/m6-rules-heldout.jsonl --out runs/m6-draft-queue.jsonl --publish-loopback
 ```
+
+## External retail benchmark
+
+The retail probe uses the pinned τ²-Bench release in its own Python environment.
+It scores the final simulator database state. No official natural-language judge
+runs in the probe.
+
+```bash
+tau_source="$PWD/runs/tau2-bench"
+git clone --depth 1 --branch v1.0.1 https://github.com/sierra-research/tau2-bench.git "$tau_source"
+test "$(git -C "$tau_source" rev-parse HEAD)" = fc0055dc4e0a316c3f83133267fbd6faaa770992
+uv sync --project "$tau_source" --frozen --no-dev
+export PYTHONPATH="$PWD" LITELLM_LOCAL_MODEL_COST_MAP=True
+uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase smoke --out runs/tau2-smoke.jsonl
+```
+
+With authorized Bedrock credentials already in the environment, run the paid pilot
+and paired probe serially. Each command reserves against its own hard cap before
+dispatch. Use `--resume` after interruptions. Raw dialogues stay in ignored
+`runs/`. The report reads the frozen score and usage rows under `results/`.
+
+```bash
+uv pip install --python "$tau_source/.venv/bin/python" boto3==1.44.18 botocore==1.44.18
+export AWS_REGION=eu-north-1 DECISIONOPS_BEDROCK_LIVE=1
+uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase pilot --out runs/m6b-pilot.jsonl --cap 1 --resume
+uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase probe --out runs/m6b-retail-probe.jsonl --cap 3 --resume
+python3 -m evals.report --check
+```
+
+**Full run needs approval.** The measured dialogue projection alone exceeds the
+current $10 ceiling, before the required GPT-4.1 judge. Approve a budget and the
+judge provider, supply its credentials through the environment, and review a cap
+change and total dialogue-plus-judge estimate. Store that approved total as
+`full_usd` in the projection file. The runner currently rejects projections above
+$10. After the approved changes, the full command is:
+
+```bash
+DECISIONOPS_TAU2_OFFICIAL_JUDGE=1 uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase full --official-judge --projection runs/m6b-approved-projection.json --out runs/m6b-full.jsonl --cap "$approved_cap" --resume
+```
