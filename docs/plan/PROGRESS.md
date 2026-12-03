@@ -424,3 +424,5 @@ Passes serially
 - M5f preparation: added a shared numeric, order-reference and calendar grounding checker, a fallback weekly summary, and Paris dispatch cohort aggregates with a conservative trailing-baseline check. Sixteen focused tests passed. Resume with structured override paths, a sanitized dataset exporter and staff insights.
 
 - M5f integrated staff reason selection and immutable exact-override records, shadow read-back, store aggregates and read-only insight routing. The PostgreSQL focused suite passed 36 tests in /tmp/m5f-focused.log. The label exporter omits notes and identities and has a fake Langfuse contract test. Real dataset sync is loopback-only and remains unverified. Resume by merging the final M5d/M5e fixes and starting the exact full verification gate.
+
+- M5f final candidate incorporates M5e’s verified carrier damage acknowledgement and M5d exact undo. Full lock sync, lint and serial PostgreSQL run in tmux m5f-exact, log /tmp/m5f-exact.log. Independent local Langfuse sync uses one fictional recorded staff override with tracing off.

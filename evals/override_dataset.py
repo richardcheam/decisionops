@@ -97,6 +97,7 @@ def loopback_client():
         public_key=os.environ["LANGFUSE_PUBLIC_KEY"],
         secret_key=os.environ["LANGFUSE_SECRET_KEY"],
         timeout=5,
+        tracing_enabled=False,
     )
 
 
