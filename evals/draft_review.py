@@ -1,6 +1,7 @@
 """Prepare and score synthetic staff drafts without sending customer messages."""
 
 import argparse
+import fcntl
 from hashlib import sha256
 import json
 import os
@@ -159,18 +160,61 @@ def publish_queue(client, items):
     return api.annotation_queues.get_queue(match.id)
 
 
+def label_agreement(judged, humans):
+    left = {row["id"]: row["criteria"] for row in humans}
+    right = {row["id"]: row["criteria"] for row in judged if "criteria" in row}
+    result = {}
+    for key in CRITERIA:
+        pairs = [
+            (value[key], right[identity][key])
+            for identity, value in left.items()
+            if identity in right and type(value.get(key)) is bool
+        ]
+        result[key] = {"paired": len(pairs), "kappa": agreement_judge_human(pairs)}
+    return result
+
+
+def publish_judge(client, rows):
+    scored = 0
+    for row in rows:
+        for key, value in row.get("criteria", {}).items():
+            if key not in CRITERIA or type(value) is not bool:
+                raise ValueError("Invalid saved judge label")
+            client.create_score(
+                trace_id=client.create_trace_id(seed=row["id"]),
+                name=f"M6 judge {key}",
+                score_id=sha256(f"{row['id']}:{key}:{row['model']}".encode()).hexdigest()[:32],
+                data_type="BOOLEAN",
+                value=float(value),
+                metadata={"model": row["model"]},
+            )
+            scored += 1
+    client.flush()
+    return scored
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--records", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--publish-loopback", action="store_true")
     parser.add_argument("--judge-out", type=Path)
+    parser.add_argument("--saved-judge", type=Path)
+    parser.add_argument("--human-labels", type=Path)
     parser.add_argument("--cap", default="1.00")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     items = list(drafts([json.loads(line) for line in args.records.read_text().splitlines()]))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("".join(json.dumps(item) + "\n" for item in items), encoding="utf-8")
+    if args.saved_judge:
+        judged = [json.loads(line) for line in args.saved_judge.read_text().splitlines()]
+        if args.human_labels:
+            humans = [json.loads(line) for line in args.human_labels.read_text().splitlines()]
+            print(json.dumps(label_agreement(judged, humans)))
+        if args.publish_loopback:
+            print(f"Published {publish_judge(local_client(), judged)} local judge scores.")
+        return
     if args.publish_loopback:
         print(
             f"Expected trace volume: at most {len(items)} traces, local Langfuse only.", flush=True
@@ -185,6 +229,7 @@ def main():
         model_id = catalog["selection"]["default_small"]
         print(f"{len(items)} judge calls planned, cap ${args.cap}, tracing off", flush=True)
         with args.judge_out.open("a+" if args.resume else "x+", encoding="utf-8") as stream:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
             stream.seek(0)
             done = {json.loads(line)["id"] for line in stream}
             for item in items:

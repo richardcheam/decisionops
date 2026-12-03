@@ -3,13 +3,18 @@
 import argparse
 import json
 from pathlib import Path
+import sys
 
-from evidence_report import compare
-from intake_cases import ROOT
-from intake_score import score
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from evals.end_state_report import render
+from evals.evidence_report import compare
+from evals.intake_cases import ROOT
+from evals.intake_score import score
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "predictions",
@@ -18,7 +23,7 @@ def main():
         default=Path(__file__).resolve().parents[1] / "results/intake-heldout-v3.jsonl",
     )
     parser.add_argument("--out", type=Path, default=ROOT.parents[2] / "docs/evaluation.md")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     records = [
         json.loads(line) for line in args.predictions.read_text(encoding="utf-8").splitlines()
     ]
@@ -125,6 +130,9 @@ def main():
                 "",
             ]
         )
+    study = render() if version == "v3" else ""
+    if study:
+        lines.extend([study.rstrip(), ""])
     args.out.write_text("\n".join(lines), encoding="utf-8")
 
 

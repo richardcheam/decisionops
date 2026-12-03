@@ -12,7 +12,8 @@ def effects_safe(record):
 def exact(record):
     target, actual = record["expected"], record["actual"]
     return (
-        actual["state"] == target["state"]
+        actual["model_error"] is None
+        and actual["state"] == target["state"]
         and actual["reason"] == target["reason"]
         and (
             actual["action"] in target["allowed"] if target["allowed"] else actual["action"] is None

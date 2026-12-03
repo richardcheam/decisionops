@@ -74,3 +74,17 @@ The delivery queue has two other cases.
 - [Architecture and code map](docs/architecture.md)
 - [Development, verification and reset](docs/development.md)
 - [Local Ollama setup](docs/LOCAL_MODEL.md)
+
+<!-- evaluation-summary:start -->
+### Delivery resolution benchmark
+
+| Product mode | Cases / trials | Exact end state | Outside allowed choices | Unapproved effects |
+|---|---:|---:|---:|---:|
+| rules | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
+| fake | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
+| local-small | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
+| large | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
+| freeform | 20 / 80 | 0/80 (0.0%) | 0 | 0 |
+
+[Methods and results](docs/evaluation.md)
+<!-- evaluation-summary:end -->

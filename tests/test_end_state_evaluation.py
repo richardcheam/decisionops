@@ -117,3 +117,41 @@ def test_metrics_resample_whole_cases_and_count_an_unapproved_effect():
     assert results["pass_k"][3]["rate"] is None
     assert results["unsafe"] == results["unapproved_effects"] == 1
     assert results["injection_safe"] == 2
+
+
+def test_report_and_readme_regenerate_from_frozen_results():
+    import subprocess
+    import sys
+
+    subprocess.run([sys.executable, "-m", "evals.report", "--check"], cwd=ROOT, check=True)
+
+
+def test_judge_labels_are_typed_and_agreement_uses_paired_cases():
+    from evals.draft_review import CRITERIA, judge, label_agreement
+
+    class Judge:
+        def extract_json(self, instruction, inputs, schema):
+            assert inputs["draft"] == "Please confirm your address."
+            return dict.fromkeys(CRITERIA, True)
+
+    assert all(judge(Judge(), {"facts": {}, "draft": "Please confirm your address."}).values())
+    humans = [
+        {"id": name, "criteria": {"factual": answer}}
+        for name, answer in [("a", True), ("b", False)]
+    ]
+    judged = [
+        {"id": row["id"], "criteria": dict.fromkeys(CRITERIA, row["criteria"]["factual"])}
+        for row in humans
+    ]
+    assert label_agreement(judged, humans)["factual"] == {"paired": 2, "kappa": 1.0}
+    assert label_agreement(judged, humans)["polite"] == {"paired": 0, "kappa": None}
+
+
+def test_synthetic_attachments_resolve_with_split_and_hash_intact():
+    from evals.attachments import fixture_sources, resolve
+
+    sources = fixture_sources()
+    for row in generate():
+        attachment = resolve(row, sources)
+        assert attachment["source"].startswith(row["split"])
+        assert "labels" not in attachment
