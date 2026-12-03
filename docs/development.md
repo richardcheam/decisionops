@@ -173,8 +173,11 @@ comparison and chart.
 
 Use the installed Ollama text model and the pinned ABCD role-play archive. Keep
 the ABCD dev/test split and the fictional phrase families separate. The production
-profile is loaded for the measured model tag only. An absent profile leaves the
-configured router's original behavior in place.
+profile is loaded for the measured model tag and only for the roles listed in
+`COMMERCE_CALIBRATED_ROUTER_ROLES`. For the fictional demo, set it to `customer`
+in `.env` to try the measured profile. Leave it unset for the original router.
+The held-out staff accuracy declined and ABCD calibration error rose, so the
+new profiles are opt-in. The outcome did not change the frozen profiles or scores.
 
 ```bash
 git clone https://github.com/asappresearch/abcd.git runs/abcd

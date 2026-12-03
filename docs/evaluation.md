@@ -228,3 +228,19 @@ Development selected `eu.amazon.nova-micro-v1:0` at threshold 1.00. These rows s
 | Cascade 1.00 | 97.5% [95.0%, 99.4%] | 0 | 0.0% | 0 | $0.0000005 | 1323/171 | 1818 ms |
 
 Local-model inference has no provider charge in this table. It excludes hardware and power. Zero recorded local token totals mean telemetry was unavailable, not zero consumption. Hosted prices are configured catalog estimates. The local samples reached the existing ranking deadline and used the rules fallback. Rules matched the hosted arms at zero provider cost in this comparison.
+
+## Intent routing and clarification
+
+The existing typed router and the tuned router use the same local model. Three prompt variants competed on development messages only. The development fit estimates correctness for model/rule agreement bins with a monotonic constraint. Low confidence asks for clarification and cannot authorize a case action. ECE is the expected calibration error over admitted predictions using five fixed bins. The baseline uses predefined confidence estimates because its model emits an intent without a probability.
+
+![Reliability diagrams by dataset and role](assets/router-reliability.svg)
+
+| Dataset | Role | Turns | Accuracy before → after | Macro-F1 before → after | ECE before → after | Coverage after |
+|---|---|---:|---:|---:|---:|---:|
+| fictional | customer | 40 | 67.5% → 82.5% | 58.7% → 77.6% | 13.7% → 5.2% | 100.0% |
+| fictional | staff | 36 | 80.6% → 77.8% | 77.0% → 70.5% | 19.0% → 4.7% | 100.0% |
+| abcd | customer | 84 | 45.2% → 52.4% | 50.0% → 55.7% | 17.7% → 40.3% | 100.0% |
+
+The fictional customer set improved, while the staff set lost accuracy and macro-F1. ABCD accuracy improved but the router was overconfident on human-written requests. Deployment keeps this profile opt-in per role. [Routing configuration](development.md#router-calibration)
+
+Fictional examples use separately phrased test families with several formatting variants per family. The ABCD subset uses delexicalized opening requests from the original test split, stratified by mapped intent. ABCD labels derive from scenario metadata, which can include details absent from the first request. The results describe a human-written role-play dataset. [ABCD paper](https://aclanthology.org/2021.naacl-main.239/)

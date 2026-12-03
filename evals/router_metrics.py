@@ -178,6 +178,11 @@ def render(root=ROOT):
         )
     lines += [
         "",
+        "The fictional customer set improved, while the staff set lost accuracy and macro-F1. "
+        "ABCD accuracy improved but the router was overconfident on human-written requests. "
+        "Deployment keeps this profile opt-in per role. "
+        "[Routing configuration](development.md#router-calibration)",
+        "",
         "Fictional examples use separately phrased test families with several formatting variants per family. "
         "The ABCD subset uses delexicalized opening requests from the original test split, stratified by mapped "
         "intent. ABCD labels derive from scenario metadata, which can include details absent from the first request. "

@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 import json
+import os
 from pathlib import Path
 
 from decisionops.chat.actions import DemoCustomerRouter, DemoStaffRouter
@@ -46,5 +47,10 @@ def _load():
 
 
 def routing_profile(model, role):
+    enabled = {
+        value.strip() for value in os.environ.get("COMMERCE_CALIBRATED_ROUTER_ROLES", "").split(",")
+    }
+    if role not in enabled:
+        return None
     config = _load()
     return config.get("roles", {}).get(role) if config.get("model") == model else None

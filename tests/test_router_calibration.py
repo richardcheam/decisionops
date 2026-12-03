@@ -30,6 +30,9 @@ def test_saved_calibration_applies_only_to_the_measured_model(monkeypatch):
     monkeypatch.setattr(
         calibration, "_load", lambda: {"model": "measured", "roles": {"staff": profile}}
     )
+    monkeypatch.delenv("COMMERCE_CALIBRATED_ROUTER_ROLES", raising=False)
+    assert calibration.routing_profile("measured", "staff") is None
+    monkeypatch.setenv("COMMERCE_CALIBRATED_ROUTER_ROLES", "staff")
     assert calibration.routing_profile("measured", "staff") == profile
     assert calibration.routing_profile("another", "staff") is None
     assert calibration.routing_profile("measured", "customer") is None

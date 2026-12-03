@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="300" viewBox="0 0 840 300" role="img" aria-labelledby="title">
+<title id="title">Intent confidence versus observed accuracy</title><rect width="840" height="300" fill="white"/>
+<text x="20" y="24" font-size="15" font-family="sans-serif">Observed accuracy vs confidence (grey: original, blue: calibrated)</text>
+<text x="40" y="48" font-size="14" font-family="sans-serif">Fictional customer</text>
+<path d="M40 62V242H220M40 242L220 62" fill="none" stroke="#a1a1aa"/>
+<circle cx="121.0" cy="128.0" r="5" fill="#52525b"><title>30 cases</title></circle>
+<circle cx="184.0" cy="98.0" r="5" fill="#52525b"><title>10 cases</title></circle>
+<circle cx="197.84615384615387" cy="93.5" r="5" fill="#2563eb"><title>40 cases</title></circle>
+<text x="40" y="267" font-size="12" font-family="sans-serif">0% confidence</text><text x="180" y="267" font-size="12" font-family="sans-serif">100%</text>
+<text x="320" y="48" font-size="14" font-family="sans-serif">Fictional staff</text>
+<path d="M320 62V242H500M320 242L500 62" fill="none" stroke="#a1a1aa"/>
+<circle cx="401.0" cy="128.31578947368422" r="5" fill="#52525b"><title>19 cases</title></circle>
+<circle cx="464.0" cy="62.0" r="5" fill="#52525b"><title>17 cases</title></circle>
+<circle cx="443.33333333333337" cy="134.0" r="5" fill="#2563eb"><title>20 cases</title></circle>
+<circle cx="500.0" cy="62.0" r="5" fill="#2563eb"><title>16 cases</title></circle>
+<text x="320" y="267" font-size="12" font-family="sans-serif">0% confidence</text><text x="460" y="267" font-size="12" font-family="sans-serif">100%</text>
+<text x="600" y="48" font-size="14" font-family="sans-serif">ABCD customer</text>
+<path d="M600 62V242H780M600 242L780 62" fill="none" stroke="#a1a1aa"/>
+<circle cx="681.0" cy="171.7560975609756" r="5" fill="#52525b"><title>41 cases</title></circle>
+<circle cx="744.0" cy="149.90697674418604" r="5" fill="#52525b"><title>43 cases</title></circle>
+<circle cx="766.8131868131868" cy="147.71428571428572" r="5" fill="#2563eb"><title>84 cases</title></circle>
+<text x="600" y="267" font-size="12" font-family="sans-serif">0% confidence</text><text x="740" y="267" font-size="12" font-family="sans-serif">100%</text>
+</svg>

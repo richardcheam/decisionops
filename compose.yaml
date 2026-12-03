@@ -5,6 +5,7 @@ x-logging: &bounded_logs
   options: {max-size: 10m, max-file: "3"}
 x-local-model: &local_model
   COMMERCE_LLM_MODEL: ${COMMERCE_LLM_MODEL:-}
+  COMMERCE_CALIBRATED_ROUTER_ROLES: ${COMMERCE_CALIBRATED_ROUTER_ROLES:-}
   COMMERCE_OLLAMA_URL: ${COMMERCE_OLLAMA_URL:-http://ollama:11434}
 x-ollama-host: &ollama_host
   ollama-host: ${COMMERCE_OLLAMA_BRIDGE_ADDRESS:-127.0.0.1}
