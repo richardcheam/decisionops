@@ -9,7 +9,7 @@ from pathlib import Path
 import time
 
 from decisionops.domain.proposals import build_resolution_proposal, permitted_resolutions
-from decisionops.domain.resolution_cascade import choose, summarize
+from decisionops.domain.resolution_cascade import boundary_review, choose, summarize
 from decisionops.domain.resolution_evidence import resolution_eligibility
 from decisionops.llm.bedrock import BedrockEvidenceModel
 from decisionops.llm.spend import RunSpend, SpendLimit, model_catalog
@@ -26,23 +26,33 @@ SCHEMA = {
 }
 
 
-def measure(connection, row, models, spend, catalog, key, *, local=None, selective=None):
+def measure(
+    connection, row, models, spend, catalog, key, *, local=None, selective=None, challenge=False
+):
     case_id, request = populate(connection, row["setup"])
     assessment = assessment_for(connection, request, ANCHOR, row["setup"]["policy"] == "missing")
     evidence = resolution_eligibility(connection, request, assessment, ANCHOR, case_id=case_id)
     scope = row["setup"]["claim"]
     policy = assessment["facts"]["policy_permits"]
-    options = (
-        permitted_resolutions(assessment, evidence)["allowed"]
+    permitted = (
+        permitted_resolutions(assessment, evidence)
         if evidence and evidence["claim_type"] == scope and policy is True
-        else []
+        else {"allowed": [], "excluded": {}}
     )
+    options = permitted["allowed"]
     actions = tuple(
         option["action"]
         for option in options
         if build_resolution_proposal(assessment, evidence, option["action"]) is not None
     )
     reason = "proposal_ready" if actions else reason_for(connection, request, assessment, evidence)
+    if (
+        challenge
+        and not actions
+        and reason == "no_eligible_resolution"
+        and any("value_outside_policy" in reasons for reasons in permitted["excluded"].values())
+    ):
+        reason = "value_outside_policy"
     if not actions and reason == "no_eligible_resolution":
         reason = {
             "not_received": "loss_unconfirmed",
@@ -62,6 +72,7 @@ def measure(connection, row, models, spend, catalog, key, *, local=None, selecti
         else "review",
         "reason": reason,
     }
+    at_boundary = challenge and bool(evidence) and boundary_review(evidence["item_value_minor"])
     calls = {}
     if len(actions) > 1:
         schema = {**SCHEMA, "properties": {"action": {"type": "string", "enum": list(actions)}}}
@@ -75,7 +86,7 @@ def measure(connection, row, models, spend, catalog, key, *, local=None, selecti
             if role == "large" and selective:
                 small, threshold = selective["small"], selective["threshold"]
                 _, should_escalate = choose(calls[small]["vote"], None, actions, threshold)
-                if not should_escalate:
+                if not should_escalate and not at_boundary:
                     continue
             samples = 1 if role in {"large", "local"} else 3
             results = []
@@ -132,7 +143,9 @@ def measure(connection, row, models, spend, catalog, key, *, local=None, selecti
     if selective:
         small = calls.get(selective["small"], {}).get("vote", (None, 0.0))
         large = calls.get("large", {}).get("vote", (None, 0.0))[0]
-        action, escalated = choose(small, large, actions, selective["threshold"])
+        action, escalated = choose(
+            (None, 0.0) if at_boundary else small, large, actions, selective["threshold"]
+        )
         record["decision"] = {"action": action, "confidence": small[1], "escalated": escalated}
     return record
 
@@ -145,6 +158,7 @@ def main():
     parser.add_argument("--cap", default="3")
     parser.add_argument("--selection", type=Path)
     parser.add_argument("--cascade-only", action="store_true")
+    parser.add_argument("--challenge", action="store_true")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     catalog = model_catalog(ROOT / "config/model_costs.toml")
@@ -165,7 +179,14 @@ def main():
         local = ChatModel.from_environment(provider="ollama")
         models["local"] = local.model
     spend = RunSpend(args.out.with_suffix(".sqlite"), args.cap)
-    rows, digest = load_split(args.split)
+    if args.challenge:
+        if not args.cascade_only:
+            parser.error("Use --cascade-only for measured challenge escalation")
+        from evals.cascade_challenge import load
+
+        rows, digest = load()
+    else:
+        rows, digest = load_split(args.split)
     rows = bounded_sample(rows, args.limit)
     protocol = sha256(
         json.dumps(
@@ -203,6 +224,7 @@ def main():
                         f"{protocol}:{row['id']}",
                         local=local,
                         selective=plan if args.cascade_only else None,
+                        challenge=args.challenge,
                     )
                 output.write(json.dumps({**evidence, "protocol": protocol}) + "\n")
                 output.flush()

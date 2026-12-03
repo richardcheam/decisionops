@@ -42,7 +42,12 @@ def populate(connection, setup):
     connection.execute(
         db.order_lines.insert(),
         [
-            {"order_id": ORDER, "variant_id": sku, "quantity": qty, "unit_price_minor": 2500}
+            {
+                "order_id": ORDER,
+                "variant_id": sku,
+                "quantity": qty,
+                "unit_price_minor": setup.get("unit_price_minor", 2500),
+            }
             for sku, qty in quantities.items()
         ],
     )

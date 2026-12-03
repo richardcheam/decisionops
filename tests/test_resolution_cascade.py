@@ -90,3 +90,12 @@ def test_selective_dispatch_spares_large_model_on_unanimous_scoped_choice(monkey
     )
     assert observed == ["a", "a", "a"]
     assert result["decision"] == {"action": "replace", "confidence": 1.0, "escalated": False}
+
+
+def test_policy_boundary_requires_second_tier_even_with_agreement():
+    from decisionops.domain.resolution_cascade import boundary_review
+
+    assert boundary_review(14999)
+    assert boundary_review(15000)
+    assert not boundary_review(15001)
+    assert not boundary_review(6700)
