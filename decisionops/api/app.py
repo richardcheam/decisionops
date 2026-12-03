@@ -450,7 +450,7 @@ def create_app(
         from decisionops.chat.stream import CONTENT_TYPE, stream_reply
         from decisionops.chat.staff import message
 
-        def reply():
+        def reply(progress=None):
             with transaction() as c:
                 conversation = conversation_owned(c, identity, actor)
                 if conversation["selected_case_id"]:
@@ -466,12 +466,16 @@ def create_app(
                     now=demo_clock() if demo_clock else None,
                     model=model_name,
                     insight_writer=insight_writer,
+                    assistant=model.extract_json if model else None,
+                    progress=progress,
                 )
 
         if CONTENT_TYPE in request.headers.get("accept", ""):
             with transaction(True) as c:
                 conversation_owned(c, identity, actor, lock=False)
-            return stream_reply(reply, progress="Checking your delivery question")
+            return stream_reply(
+                reply, progress="Checking your delivery question", live=model is not None
+            )
         return reply()
 
     @router.get("/intakes")

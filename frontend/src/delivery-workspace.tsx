@@ -13,11 +13,13 @@ export type DeliveryReport = {
   semantics: { completed: string; open: string; overdue: string };
 };
 type Exception = CaseLink & { city: string; triggers: string[]; carrier_status: string; promised_at: string };
+type AssistantAction = "open_case" | "open_queue" | "open_weekly_report" | "copy_draft";
 export type ChatReply = {
   intent: string; text: string; selected_case_id: string | null;
+  draft?: string; actions?: AssistantAction[];
   report?: DeliveryReport; case_links?: CaseLink[]; evidence_current?: boolean; case_generation?: number;
 };
-type Message = { id: string; message: string; reply: string; links?: CaseLink[]; caseId?: string | null };
+type Message = { id: string; message: string; reply: string; links?: CaseLink[]; caseId?: string | null; draft?: string; actions?: AssistantAction[] };
 type Props = {
   children: (tag?: {label: string; tone: string}) => React.ReactNode;
   conversationId: string;
@@ -200,7 +202,7 @@ export function DeliveryWorkspace({
         else if (update.kind === "text") setPartial(text => text + update.text);
       });
       setMessages(rows => [...rows, {id, message: raw, reply: customerOrderReferences(reply.text),
-        links: reply.case_links || reply.report?.case_links, caseId: reply.selected_case_id}]);
+        links: reply.case_links || reply.report?.case_links, caseId: reply.selected_case_id, draft: reply.draft, actions: reply.actions}]);
       setPendingMessage(null);
       if (reply.report) setReport(reply.report);
     } catch (failure) {
@@ -301,8 +303,16 @@ export function DeliveryWorkspace({
     <SupportChatWidget variant="staff" open={chatOpen} onClose={onCloseChat}
       restoreFocus={() => document.getElementById("staff-ask")?.focus()} conversationId={conversationId}
       entries={[...messages.map(entry => ({id: entry.id, message: entry.message, reply: entry.reply,
-        extra: entry.links?.length ? <div className="case-links">{entry.links.map(link => <button type="button" key={link.case_id}
-          disabled={disabled} onClick={() => void choose(link.case_id)}>Open {orderNumber(link.order_id)} · {link.shipment_id}</button>)}</div> : undefined})), ...(pendingMessage ? [{id: pendingMessage.id, message: pendingMessage.text, fresh: sending,
+        extra: entry.draft || entry.actions?.length || entry.links?.length ? <div className="case-links">
+          {entry.draft && <div><strong>Draft · not sent</strong><p>{entry.draft}</p>
+            <button type="button" onClick={() => void navigator.clipboard.writeText(entry.draft ?? "")}>Copy draft</button>
+          </div>}
+          {entry.links?.map(link => <button type="button" key={link.case_id}
+            disabled={disabled} onClick={() => void choose(link.case_id)}>Open {orderNumber(link.order_id)} · {link.shipment_id}</button>)}
+          {entry.actions?.includes("open_case") && entry.caseId && <button type="button" onClick={() => void choose(entry.caseId!)}>Open case</button>}
+          {entry.actions?.includes("open_queue") && <button type="button" onClick={() => { onCloseChat(); list.current?.scrollIntoView(); }}>See the queue</button>}
+          {entry.actions?.includes("open_weekly_report") && <button type="button" onClick={() => { onCloseChat(); document.querySelector('[data-testid="report-start"]')?.scrollIntoView(); }}>See the weekly report</button>}
+        </div> : undefined})), ...(pendingMessage ? [{id: pendingMessage.id, message: pendingMessage.text, fresh: sending,
           retry: pendingMessage.failed ? () => void send(pendingMessage.text, pendingMessage.id) : undefined}] : [])]}
       message={draft} setMessage={setDraft} onSend={event => { event.preventDefault(); void send(draft.trim()); }} busy={disabled || sending}
       pendingRequestId={sending ? pendingMessage?.id : undefined} progress={progress} partialReply={partial} waitingForReply={sending}
