@@ -20,7 +20,7 @@
 | M6b External benchmark (τ²-bench retail) | DONE | roadmap/m6b-tau2-retail | Adapter v1 paired probe and offline smoke verified. |
 | M6b-fix Retail adapter v2 | DONE | roadmap/m6b-adapter-v2 | Development rerun and simulator write audit verified. Task success did not reach parity. |
 | M6b reporting split at k=2 / k=4 | NEEDS HUMAN | roadmap/m6b-adapter-v2 | Database-scored only. Dialogue projections $14.96 / $29.93 exceed $10. The 94 cases are frozen; the runbook gives a no-call plan command. |
-| M7 Cost-aware cascade | IN PROGRESS | roadmap/m7-cascade | Prepared scoped ranking and calibrated agreement protocol. |
+| M7 Cost-aware cascade | DONE | roadmap/m7-cascade | Frozen paired results, selective dispatch and the zero-unsafe proposal check verified. |
 | M8 Calibrated intent routing | TODO |  | |
 | M9 Grounded staff assistant | TODO |  | |
 | M10 MCP server | TODO |  | |
@@ -491,3 +491,5 @@ Passes serially
 - M7 added the executable `--cascade-only` path and a scripted test confirming unanimous scoped results skip large inference. The paired evaluation remains unchanged.
 
 - M7 held-out comparison completed all 160 scenarios at EXIT=0 in /tmp/m7-heldout.log. Three cases admitted competing choices. Nova Micro returned nine valid samples, Devstral three. Qwen's three ranking calls hit the 4s deadline and are retained as failures with the rules fallback. Each arm matched 156/160 with zero unsafe recommendations. The three cascade thresholds made equivalent recommendations and no large-tier escalations under this sample. Freeze evidence and report all ties, costs, tokens, latency and the restricted denominator. Rules remain the recommendation for this demo.
+
+- M7 DONE on product candidate `9137e22`. `uv sync --locked --all-groups`, `make lint` and `uv run --locked --all-groups pytest -p no:xdist -q` passed (520 on disposable PostgreSQL, EXIT=0 in /tmp/m7-exact.log). `python3 -m evals.report --check` passed. The strategy calls the large tier on invalid or uncertain small votes, and the eligibility regression verifies escalation cannot introduce a forbidden action. The benchmark matched the rules arm on 156/160 with no unsafe recommendations, only three multi-option cases, and no observed need to escalate. Rules remain the demo default. Later changes are documentation only. M8's serial gate follows in /tmp/m8-exact.log.
