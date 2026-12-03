@@ -50,6 +50,7 @@ for table in (
     "commerce_customer_reports",
     "commerce_customer_messages",
     "commerce_case_messages",
+    "commerce_visual_evidence",
 ):
     GUARDS[(table, "commerce_immutable")] = "commerce_reject_audit_mutation"
 
@@ -60,6 +61,7 @@ def expected_type(column):
         (sa.BigInteger, "int8"),
         (sa.Integer, "int4"),
         (sa.Boolean, "bool"),
+        (sa.LargeBinary, "bytea"),
         (sa.DateTime, "timestamptz"),
         (sa.Numeric, "numeric"),
         (sa.String, "varchar"),

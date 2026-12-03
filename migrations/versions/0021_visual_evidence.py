@@ -25,6 +25,11 @@ def upgrade():
         sa.CheckConstraint("octet_length(preview) BETWEEN 24 AND 2000000"),
     )
 
+    op.execute(
+        "CREATE TRIGGER commerce_immutable BEFORE UPDATE OR DELETE ON commerce_visual_evidence "
+        "FOR EACH ROW EXECUTE FUNCTION commerce_reject_audit_mutation()"
+    )
+
 
 def downgrade():
     op.drop_table("commerce_visual_evidence")
