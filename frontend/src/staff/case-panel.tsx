@@ -1,6 +1,6 @@
 import { Dialog } from "./dialog";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { CaseStatusTag, caseStatusLabels, formatCaseItems, formatCaseTime, type Case } from "./case-data";
+import { CaseStatusTag, caseStatusLabels, formatCaseItems, formatCaseTime, resolutionLabels, resolutionSummary, type Resolution, type ResolutionAction, type Case } from "./case-data";
 import { ParcelTracker } from "../parcel-tracker";
 
 const requirements: Record<string, string> = {
@@ -84,6 +84,9 @@ type Props = {
   onApprove: () => void;
   onDecline: () => void;
   onCreateReplacement: () => void;
+  onLoadResolutions: () => Promise<{generation: number; options: Resolution[]}>;
+  onSelectResolution: (generation: number, action: ResolutionAction) => Promise<void>;
+  onVerifyIssue: (claim: "damaged" | "wrong_item" | "missing_item", photo: string) => Promise<void>;
   onReportChange: (value: string) => void;
   onSubmitReport: (event: FormEvent) => Promise<void>;
   onReasonChange: (value: string) => void;
@@ -240,6 +243,54 @@ function CopyCaseId({ caseId }: { caseId: string }) {
   </div>;
 }
 
+function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution, onVerifyIssue }: Pick<Props, "busy" | "onLoadResolutions" | "onSelectResolution" | "onVerifyIssue"> & {active: Case}) {
+  const [roster, setRoster] = useState<{generation: number; options: Resolution[]}>();
+  const [claim, setClaim] = useState<"damaged" | "wrong_item" | "missing_item">("damaged");
+  const [photo, setPhoto] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  async function load() {
+    setLoading(true);
+    setError("");
+    try {
+      setRoster(await onLoadResolutions());
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }
+  return <section className="card">
+    <h2>Resolution options</h2>
+    <button className="quiet" type="button" disabled={busy || loading} onClick={() => void load()}>
+      {loading ? "Checking options…" : "Check available options"}
+    </button>
+    {error && <p role="alert">{error}</p>}
+    {roster?.generation === active.generation && (
+      roster.options.length ? <ul>{roster.options.map((option, index) => <li key={option.action}>
+        <button className="quiet" type="button" disabled={busy} onClick={() => void onSelectResolution(roster.generation, option.action)}>
+          Propose {resolutionSummary(option)}{index === 0 ? " · recommended" : ""}
+        </button>
+      </li>)}</ul> : <p>No resolution is supported by the current evidence.</p>
+    )}
+    <details>
+      <summary>Verify an item problem</summary>
+      <form onSubmit={event => {
+        event.preventDefault();
+        void onVerifyIssue(claim, photo.trim());
+      }}>
+        <label>Verified issue <select value={claim} onChange={event => setClaim(event.target.value as typeof claim)}>
+          <option value="damaged">Damaged item</option>
+          <option value="wrong_item">Wrong item</option>
+          <option value="missing_item">Missing item</option>
+        </select></label>
+        {claim === "damaged" && <label>Photo reference <input required maxLength={128} value={photo} onChange={event => setPhoto(event.target.value)} /></label>}
+        <button className="quiet" type="submit" disabled={busy || (claim === "damaged" && !photo.trim())}>Record verified issue</button>
+      </form>
+    </details>
+  </section>;
+}
+
 export function CasePanel(props: Props) {
   const { active, caseTag, customerName, onAsk, hasSelection, busy, evidenceNeedsRefresh } = props;
   const [escalation, setEscalation] = useState(false);
@@ -276,6 +327,7 @@ export function CasePanel(props: Props) {
         </div>
         <div className="staff-case-decision">
           <CaseRecommendation {...props} active={active} onEscalate={() => setEscalation(true)} />
+          {active.delivery && !["approved", "executed"].includes(active.status) && <ResolutionChoices {...props} key={active.id} active={active} />}
         </div>
       </div>
       {(escalation || props.requestEscalation) && <Dialog className="staff-escalation" labelledBy="staff-escalation-title" onClose={closeEscalation} busy={busy}>
@@ -320,13 +372,19 @@ export function CaseRecommendation({
   const pair = conflict ? terminalConflict(active) : null;
   const overdue = initial && caseTag?.label === "Overdue";
   const lost = initial && caseTag?.label === "Lost";
-  const headline = ready ? "Replace " + formatCaseItems(active.proposal!.document.request.items) :
-    complete ? "Replacement confirmed" : active.status === "executed" ? "Replacement needs confirmation" :
-    active.status === "approved" ? "Replacement approved" :
+  const resolution = active.proposal?.document.resolution;
+  const action = resolution?.action ?? "replace";
+  const label = resolutionLabels[action];
+  const headline = ready && resolution && action !== "replace" ? "Proposed " + resolutionSummary(resolution) :
+    ready ? "Replace " + formatCaseItems(active.proposal!.document.request.items) :
+    complete ? (action === "replace" ? "Replacement confirmed" : "Resolution confirmed") : active.status === "executed" ? "Resolution needs confirmation" :
+    active.status === "approved" ? (action === "replace" ? "Replacement approved" : "Resolution approved") :
     pending ? "Checking the order" : conflict ? "Carriers disagree on this parcel" :
     overdue ? "This parcel is overdue" : lost ? "The carrier marked this parcel lost" :
     initial ? "Next step: check the evidence" : "Can’t propose a fix yet";
   const guidance = ready ? "Nothing is created yet." :
+    resolution && action !== "replace" && ["approved", "executed"].includes(active.status)
+      ? resolutionSummary(resolution) :
     pending ? "You can leave this page and come back when the checks finish." :
     pair ? "Carrier marked it lost on " + formatCaseTime(pair.lost.event_at) +
       ", but also shows a delivery. Check with the carrier before promising a replacement." :
@@ -354,14 +412,14 @@ export function CaseRecommendation({
         </button>}
       {mayApprove && active.status === "awaiting_review" && <>
         <button type="button" className={compact || !ready ? "quiet" : "primary"} disabled={locked || !ready} onClick={onApprove}>
-          {compact ? "Approve" : "Approve replacement"}
+          {compact ? "Approve" : "Approve " + label}
         </button>
         {!compact && ready && <button type="button" className="quiet" disabled title="Editing a proposal is not available. Check the order again to prepare a new proposal.">Edit</button>}
         <button type="button" className="quiet" disabled={locked} onClick={onDecline}>Reject</button>
       </>}
       {!compact && mayApprove && active.status === "approved" &&
         <button type="button" className={evidenceNeedsRefresh ? "quiet" : "primary"} disabled={locked || evidenceNeedsRefresh}
-          onClick={onCreateReplacement}>Create replacement</button>}
+          onClick={onCreateReplacement}>{action === "replace" ? "Create replacement" : "Confirm " + label}</button>}
     </div>
     {!compact && report !== undefined && (initial || blocked) && <details className="staff-investigation-note">
       <summary>Add a note for the investigation</summary>
@@ -378,7 +436,7 @@ export function CaseRecommendation({
     </details>}
     {ready && mayApprove && <p className="muted">You confirm creation in a second step.</p>}
     {!mayApprove && ["awaiting_review", "approved"].includes(active.status) &&
-      <p className="muted">An approver must review this replacement and confirm its creation separately.</p>}
+      <p className="muted">An approver must review this proposal and confirm it separately.</p>}
     {!compact && <button type="button" className="quiet staff-escalate-link" disabled={locked || active.status === "executed"}
       onClick={onEscalate}>Escalate to manager</button>}
   </section>;
