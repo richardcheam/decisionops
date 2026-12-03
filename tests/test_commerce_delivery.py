@@ -449,6 +449,75 @@ class DeliveryTests(unittest.TestCase):
                 ["Nobody accepted it."],
             )
 
+    def test_visual_findings_and_preview_stay_with_the_owned_case(self):
+        import base64
+        from unittest.mock import patch
+
+        from fastapi.testclient import TestClient
+
+        from decisionops.api.app import create_app
+        from decisionops.domain.cases import open_case
+        from decisionops.domain.read_tools import AssessmentRequest
+
+        self.seeded()
+        with self.engine.begin() as c:
+            case = open_case(c, AssessmentRequest("LYON", "PARCEL-LYON", {"canvas-tote": 1}), NOW)
+            other = open_case(
+                c, AssessmentRequest("OVERDUE", "PARCEL-OVERDUE", {"canvas-tote": 1}), NOW
+            )
+
+        region = {"left": 0.1, "top": 0.2, "right": 0.7, "bottom": 0.9}
+
+        class Vision:
+            model = "fictional-vision"
+
+            def extract_image_json(self, *_):
+                return {
+                    "findings": [
+                        {
+                            "field": "damage_visible",
+                            "value": True,
+                            "confidence": 0.4,
+                            "region": region,
+                        }
+                    ]
+                }
+
+        image = (ROOT / "data/commerce/evidence-v1/dev-damage-0.png").read_bytes()
+        encoded = base64.b64encode(image).decode("ascii")
+        staff = ("staff", "fictional-test-password")
+        with (
+            patch.dict(os.environ, {"COMMERCE_LOCAL_VISION_MODEL": "fictional-vision"}),
+            patch("decisionops.llm.model.ChatModel.from_environment", return_value=Vision()),
+            TestClient(create_app(self.engine, username=staff[0], password=staff[1])) as client,
+        ):
+            base = "/api/cases/" + case["id"]
+            body = {
+                "kind": "damage",
+                "format": "png",
+                "encoded": encoded,
+                "generation": case["generation"],
+            }
+            self.assertEqual(client.post(base + "/visual-evidence", json=body).status_code, 401)
+            result = client.post(base + "/visual-evidence", auth=staff, json=body)
+            self.assertEqual(result.status_code, 200, result.text)
+            result = result.json()
+            self.assertEqual(result["findings"][0]["region"], region)
+            self.assertTrue(result["findings"][0]["needs_staff_review"])
+            detail = client.get(base, auth=staff).json()
+            self.assertIsNone(detail["proposal"])
+            source = result["source_id"]
+            self.assertEqual(
+                client.get(base + "/visual-evidence/" + source, auth=staff).json(),
+                {"encoded": encoded},
+            )
+            self.assertEqual(
+                client.get(
+                    "/api/cases/" + other["id"] + "/visual-evidence/" + source, auth=staff
+                ).status_code,
+                404,
+            )
+
     def test_portfolio_seed_has_three_cases_and_keeps_existing_fixture_profile(self):
         from decisionops.store.delivery import queue
         from decisionops.store.delivery_seed import seed as full_seed

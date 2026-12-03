@@ -674,6 +674,10 @@ export function StaffWorkspace() {
             onReadCarrierNote={source_id => perform(() => request("/api/cases/" + active!.id + "/carrier-note-findings", {
               generation: active!.generation, source_id,
             }))}
+            onReadVisual={(kind, format, encoded) => perform(() => request("/api/cases/" + active!.id + "/visual-evidence", {
+              generation: active!.generation, kind, format, encoded,
+            }))}
+            onEvidencePreview={source => request("/api/cases/" + active!.id + "/visual-evidence/" + encodeURIComponent(source))}
             onLoadResolutions={() => request("/api/cases/" + active!.id + "/resolution-options")}
             onSelectResolution={(generation, action) => perform(() => request("/api/cases/" + active!.id + "/resolution-proposal", { generation, action }))}
             onVerifyIssue={(claim_type, photo) => perform(() => request("/api/cases/" + active!.id + "/resolution-verification", {

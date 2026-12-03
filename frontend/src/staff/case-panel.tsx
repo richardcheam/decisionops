@@ -87,6 +87,8 @@ type Props = {
   onDecline: () => void;
   onCreateReplacement: () => void;
   onReadCarrierNote: (sourceId: string) => Promise<void>;
+  onReadVisual: (kind: "slip" | "damage", format: "png" | "pdf", encoded: string) => Promise<void>;
+  onEvidencePreview: (sourceId: string) => Promise<{encoded: string}>;
   onLoadResolutions: () => Promise<{generation: number; options: Resolution[]; excluded?: Record<string, string[]>}>;
   onSelectResolution: (generation: number, action: ResolutionAction) => Promise<void>;
   onVerifyIssue: (claim: "damaged" | "wrong_item" | "missing_item", photo: string) => Promise<void>;
@@ -238,6 +240,71 @@ function CaseTimeline({ active, conflict, busy, onReadCarrierNote }: {
   </section>;
 }
 
+function VisualEvidence({active, busy, onReadVisual, onEvidencePreview}: Pick<Props, "busy" | "onReadVisual" | "onEvidencePreview"> & {active: Case}) {
+  type Region = {left: number; top: number; right: number; bottom: number};
+  const [preview, setPreview] = useState<{id: string; encoded: string}>();
+  const [failure, setFailure] = useState("");
+  const [reading, setReading] = useState(false);
+  const records = (active.events ?? []).filter(event => event.kind === "visual_evidence_read");
+  return <section className="card">
+    <h2>Visual evidence</h2>
+    <details>
+      <summary>Read a proof of delivery or damage photo</summary>
+      <form onSubmit={event => {
+        event.preventDefault();
+        const fields = new FormData(event.currentTarget);
+        const file = fields.get("file");
+        if (!(file instanceof File) || !file.size || file.size > 2000000) {
+          setFailure("Choose a PNG or single-page PDF up to 2 MB.");
+          return;
+        }
+        setFailure("");
+        setReading(true);
+        const reader = new FileReader();
+        reader.onerror = () => { setFailure("Could not read the file."); setReading(false); };
+        reader.onload = () => {
+          const encoded = String(reader.result).split(",", 2)[1] ?? "";
+          void onReadVisual(
+            fields.get("kind") === "damage" ? "damage" : "slip",
+            file.name.toLowerCase().endsWith(".pdf") ? "pdf" : "png", encoded,
+          ).finally(() => setReading(false));
+        };
+        reader.readAsDataURL(file);
+      }}>
+        <label>Evidence type <select name="kind"><option value="slip">Proof of delivery</option><option value="damage">Damage photo</option></select></label>
+        <label>Evidence file <input type="file" name="file" accept=".png,.pdf" required /></label>
+        <button type="submit" className="quiet" disabled={busy || reading}>{reading ? "Reading…" : "Read evidence"}</button>
+      </form>
+    </details>
+    {failure && <p role="alert">{failure}</p>}
+    {records.map(event => {
+      const id = String(event.details.source_id);
+      const findings = Array.isArray(event.details.findings) ? event.details.findings as {
+        field: string; value: string | boolean; region: Region; needs_staff_review: boolean;
+      }[] : [];
+      return <article key={id}>
+        <h3>{event.details.kind === "damage" ? "Damage photo" : "Proof of delivery"}</h3>
+        <p>Model-read findings</p>
+        <ul>{findings.map(finding => <li key={finding.field}>
+          {finding.field.replaceAll("_", " ")} · {String(finding.value)}
+          {finding.needs_staff_review && " · needs staff verification"}
+        </li>)}</ul>
+        <button type="button" className="quiet" onClick={() => {
+          setFailure("");
+          void onEvidencePreview(id).then(image => setPreview({ id, ...image })).catch(error => setFailure(String(error.message)));
+        }}>Show highlighted evidence</button>
+        {preview?.id === id && <figure className="staff-evidence-highlight">
+          <img src={"data:image/png;base64," + preview.encoded} alt="Case evidence" />
+          <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-label="Highlighted findings">
+            {findings.map(({field, region}) => <rect key={field} x={region.left} y={region.top}
+              width={region.right - region.left} height={region.bottom - region.top}><title>{field.replaceAll("_", " ")}</title></rect>)}
+          </svg>
+        </figure>}
+      </article>;
+    })}
+  </section>;
+}
+
 function ConflictWorkup({ active, onReply }: { active: Case; onReply?: Props["onReply"] }) {
   const details = active.events?.slice().reverse().find(event => event.kind === "carrier_conflict_reviewed")?.details;
   if (!details || !Array.isArray(details.source_summary)) return null;
@@ -370,6 +437,7 @@ export function CasePanel(props: Props) {
         <div className="staff-case-evidence">
           <Conditions active={active} stale={evidenceNeedsRefresh} />
           <ConflictWorkup active={active} onReply={props.onReply} />
+          <VisualEvidence key={active.id} {...props} active={active} />
           <CaseTimeline key={active.id} active={active} conflict={caseTag?.label === "Carrier conflict"} busy={busy} onReadCarrierNote={props.onReadCarrierNote} />
         </div>
         <div className="staff-case-decision">
