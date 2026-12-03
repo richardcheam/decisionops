@@ -49,3 +49,14 @@ jobs:
         run: |
           .venv/bin/python -B scripts/commerce_customer_browser.py --compact
           .venv/bin/python -B scripts/commerce_delivery_browser.py
+      - name: Pinned retail benchmark smoke with fake models
+        shell: bash
+        run: |
+          checkout="$RUNNER_TEMP/tau2-bench"
+          git clone --depth 1 --branch v1.0.1 https://github.com/sierra-research/tau2-bench.git "$checkout"
+          test "$(git -C "$checkout" rev-parse HEAD)" = "$(python -c 'import tomllib; print(tomllib.load(open("evals/tau2/protocol.toml", "rb"))["commit"])')"
+          uv sync --project "$checkout" --frozen --no-dev
+          export PYTHONPATH="$PWD"
+          export LITELLM_LOCAL_MODEL_COST_MAP=True
+          "$checkout/.venv/bin/python" -m evals.tau2.run --phase smoke --out "$RUNNER_TEMP/tau2-smoke.jsonl"
+          "$checkout/.venv/bin/python" -m evals.tau2.check_scaffold

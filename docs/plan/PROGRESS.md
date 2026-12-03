@@ -15,7 +15,7 @@
 | M5e Detect, resolve, recover | DONE | roadmap/m5e-detect-resolve-recover | Simulated-clock sweep, proactive notice, separate policy confirmation and staff-filed fictional claims verified. |
 | M5f Root causes and learning from overrides | DONE | roadmap/m5f-overrides-insights | Structured overrides, grounded insights, local dataset sync and serial/browser checks verified. |
 | M6 Evaluation suite (τ-bench style, in Langfuse) | TODO |  | Expanded generator, oracle and metrics under v3. |
-| M6b External benchmark (τ²-bench retail) | TODO |  | Core benchmark in v3.1. |
+| M6b External benchmark (τ²-bench retail) | IN PROGRESS |  | Core benchmark in v3.1. |
 | M7 Cost-aware cascade | TODO |  | |
 | M8 Calibrated intent routing | TODO |  | |
 | M9 Grounded staff assistant | TODO |  | |
@@ -433,3 +433,5 @@ Passes serially
 - M5f browser follow-up: `uv run --locked --all-groups python scripts/commerce_customer_browser.py --sweep --port 18568` passed (1/1) in /tmp/m5f-customer.log, EXIT=0. The browser exercised the twelve-case queue, isolated customer sessions, and separate approval and creation, with one operation, replacement and reservation in PostgreSQL.
 
 - M5f DONE at product candidate fe6558b. After `uv sync --locked --all-groups`, `make lint` and `uv run --locked --all-groups pytest -p no:xdist -q` passed (502 tests on disposable PostgreSQL, EXIT=0 in /tmp/m5f-exact.log). The merge changed documentation only after verification. Both browser suites and the local Langfuse upsert/read-back passed, and Compose configuration and diff checks passed. No paid calls or AWS resource changes were made for M5d–M5f. The next roadmap item is M6, starting with the independent oracle against the retained 19 labelled scenarios.
+
+- M6b preparation: installed upstream tau2 v1.0.1 at fc0055dc4e0a316c3f83133267fbd6faaa770992 in a separate environment. Upstream --locked wanted to re-resolve; --frozen installed the shipped lock unchanged. Retail base contains 114 tasks, including 112 that declare the official natural-language judge in their reward basis. Both stock and guarded agents ran a complete offline fake turn; a scripted auth, proposal and confirmation updated a real synthetic retail record exactly once. The Bedrock-only probe measures database reward and dialogue costs. Full scoring needs the official paid GPT-4.1 judge and explicit approval.

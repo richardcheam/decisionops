@@ -27,6 +27,7 @@ output = "2.992"
 pricing_source = "stockholm_console_illustrative"
 
 [models."mistral.devstral-2-123b"]
+max_input_tokens = 262144
 input = "0.48"
 output = "2.40"
 pricing_source = "aws_public_stockholm_on_demand"
