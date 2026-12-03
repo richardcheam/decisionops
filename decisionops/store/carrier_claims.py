@@ -8,6 +8,7 @@ from decisionops.domain.proposals import document_hash
 from decisionops.domain.read_tools import AssessmentRequest, read_assessment
 from decisionops.domain.resolution_evidence import resolution_eligibility
 from decisionops.store import schema as db
+from decisionops.store.delivery import timeline
 
 
 def _case_order(connection, store_id, case_id):
@@ -49,8 +50,21 @@ def claim_view(connection, store_id, case_id, now=None):
         kind, confirmed = "loss", True
         summary = "The carrier confirmed the parcel was lost."
     elif evidence["claim_type"] == "damaged" and facts.get("damage_photo_verified") is True:
-        kind, confirmed = "damage", None
-        summary = "Staff verified a damage photo. Carrier responsibility still needs confirmation."
+        kind = "damage"
+        acknowledgements = {
+            row["original"]["carrier_responsible_for_damage"]
+            for row in timeline(connection, store_id, request.shipment_id)
+            if row["verified"]
+            and row["event_at"] <= now
+            and row["received_at"] <= now
+            and type(row["original"].get("carrier_responsible_for_damage")) is bool
+        }
+        confirmed = next(iter(acknowledgements)) if len(acknowledgements) == 1 else None
+        summary = {
+            True: "The carrier confirmed responsibility for the damage.",
+            False: "The carrier denied responsibility for the damage.",
+            None: "Staff verified a damage photo. Carrier responsibility still needs confirmation.",
+        }[confirmed]
     else:
         return {"draft": None, "receipt": None}
     draft = {

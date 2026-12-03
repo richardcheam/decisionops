@@ -115,3 +115,58 @@ def test_sweep_notifies_owner_and_only_staff_file_the_exact_claim(batch_app):  #
     assert metrics["claims_filed"] == metrics["claims_accepted"] == 1
     assert metrics["recovered_minor"] == draft["amount_minor"]
     assert other.get("/api/operations", auth=manager).json()["claims_filed"] == 0
+
+
+def test_damage_claim_rechecks_the_carrier_acknowledgement(batch_app):  # noqa: F811
+    import sqlalchemy as sa
+
+    from decisionops.domain.cases import clock, open_case, verify_resolution_claim
+    from decisionops.domain.read_tools import AssessmentRequest
+    from decisionops.store import schema as db
+    from decisionops.store.delivery import ingest_event
+
+    engine, api, _ = batch_app
+    store = "demo-store"
+    manager = ("batch-manager", "fictional-manager-only")
+    with engine.begin() as c:
+        order, parcel, sku = c.execute(
+            sa.select(
+                db.orders.c.id, db.delivery_parcels.c.shipment_id, db.order_lines.c.variant_id
+            )
+            .join(db.delivery_parcels, db.delivery_parcels.c.order_id == db.orders.c.id)
+            .join(db.shipments, db.shipments.c.id == db.delivery_parcels.c.shipment_id)
+            .join(db.order_lines, db.order_lines.c.order_id == db.orders.c.id)
+            .where(
+                db.orders.c.display_number >= "#FR-10513",
+                db.shipments.c.carrier_status == "delivered",
+            )
+            .limit(1)
+        ).one()
+        case = open_case(c, AssessmentRequest(order, parcel, {sku: 1}))
+        verify_resolution_claim(c, case["id"], "damaged", "manager", photo_reference="fixture")
+    path = "/api/cases/" + case["id"] + "/carrier-claim"
+    pending = api.get(path, auth=manager).json()["draft"]
+    assert pending["carrier_confirmed"] is None
+    with engine.begin() as c:
+        now = clock(c)
+        ingest_event(
+            c,
+            store,
+            parcel,
+            "fictional-carrier",
+            "damage-acknowledgement",
+            "delivered",
+            now,
+            {"carrier_responsible_for_damage": True},
+            verified=True,
+            now=now,
+        )
+    assert (
+        api.post(path, auth=manager, json={"content_hash": pending["content_hash"]}).status_code
+        == 409
+    )
+    updated = api.get(path, auth=manager).json()["draft"]
+    assert updated["carrier_confirmed"] is True
+    receipt = api.post(path, auth=manager, json={"content_hash": updated["content_hash"]})
+    assert receipt.status_code == 200, receipt.text
+    assert receipt.json()["receipt"]["recovered_minor"] == updated["amount_minor"]

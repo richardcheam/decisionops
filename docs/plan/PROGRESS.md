@@ -415,3 +415,5 @@ Passes serially
 - M5e preparation: added migration 0023, a persisted sweep watermark with bounded batch admission, fixed scoped customer notices, exact carrier claim filing and committed operations metrics. Changed-file lint and diff checks passed. Resume after incorporating M5d migration 0022, then add UI and simulated-clock acceptance.
 
 - M5e added staff Operations and Carrier claim dialogs and a read-only carrier claim assistant intent. The first isolated simulated-clock test passed detection, owner notice, policy confirmation, idempotent staff filing and operational totals. The production frontend build passed. Full serial PostgreSQL and lint gate runs in tmux m5e-exact, log /tmp/m5e-exact.log.
+
+- M5e previous serial gate passed all 480 tests and make lint in /tmp/m5e-exact.log. Added explicit carrier confirmation or denial for verified damage and confirmed the stale claim draft is rejected after a new carrier acknowledgement. Six focused tests passed. Final gate after the M5d undo merge and damage check runs in tmux m5e-final-candidate with /tmp/m5e-final-candidate.log.
