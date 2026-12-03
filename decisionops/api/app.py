@@ -57,6 +57,19 @@ class ResolutionVerification(StrictBody):
     photo_reference: Annotated[str, Field(min_length=1, max_length=128)] | None = None
 
 
+class ApprovalPolicyRules(StrictBody):
+    actions: Annotated[list[Literal["replace", "refund"]], Field(min_length=1, max_length=2)]
+    limit_minor: Annotated[int, Field(ge=1, le=3000)]
+    undo_minutes: Annotated[int, Field(ge=1, le=60)]
+
+
+class ApprovalPolicyUpdate(StrictBody):
+    mode: Literal["off", "shadow", "on"]
+    rules: ApprovalPolicyRules
+    expected_version: Annotated[int, Field(ge=0)]
+    override_reason: Annotated[str, Field(min_length=1, max_length=500)] | None = None
+
+
 class ReviewRequest(StrictBody):
     generation: Annotated[int, Field(ge=1)]
     proposal_id: Annotated[str, Field(min_length=1, max_length=128)]
@@ -618,6 +631,31 @@ def create_app(
                 )
             except LookupError:
                 raise HTTPException(404, "No customer conversation is attached") from None
+
+    @router.get("/approval-policy")
+    def approval_policy_settings(actor: str = Depends(approver)):
+        from decisionops.store.approval_settings import current, shadow_report
+
+        with transaction(readonly=True) as connection:
+            return {
+                "policy": current(connection, store_id),
+                "shadow": shadow_report(connection, store_id),
+            }
+
+    @router.post("/approval-policy", dependencies=[Depends(mutation)])
+    def update_approval_policy(body: ApprovalPolicyUpdate, actor: str = Depends(approver)):
+        from decisionops.store.approval_settings import save
+
+        with transaction() as connection:
+            return save(
+                connection,
+                store_id,
+                actor,
+                body.mode,
+                body.rules.model_dump(),
+                body.expected_version,
+                override_reason=body.override_reason,
+            )
 
     @router.get("/cases/{case_id}/resolution-options")
     def resolution_options(case_id: str, actor: str = Depends(staff)):

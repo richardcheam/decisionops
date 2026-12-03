@@ -43,6 +43,12 @@ def upgrade():
         sa.CheckConstraint("decision IN ('manual', 'would_approve', 'approve')"),
     )
 
+    for table in ("commerce_approval_policy_versions", "commerce_approval_policy_observations"):
+        op.execute(
+            f"CREATE TRIGGER commerce_immutable BEFORE UPDATE OR DELETE ON {table} "
+            "FOR EACH ROW EXECUTE FUNCTION commerce_reject_audit_mutation()"
+        )
+
 
 def downgrade():
     op.drop_table("commerce_approval_policy_observations")
