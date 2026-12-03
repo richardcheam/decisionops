@@ -1,3 +1,4 @@
+import { ApprovalPolicyPanel } from "./approval-policy";
 import { BatchBoard } from "./batch-board";
 import { CustomerReplyDialog, draftCustomerReply } from "./customer-reply";
 import { Dialog } from "./dialog";
@@ -60,6 +61,7 @@ export function StaffWorkspace() {
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
+  const [policyOpen, setPolicyOpen] = useState(false);
   const [reply, setReply] = useState<{ caseId: string; name: string; message: string; requestId: string } | null>(null);
   const [replyError, setReplyError] = useState("");
   const [replySending, setReplySending] = useState(false);
@@ -589,9 +591,10 @@ export function StaffWorkspace() {
             value={search} onChange={event => setSearch(event.target.value)} />
           <AssistantToggle id="staff-ask" panelId="staff-support-chat" open={chatOpen} toggle={() => setChatOpen(value => !value)} />
           <details className="staff-user-menu"><summary><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small>{store === "Maison Paris" && <span className="staff-demo-tag">Demo store</span>}</summary>
+            {role === "approver" && <button type="button" onClick={() => setPolicyOpen(true)}>Approval policy</button>}
             {demoData?.can_reset && <button type="button" disabled={busy} onClick={() => void resetDemo()}>Reset demo data</button>}
             <button type="button" onClick={() => {
-              setReply(null); setReplyNotice(""); setBatchId(""); setBatchVisible(false); setReviewCases([]); setBatchEscalation(""); setDemoData(null); setAuth(""); setConversationId(""); setRole("staff");
+              setPolicyOpen(false); setReply(null); setReplyNotice(""); setBatchId(""); setBatchVisible(false); setReviewCases([]); setBatchEscalation(""); setDemoData(null); setAuth(""); setConversationId(""); setRole("staff");
               setActive(null); setSelected(""); setCases([]); setError(""); setConfirm(null);
               setChatOpen(false); setChatCase(null); setSearch("");
             }}>Sign out</button>
@@ -671,6 +674,7 @@ export function StaffWorkspace() {
             onApprove={() => confirmation("approve")}
             onDecline={() => void review("reject")}
             onCreateReplacement={() => confirmation("execute")}
+            onUndoPolicyApproval={() => void perform(() => request("/api/cases/" + active!.id + "/policy-undo", {}))}
             onLoadResolutions={() => request("/api/cases/" + active!.id + "/resolution-options")}
             onSelectResolution={(generation, action) => perform(() => request("/api/cases/" + active!.id + "/resolution-proposal", { generation, action }))}
             onVerifyIssue={(claim_type, photo) => perform(() => request("/api/cases/" + active!.id + "/resolution-verification", {
@@ -683,6 +687,7 @@ export function StaffWorkspace() {
           />}
         </DeliveryWorkspace>
       </main>
+      {policyOpen && role === "approver" && <ApprovalPolicyPanel request={request} onClose={() => setPolicyOpen(false)} />}
       {reply && <CustomerReplyDialog name={reply.name} message={reply.message} error={replyError} sending={replySending}
         onText={message => {
           setReplyError("");

@@ -584,6 +584,18 @@ def create_app(
                 sa.select(db.operations.c.id).where(db.operations.c.case_id == case_id)
             ).scalar_one_or_none()
             result["operation"] = reconcile(connection, operation) if operation else None
+            result["policy_confirmation"] = None
+            if result["approval_id"]:
+                pending = (
+                    connection.execute(
+                        sa.select(
+                            db.policy_confirmations.c.due_at, db.policy_confirmations.c.status
+                        ).where(db.policy_confirmations.c.review_id == result["approval_id"])
+                    )
+                    .mappings()
+                    .one_or_none()
+                )
+                result["policy_confirmation"] = dict(pending) if pending else None
             from decisionops.agents.investigation_worker import view
 
             result["shipment_investigation"] = view(connection, case_id)

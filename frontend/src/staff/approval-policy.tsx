@@ -1,0 +1,75 @@
+import { useEffect, useState } from "react";
+import { Dialog } from "./dialog";
+
+type Mode = "off" | "shadow" | "on";
+type Rules = {actions: string[]; limit_minor: number; undo_minutes: number};
+type Policy = {version: number; mode: Mode; rules: Rules};
+type Dashboard = {
+  policy: Policy;
+  shadow: {
+    statistics: {reviewed: number; agreed: number; unsafe: number; agreement: number | null; interval_95: number[] | null};
+    observations: {proposal_id: string; policy: string; human: string | null; reason: string; reviewer: string | null}[];
+  };
+};
+
+export function ApprovalPolicyPanel({request, onClose}: {
+  request: <T>(path: string, body?: unknown) => Promise<T>;
+  onClose: () => void;
+}) {
+  const [dashboard, setDashboard] = useState<Dashboard>();
+  const [mode, setMode] = useState<Mode>("off");
+  const [rules, setRules] = useState<Rules>();
+  const [override, setOverride] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  async function load() {
+    try {
+      const current = await request<Dashboard>("/api/approval-policy");
+      setDashboard(current);
+      setMode(current.policy.mode);
+      setRules(current.policy.rules);
+    } catch (failure) {
+      setError((failure as Error).message);
+    }
+  }
+  useEffect(() => { void load(); }, []);
+  const stats = dashboard?.shadow.statistics;
+  const percent = (value: number) => new Intl.NumberFormat("en", {style: "percent", maximumFractionDigits: 1}).format(value);
+  return <Dialog labelledBy="approval-policy-title" busy={saving} onClose={onClose}>
+    <h2 id="approval-policy-title">Approval policy</h2>
+    {!dashboard || !rules ? <p>{error || "Loading…"}</p> : <form onSubmit={event => {
+      event.preventDefault();
+      setSaving(true);
+      setError("");
+      void request("/api/approval-policy", { mode, rules, expected_version: dashboard.policy.version,
+        override_reason: override.trim() || null }).then(() => { setOverride(""); return load(); })
+        .catch(failure => setError(failure.message)).finally(() => setSaving(false));
+    }}>
+      <p>Current mode · {dashboard.policy.mode} · Version {dashboard.policy.version}</p>
+      <label>Mode <select value={mode} onChange={event => setMode(event.target.value as Mode)}>
+        <option value="off">Off</option><option value="shadow">Shadow</option><option value="on">On</option>
+      </select></label>
+      <fieldset><legend>Actions</legend>
+        {["replace", "refund"].map(action => <label key={action}>
+          <input type="checkbox" checked={rules.actions.includes(action)} onChange={event =>
+            setRules({...rules, actions: event.target.checked
+              ? [...rules.actions, action] : rules.actions.filter(current => current !== action)})} /> {action === "replace" ? "Replacement" : "Refund"}
+        </label>)}
+      </fieldset>
+      <label>Amount limit in euro cents <input type="number" min={1} max={3000} required value={rules.limit_minor} onChange={event => setRules({...rules, limit_minor: Number(event.target.value)})} /></label>
+      <label>Undo window in minutes <input type="number" min={1} max={60} required value={rules.undo_minutes} onChange={event => setRules({...rules, undo_minutes: Number(event.target.value)})} /></label>
+      {mode === "on" && <label>Manager override reason, if needed <textarea maxLength={500} value={override} onChange={event => setOverride(event.target.value)} /></label>}
+      {stats && <section>
+        <h3>Shadow results</h3>
+        <p>{stats.agreed} of {stats.reviewed} reviewed decisions agreed
+          {stats.agreement !== null && " · " + percent(stats.agreement)}.</p>
+        {stats.interval_95 && <p>95% confidence interval · {stats.interval_95.map(percent).join(" to ")}</p>}
+        <p>{stats.unsafe} potential approvals were rejected by staff.</p>
+        <ul>{dashboard.shadow.observations.filter(row => row.human && (row.policy === "would_approve") !== (row.human === "approve")).map(row =>
+          <li key={row.proposal_id}>{row.reviewer ?? "Staff"} · {row.human} · Policy: {row.reason.replaceAll("_", " ")}</li>)}</ul>
+      </section>}
+      {error && <p role="alert">{error}</p>}
+      <button className="primary" type="submit" disabled={saving || !rules.actions.length}>{saving ? "Saving…" : "Save policy"}</button>
+    </form>}
+  </Dialog>;
+}
