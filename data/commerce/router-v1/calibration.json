@@ -1,0 +1,23 @@
+{
+  "model": "qwen35-local:2b",
+  "roles": {
+    "customer": {
+      "variant": "examples",
+      "estimates": {
+        "disagree": 0.8461538461538461,
+        "agree": 1.0,
+        "invalid": 0.0
+      },
+      "threshold": 0.25
+    },
+    "staff": {
+      "variant": "examples",
+      "estimates": {
+        "disagree": 0.6851851851851852,
+        "agree": 1.0,
+        "invalid": 0.0
+      },
+      "threshold": 0.25
+    }
+  }
+}
