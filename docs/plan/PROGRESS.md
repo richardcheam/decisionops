@@ -348,3 +348,4 @@ Passes serially
 - Full serial gate passed: 442 passed in 532.75 seconds, EXIT=0 in `/tmp/m5a-serial-complete.log`.
 
 - M5c independent preparation during the M5b verification run: added a strict model-read evidence contract with verbatim source quotes, positive-area image regions and a low-confidence staff-review flag. Two focused tests passed. Resume after the M5b merge by connecting this contract to carrier notes, synthetic image assets, and the conflict subgraph.
+- M5c: connected sourced findings to typed, read-only carrier note extraction with a bounded input, an explicit field allow-list and a fake model regression. Resume by persisting scoped findings and connecting the conflict graph to them.
