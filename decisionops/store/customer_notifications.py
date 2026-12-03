@@ -30,6 +30,10 @@ STATUS_UPDATES = {
         "Replacement under review",
         "We need to recheck your replacement before it can be prepared.",
     ),
+    "policy_approval_cancelled": (
+        "Your parcel is under review",
+        "Our team is checking your report again. No new replacement has been set aside.",
+    ),
     "carrier_recheck_completed": (
         "Parcel follow-up checked",
         "We’ve checked the carrier’s latest information for your parcel.",

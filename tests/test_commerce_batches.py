@@ -259,10 +259,32 @@ def test_policy_sweep_records_shadow_decisions_or_confirms_only_ready_cases(batc
         ]
         with engine.begin() as c:
             due = now + timedelta(minutes=1)
-            assert all(advance(c, store, due)["status"] == "confirmed" for _ in range(3))
+            confirmations = [advance(c, store, due) for _ in range(3)]
+            assert sorted(row["status"] for row in confirmations) == [
+                "cancelled",
+                "confirmed",
+                "confirmed",
+            ], confirmations
+            # The first canvas tote reservation changes the shared inventory version.
+            # The second canvas tote approval must expire rather than reuse stale evidence.
+            cancelled = next(
+                row["case_id"] for row in confirmations if row["status"] == "cancelled"
+            )
+            assert cancelled in {cases[0], cases[3]}
+            assert (
+                c.scalar(
+                    sa.select(sa.func.count())
+                    .select_from(db.case_events)
+                    .where(
+                        db.case_events.c.case_id == cancelled,
+                        db.case_events.c.kind == "approval_invalidated",
+                    )
+                )
+                == 1
+            )
             assert advance(c, store, due) is None
-            assert c.scalar(count) == 3
-            assert c.scalar(sa.select(sa.func.count()).select_from(db.reservations)) == 3
+            assert c.scalar(count) == 2
+            assert c.scalar(sa.select(sa.func.count()).select_from(db.reservations)) == 2
             assert c.scalars(sa.select(db.reviews.c.actor).distinct()).all() == ["policy:1"]
             assert (
                 c.scalar(
@@ -270,7 +292,7 @@ def test_policy_sweep_records_shadow_decisions_or_confirms_only_ready_cases(batc
                     .select_from(db.cases)
                     .where(db.cases.c.status != "executed")
                 )
-                == 9
+                == 10
             )
 
 

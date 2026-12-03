@@ -39,6 +39,7 @@ def shadow_report(connection, store_id, *, rules=None):
                 observations.c.case_id,
                 observations.c.proposal_id,
                 observations.c.version,
+                observations.c.generation,
                 observations.c.decision.label("policy"),
                 observations.c.reason,
                 reviews.c.decision.label("human"),
@@ -71,7 +72,13 @@ def shadow_report(connection, store_id, *, rules=None):
             .order_by(observations.c.created_at.desc())
         ).mappings()
     ]
-    return {"statistics": shadow_statistics(rows), "observations": rows}
+    # Adjacent shadow configurations may observe the same proposal. The
+    # confidence interval and activation gate count each exact proposal once.
+    latest_pairs = {}
+    for row in rows:
+        if row["human"] is not None:
+            latest_pairs.setdefault(row["proposal_id"], row)
+    return {"statistics": shadow_statistics(latest_pairs.values()), "observations": rows}
 
 
 def save(connection, store_id, actor, mode, rules, expected_version, override_reason=None):
