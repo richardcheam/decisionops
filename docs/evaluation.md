@@ -33,31 +33,39 @@ python3 evals/intake_report.py
 
 ## Carrier evidence and images
 
-The held-out fixture uses fictional carrier notes, rendered proof-of-delivery slips, and illustrated damage examples. The runner scores exact field matches. Missing and rejected outputs count as incorrect. The samples are small and should not be used to estimate performance on production attachments.
+The held-out fixture uses fictional carrier notes, rendered proof-of-delivery slips, and illustrated damage examples. Both runs used the same labels and Bedrock model IDs. Image measurements are vision-only. The first run used vision because Tesseract was unavailable. The second explicitly disabled OCR to keep the image paths comparable.
 
-Both Bedrock vision profiles received the same images from Stockholm. This run used the direct vision fallback because a local Tesseract executable was unavailable. The separate OCR path has a fake-model routing test. Neither vision profile returned usable damage findings on these examples. The proof-of-delivery results are stronger, with failures retained in the denominator.
+### Before and after the parser fix
 
-| Model | Field | Correct | Labelled |
+On development images, Pixtral sometimes returned parseable JSON without a region. The old schema made regions optional, although the application required a region for every image finding. The revised image schema requires the four coordinates and separates dates from boolean values. The prompt tells the model to locate the inspected area even for a negative finding. It never fills in a missing box. The revised prompt was frozen before the held-out rerun.
+
+Each cell counts exact matches against the frozen reference. Missing fields and rejected responses count as wrong. Passing validation means the output met the acceptance checks. Region accuracy needs separate annotation. With only three held-out examples for each image type per model and one rerun, these results cannot establish production accuracy or isolate provider variation.
+
+| Model | Field | Before | After |
 |---|---|---:|---:|
-| `eu.amazon.nova-lite-v1:0` | address_match | 3 | 3 |
-| `eu.amazon.nova-lite-v1:0` | damage_visible | 0 | 3 |
-| `eu.amazon.nova-lite-v1:0` | delivered_date | 3 | 3 |
-| `eu.amazon.nova-lite-v1:0` | item_match | 0 | 3 |
-| `eu.amazon.nova-lite-v1:0` | signature_present | 2 | 3 |
-| `eu.amazon.nova-micro-v1:0` | delivered_to | 1 | 1 |
-| `eu.amazon.nova-micro-v1:0` | location_type | 0 | 1 |
-| `eu.amazon.nova-micro-v1:0` | problem_stated | 0 | 1 |
-| `eu.amazon.nova-micro-v1:0` | signature_present | 1 | 1 |
-| `eu.mistral.pixtral-large-2502-v1:0` | address_match | 2 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | damage_visible | 0 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | delivered_date | 2 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | item_match | 0 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | signature_present | 2 | 3 |
+| `eu.amazon.nova-lite-v1:0` | address_match | 3/3 | 2/3 |
+| `eu.amazon.nova-lite-v1:0` | damage_visible | 0/3 | 2/3 |
+| `eu.amazon.nova-lite-v1:0` | delivered_date | 3/3 | 3/3 |
+| `eu.amazon.nova-lite-v1:0` | item_match | 0/3 | 3/3 |
+| `eu.amazon.nova-lite-v1:0` | signature_present | 2/3 | 2/3 |
+| `eu.amazon.nova-micro-v1:0` | delivered_to | 1/1 | 1/1 |
+| `eu.amazon.nova-micro-v1:0` | location_type | 0/1 | 0/1 |
+| `eu.amazon.nova-micro-v1:0` | problem_stated | 0/1 | 0/1 |
+| `eu.amazon.nova-micro-v1:0` | signature_present | 1/1 | 1/1 |
+| `eu.mistral.pixtral-large-2502-v1:0` | address_match | 2/3 | 2/3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | damage_visible | 0/3 | 2/3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | delivered_date | 2/3 | 2/3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | item_match | 0/3 | 3/3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | signature_present | 2/3 | 2/3 |
 
-| Model | Examples | Usable responses | Settled calls |
-|---|---:|---:|---:|
-| `eu.amazon.nova-lite-v1:0` | 6 | 3 | 6 |
-| `eu.amazon.nova-micro-v1:0` | 3 | 3 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | 6 | 2 | 6 |
+| Model | Input | Before passed validation | After passed validation |
+|---|---|---:|---:|
+| `eu.amazon.nova-lite-v1:0` | damage | 0/3 | 3/3 |
+| `eu.amazon.nova-lite-v1:0` | slip | 3/3 | 3/3 |
+| `eu.amazon.nova-micro-v1:0` | note | 3/3 | 3/3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | damage | 0/3 | 3/3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | slip | 2/3 | 2/3 |
 
-Regenerate the tables with `uv run --locked --all-groups python evals/evidence_score.py --summary --out results/m5c-evidence-heldout.jsonl`. Settled token usage and illustrative catalog estimates are saved per observation. The report omits USD totals pending independent verification of the EU profile rates. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)
+The original held-out records did not keep raw model text. The new development and held-out records include provider response text before parsing, plus stop status and usage where available. These synthetic runs used the eu-north-1 endpoint and had tracing off. Catalog cost estimates are retained with the raw observations. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)
+
+Regenerate this page with `python3 evals/intake_report.py`. To reproduce the fixed comparison with explicitly authorized Bedrock credentials, set `DECISIONOPS_BEDROCK_LIVE=1` and run `uv run --locked --all-groups python evals/evidence_score.py --split heldout --vision-only --cap 3 --out runs/vision-replay.jsonl --resume`.
