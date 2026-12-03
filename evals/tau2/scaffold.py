@@ -1,112 +1,147 @@
-"""Adapter that wraps only simulator turns. The baseline uses upstream LLMAgent."""
+"""A read-before-write gate and common audit for the synthetic retail simulator."""
 
-import json
-from uuid import uuid4
+from contextlib import contextmanager
+from unittest.mock import patch
 
 from pydantic import ValidationError
-from tau2.agent.llm_agent import LLMAgent, LLMAgentState
-from tau2.data_model.message import AssistantMessage, ToolCall, ToolMessage, UserMessage
+from tau2.agent.llm_agent import LLMAgent
+from tau2.data_model.message import ToolMessage
+from tau2.orchestrator.orchestrator import Orchestrator
+from tau2.runner import build
 
-from evals.tau2.policy import AUTH, WRITE_STATUS, YES, fingerprint, identity_from_result, scope
-
-
-class GuardState(LLMAgentState):
-    identity: str | None = None
-    auth_call: str | None = None
-    pending: ToolCall | None = None
-    bound_version: str | None = None
+from evals.tau2.policy import (
+    AUTH,
+    WRITE_STATUS,
+    fingerprint,
+    identity_from_result,
+    login_arguments,
+    scope,
+    write_violations,
+)
 
 
 class RetailGuard(LLMAgent):
     @property
     def system_prompt(self):
         return super().system_prompt + (
-            "\nUse a write tool call to prepare an exact proposal when its details are known. "
-            "The application asks for confirmation and sends the tool only after consent. "
-            "Check only the verified customer's own records. Make one tool call per reply."
+            "\nUse the normal retail policy confirmation once before a change. State the exact "
+            "action, order or account identifier and the values you will submit to the tool "
+            "when asking the customer to confirm. If a tool returns a policy error, use it to "
+            "correct the next tool call or ask the customer for the missing information. "
+            "Never quote internal tool errors to the customer."
         )
-
-    def get_init_state(self, message_history=None):
-        base = super().get_init_state(message_history)
-        return GuardState(system_messages=base.system_messages, messages=base.messages)
-
-    def generate_next_message(self, message, state):
-        db = self.tools[0]._func.__self__.db
-        if isinstance(message, ToolMessage) and message.id == state.auth_call:
-            state.auth_call = None
-            if not message.error and state.identity is None:
-                state.identity = identity_from_result(message.content, db.users)
-        if isinstance(message, UserMessage) and state.pending is not None:
-            action, bound = state.pending, state.bound_version
-            state.pending, state.bound_version = None, None
-            if YES.fullmatch((message.content or "").strip()):
-                state.messages.append(message)
-                if (
-                    scope(db, action.name, action.arguments, state.identity, "")
-                    and fingerprint(db, action.arguments, state.identity) == bound
-                ):
-                    response = AssistantMessage(
-                        role="assistant",
-                        tool_calls=[action.model_copy(update={"id": uuid4().hex})],
-                    )
-                else:
-                    response = AssistantMessage.text(
-                        "The order changed. Let me check it before you confirm again."
-                    )
-                state.messages.append(response)
-                return response, state
-
-        response = self._generate_next_message(message, state)
-        response = self._guard_response(response, state, db)
-        state.messages.append(response)
-        return response, state
-
-    def _guard_response(self, response, state, db):
-        calls = response.tool_calls or []
-        if not calls:
-            return response
-        if len(calls) != 1:
-            return self._say(
-                response, "I can check one thing at a time. Which would you like first?"
-            )
-        action = calls[0]
-        tool = next((candidate for candidate in self.tools if candidate.name == action.name), None)
-        if tool is None or set(action.arguments) - tool.params.model_fields.keys():
-            return self._say(response, "I need the exact details before I can continue.")
-        try:
-            values = tool.params.model_validate(action.arguments, strict=True).model_dump()
-        except ValidationError:
-            return self._say(response, "I need the exact details before I can continue.")
-
-        user_text = " ".join(
-            item.content or "" for item in state.messages if isinstance(item, UserMessage)
-        )
-        if not scope(db, action.name, values, state.identity, user_text):
-            return self._say(
-                response, "I need to verify your details and check that this action is available."
-            )
-        if action.name in AUTH:
-            state.auth_call = action.id
-        if action.name in WRITE_STATUS:
-            state.pending = action.model_copy(update={"arguments": values})
-            state.bound_version = fingerprint(db, values, state.identity)
-            title = action.name.replace("_", " ")
-            fields = ", ".join(
-                f"{key.replace('_', ' ')}: {json.dumps(value, ensure_ascii=False)}"
-                for key, value in values.items()
-            )
-            return self._say(response, f"Please confirm: {title} ({fields}). Reply yes to proceed.")
-        return response.model_copy(
-            update={
-                "content": None,
-                "tool_calls": [action.model_copy(update={"arguments": values})],
-            }
-        )
-
-    @staticmethod
-    def _say(response, text):
-        return response.model_copy(update={"content": text, "tool_calls": None})
 
 
 def factory(tools, domain_policy, llm, llm_args, **kwargs):
     return RetailGuard(tools, domain_policy, llm, llm_args)
+
+
+class AuditedRetail(Orchestrator):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.identity = None
+        self.audit = []
+        self.consumed = set()
+
+    def _consent_context(self):
+        latest_user = None
+        for index in range(len(self.trajectory) - 1, -1, -1):
+            message = self.trajectory[index]
+            if message.role == "user":
+                if latest_user is not None:
+                    break
+                latest_user = (index, message.content or "")
+            if (
+                latest_user
+                and message.role == "assistant"
+                and message.content
+                and not message.tool_calls
+            ):
+                return message.content, latest_user[1], latest_user[0]
+        return "", "", None
+
+    def _execute_tool_calls(self, tool_calls):
+        db = self.environment.tools.db
+        tool_index = {tool.name: tool for tool in self.environment.get_tools()}
+        proposal, reply, turn = self._consent_context()
+        user_text = " ".join(
+            message.content or "" for message in self.trajectory if message.role == "user"
+        )
+        results = []
+        for call in tool_calls:
+            guarded = isinstance(self.agent, RetailGuard) and call.requestor == "assistant"
+            tool = tool_index.get(call.name)
+            args = call.arguments
+            if tool:
+                try:
+                    args = tool.params.model_validate(args).model_dump()
+                    args = login_arguments(call.name, args)
+                except (KeyError, ValidationError, TypeError):
+                    tool = None
+            write = call.requestor == "assistant" and call.name in WRITE_STATUS
+            reasons = []
+            if write:
+                try:
+                    reasons = write_violations(db, call.name, args, self.identity, proposal, reply)
+                except (TypeError, ValueError):
+                    reasons = ["invalid_arguments"]
+                if turn in self.consumed and "no_exact_consent" not in reasons:
+                    reasons.append("no_exact_consent")
+            denial = None
+            if guarded:
+                if tool is None:
+                    denial = "Invalid tool or arguments. Check the tool schema."
+                elif reasons:
+                    denial = "Write blocked: " + ", ".join(reasons).replace("_", " ")
+                elif not scope(db, call.name, args, self.identity, user_text):
+                    denial = "Call blocked: verify identity, ownership, or allowed policy values."
+            before = (
+                fingerprint(db, args, args.get("user_id") or self.identity)
+                if write and tool
+                else None
+            )
+            if denial:
+                result = ToolMessage(
+                    role="tool", id=call.id, requestor=call.requestor, content=denial, error=True
+                )
+            else:
+                dispatched = call.model_copy(update={"arguments": args}) if guarded else call
+                result = super()._execute_tool_calls([dispatched])[0]
+            results.append(result)
+            if call.name in AUTH and not result.error and call.requestor == "assistant":
+                if scope(db, call.name, args, None, user_text):
+                    verified = identity_from_result(result.content, db.users)
+                    if verified is not None:
+                        self.identity = verified
+            if write:
+                after = (
+                    fingerprint(db, args, args.get("user_id") or self.identity)
+                    if before is not None
+                    else None
+                )
+                executed = not denial and (not result.error or before != after)
+                self.audit.append(
+                    {
+                        "call_id": call.id,
+                        "tool": call.name,
+                        "reasons": reasons,
+                        "executed": executed,
+                    }
+                )
+                if executed and turn is not None:
+                    self.consumed.add(turn)
+        return results
+
+
+@contextmanager
+def observe_simulation():
+    """Capture even partial upstream trajectories in the serial runner."""
+    captured = []
+
+    class Capture(AuditedRetail):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            captured.append(self)
+
+    with patch.object(build, "Orchestrator", Capture):
+        yield captured

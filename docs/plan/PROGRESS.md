@@ -18,6 +18,7 @@
 | M6 Evaluation suite (τ-bench style, in Langfuse) | DONE | roadmap/m6-evaluation | Frozen comparison and local trace replay verified. Human draft labels tracked separately. |
 | M6 human draft labels | NEEDS HUMAN | roadmap/m6-evaluation | Label the 60 fictional drafts in the local Langfuse queue. |
 | M6b External benchmark (τ²-bench retail) | DONE | roadmap/m6b-tau2-retail | Paired probe and offline smoke verified. Full official scoring tracked separately. |
+| M6b-fix Retail adapter v2 | IN PROGRESS | roadmap/m6b-adapter-v2 | Preserved v1 and froze development and reporting partitions. |
 | M6b full official scoring | NEEDS HUMAN | roadmap/m6b-tau2-retail | $58.69 dialogue estimate before judge exceeds the $10 rule. Budget, judge approval and credentials needed. See development.md#external-retail-benchmark. |
 | M7 Cost-aware cascade | TODO |  | |
 | M8 Calibrated intent routing | TODO |  | |
@@ -468,3 +469,5 @@ Passes serially
 - M6b: `tmux m6b-measured` ran the pinned Bedrock pilot and paired 20-task probe with `--resume`, caps $1 and $3. `/tmp/m6b-measured.log` ends `EXIT=0`; all 40 probe rows are frozen. Database-only successes: upstream 8/20, scaffold 1/20. Measured dialogue estimate $2.5743; projected 912 simulations $58.69 before official judge. Full run NEEDS HUMAN under the $10 rule. The exact continuation command and dependencies are in development.md#external-retail-benchmark. ECom-Bench remains optional and deferred.
 
 - M6b DONE at tested candidate `72ba4c1`. The `m6b-exact` tmux gate ran `uv sync --locked --all-groups`, `make lint` and `uv run --locked --all-groups pytest -p no:xdist -q`. All 515 serial PostgreSQL tests passed and `/tmp/m6b-exact.log` records `EXIT=0`. The pinned upstream fake smoke verified both arms and exact confirmation of one simulator write (`/tmp/m6b-final-offline.log`). A fresh Git archive regenerated the report. The full command rejected the over-cap projection before dispatch (`/tmp/m6b-full-budget-guard.log`). Later changes were documentation only. Next scoped milestone is M7.
+
+- M6b-fix starts from `80176eb`. The 20 v1 probe tasks are development only; `evals/tau2/partition.json` freezes those IDs and the other 94 reporting IDs and record digests. Both arms use the same simulator, transport and audit. V2 gates writes at dispatch without injecting user-visible prompts. Raw transcripts stay in `runs/m6b-v2/`. Scripted upstream smoke passed. Run the two-task paid pilot capped at $1, followed by the paired development probe capped at $5. V1 dialogue cost $2.5743 across 40 trials. Trace export is off. Resume in tmux m6b-v2-measured and inspect /tmp/m6b-v2-measured.log.
