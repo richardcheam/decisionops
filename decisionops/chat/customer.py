@@ -171,6 +171,7 @@ def case(c, customer, store, identity):
     if row is None:
         raise LookupError("Case not found")
     # Never return staff assessment, notes, compensation, approval or stock records.
+    resolution = None
     created = False
     operation = c.execute(
         sa.select(db.operations.c.id).where(db.operations.c.case_id == identity)
@@ -178,12 +179,27 @@ def case(c, customer, store, identity):
     if operation:
         from decisionops.domain.execution import reconcile
 
-        created = reconcile(c, operation)["status"] == "verified"
+        result = reconcile(c, operation)
+        if result["status"] == "verified":
+            resolution = result.get("resolution", {"action": "replace"})
+            created = resolution["action"] == "replace"
     if created:
         text = "Your replacement was created. It has not been shipped yet."
         status = "replacement_created"
+    elif resolution:
+        status, text = {
+            "refund": ("refund_recorded", "We recorded a refund for your order."),
+            "voucher": (
+                "voucher_issued",
+                "We issued a voucher for your order. See your updates for the code.",
+            ),
+            "wait_and_recheck": (
+                "recheck_scheduled",
+                "We scheduled a follow-up check on your parcel.",
+            ),
+        }[resolution["action"]]
     elif operation:
-        text = "We are checking the replacement result. Please wait for a confirmed update."
+        text = "We are checking the result. Please wait for a confirmed update."
         status = "in_review"
     elif row["status"] in ("needs_review", "blocked", "rejected", "escalated"):
         text = "Your report needs a staff review. No replacement has been confirmed."
@@ -194,6 +210,9 @@ def case(c, customer, store, identity):
     else:
         text = "We received your report. Staff will check what happened."
         status = "received"
+    from decisionops.chat.conflict_questions import pending_question
+
+    question = pending_question(c, identity)
     return {
         "case_id": identity,
         "order_id": row["order_id"],
@@ -201,6 +220,7 @@ def case(c, customer, store, identity):
         "status": status,
         "text": text,
         "replacement_created": created,
+        **({"conflict_question": question} if question else {}),
         "shipped": False,
     }
 

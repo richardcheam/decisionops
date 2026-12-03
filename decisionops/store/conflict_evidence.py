@@ -40,9 +40,13 @@ def build_workup(connection, case, now):
         lambda case_id: summary("proof_of_delivery") if case_id == case["id"] else None,
         lambda case_id: summary("pickup_record") if case_id == case["id"] else None,
     )
+    from decisionops.chat.conflict_questions import latest
+
+    answer = latest(connection, case["id"], "conflict_question_answered")
     return graph.invoke(
         {
             "case_id": case["id"],
+            **({"customer_reply": answer["answer"]} if answer else {}),
             "carrier_statuses": sorted({row["status"] for row in records if row["verified"]}),
         }
     )["result"]

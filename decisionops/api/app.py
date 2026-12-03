@@ -605,6 +605,7 @@ def create_app(
     class CustomerReplyRequest(StrictBody):
         message: Annotated[str, Field(min_length=1, max_length=1000)]
         request_id: Annotated[str, Field(min_length=1, max_length=128)]
+        conflict_question: bool = False
 
     @router.post("/cases/{case_id}/customer-messages", dependencies=[Depends(mutation)])
     @router.post("/cases/{case_id}/customer-replies", dependencies=[Depends(mutation)])
@@ -614,7 +615,13 @@ def create_app(
         with transaction() as connection:
             try:
                 return send_staff_reply(
-                    connection, store_id, case_id, body.message, body.request_id, actor
+                    connection,
+                    store_id,
+                    case_id,
+                    body.message,
+                    body.request_id,
+                    actor,
+                    conflict_question=body.conflict_question,
                 )
             except LookupError:
                 raise HTTPException(404, "No customer conversation is attached") from None

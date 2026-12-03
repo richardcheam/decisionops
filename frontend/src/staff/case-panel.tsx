@@ -68,7 +68,7 @@ function nextStep(value: Case) {
 
 type Props = {
   orderDisplayNumber?: string | null;
-  onReply?: () => void;
+  onReply?: (conflictQuestion?: string) => void;
   requestEscalation?: boolean;
   onCloseEscalation?: () => void;
   active: Case | null;
@@ -238,9 +238,12 @@ function CaseTimeline({ active, conflict, busy, onReadCarrierNote }: {
   </section>;
 }
 
-function ConflictWorkup({ active }: { active: Case }) {
+function ConflictWorkup({ active, onReply }: { active: Case; onReply?: Props["onReply"] }) {
   const details = active.events?.slice().reverse().find(event => event.kind === "carrier_conflict_reviewed")?.details;
   if (!details || !Array.isArray(details.source_summary)) return null;
+  const answer = active.events?.find(event => event.kind === "conflict_question_answered")?.details.answer;
+  const questionSent = active.events?.some(event => event.kind === "conflict_question_sent");
+  const question = typeof details.draft_question === "string" ? details.draft_question : null;
   const sourceLabels: Record<string, string> = { carrier: "Carrier", proof: "Proof of delivery", pickup: "Pickup point", customer_reply: "Customer" };
   return <section className="card">
     <h2>Carrier conflict</h2>
@@ -249,7 +252,12 @@ function ConflictWorkup({ active }: { active: Case }) {
     )}</ul>
     <p>{String(details.unresolved)}</p>
     <p>{String(details.suggestion)}</p>
-    {typeof details.draft_question === "string" && <p>Suggested question · {details.draft_question}</p>}
+    {typeof answer === "string" ? <blockquote>{answer}</blockquote> :
+      questionSent ? <p>Waiting for the customer’s answer.</p> :
+      question && <>
+        <p>Suggested question · {question}</p>
+        {onReply && <button className="quiet" type="button" onClick={() => onReply(question)}>Review customer question</button>}
+      </>}
   </section>;
 }
 
@@ -354,14 +362,14 @@ export function CasePanel(props: Props) {
         <div className="staff-case-header-actions">
           <CaseStatusTag {...(caseTag ?? { label: caseStatusLabels[active.status] ?? "Needs review", tone: "neutral" })} />
           <button type="button" className="quiet staff-ask-case" onClick={onAsk}>Ask about this case</button>
-          {props.onReply && <button type="button" className="quiet" onClick={props.onReply}>Reply to {customerName?.split(/\s+/)[0] || "customer"}</button>}
+          {props.onReply && <button type="button" className="quiet" onClick={() => props.onReply?.()}>Reply to {customerName?.split(/\s+/)[0] || "customer"}</button>}
           <CopyCaseId key={active.id} caseId={active.id} />
         </div>
       </section>
       <div className="staff-case-zones">
         <div className="staff-case-evidence">
           <Conditions active={active} stale={evidenceNeedsRefresh} />
-          <ConflictWorkup active={active} />
+          <ConflictWorkup active={active} onReply={props.onReply} />
           <CaseTimeline key={active.id} active={active} conflict={caseTag?.label === "Carrier conflict"} busy={busy} onReadCarrierNote={props.onReadCarrierNote} />
         </div>
         <div className="staff-case-decision">

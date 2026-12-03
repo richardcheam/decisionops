@@ -17,7 +17,9 @@ PRIVATE_CODE = re.compile(
 )
 
 
-def send_staff_reply(connection, store_id, case_id, message, request_id, actor):
+def send_staff_reply(
+    connection, store_id, case_id, message, request_id, actor, *, conflict_question=False
+):
     """Persist one human send and its notice in the caller's transaction."""
     text = message.strip()
     if (
@@ -66,6 +68,11 @@ def send_staff_reply(connection, store_id, case_id, message, request_id, actor):
         re.search(r"(?<![\w-])" + re.escape(value) + r"(?![\w-])", text) for value in private_values
     ):
         raise ValueError("Use customer-facing names and order references in the reply")
+
+    if conflict_question:
+        from decisionops.chat.conflict_questions import record_question
+
+        record_question(connection, case_id, request_id, text, clock(connection))
 
     messages = db.case_messages
     message_id = identifier("REPLY")

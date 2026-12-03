@@ -60,7 +60,7 @@ export function StaffWorkspace() {
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
-  const [reply, setReply] = useState<{ caseId: string; name: string; message: string; requestId: string } | null>(null);
+  const [reply, setReply] = useState<{ caseId: string; name: string; message: string; requestId: string; conflictQuestion?: boolean } | null>(null);
   const [replyError, setReplyError] = useState("");
   const [replySending, setReplySending] = useState(false);
   const [replyNotice, setReplyNotice] = useState("");
@@ -261,9 +261,9 @@ export function StaffWorkspace() {
     await selectCase(reviewCases[index]);
   }
 
-  function openReply(openCase: Case, name: string) {
+  function openReply(openCase: Case, name: string, conflictQuestion?: string) {
     setReplyError("");
-    setReply({caseId: openCase.id, name, message: draftCustomerReply(openCase, name), requestId: crypto.randomUUID()});
+    setReply({caseId: openCase.id, name, message: conflictQuestion ?? draftCustomerReply(openCase, name), requestId: crypto.randomUUID(), conflictQuestion: Boolean(conflictQuestion)});
   }
 
   async function sendReply() {
@@ -272,7 +272,7 @@ export function StaffWorkspace() {
     setReplyError("");
     try {
       await request("/api/cases/" + encodeURIComponent(reply.caseId) + "/customer-messages",
-        {message: reply.message, request_id: reply.requestId});
+        {message: reply.message, request_id: reply.requestId, conflict_question: reply.conflictQuestion ?? false});
       setReply(null);
       setReplyNotice(reply.name ? "Sent to " + reply.name : "Message sent");
       void refresh().catch(failure => setError((failure as Error).message));
@@ -652,7 +652,7 @@ export function StaffWorkspace() {
           {caseTag => <CasePanel
             orderDisplayNumber={orders.find(order => order.id === active?.request.order_id)?.display_number}
             onReply={active && orders.some(order => order.id === active.request.order_id && order.customer_name)
-              ? () => openReply(active, orders.find(order => order.id === active.request.order_id)?.customer_name?.split(/\s+/)[0] || "")
+              ? question => openReply(active, orders.find(order => order.id === active.request.order_id)?.customer_name?.split(/\s+/)[0] || "", question)
               : undefined}
             requestEscalation={Boolean(active && batchEscalation === active.id)}
             onCloseEscalation={() => setBatchEscalation("")}
