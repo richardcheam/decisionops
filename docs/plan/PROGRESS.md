@@ -13,7 +13,7 @@
 | M5c Unstructured evidence and conflict work-up | DONE |  | |
 | M5d Approval policy with shadow mode | DONE | roadmap/m5d-approval-policy | Serial PostgreSQL, exact policy approval, undo and reconciliation verified. |
 | M5e Detect, resolve, recover | DONE | roadmap/m5e-detect-resolve-recover | Simulated-clock sweep, proactive notice, separate policy confirmation and staff-filed fictional claims verified. |
-| M5f Root causes and learning from overrides | IN PROGRESS |  | |
+| M5f Root causes and learning from overrides | DONE | roadmap/m5f-overrides-insights | Structured overrides, grounded insights, local dataset sync and serial/browser checks verified. |
 | M6 Evaluation suite (τ-bench style, in Langfuse) | TODO |  | Expanded generator, oracle and metrics under v3. |
 | M6b External benchmark (τ²-bench retail) | TODO |  | Core benchmark in v3.1. |
 | M7 Cost-aware cascade | TODO |  | |
@@ -431,3 +431,5 @@ Passes serially
 - M5f local integration verified on product candidate fe6558b. In tmux m5f-langfuse, the isolated run applied migrations, saved one fictional staff override, synced it twice to local Langfuse 4.90.0, and read back one item with the matching inputs, decision and reason. Staff notes and identity were omitted. The staff delivery browser suite also passed 12 checks and confirmed a single Lyon replacement and stock reservation; zero paid calls. Logs /tmp/m5f-langfuse-local.log and /tmp/m5f-browser.log. Resume by checking the exact serial gate and merging behind verified M5e.
 
 - M5f browser follow-up: `uv run --locked --all-groups python scripts/commerce_customer_browser.py --sweep --port 18568` passed (1/1) in /tmp/m5f-customer.log, EXIT=0. The browser exercised the twelve-case queue, isolated customer sessions, and separate approval and creation, with one operation, replacement and reservation in PostgreSQL.
+
+- M5f DONE at product candidate fe6558b. After `uv sync --locked --all-groups`, `make lint` and `uv run --locked --all-groups pytest -p no:xdist -q` passed (502 tests on disposable PostgreSQL, EXIT=0 in /tmp/m5f-exact.log). The merge changed documentation only after verification. Both browser suites and the local Langfuse upsert/read-back passed, and Compose configuration and diff checks passed. No paid calls or AWS resource changes were made for M5d–M5f. The next roadmap item is M6, starting with the independent oracle against the retained 19 labelled scenarios.
