@@ -19,7 +19,7 @@ type Order = {
 };
 
 type Confirmation = {
-  action: "approve" | "execute";
+  action: "approve" | "reject" | "execute";
   caseId: string;
   generation: number;
   proposalId: string;
@@ -60,6 +60,7 @@ export function StaffWorkspace() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
+  const [reviewNote, setReviewNote] = useState("");
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
   const [policyOpen, setPolicyOpen] = useState(false);
   const [reply, setReply] = useState<{ caseId: string; name: string; message: string; requestId: string; conflictQuestion?: boolean } | null>(null);
@@ -161,7 +162,7 @@ export function StaffWorkspace() {
           confirmation("approve");
         } else if (event.key.toLowerCase() === "r") {
           event.preventDefault();
-          void review("reject");
+          confirmation("reject");
         }
       }
     }
@@ -498,8 +499,9 @@ export function StaffWorkspace() {
       setBusy(false);
     }
   }
-  function confirmation(action: "approve" | "execute") {
+  function confirmation(action: "approve" | "reject" | "execute") {
     if (!active?.proposal) return;
+    setReviewNote("");
     setConfirm({
       action,
       caseId: active.id,
@@ -528,6 +530,7 @@ export function StaffWorkspace() {
         proposal_id: current.proposalId,
         content_hash: current.hash,
         decision,
+        reason: reviewNote.trim() || undefined,
       }),
     );
     setConfirm(null);
@@ -651,7 +654,7 @@ export function StaffWorkspace() {
           proposal={active?.proposal && active.status === "awaiting_review" && <CaseRecommendation
             compact active={active} busy={busy || Boolean(confirm)} mayApprove={role === "approver"}
             evidenceNeedsRefresh={evidenceNeedsRefresh} onStartInvestigation={() => {}} onCheckOrder={() => {}}
-            onApprove={() => confirmation("approve")} onDecline={() => void review("reject")} onCreateReplacement={() => {}} />}>
+            onApprove={() => confirmation("approve")} onDecline={() => confirmation("reject")} onCreateReplacement={() => {}} />}>
           {caseTag => <CasePanel
             orderDisplayNumber={orders.find(order => order.id === active?.request.order_id)?.display_number}
             onReply={active && orders.some(order => order.id === active.request.order_id && order.customer_name)
@@ -672,7 +675,7 @@ export function StaffWorkspace() {
             onStartInvestigation={() => void startInvestigation()}
             onCheckOrder={id => void perform(() => request("/api/cases/" + id + "/investigate", {}))}
             onApprove={() => confirmation("approve")}
-            onDecline={() => void review("reject")}
+            onDecline={() => confirmation("reject")}
             onCreateReplacement={() => confirmation("execute")}
             onUndoPolicyApproval={() => void perform(() => request("/api/cases/" + active!.id + "/policy-undo", {}))}
             onReadCarrierNote={source_id => perform(() => request("/api/cases/" + active!.id + "/carrier-note-findings", {
@@ -704,7 +707,9 @@ export function StaffWorkspace() {
       {confirm && active && (
         <Dialog labelledBy="confirm-title" busy={busy} onClose={() => setConfirm(null)}>
             <h2 id="confirm-title" tabIndex={-1} data-dialog-focus>
-              {confirm.action === "approve"
+              {confirm.action === "reject"
+                ? "Reject this proposal?"
+                : confirm.action === "approve"
                 ? "Approve this " + resolutionLabels[confirm.resolution?.action ?? "replace"] + "?"
                 : confirm.resolution && confirm.resolution.action !== "replace"
                   ? "Confirm this " + resolutionLabels[confirm.resolution.action] + "?"
@@ -712,7 +717,10 @@ export function StaffWorkspace() {
             </h2>
             <p>{formatCaseItems(confirm.items)}</p>
             {confirm.resolution && <p>{resolutionSummary(confirm.resolution)}</p>}
-            <p className="muted">
+            {confirm.action !== "execute" && <label>Reason for your decision <textarea
+              value={reviewNote} onChange={event => setReviewNote(event.target.value)} maxLength={500} />
+            </label>}
+            {confirm.action !== "reject" && <p className="muted">
               {confirm.resolution && confirm.resolution.action !== "replace"
                 ? confirm.action === "approve"
                   ? "This records your approval. Confirm the action separately to complete it."
@@ -720,7 +728,7 @@ export function StaffWorkspace() {
                 : confirm.action === "approve"
                 ? "Approve the items and quantities shown above. You will still need to choose Create replacement to set the items aside."
                 : "Create the replacement for these items and set them aside. This does not ship them."}
-            </p>
+            </p>}
             <div className="modal-actions">
               <button
                 className="quiet"
@@ -733,12 +741,13 @@ export function StaffWorkspace() {
                 className="primary"
                 disabled={busy}
                 onClick={() =>
-                  void (confirm.action === "approve"
-                    ? review("approve", confirm)
-                    : execute(confirm))
+                  void (confirm.action === "execute"
+                    ? execute(confirm)
+                    : review(confirm.action, confirm))
                 }
               >
-                {confirm.action === "approve"
+                {confirm.action === "reject" ? "Reject proposal"
+                  : confirm.action === "approve"
                   ? "Confirm approval"
                   : "Confirm " + resolutionLabels[confirm.resolution?.action ?? "replace"]}
               </button>

@@ -51,6 +51,8 @@ for table in (
     "commerce_customer_messages",
     "commerce_case_messages",
     "commerce_visual_evidence",
+    "commerce_approval_policy_versions",
+    "commerce_approval_policy_observations",
 ):
     GUARDS[(table, "commerce_immutable")] = "commerce_reject_audit_mutation"
 

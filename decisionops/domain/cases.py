@@ -285,6 +285,7 @@ def review_case(
     now=None,
     *,
     actor="local-demo-operator",
+    reason=None,
 ):
     if not isinstance(actor, str) or not 1 <= len(actor) <= 128:
         raise ValueError("Review requires a bounded authenticated or local-demo actor")
@@ -323,6 +324,12 @@ def review_case(
         if check["status"] != "valid_for_review":
             return invalidate(connection, case, check, now)
     now = clock(connection, now)
+    if reason is not None and (not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 500):
+        raise ValueError("Review reason must contain 1-500 characters")
+    if not actor.startswith("policy:"):
+        from decisionops.store.approval_automation import record_human_review
+
+        record_human_review(connection, case, proposal, now)
     review_id = identifier("REVIEW")
     operation_id = identifier("OP") if decision == "approve" else None
     connection.execute(
@@ -353,6 +360,7 @@ def review_case(
         "reviewed",
         {
             "review_id": review_id,
+            "reason": reason,
             "decision": decision,
             "generation": generation,
             "proposal_id": proposal_id,

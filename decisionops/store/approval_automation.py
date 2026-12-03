@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import insert
 
 from decisionops.domain.approval_policy import evaluate
 from decisionops.domain.cases import clock, event, lock_business, lock_case, review_case
@@ -64,6 +65,52 @@ def cancel_approval(connection, store_id, case_id, actor, *, now=None):
     if pending is None or now >= pending["due_at"]:
         raise ValueError("No approval is within its undo window")
     _cancel(connection, pending, actor, "staff_undo", now)
+
+
+def _record_observation(connection, case, store_id, policy, proposal, now):
+    case_id = case["id"]
+    request = AssessmentRequest(**case["request"])
+    lock_business(connection, request)
+    now = clock(connection, now)
+    check = recheck(connection, proposal["id"], now)
+    fresh = check["current_assessment"]
+    evidence = resolution_eligibility(connection, request, fresh, now, case_id=case_id)
+    decision = {"decision": "manual", "reason": "proposal_or_evidence_changed"}
+    if check["status"] == "valid_for_review" and evidence:
+        decision = evaluate(
+            {**policy["rules"], "mode": policy["mode"]},
+            claim_type=evidence["claim_type"],
+            action=proposal["document"].get("resolution", {}).get("action", "replace"),
+            facts=evidence["facts"],
+            amount_minor=evidence["item_value_minor"],
+            currency=evidence["currency"],
+            conflict=evidence["facts"].get("evidence_conflict"),
+            model_only=False,  # Every input above came from fresh deterministic database reads.
+        )
+    connection.execute(
+        insert(db.approval_policy_observations)
+        .values(
+            proposal_id=proposal["id"],
+            case_id=case_id,
+            generation=case["generation"],
+            store_id=store_id,
+            version=policy["version"],
+            created_at=now,
+            **decision,
+        )
+        .on_conflict_do_nothing()
+    )
+    return decision
+
+
+def record_human_review(connection, case, proposal, now):
+    """Observe the proposal in the review transaction if staff beat the worker."""
+    store_id = connection.scalar(
+        sa.select(db.orders.c.store_id).where(db.orders.c.id == case["order_id"])
+    )
+    policy = current(connection, store_id)
+    if policy["mode"] == "shadow":
+        _record_observation(connection, case, store_id, policy, proposal, now)
 
 
 def advance(connection, store_id, now=None):
@@ -137,11 +184,25 @@ def advance(connection, store_id, now=None):
         .join(db.orders, db.orders.c.id == cases.c.order_id)
         .where(
             db.orders.c.store_id == store_id,
-            cases.c.status == "awaiting_review",
-            cases.c.proposal_id.is_not(None),
+            sa.or_(
+                sa.and_(cases.c.status == "awaiting_review", cases.c.proposal_id.is_not(None)),
+                sa.and_(
+                    policy["mode"] == "shadow",
+                    cases.c.status.in_(("blocked", "needs_review")),
+                    cases.c.generation > 0,
+                    ~sa.exists(
+                        sa.select(db.adaptive_runs.c.id).where(
+                            db.adaptive_runs.c.case_id == cases.c.id,
+                            db.adaptive_runs.c.generation == cases.c.generation,
+                            db.adaptive_runs.c.state == "active",
+                        )
+                    ),
+                ),
+            ),
             ~sa.exists(
                 sa.select(observations.c.proposal_id).where(
-                    observations.c.proposal_id == cases.c.proposal_id,
+                    observations.c.case_id == cases.c.id,
+                    observations.c.generation == cases.c.generation,
                     observations.c.version == policy["version"],
                     observations.c.store_id == store_id,
                 )
@@ -154,35 +215,23 @@ def advance(connection, store_id, now=None):
     if case_id is None:
         return None
     case = lock_case(connection, case_id)
-    request = AssessmentRequest(**case["request"])
-    lock_business(connection, request)
-    now = clock(connection, now)
+    if case["status"] != "awaiting_review":
+        decision = {"decision": "manual", "reason": "no_reviewable_proposal"}
+        connection.execute(
+            insert(observations)
+            .values(
+                case_id=case_id,
+                generation=case["generation"],
+                store_id=store_id,
+                version=policy["version"],
+                created_at=now,
+                **decision,
+            )
+            .on_conflict_do_nothing()
+        )
+        return {"event": "policy_evaluated", "case_id": case_id, **decision}
     proposal = load_proposal(connection, case["proposal_id"])
-    check = recheck(connection, proposal["id"], now)
-    fresh = check["current_assessment"]
-    evidence = resolution_eligibility(connection, request, fresh, now, case_id=case_id)
-    decision = {"decision": "manual", "reason": "proposal_or_evidence_changed"}
-    if check["status"] == "valid_for_review" and evidence:
-        decision = evaluate(
-            {**policy["rules"], "mode": policy["mode"]},
-            claim_type=evidence["claim_type"],
-            action=proposal["document"].get("resolution", {}).get("action", "replace"),
-            facts=evidence["facts"],
-            amount_minor=evidence["item_value_minor"],
-            currency=evidence["currency"],
-            conflict=evidence["facts"].get("evidence_conflict"),
-            model_only=False,  # Every input above came from fresh deterministic database reads.
-        )
-    connection.execute(
-        observations.insert().values(
-            proposal_id=proposal["id"],
-            case_id=case_id,
-            store_id=store_id,
-            version=policy["version"],
-            created_at=now,
-            **decision,
-        )
-    )
+    decision = _record_observation(connection, case, store_id, policy, proposal, now)
     if decision["decision"] == "approve":
         actor = f"policy:{policy['version']}"
         approved = review_case(

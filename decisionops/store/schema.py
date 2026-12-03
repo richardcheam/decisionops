@@ -266,9 +266,10 @@ approval_policy_versions = sa.Table(
 approval_policy_observations = sa.Table(
     "commerce_approval_policy_observations",
     metadata,
-    sa.Column("proposal_id", sa.String, sa.ForeignKey("commerce_proposals.id"), primary_key=True),
-    sa.Column("case_id", sa.String, sa.ForeignKey("commerce_cases.id"), nullable=False),
+    sa.Column("proposal_id", sa.String, sa.ForeignKey("commerce_proposals.id"), nullable=True),
+    sa.Column("case_id", sa.String, sa.ForeignKey("commerce_cases.id"), primary_key=True),
     sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("generation", sa.Integer, primary_key=True),
     sa.Column("version", sa.Integer, primary_key=True),
     sa.Column("decision", sa.String, nullable=False),
     sa.Column("reason", sa.String, nullable=False),

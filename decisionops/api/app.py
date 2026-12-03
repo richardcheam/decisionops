@@ -75,6 +75,7 @@ class ReviewRequest(StrictBody):
     proposal_id: Annotated[str, Field(min_length=1, max_length=128)]
     content_hash: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
     decision: Literal["approve", "reject"]
+    reason: Annotated[str, Field(min_length=1, max_length=500)] | None = None
 
 
 class ExecutionRequest(StrictBody):
@@ -918,6 +919,7 @@ def create_app(
                 body.content_hash,
                 body.decision,
                 actor=actor,
+                reason=body.reason,
             )
         try:
             resume_review(engine, result)

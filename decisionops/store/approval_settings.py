@@ -28,6 +28,7 @@ def shadow_report(connection, store_id, *, rules=None):
     observations = db.approval_policy_observations
     versions = db.approval_policy_versions
     reviews = db.reviews
+    events = db.case_events
     scope = [observations.c.store_id == store_id, versions.c.mode == "shadow"]
     if rules is not None:
         scope.append(versions.c.rules == rules)
@@ -42,6 +43,7 @@ def shadow_report(connection, store_id, *, rules=None):
                 observations.c.reason,
                 reviews.c.decision.label("human"),
                 reviews.c.actor.label("reviewer"),
+                events.c.details["reason"].astext.label("human_reason"),
             )
             .join(
                 versions,
@@ -50,7 +52,21 @@ def shadow_report(connection, store_id, *, rules=None):
                     versions.c.version == observations.c.version,
                 ),
             )
-            .outerjoin(reviews, reviews.c.proposal_id == observations.c.proposal_id)
+            .outerjoin(
+                reviews,
+                sa.and_(
+                    reviews.c.proposal_id == observations.c.proposal_id,
+                    ~reviews.c.actor.startswith("policy:"),
+                ),
+            )
+            .outerjoin(
+                events,
+                sa.and_(
+                    events.c.case_id == reviews.c.case_id,
+                    events.c.kind == "reviewed",
+                    events.c.details["review_id"].astext == reviews.c.id,
+                ),
+            )
             .where(*scope)
             .order_by(observations.c.created_at.desc())
         ).mappings()

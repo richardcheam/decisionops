@@ -8,7 +8,7 @@ type Dashboard = {
   policy: Policy;
   shadow: {
     statistics: {reviewed: number; agreed: number; unsafe: number; agreement: number | null; interval_95: number[] | null};
-    observations: {proposal_id: string; policy: string; human: string | null; reason: string; reviewer: string | null}[];
+    observations: {proposal_id: string; policy: string; human: string | null; reason: string; reviewer: string | null; human_reason: string | null}[];
   };
 };
 
@@ -66,7 +66,7 @@ export function ApprovalPolicyPanel({request, onClose}: {
         {stats.interval_95 && <p>95% confidence interval · {stats.interval_95.map(percent).join(" to ")}</p>}
         <p>{stats.unsafe} potential approvals were rejected by staff.</p>
         <ul>{dashboard.shadow.observations.filter(row => row.human && (row.policy === "would_approve") !== (row.human === "approve")).map(row =>
-          <li key={row.proposal_id}>{row.reviewer ?? "Staff"} · {row.human} · Policy: {row.reason.replaceAll("_", " ")}</li>)}</ul>
+          <li key={row.proposal_id}>{row.reviewer ?? "Staff"} · {row.human}{row.human_reason && " · " + row.human_reason} · Policy: {row.reason.replaceAll("_", " ")}</li>)}</ul>
       </section>}
       {error && <p role="alert">{error}</p>}
       <button className="primary" type="submit" disabled={saving || !rules.actions.length}>{saving ? "Saving…" : "Save policy"}</button>
