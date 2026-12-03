@@ -11,7 +11,7 @@
 | M5a Intake understanding | DONE | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake. Focused API and browser checks passed. 80 held-out records tracked and 442 serial tests passed. |
 | M5b Case types and resolution options | DONE | roadmap/m5b-resolution-options | Bound resolutions verified in PostgreSQL and the staff browser. |
 | M5c Unstructured evidence and conflict work-up | DONE |  | |
-| M5d Approval policy with shadow mode | TODO |  | |
+| M5d Approval policy with shadow mode | DONE | roadmap/m5d-approval-policy | Serial PostgreSQL, exact policy approval, undo and reconciliation verified. |
 | M5e Detect, resolve, recover | IN PROGRESS |  | |
 | M5f Root causes and learning from overrides | IN PROGRESS |  | |
 | M6 Evaluation suite (τ-bench style, in Langfuse) | TODO |  | Expanded generator, oracle and metrics under v3. |
@@ -391,6 +391,9 @@ Passes serially
 
 - M5c full suite first pass ended with 464 passed and five failures. Fixed four readiness failures by recognizing binary evidence columns and the fifth by regenerating the carrier evidence section from frozen results. The focused report regression passed. The corrected PostgreSQL gate runs in tmux m5c-exact, with lint and results in /tmp/m5c-exact.log.
 
+- M5c DONE at candidate 6464af6. The corrected PostgreSQL gate on the unchanged product code passed 469 tests with EXIT=0 in /tmp/m5c-exact.log. The frozen report generator was corrected after the gate began and passed its focused regeneration test and the full suite. make lint was rerun on 6464af6 and passed in /tmp/m5c-final-lint.log. The verified image OCR and the live Bedrock vision evaluation remain separate evidence.
+
+
 
 - M5d independent preparation while M5c verification runs: added the pure approval decision and shadow agreement calculation with Wilson intervals. Focused tests passed. Resume after merging M5c with database-backed settings and audit, exact approval, delayed confirmation and undo.
 - M5d independent preparation: added activation guard for clean shadow results, with an explicit bounded manager override. Three focused tests passed. Resume with versioned settings and authenticated audit writes.
@@ -403,12 +406,18 @@ Passes serially
 
 - M5d focused shadow suite passed with 12 observations and 3 of 4 paired approvals agreeing. The fresh on-mode recheck passed: 3 approvals, 2 confirmations, and a third approval revoked when the earlier reservation changed shared canvas tote stock. Added customer cancellation notice and deduplicated exact proposals in the confidence interval. Full serial gate runs in tmux m5d-exact, log /tmp/m5d-exact.log.
 
+- M5d verified undo targets the case’s current exact approval when a staff recheck has left an older timer pending. The focused real PostgreSQL regression passed in /tmp/m5d-undo-exact.sh. The final serial gate on this change is queued in tmux m5d-final-candidate, log /tmp/m5d-final-candidate.log.
+
+- M5d DONE at candidate 97a906f. Locked all-group sync, make lint and the full serial PostgreSQL suite passed (475 tests, EXIT=0 in /tmp/m5d-final-candidate.log). The twelve-case shadow run paired four explicit human decisions. On mode confirmed two replacements and safely cancelled a third when stock evidence changed. Undo affected only the current exact review.
+
 
 - M5e preparation while M5c and M5d gates run: added a deterministic, network-free fictional carrier receipt function. The focused simulator tests cover accepted, rejected, needs information and invalid amount. Resume with store-scoped claim persistence and the scheduled sweep from a merged M5d base.
 
 - M5e preparation: added migration 0023, a persisted sweep watermark with bounded batch admission, fixed scoped customer notices, exact carrier claim filing and committed operations metrics. Changed-file lint and diff checks passed. Resume after incorporating M5d migration 0022, then add UI and simulated-clock acceptance.
 
 - M5e added staff Operations and Carrier claim dialogs and a read-only carrier claim assistant intent. The first isolated simulated-clock test passed detection, owner notice, policy confirmation, idempotent staff filing and operational totals. The production frontend build passed. Full serial PostgreSQL and lint gate runs in tmux m5e-exact, log /tmp/m5e-exact.log.
+
+- M5e previous serial gate passed all 480 tests and make lint in /tmp/m5e-exact.log. Added explicit carrier confirmation or denial for verified damage and confirmed the stale claim draft is rejected after a new carrier acknowledgement. Six focused tests passed. Final gate after the M5d undo merge and damage check runs in tmux m5e-final-candidate with /tmp/m5e-final-candidate.log.
 
 - M5c DONE at candidate 6464af6. The corrected PostgreSQL gate on the unchanged product code passed 469 tests with EXIT=0 in /tmp/m5c-exact.log. The frozen report generator was corrected after the gate began and passed its focused regeneration test and the full suite. make lint was rerun on 6464af6 and passed in /tmp/m5c-final-lint.log. The verified image OCR and the live Bedrock vision evaluation remain separate evidence.
 

@@ -59,6 +59,7 @@ def cancel_approval(
             .where(
                 db.policy_confirmations.c.store_id == store_id,
                 db.policy_confirmations.c.case_id == case_id,
+                db.policy_confirmations.c.review_id == case["approval_id"],
                 db.policy_confirmations.c.status == "pending",
             )
             .with_for_update()

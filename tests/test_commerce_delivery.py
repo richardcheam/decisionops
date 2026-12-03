@@ -98,9 +98,15 @@ class DeliveryTests(unittest.TestCase):
             self.assertEqual(advance(c, store, NOW)["decision"], "approve")
             self.assertIsNone(advance(c, store, NOW))
             self.assertEqual(c.scalar(sa.select(sa.func.count()).select_from(db.reservations)), 0)
+            # A staff recheck may replace the active approval before the old
+            # timer expires. Undo must select the current exact approval.
+            investigate_case(c, case["id"], NOW)
+            self.assertEqual(advance(c, store, NOW)["decision"], "approve")
             cancel_approval(
                 c, store, case["id"], "investigator", now=NOW, override_code="customer_context"
             )
+            cancelled = advance(c, store, NOW + timedelta(minutes=10))
+            self.assertEqual(cancelled["event"], "policy_approval_cancelled")
             self.assertIsNone(advance(c, store, NOW + timedelta(minutes=10)))
             self.assertEqual(c.scalar(sa.select(sa.func.count()).select_from(db.reservations)), 0)
             investigate_case(c, case["id"], NOW)
@@ -121,6 +127,8 @@ class DeliveryTests(unittest.TestCase):
                 [kind for kind, _ in audit if kind.startswith("policy_")],
                 [
                     "policy_approval_pending",
+                    "policy_approval_pending",
+                    "policy_approval_cancelled",
                     "policy_approval_cancelled",
                     "policy_approval_pending",
                     "policy_confirmation",
