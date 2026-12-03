@@ -21,3 +21,5 @@
 | M6b-fix Retail adapter v2 | IN PROGRESS | roadmap/m6b-adapter-v2 | Preserved v1 and froze development and reporting partitions. |
 | M6b reporting split at k=2 / k=4 | NEEDS HUMAN | roadmap/m6b-adapter-v2 | Database-scored only. Dialogue projections $14.96 / $29.93 exceed $10. The 94 cases are frozen; the runbook gives a no-call plan command. |
 | M7 Cost-aware cascade | IN PROGRESS | roadmap/m7-cascade | Prepared scoped ranking and calibrated agreement protocol. |
+
+- M7 merged the verified-scope M6b-fix candidate with no model changes. Its full serial gate is queued after M6b's gate in tmux m7-exact, log /tmp/m7-exact.log. The final docs merge and push follow M6b's publication.
