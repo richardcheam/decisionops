@@ -11,7 +11,7 @@
 | M5a Intake understanding | DONE | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake. Focused API and browser checks passed. 80 held-out records tracked and 442 serial tests passed. |
 | M5b Case types and resolution options | DONE | roadmap/m5b-resolution-options | Bound resolutions verified in PostgreSQL and the staff browser. |
 | M5c Unstructured evidence and conflict work-up | DONE |  | |
-| M5c-fix Vision parser evaluation | IN PROGRESS | roadmap/m5c-vision-parser | Raw development responses recorded before tuning. |
+| M5c-fix Vision parser evaluation | DONE | roadmap/m5c-vision-parser | Paired held-out records, raw response capture and serial verification. |
 | M5d Approval policy with shadow mode | DONE | roadmap/m5d-approval-policy | Serial PostgreSQL, exact policy approval, undo and reconciliation verified. |
 | M5e Detect, resolve, recover | DONE | roadmap/m5e-detect-resolve-recover | Simulated-clock sweep, proactive notice, separate policy confirmation and staff-filed fictional claims verified. |
 | M5f Root causes and learning from overrides | DONE | roadmap/m5f-overrides-insights | Structured overrides, grounded insights, local dataset sync and serial/browser checks verified. |
@@ -442,3 +442,5 @@ Passes serially
 - M5c parser follow-up froze the corrected prompt and schema at 539a4f2. All 15 corrected development responses passed validation. The preceding diagnostic run completed 15 and exposed four missing-region failures from Pixtral. Both development runs are frozen under results/. Start the one final held-out rerun with --split heldout --vision-only --cap 3 --out runs/m5c-heldout-parser-fix.jsonl --resume in tmux m5c-heldout-parser-fix with /tmp/m5c-heldout-parser-fix.log. Max reservation estimate $1.6871 using catalog rates, tracing off.
 
 - M5c parser follow-up completed the one frozen held-out rerun, 15 attempted and 15 settled responses in /tmp/m5c-heldout-parser-fix.log (EXIT=0). All six damage rows passed validation, while one Pixtral slip still had invalid JSON. It stays in the wrong-answer denominator. Original held-out JSONL is intact. Both runs and field-level comparisons now regenerate from tracked results in docs/evaluation.md. Full serial/lint gate runs in tmux m5c-parser-exact, log /tmp/m5c-parser-exact.log.
+
+- M5c-fix DONE at tested candidate 944114c. Locked all-group sync, make lint and the full serial PostgreSQL suite passed (505 tests, EXIT=0 in /tmp/m5c-parser-exact.log). The report and raw inherited/fixed fixtures are available from the worktree and main.
