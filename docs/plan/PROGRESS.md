@@ -11,7 +11,7 @@
 | M5a Intake understanding | DONE | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake. Focused API and browser checks passed. 80 held-out records tracked and 442 serial tests passed. |
 | M5b Case types and resolution options | DONE | roadmap/m5b-resolution-options | Bound resolutions verified in PostgreSQL and the staff browser. |
 | M5c Unstructured evidence and conflict work-up | IN PROGRESS |  | |
-| M5d Approval policy with shadow mode | TODO |  | |
+| M5d Approval policy with shadow mode | IN PROGRESS |  | |
 | M5e Detect, resolve, recover | IN PROGRESS |  | |
 | M5f Root causes and learning from overrides | TODO |  | |
 | M6 Evaluation suite (τ-bench style, in Langfuse) | TODO |  | Expanded generator, oracle and metrics under v3. |
@@ -402,6 +402,8 @@ Passes serially
 - M5d integrated against M5c and migrated to 0022. Added durable shadow observations for all 12 results, including the eight without a proposal, and captured staff reasons even when a review beats the worker. A PostgreSQL regression verified delayed exact confirmation, audit and undo. The first 12-case check found a bad test expectation: the EUR 39 linen shirt exceeds the EUR 30 limit, so only 3 of 4 proposals qualify. Corrected the assertions and queued a focused rerun in /tmp/m5d-batch-recheck.log.
 
 - M5d focused shadow suite passed with 12 observations and 3 of 4 paired approvals agreeing. The fresh on-mode recheck passed: 3 approvals, 2 confirmations, and a third approval revoked when the earlier reservation changed shared canvas tote stock. Added customer cancellation notice and deduplicated exact proposals in the confidence interval. Full serial gate runs in tmux m5d-exact, log /tmp/m5d-exact.log.
+
+- M5d verified undo targets the case’s current exact approval when a staff recheck has left an older timer pending. The focused real PostgreSQL regression passed in /tmp/m5d-undo-exact.sh. The final serial gate on this change is queued in tmux m5d-final-candidate, log /tmp/m5d-final-candidate.log.
 
 
 - M5e preparation while M5c and M5d gates run: added a deterministic, network-free fictional carrier receipt function. The focused simulator tests cover accepted, rejected, needs information and invalid amount. Resume with store-scoped claim persistence and the scheduled sweep from a merged M5d base.
