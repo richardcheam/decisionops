@@ -100,6 +100,7 @@ def main():
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--cap", default="3.00")
     parser.add_argument("--official-judge", action="store_true")
+    parser.add_argument("--projection", type=Path)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     protocol = tomllib.loads(POLICY.read_text())
@@ -117,11 +118,16 @@ def main():
     from tau2.registry import registry
     from tau2.runner.batch import run_single_task
     from tau2.utils import llm_utils
+    from tau2.utils.utils import DATA_DIR
 
     from evals.tau2.scaffold import factory
 
     if version("tau2") != protocol["tag"].removeprefix("v"):
         raise ValueError("Install the pinned benchmark version")
+    retail_data = DATA_DIR / "tau2/domains/retail"
+    for filename, digest in protocol["retail_sha256"].items():
+        if sha256((retail_data / filename).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Pinned retail input changed: {filename}")
     registry.register_agent_factory(factory, "decisionops_retail")
     logger.remove()
     all_tasks = sorted(get_tasks(protocol["split"]), key=lambda task: str(task.id))
@@ -158,6 +164,12 @@ def main():
     )
     if args.dry_run:
         return
+    if args.phase == "full" and not args.projection:
+        parser.error("Provide the approved full-run cost projection")
+    if args.phase == "full":
+        projection = json.loads(args.projection.read_text())
+        if not 0 < float(projection["full_usd"]) <= min(10, float(args.cap)):
+            parser.error("The projected run exceeds the approved spend cap")
     if args.phase == "full" and not args.official_judge:
         parser.error(
             "Full benchmark uses the official natural-language judge; use probe for database-only"

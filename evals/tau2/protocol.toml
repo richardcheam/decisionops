@@ -16,3 +16,8 @@ model = "gpt-4.1-2025-04-14"
 input = "2.00"
 output = "8.00"
 max_input_tokens = 1047576
+
+[retail_sha256]
+"tasks.json" = "8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8"
+"split_tasks.json" = "ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20"
+"policy.md" = "2c9652afbce57d6e087768d37cda64d31c53d50b3e3225cfdb791bac66466467"
