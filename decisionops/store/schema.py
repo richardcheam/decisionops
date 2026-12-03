@@ -224,6 +224,20 @@ operations = sa.Table(
         ["case_id", "order_id"], ["commerce_cases.id", "commerce_cases.order_id"]
     ),
 )
+visual_evidence = sa.Table(
+    "commerce_visual_evidence",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column("case_id", sa.String, sa.ForeignKey("commerce_cases.id"), nullable=False),
+    sa.Column("generation", sa.Integer, nullable=False),
+    sa.Column("actor", sa.String(128), nullable=False),
+    sa.Column("kind", sa.String, nullable=False),
+    sa.Column("preview", sa.LargeBinary, nullable=False),
+    sa.Column("result", JSONB, nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.CheckConstraint("kind IN ('slip', 'damage')"),
+    sa.CheckConstraint("octet_length(preview) BETWEEN 24 AND 2000000"),
+)
 verified_resolution_claims = sa.Table(
     "commerce_verified_resolution_claims",
     metadata,

@@ -630,6 +630,7 @@ def create_app(
     class CustomerReplyRequest(StrictBody):
         message: Annotated[str, Field(min_length=1, max_length=1000)]
         request_id: Annotated[str, Field(min_length=1, max_length=128)]
+        conflict_question: bool = False
 
     @router.post("/cases/{case_id}/customer-messages", dependencies=[Depends(mutation)])
     @router.post("/cases/{case_id}/customer-replies", dependencies=[Depends(mutation)])
@@ -639,7 +640,13 @@ def create_app(
         with transaction() as connection:
             try:
                 return send_staff_reply(
-                    connection, store_id, case_id, body.message, body.request_id, actor
+                    connection,
+                    store_id,
+                    case_id,
+                    body.message,
+                    body.request_id,
+                    actor,
+                    conflict_question=body.conflict_question,
                 )
             except LookupError:
                 raise HTTPException(404, "No customer conversation is attached") from None
@@ -677,6 +684,126 @@ def create_app(
             authorize_case(connection, case_id)
             cancel_approval(connection, store_id, case_id, actor)
             return {"status": "cancelled"}
+
+    class CarrierNoteRead(StrictBody):
+        source_id: Annotated[str, Field(min_length=1, max_length=64)]
+        generation: Annotated[int, Field(ge=0)]
+
+    @router.post("/cases/{case_id}/carrier-note-findings", dependencies=[Depends(mutation)])
+    def extract_carrier_note(case_id: str, body: CarrierNoteRead, actor: str = Depends(staff)):
+        from decisionops.domain.model_evidence import read_carrier_note
+        from decisionops.store.carrier_findings import load_note, save_findings
+
+        if model is None or model.provider != "ollama":
+            raise HTTPException(503, "Configure the local model to read carrier notes")
+        with transaction(readonly=True) as connection:
+            authorize_case(connection, case_id)
+            try:
+                note = load_note(connection, case_id, body.source_id)
+            except LookupError:
+                raise HTTPException(404, "Carrier note not found for this case") from None
+        try:
+            findings = read_carrier_note(model, note, source_id=body.source_id, threshold=0.8)
+        except (ValueError, TimeoutError):
+            raise HTTPException(503, "The model could not read this carrier note") from None
+        with transaction() as connection:
+            authorize_case(connection, case_id)
+            return save_findings(
+                connection, case_id, body.generation, body.source_id, note, findings, actor
+            )
+
+    class VisualEvidenceRead(StrictBody):
+        kind: Literal["slip", "damage"]
+        format: Literal["png", "pdf"]
+        encoded: Annotated[str, Field(min_length=32, max_length=2_666_668)]
+        generation: Annotated[int, Field(ge=0)]
+
+    @router.post("/cases/{case_id}/visual-evidence", dependencies=[Depends(mutation)])
+    def extract_case_image(case_id: str, body: VisualEvidenceRead, actor: str = Depends(staff)):
+        import base64
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from decisionops.domain.cases import clock, event
+        from decisionops.domain.visual_evidence import load_visual, read_visual_evidence
+        from decisionops.llm.model import ChatModel
+
+        vision_name = os.environ.get("COMMERCE_LOCAL_VISION_MODEL")
+        if not vision_name:
+            raise HTTPException(
+                503, "Configure the local vision model before reading an attachment"
+            )
+        with transaction(readonly=True) as connection:
+            authorize_case(connection, case_id)
+            case = show_case(connection, case_id)
+            if case["generation"] != body.generation:
+                raise HTTPException(409, "Case changed. Reload before reading evidence.")
+        source_id = identifier("VISUAL")
+        try:
+            with TemporaryDirectory(prefix="decisionops-image-") as directory:
+                upload = Path(directory) / ("evidence." + body.format)
+                upload.write_bytes(base64.b64decode(body.encoded, validate=True))
+                preview, _, _ = load_visual(upload)
+                png = Path(directory) / "preview.png"
+                png.write_bytes(preview)
+                vision = ChatModel.from_environment(model=vision_name, provider="ollama")
+                result = read_visual_evidence(
+                    png,
+                    body.kind,
+                    source_id=source_id,
+                    threshold=0.8,
+                    vision=vision,
+                    text_model=model if model is not None and model.provider == "ollama" else None,
+                    context={"ordered_items": case["request"]["items"]},
+                )
+        except (ValueError, TimeoutError):
+            raise HTTPException(
+                422, "Could not read this evidence as a PNG or single-page PDF"
+            ) from None
+        with transaction() as connection:
+            authorize_case(connection, case_id, True)
+            if lock_case(connection, case_id)["generation"] != body.generation:
+                raise HTTPException(409, "Case changed. Reload before reading evidence.")
+            now = clock(connection)
+            connection.execute(
+                db.visual_evidence.insert().values(
+                    id=source_id,
+                    case_id=case_id,
+                    generation=body.generation,
+                    actor=actor,
+                    kind=body.kind,
+                    preview=preview,
+                    result=result,
+                    created_at=now,
+                )
+            )
+            event(
+                connection,
+                case_id,
+                "visual_evidence_read",
+                {
+                    "source_id": source_id,
+                    "kind": body.kind,
+                    "findings": result["findings"],
+                },
+                now,
+            )
+        return {"source_id": source_id, **result}
+
+    @router.get("/cases/{case_id}/visual-evidence/{source_id}")
+    def case_evidence_preview(case_id: str, source_id: str, actor: str = Depends(staff)):
+        import base64
+
+        with transaction(readonly=True) as connection:
+            authorize_case(connection, case_id)
+            preview = connection.scalar(
+                sa.select(db.visual_evidence.c.preview).where(
+                    db.visual_evidence.c.case_id == case_id, db.visual_evidence.c.id == source_id
+                )
+            )
+            if preview is None:
+                raise HTTPException(404, "Case attachment not found")
+            return {"encoded": base64.b64encode(preview).decode("ascii")}
 
     @router.get("/cases/{case_id}/resolution-options")
     def resolution_options(case_id: str, actor: str = Depends(staff)):

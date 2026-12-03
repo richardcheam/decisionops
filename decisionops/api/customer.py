@@ -108,6 +108,15 @@ def install(
     def case(case_id: str, identity: str = Depends(principal)):
         return run(lambda c: customer.case(c, identity, store_id, case_id), True)
 
+    class ConflictAnswer(StrictBody):
+        answer: Annotated[str, Field(min_length=1, max_length=1000)]
+
+    @api.post("/cases/{case_id}/conflict-answer", dependencies=[Depends(mutation)])
+    def answer_conflict(case_id: str, body: ConflictAnswer, identity: str = Depends(principal)):
+        from decisionops.chat.conflict_questions import answer_question
+
+        return run(lambda c: answer_question(c, identity, store_id, case_id, body.answer))
+
     @api.post("/conversations", status_code=201, dependencies=[Depends(mutation)])
     def create(body: StrictBody, identity: str = Depends(principal)):
         return run(lambda c: customer.create(c, identity, store_id))

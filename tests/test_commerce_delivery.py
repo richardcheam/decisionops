@@ -274,6 +274,29 @@ class DeliveryTests(unittest.TestCase):
                 )
                 outcome = execute(c, case_id, approved["approval"]["operation_id"], now)
                 self.assertEqual(outcome["status"], "verified")
+                from decisionops.chat.customer import case as customer_case
+
+                owner = (
+                    c.execute(
+                        sa.select(db.customer_orders).where(
+                            db.customer_orders.c.order_id == prepared["order_id"]
+                        )
+                    )
+                    .mappings()
+                    .one()
+                )
+                customer_view = customer_case(c, owner["customer_id"], owner["store_id"], case_id)
+                self.assertEqual(
+                    customer_view["status"],
+                    {
+                        "refund": "refund_recorded",
+                        "replace": "replacement_created",
+                        "voucher": "voucher_issued",
+                        "wait_and_recheck": "recheck_scheduled",
+                    }[action],
+                )
+                self.assertEqual(customer_view["replacement_created"], action == "replace")
+
                 self.assertEqual(
                     c.scalar(
                         sa.select(sa.func.count())
@@ -282,6 +305,218 @@ class DeliveryTests(unittest.TestCase):
                     ),
                     2,
                 )
+
+    def test_conflict_investigation_persists_staff_workup(self):
+        from datetime import UTC
+
+        from decisionops.agents.investigation_worker import enqueue, work_once
+        from decisionops.domain.cases import show_case
+        from decisionops.store.delivery import queue
+        from decisionops.store.delivery_seed import seed
+
+        current = datetime.now(UTC)
+        seed(self.engine, current)
+        with self.engine.begin() as c:
+            case_id = next(
+                row["case_id"]
+                for row in queue(c, "demo-store", current)
+                if row["order_id"] == "CONFLICT"
+            )
+            case = show_case(c, case_id)
+            enqueue(
+                c,
+                self.engine,
+                case_id,
+                "Check the conflicting records.",
+                "REQ-conflict",
+                case["generation"],
+                "mock-specialists",
+                actor="fictional-reviewer",
+            )
+        work_once(self.engine)
+        with self.engine.connect() as c:
+            case = show_case(c, case_id)
+            summary = next(
+                row["details"]
+                for row in case["events"]
+                if row["kind"] == "carrier_conflict_reviewed"
+            )
+        self.assertIsNone(case["proposal"])
+        self.assertEqual(summary["status"], "needs_staff_review")
+        self.assertEqual(
+            {row["source"] for row in summary["source_summary"]}, {"carrier", "proof", "pickup"}
+        )
+        self.assertTrue(summary["draft_question"].endswith("?"))
+        self.assertTrue(summary["suggestion"])
+
+        from decisionops.store.carrier_findings import load_note, save_findings
+        from decisionops.store.delivery import timeline
+
+        with self.engine.begin() as c:
+            records = timeline(c, "demo-store", "PARCEL-CONFLICT")
+            source = next(row["id"] for row in records if row["original"].get("note"))
+            with self.assertRaises(LookupError):
+                load_note(c, "unrelated-case", source)
+            note = load_note(c, case_id, source)
+            findings = [{"kind": "model-read", "quote": note, "needs_staff_review": True}]
+            with self.assertRaisesRegex(ValueError, "changed"):
+                save_findings(
+                    c, case_id, case["generation"] - 1, source, note, findings, "reviewer"
+                )
+            save_findings(c, case_id, case["generation"], source, note, findings, "reviewer")
+            refreshed = show_case(c, case_id)
+            self.assertIsNone(refreshed["proposal"])
+            self.assertIn(
+                findings,
+                [
+                    row["details"]["findings"]
+                    for row in refreshed["events"]
+                    if row["kind"] == "carrier_note_read"
+                ],
+            )
+
+    def test_conflict_question_requires_staff_send_and_owned_customer_answer(self):
+        import sqlalchemy as sa
+
+        from decisionops.chat.conflict_questions import answer_question
+        from decisionops.chat.customer import case as customer_case
+        from decisionops.chat.customer_updates import send_staff_reply
+        from decisionops.domain.cases import event, show_case
+        from decisionops.store import schema as db
+        from decisionops.store.delivery import queue
+        from decisionops.store.portfolio_seed import seed
+
+        now = datetime.now(timezone.utc)
+        seed(self.engine, now)
+        with self.engine.begin() as c:
+            case_id = next(
+                row["case_id"]
+                for row in queue(c, "demo-store", now)
+                if row["order_id"] == "SWEEP-CONFLICT"
+            )
+            owner = c.scalar(
+                sa.select(db.customer_orders.c.customer_id).where(
+                    db.customer_orders.c.order_id == "SWEEP-CONFLICT"
+                )
+            )
+            question = "Could someone at the reception desk have accepted your parcel?"
+            event(c, case_id, "carrier_conflict_reviewed", {"draft_question": question}, now)
+            self.assertNotIn("conflict_question", customer_case(c, owner, "demo-store", case_id))
+            reply = send_staff_reply(
+                c,
+                "demo-store",
+                case_id,
+                question,
+                "conflict-review",
+                "staff",
+                conflict_question=True,
+            )
+            self.assertEqual(
+                send_staff_reply(
+                    c,
+                    "demo-store",
+                    case_id,
+                    question,
+                    "conflict-review",
+                    "staff",
+                    conflict_question=True,
+                ),
+                reply,
+            )
+            with self.assertRaisesRegex(ValueError, "already"):
+                send_staff_reply(
+                    c,
+                    "demo-store",
+                    case_id,
+                    question,
+                    "another-question",
+                    "staff",
+                    conflict_question=True,
+                )
+            self.assertEqual(
+                customer_case(c, owner, "demo-store", case_id)["conflict_question"], question
+            )
+            with self.assertRaises(LookupError):
+                answer_question(c, "another-customer", "demo-store", case_id, "No.")
+            answer_question(c, owner, "demo-store", case_id, "Nobody accepted it.")
+            self.assertNotIn("conflict_question", customer_case(c, owner, "demo-store", case_id))
+            self.assertEqual(
+                [
+                    row["details"]["answer"]
+                    for row in show_case(c, case_id)["events"]
+                    if row["kind"] == "conflict_question_answered"
+                ],
+                ["Nobody accepted it."],
+            )
+
+    def test_visual_findings_and_preview_stay_with_the_owned_case(self):
+        import base64
+        from unittest.mock import patch
+
+        from fastapi.testclient import TestClient
+
+        from decisionops.api.app import create_app
+        from decisionops.domain.cases import open_case
+        from decisionops.domain.read_tools import AssessmentRequest
+
+        self.seeded()
+        with self.engine.begin() as c:
+            case = open_case(c, AssessmentRequest("LYON", "PARCEL-LYON", {"canvas-tote": 1}), NOW)
+            other = open_case(
+                c, AssessmentRequest("OVERDUE", "PARCEL-OVERDUE", {"canvas-tote": 1}), NOW
+            )
+
+        region = {"left": 0.1, "top": 0.2, "right": 0.7, "bottom": 0.9}
+
+        class Vision:
+            model = "fictional-vision"
+
+            def extract_image_json(self, *_):
+                return {
+                    "findings": [
+                        {
+                            "field": "damage_visible",
+                            "value": True,
+                            "confidence": 0.4,
+                            "region": region,
+                        }
+                    ]
+                }
+
+        image = (ROOT / "data/commerce/evidence-v1/dev-damage-0.png").read_bytes()
+        encoded = base64.b64encode(image).decode("ascii")
+        staff = ("staff", "fictional-test-password")
+        with (
+            patch.dict(os.environ, {"COMMERCE_LOCAL_VISION_MODEL": "fictional-vision"}),
+            patch("decisionops.llm.model.ChatModel.from_environment", return_value=Vision()),
+            TestClient(create_app(self.engine, username=staff[0], password=staff[1])) as client,
+        ):
+            base = "/api/cases/" + case["id"]
+            body = {
+                "kind": "damage",
+                "format": "png",
+                "encoded": encoded,
+                "generation": case["generation"],
+            }
+            self.assertEqual(client.post(base + "/visual-evidence", json=body).status_code, 401)
+            result = client.post(base + "/visual-evidence", auth=staff, json=body)
+            self.assertEqual(result.status_code, 200, result.text)
+            result = result.json()
+            self.assertEqual(result["findings"][0]["region"], region)
+            self.assertTrue(result["findings"][0]["needs_staff_review"])
+            detail = client.get(base, auth=staff).json()
+            self.assertIsNone(detail["proposal"])
+            source = result["source_id"]
+            self.assertEqual(
+                client.get(base + "/visual-evidence/" + source, auth=staff).json(),
+                {"encoded": encoded},
+            )
+            self.assertEqual(
+                client.get(
+                    "/api/cases/" + other["id"] + "/visual-evidence/" + source, auth=staff
+                ).status_code,
+                404,
+            )
 
     def test_portfolio_seed_has_three_cases_and_keeps_existing_fixture_profile(self):
         from decisionops.store.delivery import queue

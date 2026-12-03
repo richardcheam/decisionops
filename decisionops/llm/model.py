@@ -1,5 +1,6 @@
 """Bounded structured responses using LangChain chat-model integrations."""
 
+import base64
 import json
 import os
 import re
@@ -262,7 +263,18 @@ class ChatModel:
         finally:
             transport.close()
 
-    def _request_json(self, instruction, features, schema, *, name, timeout, max_tokens, config):
+    def _request_json(
+        self,
+        instruction,
+        features,
+        schema,
+        *,
+        name,
+        timeout,
+        max_tokens,
+        config,
+        image=None,
+    ):
         messages = [
             (
                 "system",
@@ -271,6 +283,20 @@ class ChatModel:
             ),
             ("human", json.dumps(features)),
         ]
+        if image is not None:
+            messages[-1] = (
+                "human",
+                [
+                    {"type": "text", "text": json.dumps(features)},
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": "data:image/png;base64,"
+                            + base64.b64encode(image).decode("ascii"),
+                        },
+                    },
+                ],
+            )
         if self.provider == "ollama":
             wire = {"format": schema, "stream": False}
         else:
@@ -334,6 +360,20 @@ class ChatModel:
             timeout=timeout,
             max_tokens=512,
             config=config,
+        )
+
+    def extract_image_json(self, instruction, features, png, schema):
+        if self.provider != "ollama" or not isinstance(png, bytes) or len(png) > 2_000_000:
+            raise ValueError("Visual evidence requires a bounded PNG and local vision model")
+        return self._request_json(
+            instruction,
+            features,
+            schema,
+            name="decisionops_visual_evidence",
+            timeout=EXTRACTION_TIMEOUT_SECONDS,
+            max_tokens=512,
+            config=None,
+            image=png,
         )
 
     def _choose(self, instruction, features, field, options, timeout, config):
