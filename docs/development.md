@@ -137,3 +137,25 @@ model attempted multiple tool calls and the scaffold asked which to check first.
 These examples show friction in the adapter's interaction design. Database reward
 and termination codes alone cannot establish policy violations or distinguish
 model, adapter, and simulator errors. The measured adapter was kept unchanged.
+
+## Router calibration
+
+Use the installed Ollama text model and the pinned ABCD role-play archive. Keep
+the ABCD dev/test split and the fictional phrase families separate. The production
+profile is loaded for the measured model tag only. An absent profile leaves the
+configured router's original behavior in place.
+
+```bash
+git clone https://github.com/asappresearch/abcd.git runs/abcd
+git -C runs/abcd checkout 6b8700ce67c6b37b062dd7a60abc76d7ef832a97
+export COMMERCE_LLM_MODEL=qwen35-local:2b
+archive=runs/abcd/data/abcd_v1.1.json.gz
+uv run --locked --all-groups python -m evals.router_benchmark --split dev --abcd "$archive" --out runs/router-dev.jsonl --resume
+uv run --locked --all-groups python -m evals.router_metrics --dev runs/router-dev.jsonl --out runs/router-calibration.json
+uv run --locked --all-groups python -m evals.router_benchmark --split test --abcd "$archive" --out runs/router-test.jsonl --selection runs/router-calibration.json --resume
+python3 -m evals.report --check
+```
+
+With a local Langfuse project configured, run
+`uv run --locked --all-groups python -m evals.router_data --sync-fictional`
+to upsert the frozen fictional splits and verify every item through read-back.
