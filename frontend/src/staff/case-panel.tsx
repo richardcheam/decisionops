@@ -443,7 +443,9 @@ export function CaseRecommendation({
     </details>}
     {ready && mayApprove && <p className="muted">You confirm creation in a second step.</p>}
     {!mayApprove && ["awaiting_review", "approved"].includes(active.status) &&
-      <p className="muted">An approver must review this proposal and confirm it separately.</p>}
+      <p className="muted">{action === "replace"
+        ? "An approver must review this replacement and confirm its creation separately."
+        : "An approver must review this proposal and confirm it separately."}</p>}
     {!compact && <button type="button" className="quiet staff-escalate-link" disabled={locked || active.status === "executed"}
       onClick={onEscalate}>Escalate to manager</button>}
   </section>;

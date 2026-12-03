@@ -471,7 +471,9 @@ test('staff verifies a delivered item problem, then approves and confirms its re
   await panel.getByRole('button', { name: /Propose refund/ }).click();
   await panel.getByRole('button', { name: 'Approve refund', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('Approve this refund?');
+  const review = page.waitForResponse(response => response.url().endsWith('/review') && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Confirm approval', exact: true }).click();
+  expect((await review).ok()).toBeTruthy();
   const before = await (await request.get('/api/cases/' + delivered.case_id, { headers })).json();
   expect(before.status).toBe('approved');
   expect(before.operation).toBeNull();
