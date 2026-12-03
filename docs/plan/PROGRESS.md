@@ -346,3 +346,5 @@ Passes serially
 - Follow-up after M5b: make the test suite safe for pytest-xdist.
 - Full serial gate: `uv run --all-groups pytest -p no:xdist -q` against disposable PostgreSQL 16, tmux session `m5a-serial-complete`, log `/tmp/m5a-serial-complete.log`.
 - Full serial gate passed: 442 passed in 532.75 seconds, EXIT=0 in `/tmp/m5a-serial-complete.log`.
+
+- M5c independent preparation during the M5b verification run: added a strict model-read evidence contract with verbatim source quotes, positive-area image regions and a low-confidence staff-review flag. Two focused tests passed. Resume after the M5b merge by connecting this contract to carrier notes, synthetic image assets, and the conflict subgraph.
