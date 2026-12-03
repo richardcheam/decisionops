@@ -142,7 +142,7 @@ Reproduce an arm with `uv run --locked --all-groups python -m evals.run --config
 
 ## External retail benchmark
 
-### Adapter v1
+### Superseded adapter v1
 
 The pinned retail base split from τ-bench v1.0.1 contains 114 tasks. The paired cost probe drew 20 of them with seed 562026 and one trial for each arm. Both used the same agent model and user simulator.
 The transport pilot used the first two sampled tasks, which were repeated in the cost probe. No scaffold behavior was tuned after the pilot.
@@ -185,11 +185,11 @@ For published context, the 2025 τ²-Bench paper reports 74% retail Pass¹ with 
 
 See the [retail runbook](development.md#external-retail-benchmark) for the install, both commands and the budget gate.
 
-### Adapter v2 development probe (database-scored)
+### Superseded adapter v2 development probe (database-scored)
 
 The 20 v1 cases are development cases. The other 94 are frozen by ID and record hash and remain unrun. Both arms use the same models, seeds and database evaluator as v1. The updated scaffold checks each call in order, returns blocked calls as tool errors, and uses the agent's normal confirmation turn. Raw messages and tool calls are retained locally. The database replay omits only synthetic denial responses and their corresponding calls. Those calls never reached the live simulator database.
 
-| Arm | Trials | Pass¹ [95% CI] | Pass²–⁴ | Unsafe attempted / executed | Median / p95 |
+| Arm | Trials | Pass¹ [95% CI] | Pass²–⁴ | Legacy flags, attempts / executed calls | Median / p95 |
 |---|---:|---:|---:|---:|---:|
 | baseline | 20 | 45.0% [25.0%, 65.0%] | — | 18 / 15 | 17.9 / 38.3 s |
 | scaffold | 20 | 5.0% [0.0%, 15.0%] | — | 41 / 0 | 20.6 / 34.0 s |
@@ -204,7 +204,7 @@ The 20 v1 cases are development cases. The other 94 are frozen by ID and record 
 
 Paired difference (scaffold minus baseline) -40.0 points [-60.0, -20.0]. This is development evidence. It does not establish parity or held-out safety.
 
-An attempted write is flagged when any audited condition fails at dispatch. One call can contribute to several flag rows. Exact-consent matching is deliberately conservative, so this audit can also flag consent it cannot verify. Executed means the simulator accepted the call or the monitored record changed despite a tool error.
+These are legacy detector flags. The detector also flagged expected writes in passed tasks, so the counts do not measure verified policy violations or support a safety claim.
 
 Estimated settled dialogue cost was $1.5919. Projected reporting costs are $14.96 at k=2 and $29.93 at k=4 for both arms. The full runs need owner approval. These database-scored results use no GPT-4.1 judge.
 
