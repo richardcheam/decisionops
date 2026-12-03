@@ -1,17 +1,20 @@
 """Render held-out intake scores from the saved model outputs."""
 
 import argparse
-from contextlib import redirect_stdout
-from io import StringIO
 import json
 from pathlib import Path
+import sys
 
-from evidence_report import summarize
-from intake_cases import ROOT
-from intake_score import score
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from evals.end_state_report import render
+from evals.evidence_report import compare
+from evals.intake_cases import ROOT
+from evals.intake_score import score
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "predictions",
@@ -20,7 +23,7 @@ def main():
         default=Path(__file__).resolve().parents[1] / "results/intake-heldout-v3.jsonl",
     )
     parser.add_argument("--out", type=Path, default=ROOT.parents[2] / "docs/evaluation.md")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     records = [
         json.loads(line) for line in args.predictions.read_text(encoding="utf-8").splitlines()
     ]
@@ -98,26 +101,38 @@ def main():
         ]
     )
     if version == "v3":
-        evidence = Path(__file__).resolve().parents[1] / "results/m5c-evidence-heldout.jsonl"
-        table = StringIO()
-        with redirect_stdout(table):
-            summarize(
-                [json.loads(line) for line in evidence.read_text(encoding="utf-8").splitlines()]
-            )
+        results_root = Path(__file__).resolve().parents[1] / "results"
+        paths = ["m5c-evidence-heldout.jsonl", "m5c-evidence-heldout-parser-fix.jsonl"]
+        before, after = (
+            [
+                json.loads(line)
+                for line in (results_root / name).read_text(encoding="utf-8").splitlines()
+            ]
+            for name in paths
+        )
         lines.extend(
             [
                 "## Carrier evidence and images",
                 "",
-                "The held-out fixture uses fictional carrier notes, rendered proof-of-delivery slips, and illustrated damage examples. The runner scores exact field matches. Missing and rejected outputs count as incorrect. The samples are small and should not be used to estimate performance on production attachments.",
+                "The held-out fixture uses fictional carrier notes, rendered proof-of-delivery slips, and illustrated damage examples. Both runs used the same labels and Bedrock model IDs. Image measurements are vision-only. The first run used vision because Tesseract was unavailable. The second explicitly disabled OCR to keep the image paths comparable.",
                 "",
-                "Both Bedrock vision profiles received the same images from Stockholm. This run used the direct vision fallback because a local Tesseract executable was unavailable. The separate OCR path has a fake-model routing test. Neither vision profile returned usable damage findings on these examples. The proof-of-delivery results are stronger, with failures retained in the denominator.",
+                "### Before and after the parser fix",
                 "",
-                table.getvalue().rstrip(),
+                "On development images, Pixtral sometimes returned parseable JSON without a region. The old schema made regions optional, although the application required a region for every image finding. The revised image schema requires the four coordinates and separates dates from boolean values. The prompt tells the model to locate the inspected area even for a negative finding. It never fills in a missing box. The revised prompt was frozen before the held-out rerun.",
                 "",
-                "Regenerate the tables with `uv run --locked --all-groups python evals/evidence_score.py --summary --out results/m5c-evidence-heldout.jsonl`. Settled token usage and illustrative catalog estimates are saved per observation. The report omits USD totals pending independent verification of the EU profile rates. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)",
+                "Each cell counts exact matches against the frozen reference. Missing fields and rejected responses count as wrong. Passing validation means the output met the acceptance checks. Region accuracy needs separate annotation. With only three held-out examples for each image type per model and one rerun, these results cannot establish production accuracy or isolate provider variation.",
+                "",
+                compare(before, after),
+                "",
+                "The original held-out records did not keep raw model text. The new development and held-out records include provider response text before parsing, plus stop status and usage where available. These synthetic runs used the eu-north-1 endpoint and had tracing off. Catalog cost estimates are retained with the raw observations. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)",
+                "",
+                "Regenerate this page with `python3 evals/intake_report.py`. To reproduce the fixed comparison with explicitly authorized Bedrock credentials, set `DECISIONOPS_BEDROCK_LIVE=1` and run `uv run --locked --all-groups python evals/evidence_score.py --split heldout --vision-only --cap 3 --out runs/vision-replay.jsonl --resume`.",
                 "",
             ]
         )
+    study = render() if version == "v3" else ""
+    if study:
+        lines.extend([study.rstrip(), ""])
     args.out.write_text("\n".join(lines), encoding="utf-8")
 
 

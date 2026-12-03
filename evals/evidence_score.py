@@ -9,6 +9,7 @@ from pathlib import Path
 import sys
 import time
 
+EVALUATION_PROTOCOL = "required-visual-region-v2"
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -28,6 +29,9 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--cap", default="3.00")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument(
+        "--vision-only", action="store_true", help="Skip OCR explicitly for image comparability"
+    )
     parser.add_argument(
         "--pace",
         type=float,
@@ -65,7 +69,7 @@ def main():
         )
         for _, model in pairs
     )
-    slips = sum(row["kind"] == "slip" for row, _ in pairs)
+    slips = sum(row["kind"] == "slip" for row, _ in pairs) if not args.vision_only else 0
     maximum += slips * sum(
         charge_nanos(catalog, small, catalog["models"][small]["max_input_tokens"], 512).values()
     )
@@ -91,7 +95,15 @@ def main():
         existing = [json.loads(line) for line in stream]
         allowed = {(row["id"], model) for row, model in pairs}
         completed = {(row["id"], row["model"]) for row in existing}
-        if len(existing) != len(completed) or not completed <= allowed:
+        if (
+            len(existing) != len(completed)
+            or not completed <= allowed
+            or any(
+                row.get("vision_only") != args.vision_only
+                or row.get("protocol") != EVALUATION_PROTOCOL
+                for row in existing
+            )
+        ):
             raise ValueError("Saved results do not match this evaluation split")
         spend = RunSpend(args.out.with_suffix(".sqlite"), args.cap)
         run_id = hashlib.sha256(str(args.out.resolve()).encode()).hexdigest()[:16]
@@ -109,7 +121,12 @@ def main():
 
             def make_model(identity, kind):
                 adapter = BedrockEvidenceModel(
-                    identity, catalog, spend, f"{run_id}-{index}-{kind}", tracer=tracer
+                    identity,
+                    catalog,
+                    spend,
+                    f"{run_id}-{index}-{kind}",
+                    tracer=tracer,
+                    capture_raw=True,
                 )
                 calls.append(adapter)
                 return adapter
@@ -120,6 +137,8 @@ def main():
                 "kind": row["kind"],
                 "labels": row["labels"],
                 "findings": [],
+                "vision_only": args.vision_only,
+                "protocol": EVALUATION_PROTOCOL,
             }
             try:
                 model = make_model(model_id, "main")
@@ -136,7 +155,9 @@ def main():
                             source_id=row["id"],
                             threshold=0.8,
                             vision=model,
-                            text_model=make_model(small, "ocr") if row["kind"] == "slip" else None,
+                            text_model=make_model(small, "ocr")
+                            if row["kind"] == "slip" and not args.vision_only
+                            else None,
                             context={"delivery_address": "17 rue des Bleuets"}
                             if row["kind"] == "slip"
                             else {"item": "canvas tote with two handles"},
@@ -145,6 +166,13 @@ def main():
                 record["outcome"] = "ok"
             except Exception as error:
                 record["outcome"] = type(error).__name__
+                if hasattr(error, "errors"):
+                    record["validation_errors"] = [
+                        {"location": item["loc"], "type": item["type"]}
+                        for item in error.errors(include_input=False, include_context=False)
+                    ]
+                elif isinstance(error, ValueError):
+                    record["value_error"] = str(error)[:200]
             record.update(
                 elapsed_ms=round((time.monotonic() - started) * 1000),
                 calls=[
@@ -152,9 +180,11 @@ def main():
                         "model": call.model,
                         "usage": call.latest_usage,
                         "cost_nanos": call.latest_cost,
+                        "raw_text": call.raw_text,
+                        "stop_reason": call.stop_reason,
                     }
                     for call in calls
-                    if call.latest_usage is not None
+                    if call.attempted
                 ],
             )
             stream.write(json.dumps(record, ensure_ascii=False) + "\n")

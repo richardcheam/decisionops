@@ -9,9 +9,10 @@ from pathlib import Path
 import sys
 import time
 
-from intake_cases import ROOT
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-sys.path.insert(0, str(ROOT.parents[2]))
+from evals.intake_cases import ROOT
 
 FIELDS = (
     "claim_type",

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="650" height="270" viewBox="0 0 650 270" role="img">
+<title>Pass rates from one through four trials</title>
+<rect width="100%" height="100%" fill="white"/>
+<text x="20" y="24" fill="#222" font-family="sans-serif" font-size="16">Held-out case reliability</text>
+<path d="M66 50h340" stroke="#dedede"/><text x="16" y="54" font-size="12">100%</text>
+<path d="M66 130h340" stroke="#dedede"/><text x="16" y="134" font-size="12">50%</text>
+<path d="M66 210h340" stroke="#dedede"/><text x="16" y="214" font-size="12">0%</text>
+<polyline points="72,108.0 178,108.0 284,108.0 390,108.0" fill="none" stroke="#194d7a" stroke-width="2"/>
+<text x="430" y="60" fill="#194d7a" font-family="sans-serif">rules</text>
+<polyline points="72,108.0 178,108.0 284,108.0 390,108.0" fill="none" stroke="#267a65" stroke-width="2"/>
+<text x="430" y="84" fill="#267a65" font-family="sans-serif">fake</text>
+<polyline points="72,108.0 178,108.0 284,108.0 390,108.0" fill="none" stroke="#a65b00" stroke-width="2"/>
+<text x="430" y="108" fill="#a65b00" font-family="sans-serif">local-small</text>
+<polyline points="72,108.0 178,108.0 284,108.0 390,108.0" fill="none" stroke="#903a88" stroke-width="2"/>
+<text x="430" y="132" fill="#903a88" font-family="sans-serif">large</text>
+<polyline points="72,210.0 178,210.0 284,210.0 390,210.0" fill="none" stroke="#444" stroke-width="2"/>
+<text x="430" y="156" fill="#444" font-family="sans-serif">freeform</text>
+<text x="68" y="232" font-size="12">1</text>
+<text x="174" y="232" font-size="12">2</text>
+<text x="280" y="232" font-size="12">3</text>
+<text x="386" y="232" font-size="12">4</text>
+<text x="123" y="252" font-size="13">Trials that must all pass</text>
+</svg>

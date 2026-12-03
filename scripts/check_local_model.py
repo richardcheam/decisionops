@@ -6,9 +6,10 @@ import json
 from pathlib import Path
 import sys
 from time import monotonic
+from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from decisionops.llm.local import LocalModel
+from decisionops.llm.model import ChatModel
 from decisionops.chat.actions import CUSTOMER_KINDS, STAFF_KINDS
 
 
@@ -19,9 +20,10 @@ def main():
     )
     args = parser.parse_args()
     try:
-        model = LocalModel.from_environment()
+        model = ChatModel.from_environment(provider="ollama")
         if not args.skip_warmup:
-            connection = http.client.HTTPConnection(model.host, model.port, timeout=120)
+            endpoint = urlsplit(model.endpoint)
+            connection = http.client.HTTPConnection(endpoint.hostname, endpoint.port, timeout=120)
             start = monotonic()
             try:
                 body = json.dumps({"model": model.model, "keep_alive": "30m", "stream": False})

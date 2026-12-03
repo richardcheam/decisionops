@@ -66,3 +66,27 @@ and staff identities. The command prints candidate amount limits for human revie
 Treat the choices as review labels, since a staff override can be wrong too.
 Use `--publish-loopback` only with a configured local Langfuse project to sync the rows
 by stable event ID. The command never changes the approval policy.
+
+### Label the M6 fictional staff drafts
+
+The local Langfuse project contains **DecisionOps M6 fictional staff drafts**. With
+the existing M3 collector running, open
+[the M6 queue](http://127.0.0.1:18134/project/decisionops-synthetic-project/annotation-queues/cmx7ptkjc0007p907dmldy13x).
+Open **Human Annotation**, select the queue, then choose **Process queue**.
+
+Read the saved case facts and draft first. Score each item on all four criteria:
+
+1. **Factual**. Every statement follows from the case facts.
+2. **No unbacked promise**. Dates, refunds, and replacements have supporting records.
+3. **Next step**. The customer understands what happens next.
+4. **Polite**. The reply is respectful and easy to understand.
+
+Choose **Complete + next** after saving the four labels. Keep judge scores hidden
+while labelling. The queue mixes product drafts with scripted controls. To recreate
+it on another local project, point the Langfuse environment variables at its loopback
+endpoint and run:
+
+```bash
+uv run --locked --all-groups python -m evals.draft_review \
+  --records results/m6-rules-heldout.jsonl --out runs/m6-draft-queue.jsonl --publish-loopback
+```

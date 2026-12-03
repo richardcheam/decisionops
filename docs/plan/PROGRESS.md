@@ -11,11 +11,13 @@
 | M5a Intake understanding | DONE | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake. Focused API and browser checks passed. 80 held-out records tracked and 442 serial tests passed. |
 | M5b Case types and resolution options | DONE | roadmap/m5b-resolution-options | Bound resolutions verified in PostgreSQL and the staff browser. |
 | M5c Unstructured evidence and conflict work-up | DONE |  | |
+| M5c-fix Vision parser evaluation | DONE | roadmap/m5c-vision-parser | Paired held-out records, raw response capture and serial verification. |
 | M5d Approval policy with shadow mode | DONE | roadmap/m5d-approval-policy | Serial PostgreSQL, exact policy approval, undo and reconciliation verified. |
 | M5e Detect, resolve, recover | DONE | roadmap/m5e-detect-resolve-recover | Simulated-clock sweep, proactive notice, separate policy confirmation and staff-filed fictional claims verified. |
 | M5f Root causes and learning from overrides | DONE | roadmap/m5f-overrides-insights | Structured overrides, grounded insights, local dataset sync and serial/browser checks verified. |
-| M6 Evaluation suite (τ-bench style, in Langfuse) | TODO |  | Expanded generator, oracle and metrics under v3. |
-| M6b External benchmark (τ²-bench retail) | IN PROGRESS |  | Core benchmark in v3.1. |
+| M6 Evaluation suite (τ-bench style, in Langfuse) | DONE | roadmap/m6-evaluation | Frozen comparison and local trace replay verified. Human draft labels tracked separately. |
+| M6 human draft labels | NEEDS HUMAN | roadmap/m6-evaluation | Label the 60 fictional drafts in the local Langfuse queue. |
+| M6b External benchmark (τ²-bench retail) | IN PROGRESS | roadmap/m6b-tau2-retail | Paired probe complete. |
 | M7 Cost-aware cascade | TODO |  | |
 | M8 Calibrated intent routing | TODO |  | |
 | M9 Grounded staff assistant | TODO |  | |
@@ -433,6 +435,30 @@ Passes serially
 - M5f browser follow-up: `uv run --locked --all-groups python scripts/commerce_customer_browser.py --sweep --port 18568` passed (1/1) in /tmp/m5f-customer.log, EXIT=0. The browser exercised the twelve-case queue, isolated customer sessions, and separate approval and creation, with one operation, replacement and reservation in PostgreSQL.
 
 - M5f DONE at product candidate fe6558b. After `uv sync --locked --all-groups`, `make lint` and `uv run --locked --all-groups pytest -p no:xdist -q` passed (502 tests on disposable PostgreSQL, EXIT=0 in /tmp/m5f-exact.log). The merge changed documentation only after verification. Both browser suites and the local Langfuse upsert/read-back passed, and Compose configuration and diff checks passed. No paid calls or AWS resource changes were made for M5d–M5f. The next roadmap item is M6, starting with the independent oracle against the retained 19 labelled scenarios.
+
+- M5c parser follow-up at base 0e53090. Capture raw provider text and stop status in the synthetic evaluation records before validation, with tracing off. Run the existing parser on development examples first and inspect the errors there. The matched comparison explicitly uses vision only for images. tmux m5c-parser-probe logs to /tmp/m5c-parser-probe.log.
+
+- Development probe showed that Pixtral returned parseable damage and slip JSON with omitted regions. The shared schema described regions as optional for text, while visual evidence requires them. Use a typed image-only schema with mandatory region coordinates and field-specific value types. Prompts request the inspected area even for a negative finding. Frozen labels and strict evidence checks stay in place. Nine offline tests passed. The corrected dev run waits for the probe, then writes runs/m5c-dev-parser-fix.jsonl with its log at /tmp/m5c-dev-parser-fix.log.
+
+- M5c parser follow-up froze the corrected prompt and schema at 539a4f2. All 15 corrected development responses passed validation. The preceding diagnostic run completed 15 and exposed four missing-region failures from Pixtral. Both development runs are frozen under results/. Start the one final held-out rerun with --split heldout --vision-only --cap 3 --out runs/m5c-heldout-parser-fix.jsonl --resume in tmux m5c-heldout-parser-fix with /tmp/m5c-heldout-parser-fix.log. Max reservation estimate $1.6871 using catalog rates, tracing off.
+
+- M5c parser follow-up completed the one frozen held-out rerun, 15 attempted and 15 settled responses in /tmp/m5c-heldout-parser-fix.log (EXIT=0). All six damage rows passed validation, while one Pixtral slip still had invalid JSON. It stays in the wrong-answer denominator. Original held-out JSONL is intact. Both runs and field-level comparisons now regenerate from tracked results in docs/evaluation.md. Full serial/lint gate runs in tmux m5c-parser-exact, log /tmp/m5c-parser-exact.log.
+
+- M5c-fix DONE at tested candidate 944114c. Locked all-group sync, make lint and the full serial PostgreSQL suite passed (505 tests, EXIT=0 in /tmp/m5c-parser-exact.log). The report and raw inherited/fixed fixtures are available from the worktree and main.
+
+- M6 independent work while the vision dev runs are serial: freeze the 400-case generated split with SHA-256 digests and read the 19 archived human labels from their original manifest. The oracle imports no product decision code. Run isolated PostgreSQL oracle verification in tmux m6-oracle, /tmp/m6-oracle.log.
+
+- M6: the original 19-label oracle and PostgreSQL rules/fake smoke passed. Added a resumable end-state runner with isolated fixtures and an offline free-form control, plus per-case bootstrap metrics. Development rules run is /tmp/m6-rules-dev.log in tmux m6-rules-dev. The paid config uses a reserved per-run cap and the published Devstral context bound.
+
+- M6: the full model-free development split completed 240 rows in /tmp/m6-rules-dev.log. With the frozen stricter rubric, 19 development proposals fell outside allowed actions and no operation executed. This is measured disagreement to keep in the report. The Ollama diagnostic had a stale host attribute after the model refactor; fixed it to use the validated endpoint, and the real qwen35-local:2b warmup and all four checks passed. Added draft queue support and shadow, conflict and simulated sweep metrics.
+
+- M6 frozen run plan: all 160 held-out cases × four trials for rules, fake, local-small and large. The free-form control uses a prespecified 20-case round-robin sample across the five claims, each four times. Compare matched cases for that control and label its separate denominator. Bedrock large uses one capped $3 run, with only multi-option cases making calls. External trace export stays off; publish saved outcomes to local Langfuse separately. Durable run log paths are /tmp/m6-measured.log and /tmp/m6-<arm>-heldout.log.
+
+- M6 measured comparison complete. /tmp/m6-measured.log and each /tmp/m6-<arm>-heldout.log have EXIT=0. Rules, fake, local-small and large each completed 640 trials with 408 exact results and 36 recommendations outside the frozen oracle. None wrote an approval, operation or reservation. All 80 free-form responses failed the output contract and counted wrong. Ollama ran qwen35-local:2b on GPU; Devstral completed the capped paid arm. After a $0.000295 Devstral catalog estimate across 25 development trials, the measured large run settled $0.0115008 under the $3 cap. The six-item local Langfuse score replay passed after fixing its evaluator callback. The 60-draft dataset and Bedrock judge responses are frozen. NEEDS HUMAN: use the exact steps in development.md#label-the-m6-fictional-staff-drafts to complete the local queue, then compare paired labels. Final serial PostgreSQL and lint run are in tmux m6-exact, /tmp/m6-exact.log. Local dataset/score read-back runs separately in /tmp/m6-langfuse-final.log.
+
+- M6 local read-back: /tmp/m6-langfuse-final.log has EXIT=0 after syncing both frozen splits (240 development / 160 held-out items), publishing 128 judge criterion scores from the 32 valid responses, and reading back 60 distinct queue entries. The remaining 28 judge replies failed JSON validation and are retained. The human queue needs labels before agreement can be calculated. Exact main gate still runs with /tmp/m6-exact.log.
+
+- M6: `tmux m6-exact` finished with `EXIT=0` in `/tmp/m6-exact.log`. Locked sync, lint and all 512 serial PostgreSQL tests passed on product candidate `10dbaed`. Published after confirming later changes were documentation only.
 
 - M6b preparation: installed upstream tau2 v1.0.1 at fc0055dc4e0a316c3f83133267fbd6faaa770992 in a separate environment. Upstream --locked wanted to re-resolve; --frozen installed the shipped lock unchanged. Retail base contains 114 tasks, including 112 that declare the official natural-language judge in their reward basis. Both stock and guarded agents ran a complete offline fake turn; a scripted auth, proposal and confirmation updated a real synthetic retail record exactly once. The Bedrock-only probe measures database reward and dialogue costs. Full scoring needs the official paid GPT-4.1 judge and explicit approval.
 
