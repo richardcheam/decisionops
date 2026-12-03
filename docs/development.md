@@ -153,8 +153,8 @@ Freeze the selection before starting the held-out comparison.
 ```bash
 export COMMERCE_LLM_MODEL=qwen35-local:2b DECISIONOPS_BEDROCK_LIVE=1
 mkdir -p runs
-uv run --locked --all-groups python -m evals.cascade --split dev --limit 80 --out runs/m7-dev.jsonl --cap 3 --resume
-uv run --locked --all-groups python -m evals.cascade_report --dev runs/m7-dev.jsonl --selection runs/m7-selection.json
+uv run --locked --all-groups python -m evals.cascade --split dev --out runs/m7-dev-full.jsonl --cap 3 --resume
+uv run --locked --all-groups python -m evals.cascade_report --dev runs/m7-dev-full.jsonl --selection runs/m7-selection.json
 uv run --locked --all-groups python -m evals.cascade --split heldout --selection runs/m7-selection.json --out runs/m7-heldout.jsonl --cap 3 --resume
 python3 -m evals.report --check
 ```
