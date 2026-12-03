@@ -29,3 +29,6 @@ dev = [
     "pytest-xdist>=3.8.0",
     "ruff==0.14.4",
 ]
+commerce-bedrock = [
+    "langchain-aws>=1.9.1",
+]
