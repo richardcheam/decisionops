@@ -28,11 +28,86 @@ one milestone at a time, in order, until every milestone is done or blocked.
 8. When tooling or commands change (for example after M1), update the Commands section of
    this file in the same commit.
 
+## Operating rules for long autonomous sessions
+
+The human wants you to work through several milestones per session without
+back-and-forth. These rules come from problems seen in earlier sessions.
+
+**Keep going**
+- Never ask for confirmation for anything the roadmap or this file already covers. That
+  includes publishing: when a milestone is `DONE`, merge it into `main` and push without
+  asking.
+- Ask only about actions outside the plan: new paid services, deleting the human's data,
+  AWS apply/deploy, or a change to an invariant. Even then, mark it `NEEDS HUMAN`,
+  continue with other work, and collect all such questions into one end-of-session
+  report.
+- Never wait idle. While a long job runs, start the next independent task in a separate
+  git worktree/branch created from `main`, and keep both moving.
+- If a milestone grows beyond one session, split it into parts (`M5c-1`, `M5c-2`), each
+  with its own acceptance checks. Don't gold-plate, and don't refactor unrelated code.
+
+**Long-running jobs (tests, evaluations, benchmarks)**
+- Background processes die when your tool session ends. Run every job longer than ~2
+  minutes like this:
+  `tmux new -d -s <name> '<command> > <log> 2>&1; echo "EXIT=$?" >> <log>'`.
+- Always run through `uv run`, after `uv sync --locked --all-groups`, so the worktree's
+  own environment is used.
+- About 30 seconds after starting, read the start of the log and confirm the job is
+  really running before reporting it as started. A job is finished only when its log
+  contains `EXIT=`.
+- Evaluations must be resumable (`--resume`, per-item JSONL), and results used in reports
+  get a frozen copy under `results/`.
+
+**Tests**
+- While developing, run focused tests only. Run the full suite once at the end of each
+  milestone, serially, with `uv run pytest` (known to pass). Use `-n auto` only after the
+  suite has been made xdist-safe; that is a tracked follow-up item.
+- When a test fails, rerun it alone (`--lf -p no:xdist`). A test that passes alone but
+  fails in the full run is a test-isolation bug: fix it, never retry until it happens to
+  pass. A flaky timing test gets a robust fix (generous setup time, deterministic waits).
+
+**Save often**
+- Commit after every meaningful step, and push the branch at least every hour and before
+  any long job. Update `PROGRESS.md` in the same commit with one line on what was done
+  and the exact resume point.
+- Before a session ends, everything is committed and pushed, `PROGRESS.md` says exactly
+  where to resume, and leftover tmux sessions and test containers are cleaned up.
+
+**Machine resources (Linux laptop)**
+- Check free disk before long runs (`df -h ~`). Below 10 GB free, stop and clean your own
+  artefacts (old logs, test containers, build cache) before continuing. Never delete
+  Docker volumes or files outside this repository.
+- The uv cache lives on the HDD (`UV_CACHE_DIR=/mnt/hdd/cache/uv`, `UV_LINK_MODE=copy`).
+  Set them in your shell if they're not already set.
+- Remove the test containers you started, once their run is finished.
+
+**Cost (live models and tracing)**
+- Bedrock (region `eu-north-1`, model IDs in config): use live calls only when a
+  milestone needs them, always with a per-run spend cap. Before any run expected to cost
+  more than about $2, run a small subset first, log the projected full cost in
+  `PROGRESS.md`, and proceed if it fits the milestone's budget. Above $10 for one run, it
+  becomes `NEEDS HUMAN`.
+- Langfuse Cloud (EU, Hobby plan): evaluation runs trace with sampling (default 10%) or
+  with tracing off. Log the expected trace volume before big runs.
+
+**Reporting**
+- Don't send progress chatter. Report only when (a) a milestone is `DONE`, (b) everything
+  remaining is blocked on the human, or (c) the session is ending.
+- Use this format:
+  ```
+  Done: <milestones/parts finished, with commit hashes>
+  Verified: <test/eval commands and results>
+  Decisions: <choices made without asking>
+  Needs human: <numbered list with exact steps, or "none">
+  Next: <what the next session starts with>
+  ```
+
 ## Commands
 
 - Setup: `make setup`
 - Unit tests: `make test-unit`
-- Full Python suite: set `COMMERCE_TEST_DATABASE_URL` to an isolated test database, then `make test`.
+- Full Python suite: set `COMMERCE_TEST_DATABASE_URL` to an isolated test database, then `make test`
+  (in tmux, serially; see the operating rules above).
 - Python lint, format, type checking and frontend build: `make lint`
 - Smoke the decision logic before running larger evaluation suites: `make eval`
 - Regenerate the architecture diagram: `.venv/bin/python scripts/export_workflow_diagram.py`.
