@@ -54,7 +54,14 @@ def record_case_event(connection, event_id, case_id, kind, details, now):
     else:
         if kind == "reviewed":
             kind = "approved" if details.get("decision") == "approve" else "closed"
-        template = STATUS_UPDATES.get(kind)
+        if details.get("action") == "refund" and kind in ("approved", "executed"):
+            template = (
+                ("Refund approved", "We approved a refund for your order.")
+                if kind == "approved"
+                else ("Refund recorded", "We recorded a refund for your order.")
+            )
+        else:
+            template = STATUS_UPDATES.get(kind)
         if template is None:
             return
         notice_kind = "status"

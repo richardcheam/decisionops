@@ -62,6 +62,48 @@ class DeliveryTests(unittest.TestCase):
 
         return seed(self.engine, NOW)
 
+    def test_bound_refund_requires_approval_and_records_one_effect(self):
+        import sqlalchemy as sa
+
+        from decisionops.domain.cases import investigate_case, open_case, review_case
+        from decisionops.domain.execution import execute, reconcile
+        from decisionops.domain.read_tools import AssessmentRequest
+        from decisionops.store import schema as db
+
+        self.seeded()
+        with self.engine.begin() as c:
+            case = open_case(c, AssessmentRequest("LYON", "PARCEL-LYON", {"canvas-tote": 1}), NOW)
+            case = investigate_case(c, case["id"], NOW, resolution_action="refund")
+            document = case["proposal"]
+            self.assertEqual(
+                document["document"]["resolution"], {"action": "refund", "amount_minor": 2900}
+            )
+            with self.assertRaisesRegex(ValueError, "requires an active staff approval"):
+                execute(c, case["id"], "OP-unapproved", NOW)
+            case = review_case(
+                c,
+                case["id"],
+                case["generation"],
+                document["id"],
+                document["content_hash"],
+                "approve",
+                NOW,
+            )
+            self.assertEqual(
+                c.scalar(sa.select(sa.func.count()).select_from(db.refund_receipts)), 0
+            )
+            operation_id = case["approval"]["operation_id"]
+            first = execute(c, case["id"], operation_id, NOW)
+            self.assertEqual(first["status"], "verified")
+            self.assertEqual(execute(c, case["id"], operation_id, NOW), first)
+            self.assertEqual(
+                c.scalar(sa.select(sa.func.count()).select_from(db.refund_receipts)), 1
+            )
+            self.assertEqual(c.scalar(sa.select(sa.func.count()).select_from(db.reservations)), 0)
+        with self.engine.connect() as c:
+            c.exec_driver_sql("SET TRANSACTION READ ONLY")
+            self.assertEqual(reconcile(c, operation_id), first)
+
     def test_portfolio_seed_has_three_cases_and_keeps_existing_fixture_profile(self):
         from decisionops.store.delivery import queue
         from decisionops.store.delivery_seed import seed as full_seed

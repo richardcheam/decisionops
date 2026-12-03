@@ -105,7 +105,8 @@ resolutions = sa.Table(
     ),
     sa.UniqueConstraint("operation_id", "variant_id", name="uq_resolution_operation_variant"),
     sa.CheckConstraint(
-        "operation_id IS NULL OR kind = 'replacement'", name="ck_resolution_operation_kind"
+        "operation_id IS NULL OR kind IN ('replacement', 'refund')",
+        name="ck_resolution_operation_kind",
     ),
     sa.ForeignKeyConstraint(
         ["order_id", "variant_id"], ["order_lines.order_id", "order_lines.variant_id"]
@@ -222,6 +223,18 @@ operations = sa.Table(
     sa.ForeignKeyConstraint(
         ["case_id", "order_id"], ["commerce_cases.id", "commerce_cases.order_id"]
     ),
+)
+refund_receipts = sa.Table(
+    "commerce_refund_receipts",
+    metadata,
+    sa.Column(
+        "operation_id",
+        sa.String,
+        sa.ForeignKey("commerce_operations.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    sa.Column("amount_minor", sa.Integer, nullable=False),
+    sa.CheckConstraint("amount_minor > 0"),
 )
 replacement_orders = sa.Table(
     "commerce_replacement_orders",

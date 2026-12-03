@@ -164,14 +164,14 @@ def open_case(connection, request, now=None):
     return show_case(connection, case_id)
 
 
-def investigate_case(connection, case_id, now=None):
+def investigate_case(connection, case_id, now=None, *, resolution_action=None):
     case = lock_case(connection, case_id)
     if case["status"] == "executed":
         raise ValueError("Executed cases cannot be reinvestigated")
     request = AssessmentRequest(**case["request"])
     lock_business(connection, request)
     now = clock(connection, now)
-    saved = investigate(connection, request, now)
+    saved = investigate(connection, request, now, resolution_action=resolution_action)
     status = (
         "awaiting_review"
         if saved["proposal_id"]
@@ -310,6 +310,7 @@ def review_case(
             "content_hash": content_hash,
             "operation_id": operation_id,
             "actor": actor,
+            "action": proposal["document"].get("resolution", {}).get("action"),
         },
         now,
     )
