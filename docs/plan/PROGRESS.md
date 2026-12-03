@@ -10,7 +10,7 @@
 | M5 Close the product loop | DONE | roadmap/m5-product-loop | Browser replies, twelve-case sweep and authorization verified. |
 | M5a Intake understanding | DONE | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake. Focused API and browser checks passed. 80 held-out records tracked and 442 serial tests passed. |
 | M5b Case types and resolution options | DONE | roadmap/m5b-resolution-options | Bound resolutions verified in PostgreSQL and the staff browser. |
-| M5c Unstructured evidence and conflict work-up | IN PROGRESS |  | |
+| M5c Unstructured evidence and conflict work-up | DONE |  | |
 | M5d Approval policy with shadow mode | TODO |  | |
 | M5e Detect, resolve, recover | TODO |  | |
 | M5f Root causes and learning from overrides | TODO |  | |
@@ -390,3 +390,5 @@ Passes serially
 - M5c verification: the first serial run surfaced health readiness failures at the new BYTEA attachment column. Added the bytea contract and an immutable evidence trigger, then all three focused health checks passed. The Docker app image built and ran Tesseract without network access. It extracted the labelled date from a fixture PNG and from a single-page PDF rasterized through Poppler. Resume by reading the first serial run's exit marker and then running the corrected candidate gate in `/tmp/m5c-exact.log`.
 
 - M5c full suite first pass ended with 464 passed and five failures. Fixed four readiness failures by recognizing binary evidence columns and the fifth by regenerating the carrier evidence section from frozen results. The focused report regression passed. The corrected PostgreSQL gate runs in tmux m5c-exact, with lint and results in /tmp/m5c-exact.log.
+
+- M5c DONE at candidate 6464af6. The corrected PostgreSQL gate on the unchanged product code passed 469 tests with EXIT=0 in /tmp/m5c-exact.log. The frozen report generator was corrected after the gate began and passed its focused regeneration test and the full suite. make lint was rerun on 6464af6 and passed in /tmp/m5c-final-lint.log. The verified image OCR and the live Bedrock vision evaluation remain separate evidence.
