@@ -101,6 +101,43 @@ def ocr_lines(image, width, height, *, executable="tesseract"):
     return lines
 
 
+def _vision_schema(fields):
+    coordinates = ("left", "top", "right", "bottom")
+    region = {
+        "type": "object",
+        "properties": {key: {"type": "number", "minimum": 0, "maximum": 1} for key in coordinates},
+        "required": list(coordinates),
+        "additionalProperties": False,
+    }
+    options = []
+    for field in sorted(fields):
+        value = {"type": "boolean"}
+        if field == "delivered_date":
+            value = {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$"}
+        properties = {
+            "field": {"const": field},
+            "value": value,
+            "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+            "region": region,
+        }
+        options.append(
+            {
+                "type": "object",
+                "properties": properties,
+                "required": list(properties),
+                "additionalProperties": False,
+            }
+        )
+    return {
+        "type": "object",
+        "properties": {
+            "findings": {"type": "array", "maxItems": len(fields), "items": {"oneOf": options}}
+        },
+        "required": ["findings"],
+        "additionalProperties": False,
+    }
+
+
 def read_visual_evidence(
     path, kind, *, source_id, threshold, vision, text_model=None, context=None, ocr=ocr_lines
 ):
@@ -140,14 +177,15 @@ def read_visual_evidence(
             pass
     extracted = FindingSet.model_validate(
         vision.extract_image_json(
-            instruction
-            + " Each region must be an object with left, top, right, and bottom as fractions "
-            "between 0 and 1, with origin in the top left. Do not return pixel coordinates. "
-            "Use JSON booleans for signature_present, address_match, damage_visible and item_match. "
-            "Use a YYYY-MM-DD string for delivered_date.",
+            instruction + " A finding is valid only with field, value, confidence, and a region. "
+            "Locate the relevant visual area even when the value is false. For an absent "
+            "feature, use the area you checked for it. Never guess a region if that area is "
+            "unclear. Return an empty findings array if nothing is supported. "
+            "Use fractions from 0 to 1 with the origin at top left. The left must be smaller "
+            "than right, and top smaller than bottom. Do not return pixels, arrays or quotes.",
             features,
             image,
-            schema,
+            _vision_schema(expected),
         )
     )
     if any(finding.field not in expected for finding in extracted.findings):

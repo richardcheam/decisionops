@@ -9,6 +9,7 @@ from pathlib import Path
 import sys
 import time
 
+EVALUATION_PROTOCOL = "required-visual-region-v2"
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -97,7 +98,11 @@ def main():
         if (
             len(existing) != len(completed)
             or not completed <= allowed
-            or any(row.get("vision_only") != args.vision_only for row in existing)
+            or any(
+                row.get("vision_only") != args.vision_only
+                or row.get("protocol") != EVALUATION_PROTOCOL
+                for row in existing
+            )
         ):
             raise ValueError("Saved results do not match this evaluation split")
         spend = RunSpend(args.out.with_suffix(".sqlite"), args.cap)
@@ -133,6 +138,7 @@ def main():
                 "labels": row["labels"],
                 "findings": [],
                 "vision_only": args.vision_only,
+                "protocol": EVALUATION_PROTOCOL,
             }
             try:
                 model = make_model(model_id, "main")

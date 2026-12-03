@@ -57,3 +57,33 @@ def test_bedrock_reserves_before_dispatch_and_reports_exact_model_and_cost(tmp_p
     with pytest.raises(SpendLimit, match="already"):
         adapter.extract_image_json("Read evidence", {}, b"sample-png", {})
     assert len(calls) == 1
+
+
+def test_synthetic_evaluation_keeps_unparsable_response_and_settled_usage(tmp_path):
+    from langchain_core.messages import AIMessage
+
+    from decisionops.llm.bedrock import BedrockEvidenceModel
+
+    catalog = model_catalog(Path(__file__).resolve().parents[1] / "config/model_costs.toml")
+    model = catalog["selection"]["vision_candidates"][0]
+    spend = RunSpend(tmp_path / "budget.sqlite", "0.5")
+    broken = '{"findings": ['
+
+    class Transport:
+        def invoke(self, messages):
+            return AIMessage(
+                content=broken,
+                response_metadata={"stopReason": "max_tokens"},
+                usage_metadata={"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
+            )
+
+    adapter = BedrockEvidenceModel(
+        model, catalog, spend, "image-one", transport=Transport(), capture_raw=True
+    )
+    with pytest.raises(ValueError):
+        adapter.extract_image_json("Read evidence", {}, b"sample-png", {})
+    assert adapter.attempted
+    assert adapter.raw_text == broken
+    assert adapter.stop_reason == "max_tokens"
+    assert adapter.latest_usage["output_tokens"] == 5
+    assert adapter.latest_cost["output"] == 30_000
