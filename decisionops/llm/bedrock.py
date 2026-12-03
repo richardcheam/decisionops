@@ -10,7 +10,9 @@ from decisionops.llm.spend import charge_nanos
 
 
 class BedrockEvidenceModel:
-    def __init__(self, model, catalog, spend, call_id, *, transport=None, tracer=None):
+    def __init__(
+        self, model, catalog, spend, call_id, *, transport=None, tracer=None, capture_raw=False
+    ):
         self.model = model
         self.catalog = catalog
         self.spend = spend
@@ -20,6 +22,10 @@ class BedrockEvidenceModel:
         self.output_limit = 512
         self.latest_usage = None
         self.latest_cost = None
+        self.capture_raw = capture_raw
+        self.raw_text = None
+        self.stop_reason = None
+        self.attempted = False
         if transport is None:
             if os.environ.get("DECISIONOPS_BEDROCK_LIVE") != "1":
                 raise ValueError("Enable DECISIONOPS_BEDROCK_LIVE for explicit paid evaluation")
@@ -84,14 +90,20 @@ class BedrockEvidenceModel:
             )
         status, output = "failed", {"reason": "response_unavailable"}
         try:
+            self.attempted = True
             response = self.transport.invoke([HumanMessage(content=content)])
+            text = response.text
+            if self.capture_raw:
+                self.raw_text = text
+                self.stop_reason = (getattr(response, "response_metadata", None) or {}).get(
+                    "stopReason"
+                )
             usage = response.usage_metadata or {}
             input_tokens, output_tokens = usage.get("input_tokens"), usage.get("output_tokens")
             costs = charge_nanos(self.catalog, self.model, input_tokens, output_tokens)
             self.latest_usage = {"input_tokens": input_tokens, "output_tokens": output_tokens}
             self.latest_cost = costs
             self.spend.settle(self.call_id, costs)
-            text = response.text
             if len(text) > 32_000:
                 raise ValueError("Model reply exceeded the evidence response limit")
             raw = text.strip()

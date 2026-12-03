@@ -11,6 +11,7 @@
 | M5a Intake understanding | DONE | roadmap/m5a-intake-understanding | Typed findings and durable owner-scoped intake. Focused API and browser checks passed. 80 held-out records tracked and 442 serial tests passed. |
 | M5b Case types and resolution options | DONE | roadmap/m5b-resolution-options | Bound resolutions verified in PostgreSQL and the staff browser. |
 | M5c Unstructured evidence and conflict work-up | DONE |  | |
+| M5c-fix Vision parser evaluation | IN PROGRESS | roadmap/m5c-vision-parser | Raw development responses recorded before tuning. |
 | M5d Approval policy with shadow mode | DONE | roadmap/m5d-approval-policy | Serial PostgreSQL, exact policy approval, undo and reconciliation verified. |
 | M5e Detect, resolve, recover | DONE | roadmap/m5e-detect-resolve-recover | Simulated-clock sweep, proactive notice, separate policy confirmation and staff-filed fictional claims verified. |
 | M5f Root causes and learning from overrides | DONE | roadmap/m5f-overrides-insights | Structured overrides, grounded insights, local dataset sync and serial/browser checks verified. |
@@ -433,3 +434,5 @@ Passes serially
 - M5f browser follow-up: `uv run --locked --all-groups python scripts/commerce_customer_browser.py --sweep --port 18568` passed (1/1) in /tmp/m5f-customer.log, EXIT=0. The browser exercised the twelve-case queue, isolated customer sessions, and separate approval and creation, with one operation, replacement and reservation in PostgreSQL.
 
 - M5f DONE at product candidate fe6558b. After `uv sync --locked --all-groups`, `make lint` and `uv run --locked --all-groups pytest -p no:xdist -q` passed (502 tests on disposable PostgreSQL, EXIT=0 in /tmp/m5f-exact.log). The merge changed documentation only after verification. Both browser suites and the local Langfuse upsert/read-back passed, and Compose configuration and diff checks passed. No paid calls or AWS resource changes were made for M5d–M5f. The next roadmap item is M6, starting with the independent oracle against the retained 19 labelled scenarios.
+
+- M5c parser follow-up at base 0e53090. Capture raw provider text and stop status in the synthetic evaluation records before validation, with tracing off. Run the existing parser on development examples first and inspect the errors there. The matched comparison explicitly uses vision only for images. tmux m5c-parser-probe logs to /tmp/m5c-parser-probe.log.
