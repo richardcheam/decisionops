@@ -129,3 +129,11 @@ $10. After the approved changes, the full command is:
 ```bash
 DECISIONOPS_TAU2_OFFICIAL_JUDGE=1 uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase full --official-judge --projection runs/m6b-approved-projection.json --out runs/m6b-full.jsonl --cap "$approved_cap" --resume
 ```
+
+In the completed probe, an exchange stalled when the simulator answered with a
+full sentence of consent and a conversation-stop marker after the scaffold asked
+for a standalone confirmation. A different exchange ended out of scope after the
+model attempted multiple tool calls and the scaffold asked which to check first.
+These examples show friction in the adapter's interaction design. Database reward
+and termination codes alone cannot establish policy violations or distinguish
+model, adapter, and simulator errors. The measured adapter was kept unchanged.
