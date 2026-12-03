@@ -12,7 +12,7 @@
 | M5b Case types and resolution options | DONE | roadmap/m5b-resolution-options | Bound resolutions verified in PostgreSQL and the staff browser. |
 | M5c Unstructured evidence and conflict work-up | DONE |  | |
 | M5d Approval policy with shadow mode | DONE | roadmap/m5d-approval-policy | Serial PostgreSQL, exact policy approval, undo and reconciliation verified. |
-| M5e Detect, resolve, recover | IN PROGRESS |  | |
+| M5e Detect, resolve, recover | DONE | roadmap/m5e-detect-resolve-recover | Simulated-clock sweep, proactive notice, separate policy confirmation and staff-filed fictional claims verified. |
 | M5f Root causes and learning from overrides | IN PROGRESS |  | |
 | M6 Evaluation suite (τ-bench style, in Langfuse) | TODO |  | Expanded generator, oracle and metrics under v3. |
 | M6b External benchmark (τ²-bench retail) | TODO |  | Core benchmark in v3.1. |
@@ -419,7 +419,8 @@ Passes serially
 
 - M5e previous serial gate passed all 480 tests and make lint in /tmp/m5e-exact.log. Added explicit carrier confirmation or denial for verified damage and confirmed the stale claim draft is rejected after a new carrier acknowledgement. Six focused tests passed. Final gate after the M5d undo merge and damage check runs in tmux m5e-final-candidate with /tmp/m5e-final-candidate.log.
 
-- M5c DONE at candidate 6464af6. The corrected PostgreSQL gate on the unchanged product code passed 469 tests with EXIT=0 in /tmp/m5c-exact.log. The frozen report generator was corrected after the gate began and passed its focused regeneration test and the full suite. make lint was rerun on 6464af6 and passed in /tmp/m5c-final-lint.log. The verified image OCR and the live Bedrock vision evaluation remain separate evidence.
+- M5e DONE at candidate dd9503a. `uv sync --locked --all-groups`, `make lint` and `uv run --locked --all-groups pytest -p no:xdist -q` passed (481 tests on disposable PostgreSQL, EXIT=0 in /tmp/m5e-final-candidate.log). The simulated clock covered one proactive owner notice, separate policy confirmation, idempotent staff filing and exact recovered value. Staff chat read the draft without filing. A verified damage acknowledgement invalidated an older draft, and the final receipt used the updated evidence. Docker Compose config and diff checks passed.
+
 
 - M5f preparation: added a shared numeric, order-reference and calendar grounding checker, a fallback weekly summary, and Paris dispatch cohort aggregates with a conservative trailing-baseline check. Sixteen focused tests passed. Resume with structured override paths, a sanitized dataset exporter and staff insights.
 
