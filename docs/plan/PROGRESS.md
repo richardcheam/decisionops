@@ -21,7 +21,7 @@
 | M6b-fix Retail adapter v2 | DONE | roadmap/m6b-adapter-v2 | Development rerun and simulator write audit verified. Task success did not reach parity. |
 | M6b reporting split at k=2 / k=4 | NEEDS HUMAN | roadmap/m6b-adapter-v2 | Database-scored only. Dialogue projections $14.96 / $29.93 exceed $10. The 94 cases are frozen; the runbook gives a no-call plan command. |
 | M7 Cost-aware cascade | DONE | roadmap/m7-cascade | Frozen paired results, selective dispatch and the zero-unsafe proposal check verified. |
-| M8 Calibrated intent routing | IN PROGRESS | roadmap/m8-router-calibration | Frozen fictional and pinned ABCD splits. |
+| M8 Calibrated intent routing | DONE | roadmap/m8-router-calibration | Frozen fictional/ABCD observations, local dataset read-back, opt-in role profiles and serial gate verified. |
 | M9 Grounded staff assistant | TODO |  | |
 | M10 MCP server | TODO |  | |
 | M11 Policy retrieval with citations | TODO |  | |
@@ -507,3 +507,5 @@ Passes serially
 - M8 completed 936 local development predictions (three guidance variants on 312 fictional/ABCD dev inputs). Saved the development records and froze per-role guidance and calibration before any held-out scoring. Both roles selected the examples prompt and a 0.25 abstention threshold. Reproduced the exact configuration from frozen dev rows. The paired test uses 160 inputs under the same local model and deadline, no paid calls. Its process is in tmux m8-measured and log /tmp/m8-measured.log.
 
 - M8 measured run /tmp/m8-measured.log reached EXIT=0 after 936 development and 320 paired test calls, no provider errors in the 320 test calls. The fictional customer accuracy rose from 67.5% to 82.5%, staff fell from 80.6% to 77.8%, and ABCD rose from 45.2% to 52.4% while ABCD ECE worsened. Preserve the frozen profiles and report all results. Enable the evaluated profile through `COMMERCE_CALIBRATED_ROUTER_ROLES` only with an explicit role choice. No held-out retuning or automatic rollout. Queue the integrated serial gate under tmux m8-exact and /tmp/m8-exact.log behind M7.
+
+- M8 DONE on product candidate `a18018e`. `uv sync --locked --all-groups`, `make lint` and `uv run --locked --all-groups pytest -p no:xdist -q` passed (524 tests, EXIT=0 in /tmp/m8-exact.log). `python3 -m evals.report --check` passed from a fresh Git archive, both SVGs parsed, and `docker compose --env-file .env.example config --quiet` passed with customer calibration enabled. Published after verifying later integration changes were documentation only. Next scoped roadmap work is M9.
