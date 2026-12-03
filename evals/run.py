@@ -44,6 +44,22 @@ def load_split(split):
     return rows, signature["sha256"]
 
 
+def bounded_sample(rows, limit):
+    if limit is None:
+        return rows
+    groups = {}
+    for row in rows:
+        groups.setdefault(row["setup"]["claim"], []).append(row)
+    for group in groups.values():
+        group.sort(key=lambda row: sha256(row["id"].encode()).hexdigest())
+    return [
+        group[index]
+        for index in range(max(map(len, groups.values())))
+        for group in groups.values()
+        if index < len(group)
+    ][:limit]
+
+
 def assessment_for(connection, request, now, missing_policy):
     value = read_assessment(connection, request, now)
     if missing_policy:
@@ -242,7 +258,7 @@ def main():
     if args.config == "large" and not Decimal("0") < Decimal(args.cap) <= Decimal("10"):
         parser.error("Use a live run cap between 0 and 10 USD")
     rows, digest = load_split(args.split)
-    rows = rows[: args.limit]
+    rows = bounded_sample(rows, args.limit)
     url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
     if not url:
         parser.error("Set COMMERCE_TEST_DATABASE_URL to disposable PostgreSQL")
