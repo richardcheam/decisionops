@@ -137,3 +137,30 @@ model attempted multiple tool calls and the scaffold asked which to check first.
 These examples show friction in the adapter's interaction design. Database reward
 and termination codes alone cannot establish policy violations or distinguish
 model, adapter, and simulator errors. The measured adapter was kept unchanged.
+
+## Cost-aware ranking cascade
+
+The cascade evaluation ranks only the resolutions allowed by the same PostgreSQL
+reads and proposal builder as the staff flow. It also requires a known store
+policy and an eligible resolution for the requested claim. The default behind
+the staff screen stays on its existing configuration.
+
+Use a disposable `COMMERCE_TEST_DATABASE_URL`, the configured Bedrock region
+and explicitly authorized credentials, and the installed local Ollama model.
+Development compares the three configured Nova candidates against Devstral.
+Freeze the selection before starting the held-out comparison.
+
+```bash
+export COMMERCE_LLM_MODEL=qwen35-local:2b DECISIONOPS_BEDROCK_LIVE=1
+mkdir -p runs
+uv run --locked --all-groups python -m evals.cascade --split dev --limit 80 --out runs/m7-dev.jsonl --cap 3 --resume
+uv run --locked --all-groups python -m evals.cascade_report --dev runs/m7-dev.jsonl --selection runs/m7-selection.json
+uv run --locked --all-groups python -m evals.cascade --split heldout --selection runs/m7-selection.json --out runs/m7-heldout.jsonl --cap 3 --resume
+python3 -m evals.report --check
+```
+
+The measured study collects both tiers on multi-option cases. Comparing thresholds
+afterward uses the tokens and latency of the stages that threshold would have
+called. Those estimates describe serial model time rather than request latency
+for a deployed service. A live evaluation must use fresh output and ledger paths
+when the protocol changes.
