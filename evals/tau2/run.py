@@ -9,6 +9,7 @@ from pathlib import Path
 import random
 import time
 import tomllib
+import traceback
 
 from decisionops.llm.spend import RunSpend, SpendLimit, charge_nanos, model_catalog
 
@@ -164,6 +165,13 @@ def main():
     )
     if args.dry_run:
         return
+    if args.phase == "probe":
+        pilot = args.out.with_name("m6b-pilot.jsonl")
+        observed = (
+            [json.loads(line) for line in pilot.read_text().splitlines()] if pilot.exists() else []
+        )
+        if not any(row["arm"] == "scaffold" and row["reward"] is not None for row in observed):
+            parser.error("Complete the scaffold's paid preflight before running the probe")
     if args.phase == "full" and not args.projection:
         parser.error("Provide the approved full-run cost projection")
     if args.phase == "full":
@@ -256,7 +264,18 @@ def main():
                             trajectory=result.model_dump(mode="json", exclude_none=True),
                         )
                     except Exception as error:
-                        record.update(reward=None, termination=type(error).__name__)
+                        record.update(
+                            reward=None,
+                            termination=type(error).__name__,
+                            traceback=[
+                                {
+                                    "file": Path(frame.filename).name,
+                                    "line": frame.lineno,
+                                    "function": frame.name,
+                                }
+                                for frame in traceback.extract_tb(error.__traceback__)
+                            ],
+                        )
                     record.update(
                         calls=meter.calls if meter else [],
                         elapsed_ms=round((time.monotonic() - started) * 1000),
