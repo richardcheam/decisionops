@@ -75,6 +75,60 @@ def enqueue(connection, case_id, action, operation_id=None):
     return get_job(connection, job_id)
 
 
+def run_due_carrier_recheck(connection, now=None):
+    """Read one scheduled parcel after its due time and record the result atomically."""
+    from decisionops.domain.cases import event
+    from decisionops.store.delivery import _projection, timeline
+
+    now = clock(connection, now)
+    followups = db.resolution_followups
+    pending = (
+        connection.execute(
+            sa.select(followups.c.operation_id, db.operations.c.case_id, db.operations.c.request)
+            .join(db.operations, db.operations.c.id == followups.c.operation_id)
+            .where(
+                followups.c.action == "wait_and_recheck",
+                followups.c.checked_at.is_(None),
+                followups.c.due_at <= now,
+            )
+            .order_by(followups.c.due_at, followups.c.operation_id)
+            .limit(1)
+            .with_for_update(of=followups, skip_locked=True)
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if pending is None:
+        return None
+    request = pending["request"]
+    parcel = connection.execute(
+        sa.select(db.delivery_parcels.c.store_id, db.delivery_parcels.c.feed_available).where(
+            db.delivery_parcels.c.order_id == request["order_id"],
+            db.delivery_parcels.c.shipment_id == request["shipment_id"],
+        )
+    ).one_or_none()
+    status, conflict = "unknown", False
+    if parcel is not None:
+        history = timeline(connection, parcel.store_id, request["shipment_id"])
+        status, _, conflict = _projection(
+            [row for row in history if row["event_at"] <= now and row["received_at"] <= now],
+            parcel.feed_available,
+        )
+    connection.execute(
+        followups.update()
+        .where(followups.c.operation_id == pending["operation_id"])
+        .values(checked_at=now)
+    )
+    event(
+        connection,
+        pending["case_id"],
+        "carrier_recheck_completed",
+        {"carrier_status": status, "carrier_conflict": conflict},
+        now,
+    )
+    return {"event": "carrier_recheck_completed", "case_id": pending["case_id"]}
+
+
 def claim(connection, lease_seconds=30):
     if type(lease_seconds) is not int or not 1 <= lease_seconds <= 3600:
         raise ValueError("Lease seconds must be an integer from 1 to 3600")

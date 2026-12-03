@@ -30,6 +30,10 @@ STATUS_UPDATES = {
         "Replacement under review",
         "We need to recheck your replacement before it can be prepared.",
     ),
+    "carrier_recheck_completed": (
+        "Parcel follow-up checked",
+        "We’ve checked the carrier’s latest information for your parcel.",
+    ),
     "closed": (
         "Case closed",
         "We’ve closed this case. Contact us if you still need help.",
@@ -59,6 +63,21 @@ def record_case_event(connection, event_id, case_id, kind, details, now):
                 ("Refund approved", "We approved a refund for your order.")
                 if kind == "approved"
                 else ("Refund recorded", "We recorded a refund for your order.")
+            )
+        elif details.get("action") == "voucher" and kind in ("approved", "executed"):
+            template = (
+                ("Voucher approved", "We approved a voucher for your order.")
+                if kind == "approved"
+                else ("Voucher issued", "Your voucher code is " + details["voucher_code"] + ".")
+            )
+        elif details.get("action") == "wait_and_recheck" and kind in ("approved", "executed"):
+            template = (
+                ("Parcel recheck approved", "We approved a follow-up check on your parcel.")
+                if kind == "approved"
+                else (
+                    "Parcel recheck scheduled",
+                    "We’ve scheduled a follow-up check on your parcel.",
+                )
             )
         else:
             template = STATUS_UPDATES.get(kind)

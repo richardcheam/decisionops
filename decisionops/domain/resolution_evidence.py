@@ -1,5 +1,7 @@
 """Load authoritative facts used by versioned resolution proposals."""
 
+from datetime import timedelta
+
 import sqlalchemy as sa
 
 from decisionops.store import schema as db
@@ -69,6 +71,23 @@ def resolution_eligibility(connection, request, assessment, now, *, case_id=None
                 item_missing_verified=claim_type == "missing_item",
                 multi_item_order=len(lines) > 1,
             )
+    if claim_type == "not_received" and status == "in_transit":
+        claim_type = "very_late"
+        previous = set(
+            connection.scalars(
+                sa.select(db.resolution_followups.c.action)
+                .join(db.operations, db.operations.c.id == db.resolution_followups.c.operation_id)
+                .where(db.operations.c.order_id == request.order_id)
+            )
+        )
+        facts.update(
+            in_transit=True,
+            past_late_threshold=parcel["promised_at"] + timedelta(days=1) <= now,
+            no_prior_voucher="voucher" not in previous,
+            no_pending_recheck="wait_and_recheck" not in previous,
+        )
+        versions["promised_at"] = parcel["promised_at"].isoformat()
+        versions["followups"] = sorted(previous)
     if claim_type == "not_received" and facts.get("policy_permits") is not True:
         return None
     return {

@@ -143,6 +143,58 @@ class DeliveryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "requires an active staff approval"):
                 execute(c, case["id"], approved["approval"]["operation_id"], NOW)
 
+    def test_late_wait_and_voucher_have_separate_verified_effects(self):
+        import sqlalchemy as sa
+
+        from decisionops.domain.cases import investigate_case, open_case, review_case
+        from decisionops.domain.execution import execute
+        from decisionops.domain.jobs import run_due_carrier_recheck
+        from decisionops.domain.read_tools import AssessmentRequest
+        from decisionops.store import schema as db
+
+        self.seeded()
+        for action in ("voucher", "wait_and_recheck"):
+            with self.subTest(action=action), self.engine.connect() as c, c.begin() as tx:
+                case = open_case(
+                    c, AssessmentRequest("OVERDUE", "PARCEL-OVERDUE", {"canvas-tote": 1}), NOW
+                )
+                prepared = investigate_case(c, case["id"], NOW, resolution_action=action)
+                proposal = prepared["proposal"]
+                approved = review_case(
+                    c,
+                    case["id"],
+                    prepared["generation"],
+                    proposal["id"],
+                    proposal["content_hash"],
+                    "approve",
+                    NOW,
+                )
+                self.assertEqual(
+                    c.scalar(sa.select(sa.func.count()).select_from(db.resolution_followups)), 0
+                )
+                operation = approved["approval"]["operation_id"]
+                result = execute(c, case["id"], operation, NOW)
+                self.assertEqual(result["status"], "verified")
+                self.assertEqual(result["resolution"]["action"], action)
+                self.assertEqual(execute(c, case["id"], operation, NOW), result)
+                self.assertEqual(
+                    c.scalar(sa.select(sa.func.count()).select_from(db.resolution_followups)), 1
+                )
+                if action == "voucher":
+                    self.assertEqual(result["resolution"]["amount_minor"], 500)
+                    self.assertTrue(result["resolution"]["voucher_code"].startswith("MP-"))
+                else:
+                    self.assertEqual(
+                        result["resolution"]["due_at"], (NOW + timedelta(days=1)).isoformat()
+                    )
+                    self.assertIsNone(run_due_carrier_recheck(c, NOW))
+                    self.assertEqual(
+                        run_due_carrier_recheck(c, NOW + timedelta(days=1))["event"],
+                        "carrier_recheck_completed",
+                    )
+                    self.assertIsNone(run_due_carrier_recheck(c, NOW + timedelta(days=1)))
+                tx.rollback()
+
     def test_portfolio_seed_has_three_cases_and_keeps_existing_fixture_profile(self):
         from decisionops.store.delivery import queue
         from decisionops.store.delivery_seed import seed as full_seed
