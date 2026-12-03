@@ -44,12 +44,12 @@ def read_tools(facts):
     return [make_read(name, keys) for name, keys in READS.items()]
 
 
-def recommend(model, facts, report, evidence, *, max_steps=8):
+def recommend(model, facts, report, evidence, *, max_steps=8, callbacks=None):
     with model._chat(timeout=5, limit=65_536, max_tokens=384, deadline_seconds=20) as chat:
         agent = create_react_agent(chat, read_tools(facts), prompt=POLICY)
         result = agent.invoke(
             {"messages": [("user", json.dumps({"report": report, "attachment": evidence}))]},
-            {"recursion_limit": max_steps},
+            {"recursion_limit": max_steps, "callbacks": callbacks or []},
         )
     raw = result["messages"][-1].content
     result = json.loads(raw)

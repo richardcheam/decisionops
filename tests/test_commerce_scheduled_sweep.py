@@ -115,6 +115,13 @@ def test_sweep_notifies_owner_and_only_staff_file_the_exact_claim(batch_app):  #
     assert metrics["claims_filed"] == metrics["claims_accepted"] == 1
     assert metrics["recovered_minor"] == draft["amount_minor"]
     assert other.get("/api/operations", auth=manager).json()["claims_filed"] == 0
+    # Opt-in evaluation artifact for this specific simulated business journey.
+    import json
+    import os
+    from pathlib import Path
+
+    if path := os.environ.get("DECISIONOPS_SWEEP_METRICS_FILE"):
+        Path(path).write_text(json.dumps({**metrics, "new_cases": result["cases"]}) + "\n")
 
 
 def test_damage_claim_rechecks_the_carrier_acknowledgement(batch_app):  # noqa: F811

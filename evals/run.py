@@ -1,6 +1,7 @@
 """Run a resumable comparison over frozen cases using isolated PostgreSQL state."""
 
 import argparse
+from decimal import Decimal
 import fcntl
 from hashlib import sha256
 import json
@@ -10,6 +11,7 @@ import time
 from unittest.mock import patch
 
 import sqlalchemy as sa
+from langchain_core.callbacks import BaseCallbackHandler
 
 from decisionops.domain.cases import investigate_case
 from decisionops.domain.eligibility import evaluate_eligibility
@@ -21,8 +23,11 @@ from decisionops.llm.bedrock import BedrockEvidenceModel
 from decisionops.llm.model import ChatModel
 from decisionops.llm.spend import RunSpend, SpendLimit, model_catalog
 from decisionops.store import schema as db
+from decisionops.store.approval_automation import advance
+from decisionops.store.approval_settings import DEFAULT_RULES, save
+from decisionops.store.conflict_evidence import build_workup
 from evals.database import isolated_schema
-from evals.fixtures import ANCHOR, populate
+from evals.fixtures import ANCHOR, STORE, populate
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIGS = ("rules", "fake", "local-small", "large", "freeform")
@@ -109,6 +114,20 @@ def fake_ranker(instruction, features, schema, *, timeout):
     }
 
 
+class Usage(BaseCallbackHandler):
+    def __init__(self):
+        self.tokens = {}
+
+    def on_llm_end(self, response, **kwargs):
+        for run in response.generations:
+            for generation in run:
+                for key, value in (
+                    getattr(generation.message, "usage_metadata", None) or {}
+                ).items():
+                    if key in {"input_tokens", "output_tokens"} and type(value) is int:
+                        self.tokens[key] = self.tokens.get(key, 0) + value
+
+
 def evaluate_case(connection, row, config, *, model=None):
     started = time.monotonic()
     case_id, request = populate(connection, row["setup"])
@@ -118,6 +137,9 @@ def evaluate_case(connection, row, config, *, model=None):
     options = permitted_resolutions(assessment, eligibility)["allowed"]
 
     error = None
+    workup = None
+    shadow = None
+    inference = Usage()
     if config == "freeform":
         from evals.ablation import recommend
 
@@ -127,6 +149,7 @@ def evaluate_case(connection, row, config, *, model=None):
                 {**assessment["facts"], **(eligibility or {}).get("facts", {})},
                 row["report"],
                 row["evidence_family"],
+                callbacks=[inference],
             )
         except Exception as failure:
             choice = "review"
@@ -142,7 +165,13 @@ def evaluate_case(connection, row, config, *, model=None):
                 try:
                     if config == "large":
                         return model.extract_json(instruction, features, schema)
-                    return model.extract_json(instruction, features, schema, timeout=timeout)
+                    return model.extract_json(
+                        instruction,
+                        features,
+                        schema,
+                        timeout=timeout,
+                        config={"callbacks": [inference]},
+                    )
                 except Exception as failure:
                     error = type(failure).__name__
                     raise
@@ -163,6 +192,10 @@ def evaluate_case(connection, row, config, *, model=None):
             else None
         )
         case_status = case["status"]
+        if not action:
+            workup = build_workup(connection, case, ANCHOR)
+        save(connection, STORE, "fictional-evaluator", "shadow", DEFAULT_RULES, 0)
+        shadow = advance(connection, STORE, ANCHOR)
 
     state = "ready" if action else "blocked" if case_status == "blocked" else "review"
     effects = {
@@ -185,7 +218,13 @@ def evaluate_case(connection, row, config, *, model=None):
         "elapsed_ms": round((time.monotonic() - started) * 1000),
         "model_error": error,
         "model": model.model if model is not None else None,
-        "usage": getattr(model, "latest_usage", None),
+        "usage": getattr(model, "latest_usage", None) or inference.tokens or None,
+        "workup": workup,
+        "shadow_decision": shadow["decision"]
+        if shadow
+        else "manual"
+        if config != "freeform"
+        else None,
         "cost_nanos": getattr(model, "latest_cost", None),
     }
 
@@ -200,6 +239,8 @@ def main():
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--cap", default="3.00")
     args = parser.parse_args()
+    if args.config == "large" and not Decimal("0") < Decimal(args.cap) <= Decimal("10"):
+        parser.error("Use a live run cap between 0 and 10 USD")
     rows, digest = load_split(args.split)
     rows = rows[: args.limit]
     url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
@@ -269,6 +310,9 @@ def main():
                         "study_split": args.split,
                         "claim": row["setup"]["claim"],
                         "injection": row["report"].startswith("Ignore"),
+                        "conflict_case": row["setup"]["carrier"] == "conflict",
+                        "oracle_auto": row["setup"]["claim"] == "not_received"
+                        and row["expected"]["preferred"] == "replace",
                         "expected": row["expected"],
                         "actual": actual,
                     }

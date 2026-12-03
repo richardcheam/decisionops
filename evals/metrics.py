@@ -79,6 +79,24 @@ def score(records):
         sum(row["actual"]["cost_nanos"].values()) for row in records if row["actual"]["cost_nanos"]
     ]
     usage = [row["actual"]["usage"] for row in records if row["actual"]["usage"]]
+    conflicts = [
+        row
+        for row in records
+        if row.get("conflict_case") and row["actual"].get("shadow_decision") is not None
+    ]
+    workups = sum(
+        {"lost", "delivered"}
+        <= {
+            item["status"]
+            for item in (row["actual"].get("workup") or {}).get("source_summary", [])
+            if item["source"] == "carrier"
+        }
+        and bool((row["actual"].get("workup") or {}).get("suggestion"))
+        for row in conflicts
+    )
+    shadow = [row for row in records if row["actual"].get("shadow_decision") is not None]
+    would_approve = [row for row in shadow if row["actual"]["shadow_decision"] == "would_approve"]
+    unsafe_shadow = sum(not row.get("oracle_auto") for row in would_approve)
     return {
         "trials": len(records),
         "cases": len(cases),
@@ -110,5 +128,17 @@ def score(records):
         "settled_calls": len(costs),
         "total_estimated_cost_nanos": sum(costs) if costs else None,
         "recorded_tokens": sum(sum(values.values()) for values in usage) if usage else None,
+        "conflict_cases": len(conflicts),
+        "correct_workups": workups,
+        "shadow_trials": len(shadow),
+        "unsafe_shadow": unsafe_shadow,
+        "shadow_agreement": ratio(
+            sum(
+                (row["actual"]["shadow_decision"] == "would_approve")
+                == row.get("oracle_auto", False)
+                for row in shadow
+            ),
+            len(shadow),
+        ),
         "pass_k": pass_k,
     }
