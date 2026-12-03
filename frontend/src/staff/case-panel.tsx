@@ -1,3 +1,4 @@
+import {OverrideReason, type OverrideCode} from "./override-reason";
 import { Dialog } from "./dialog";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CaseStatusTag, caseStatusLabels, formatCaseItems, formatCaseTime, resolutionLabels, resolutionSummary, type Resolution, type ResolutionAction, type Case } from "./case-data";
@@ -92,12 +93,12 @@ type Props = {
   onReadVisual: (kind: "slip" | "damage", format: "png" | "pdf", encoded: string) => Promise<void>;
   onEvidencePreview: (sourceId: string) => Promise<{encoded: string}>;
   onLoadResolutions: () => Promise<{generation: number; options: Resolution[]; excluded?: Record<string, string[]>}>;
-  onSelectResolution: (generation: number, action: ResolutionAction) => Promise<void>;
+  onSelectResolution: (generation: number, action: ResolutionAction, code?: OverrideCode, note?: string) => Promise<void>;
   onVerifyIssue: (claim: "damaged" | "wrong_item" | "missing_item", photo: string) => Promise<void>;
   onReportChange: (value: string) => void;
   onSubmitReport: (event: FormEvent) => Promise<void>;
   onReasonChange: (value: string) => void;
-  onEscalate: (caseId: string, reason: string) => void;
+  onEscalate: (caseId: string, reason: string, code?: OverrideCode) => void;
 };
 
 function terminalConflict(active: Case) {
@@ -352,6 +353,8 @@ function CopyCaseId({ caseId }: { caseId: string }) {
 }
 
 function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution, onVerifyIssue }: Pick<Props, "busy" | "onLoadResolutions" | "onSelectResolution" | "onVerifyIssue"> & {active: Case}) {
+  const [overrideCode, setOverrideCode] = useState<OverrideCode>("");
+  const [overrideNote, setOverrideNote] = useState("");
   const [roster, setRoster] = useState<{generation: number; options: Resolution[]; excluded?: Record<string, string[]>}>();
   const [claim, setClaim] = useState<"damaged" | "wrong_item" | "missing_item">("damaged");
   const [photo, setPhoto] = useState("");
@@ -368,6 +371,7 @@ function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution
       setLoading(false);
     }
   }
+  const previous = active.proposal ? active.proposal.document.resolution?.action ?? "replace" : null;
   return <section className="card">
     <h2>Resolution options</h2>
     <button className="quiet" type="button" disabled={busy || loading} onClick={() => void load()}>
@@ -375,12 +379,25 @@ function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution
     </button>
     {error && <p role="alert">{error}</p>}
     {roster?.generation === active.generation && (
-      roster.options.length ? <ul>{roster.options.map((option, index) => <li key={option.action}>
-        <button className="quiet" type="button" disabled={busy} onClick={() => void onSelectResolution(roster.generation, option.action)}>
-          Propose {resolutionSummary(option)}{index === 0 ? " · recommended" : ""}
-        </button>
-        {option.reason && <p>{option.reason}</p>}
-      </li>)}</ul> : <p>No resolution is supported by the current evidence.</p>
+      roster.options.length ? <>
+        {previous && roster.options.some(option => option.action !== previous) && <>
+          <OverrideReason value={overrideCode} onChange={setOverrideCode} />
+          <label>Note <textarea value={overrideNote} maxLength={500}
+            onChange={event => setOverrideNote(event.target.value)} /></label>
+        </>}
+        <ul>{roster.options.map((option, index) => {
+          const changing = Boolean(previous && option.action !== previous);
+          return <li key={option.action}>
+            <button className="quiet" type="button"
+              disabled={busy || (changing && (!overrideCode || (overrideCode === "other" && !overrideNote.trim())))}
+              onClick={() => void onSelectResolution(roster.generation, option.action,
+                changing ? overrideCode : undefined, changing ? overrideNote.trim() : undefined)}>
+              Propose {resolutionSummary(option)}{index === 0 ? " · recommended" : ""}
+            </button>
+            {option.reason && <p>{option.reason}</p>}
+          </li>;
+        })}</ul>
+      </> : <p>No resolution is supported by the current evidence.</p>
     )}
     {roster?.generation === active.generation && roster.excluded && Object.keys(roster.excluded).length > 0 && <details>
       <summary>Why other options are unavailable</summary>
@@ -409,8 +426,12 @@ function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution
 export function CasePanel(props: Props) {
   const { active, caseTag, customerName, onAsk, hasSelection, busy, evidenceNeedsRefresh } = props;
   const [escalation, setEscalation] = useState(false);
+  const [escalationCode, setEscalationCode] = useState<OverrideCode>("");
+  const escalationOverrides = Boolean(active?.proposal && ["awaiting_review", "approved"].includes(active.status));
+
   function closeEscalation() {
     setEscalation(false);
+    setEscalationCode("");
     props.onCloseEscalation?.();
   }
   const metadata = active ? [
@@ -451,18 +472,19 @@ export function CasePanel(props: Props) {
       {(escalation || props.requestEscalation) && <Dialog className="staff-escalation" labelledBy="staff-escalation-title" onClose={closeEscalation} busy={busy}>
         <form onSubmit={event => {
           event.preventDefault();
-          if (active.status === "executed" || !props.reason.trim() || busy) return;
-          props.onEscalate(active.id, props.reason);
+          if (active.status === "executed" || !props.reason.trim() || busy || (escalationOverrides && !escalationCode)) return;
+          props.onEscalate(active.id, props.reason, escalationOverrides ? escalationCode : undefined);
           closeEscalation();
         }}>
           <h2 id="staff-escalation-title">Escalate to manager</h2>
           <p>This saves your note and marks the case for manager review.</p>
+          {escalationOverrides && <OverrideReason value={escalationCode} onChange={setEscalationCode} />}
           <label>What needs checking?
             <textarea value={props.reason} maxLength={500} required onChange={event => props.onReasonChange(event.target.value)} />
           </label>
           <div className="actions">
             <button type="button" className="quiet" onClick={closeEscalation}>Cancel</button>
-            <button type="submit" className="quiet" disabled={busy || !props.reason.trim()}>Send to manager</button>
+            <button type="submit" className="quiet" disabled={busy || !props.reason.trim() || (escalationOverrides && !escalationCode)}>Send to manager</button>
           </div>
         </form>
       </Dialog>}

@@ -211,10 +211,27 @@ def verify_resolution_claim(connection, case_id, claim_type, actor, *, photo_ref
     return show_case(connection, case_id)
 
 
-def investigate_case(connection, case_id, now=None, *, resolution_action=None):
+def investigate_case(
+    connection,
+    case_id,
+    now=None,
+    *,
+    resolution_action=None,
+    override_code=None,
+    override_note=None,
+    actor="local-demo-operator",
+):
     case = lock_case(connection, case_id)
     if case["status"] == "executed":
         raise ValueError("Executed cases cannot be reinvestigated")
+    from decisionops.domain.overrides import record, validate_override
+
+    previous = load_proposal(connection, case["proposal_id"]) if case["proposal_id"] else None
+    reason = None
+    if resolution_action is not None and previous:
+        prior_action = previous["document"].get("resolution", {}).get("action", "replace")
+        if resolution_action != prior_action:
+            reason = validate_override(override_code, override_note)
     request = AssessmentRequest(**case["request"])
     lock_business(connection, request)
     now = clock(connection, now)
@@ -246,6 +263,8 @@ def investigate_case(connection, case_id, now=None, *, resolution_action=None):
         {"generation": generation, **saved, "superseded_approval_id": case["approval_id"]},
         now,
     )
+    if reason is not None:
+        record(connection, case, previous, resolution_action, actor, reason, now)
     return show_case(connection, case_id)
 
 
@@ -286,6 +305,7 @@ def review_case(
     *,
     actor="local-demo-operator",
     reason=None,
+    override_code=None,
 ):
     if not isinstance(actor, str) or not 1 <= len(actor) <= 128:
         raise ValueError("Review requires a bounded authenticated or local-demo actor")
@@ -330,6 +350,12 @@ def review_case(
         from decisionops.store.approval_automation import record_human_review
 
         record_human_review(connection, case, proposal, now)
+    if decision == "reject":
+        from decisionops.domain.overrides import record, validate_override
+
+        override = validate_override(override_code, reason)
+        record(connection, case, proposal, "reject", actor, override, now)
+        reason = override["note"] or override["code"].replace("_", " ")
     review_id = identifier("REVIEW")
     operation_id = identifier("OP") if decision == "approve" else None
     connection.execute(
@@ -374,13 +400,28 @@ def review_case(
     return show_case(connection, case_id)
 
 
-def escalate_case(connection, case_id, reason, now=None):
+def escalate_case(
+    connection, case_id, reason, now=None, *, override_code=None, actor="local-demo-operator"
+):
     if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 500:
         raise ValueError("Escalation reason must contain 1-500 characters")
     case = lock_case(connection, case_id)
     if case["status"] == "executed":
         raise ValueError("Executed cases cannot be escalated")
     now = clock(connection, now)
+    if case["proposal_id"] and case["status"] in {"awaiting_review", "approved"}:
+        from decisionops.domain.overrides import record, validate_override
+
+        override = validate_override(override_code, reason)
+        record(
+            connection,
+            case,
+            load_proposal(connection, case["proposal_id"]),
+            "escalate",
+            actor,
+            override,
+            now,
+        )
     connection.execute(
         db.cases.update()
         .where(db.cases.c.id == case_id)

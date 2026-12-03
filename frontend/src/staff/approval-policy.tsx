@@ -8,6 +8,7 @@ type Dashboard = {
   policy: Policy;
   shadow: {
     statistics: {reviewed: number; agreed: number; unsafe: number; agreement: number | null; interval_95: number[] | null};
+    overrides: {id: string; display_number: string | null; details: {code: string; note: string | null}}[];
     observations: {proposal_id: string | null; case_id: string; generation: number; version: number; policy: string; human: string | null; reason: string; reviewer: string | null; human_reason: string | null}[];
   };
 };
@@ -67,6 +68,12 @@ export function ApprovalPolicyPanel({request, onClose}: {
         <p>{stats.unsafe} potential approvals were rejected by staff.</p>
         <ul>{dashboard.shadow.observations.filter(row => row.human && (row.policy === "would_approve") !== (row.human === "approve")).map(row =>
           <li key={`${row.case_id}:${row.generation}:${row.version}`}>{row.reviewer ?? "Staff"} · {row.human}{row.human_reason && " · " + row.human_reason} · Policy: {row.reason.replaceAll("_", " ")}</li>)}</ul>
+      </section>}
+      {dashboard.shadow.overrides.length > 0 && <section>
+        <h3>Recent staff overrides</h3>
+        <ul>{dashboard.shadow.overrides.map(row => <li key={row.id}>
+          {[row.display_number, row.details.code.replaceAll("_", " "), row.details.note].filter(Boolean).join(" · ")}
+        </li>)}</ul>
       </section>}
       {error && <p role="alert">{error}</p>}
       <button className="primary" type="submit" disabled={saving || !rules.actions.length}>{saving ? "Saving…" : "Save policy"}</button>

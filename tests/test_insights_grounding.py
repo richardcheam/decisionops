@@ -29,6 +29,8 @@ def test_grounding_accepts_equivalent_formats_from_facts(text):
     "text",
     [
         "5 parcels.",
+        "Five parcels.",
+        "Yesterday.",
         "The rate was 4%.",
         "Year 2026.",
         "24 Nov.",

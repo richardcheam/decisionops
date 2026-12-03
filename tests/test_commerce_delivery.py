@@ -98,7 +98,9 @@ class DeliveryTests(unittest.TestCase):
             self.assertEqual(advance(c, store, NOW)["decision"], "approve")
             self.assertIsNone(advance(c, store, NOW))
             self.assertEqual(c.scalar(sa.select(sa.func.count()).select_from(db.reservations)), 0)
-            cancel_approval(c, store, case["id"], "investigator", now=NOW)
+            cancel_approval(
+                c, store, case["id"], "investigator", now=NOW, override_code="customer_context"
+            )
             self.assertIsNone(advance(c, store, NOW + timedelta(minutes=10)))
             self.assertEqual(c.scalar(sa.select(sa.func.count()).select_from(db.reservations)), 0)
             investigate_case(c, case["id"], NOW)

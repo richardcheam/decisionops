@@ -29,6 +29,15 @@ MONTHS = {
     for place in aliases.split()
 }
 MONTH = r"(?:" + "|".join(sorted(MONTHS, key=len, reverse=True)) + ")"
+# Generated summaries must use digits and explicit dates. This avoids
+# treating an unchecked number word or relative date as an ordinary adjective.
+UNSUPPORTED_WORDS = re.compile(
+    r"\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|"
+    r"forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|"
+    r"yesterday|tomorrow)\b"
+    r"|\b\d+(?:st|nd|rd|th)\b"
+)
 ENTITIES = re.compile(
     r"(?P<order>\bfr-\d{5,}\b)|"
     r"(?P<iso>\b\d{4}-\d{2}-\d{2}(?=\b|t))|"
@@ -86,7 +95,7 @@ def _values(facts):
 
 def is_grounded(text, facts):
     """Treat dates, times and percentages as distinct from their component numbers."""
-    if not isinstance(text, str) or not text.strip():
+    if not isinstance(text, str) or not text.strip() or UNSUPPORTED_WORDS.search(_normalize(text)):
         return False
     try:
         known = {entity for value in _values(facts) for entity in _entities(value)}

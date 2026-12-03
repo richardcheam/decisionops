@@ -1,3 +1,4 @@
+import {OverrideReason, type OverrideCode} from "./override-reason";
 import {CarrierClaimPanel, OperationsPanel} from "./recovery";
 import { ApprovalPolicyPanel } from "./approval-policy";
 import { BatchBoard } from "./batch-board";
@@ -61,6 +62,10 @@ export function StaffWorkspace() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
+  const [undoCase, setUndoCase] = useState<string | null>(null);
+  const [undoCode, setUndoCode] = useState<OverrideCode>("");
+  const [undoNote, setUndoNote] = useState("");
+  const [reviewCode, setReviewCode] = useState<OverrideCode>("");
   const [reviewNote, setReviewNote] = useState("");
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
   const [operationsOpen, setOperationsOpen] = useState(false);
@@ -505,6 +510,7 @@ export function StaffWorkspace() {
   function confirmation(action: "approve" | "reject" | "execute") {
     if (!active?.proposal) return;
     setReviewNote("");
+    setReviewCode("");
     setConfirm({
       action,
       caseId: active.id,
@@ -534,6 +540,7 @@ export function StaffWorkspace() {
         content_hash: current.hash,
         decision,
         reason: reviewNote.trim() || undefined,
+        override_code: decision === "reject" ? reviewCode : undefined,
       }),
     );
     setConfirm(null);
@@ -682,7 +689,7 @@ export function StaffWorkspace() {
             onApprove={() => confirmation("approve")}
             onDecline={() => confirmation("reject")}
             onCreateReplacement={() => confirmation("execute")}
-            onUndoPolicyApproval={() => void perform(() => request("/api/cases/" + active!.id + "/policy-undo", {}))}
+            onUndoPolicyApproval={() => { setUndoCode(""); setUndoNote(""); setUndoCase(active!.id); }}
             onReadCarrierNote={source_id => perform(() => request("/api/cases/" + active!.id + "/carrier-note-findings", {
               generation: active!.generation, source_id,
             }))}
@@ -691,17 +698,31 @@ export function StaffWorkspace() {
             }))}
             onEvidencePreview={source => request("/api/cases/" + active!.id + "/visual-evidence/" + encodeURIComponent(source))}
             onLoadResolutions={() => request("/api/cases/" + active!.id + "/resolution-options")}
-            onSelectResolution={(generation, action) => perform(() => request("/api/cases/" + active!.id + "/resolution-proposal", { generation, action }))}
+            onSelectResolution={(generation, action, override_code, override_note) => perform(() =>
+              request("/api/cases/" + active!.id + "/resolution-proposal", { generation, action, override_code, override_note }))}
             onVerifyIssue={(claim_type, photo) => perform(() => request("/api/cases/" + active!.id + "/resolution-verification", {
               generation: active!.generation, claim_type, photo_reference: claim_type === "damaged" ? photo : null,
             }))}
             onReportChange={setReport}
             onSubmitReport={investigateShipment}
             onReasonChange={setReason}
-            onEscalate={(id, reason) => void perform(() => request("/api/cases/" + id + "/escalate", { reason }))}
+            onEscalate={(id, reason, override_code) => void perform(() => request("/api/cases/" + id + "/escalate", { reason, override_code }))}
           />}
         </DeliveryWorkspace>
       </main>
+      {undoCase && <Dialog labelledBy="undo-policy-title" busy={busy} onClose={() => setUndoCase(null)}>
+        <h2 id="undo-policy-title">Undo policy approval</h2>
+        <p>This cancels the scheduled confirmation and returns the case for review.</p>
+        <OverrideReason value={undoCode} onChange={setUndoCode} />
+        <label>Note <textarea value={undoNote} onChange={event => setUndoNote(event.target.value)} maxLength={500} /></label>
+        <div className="modal-actions">
+          <button type="button" className="quiet" disabled={busy} onClick={() => setUndoCase(null)}>Cancel</button>
+          <button type="button" className="primary" disabled={busy || !undoCode || (undoCode === "other" && !undoNote.trim())}
+            onClick={() => void perform(() => request("/api/cases/" + undoCase + "/policy-undo", {
+              override_code: undoCode, override_note: undoNote.trim() || undefined,
+            })).then(() => setUndoCase(null))}>Undo approval</button>
+        </div>
+      </Dialog>}
       {operationsOpen && <OperationsPanel request={request} onClose={() => setOperationsOpen(false)} onSweep={() => refresh()} />}
       {claimCase && <CarrierClaimPanel request={request} caseId={claimCase} onClose={() => setClaimCase(null)} />}
       {policyOpen && role === "approver" && <ApprovalPolicyPanel request={request} onClose={() => setPolicyOpen(false)} />}
@@ -724,6 +745,7 @@ export function StaffWorkspace() {
             </h2>
             <p>{formatCaseItems(confirm.items)}</p>
             {confirm.resolution && <p>{resolutionSummary(confirm.resolution)}</p>}
+            {confirm.action === "reject" && <OverrideReason value={reviewCode} onChange={setReviewCode} />}
             {confirm.action !== "execute" && <label>Reason for your decision <textarea
               value={reviewNote} onChange={event => setReviewNote(event.target.value)} maxLength={500} />
             </label>}
@@ -746,7 +768,7 @@ export function StaffWorkspace() {
               </button>
               <button
                 className="primary"
-                disabled={busy}
+                disabled={busy || (confirm.action === "reject" && (!reviewCode || (reviewCode === "other" && !reviewNote.trim())))}
                 onClick={() =>
                   void (confirm.action === "execute"
                     ? execute(confirm)

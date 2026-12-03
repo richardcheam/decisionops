@@ -12,6 +12,11 @@ type Metrics = {
   claims_accepted: number;
   recovered_minor: number;
 };
+type Insights = {
+  summary: {text: string};
+  groups: {week: string; city: string; carrier: string; parcels: number; lost_rate: string; damaged_rate: string}[];
+  alerts: {city: string; carrier: string; kind: string}[];
+};
 type Claim = {
   draft: {
     summary: string; kind: "loss" | "damage"; content_hash: string;
@@ -27,6 +32,8 @@ function euros(minor: number, currency = "EUR") {
 export function OperationsPanel({request, onClose, onSweep}: {
   request: Request; onClose: () => void; onSweep: () => Promise<unknown>;
 }) {
+  const [insights, setInsights] = useState<Insights>();
+  const [loadingInsights, setLoadingInsights] = useState(false);
   const [metrics, setMetrics] = useState<Metrics>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -46,6 +53,29 @@ export function OperationsPanel({request, onClose, onSweep}: {
       <dt>Carrier claims accepted</dt><dd>{metrics.claims_accepted} of {metrics.claims_filed}</dd>
       <dt>Recovered from the fictional carrier</dt><dd>{euros(metrics.recovered_minor)}</dd>
     </dl>}
+    <section>
+      <h3>Loss and damage by dispatch week</h3>
+      <button className="quiet" type="button" disabled={loadingInsights} onClick={() => {
+        setLoadingInsights(true); setError("");
+        void request<Insights>("/api/operations/insights").then(setInsights)
+          .catch(failure => setError(failure.message)).finally(() => setLoadingInsights(false));
+      }}>{loadingInsights ? "Reading records…" : "View weekly insights"}</button>
+      {insights && <>
+        <p>{insights.summary.text}</p>
+        {insights.alerts.length > 0 && <ul>{insights.alerts.map(alert =>
+          <li key={`${alert.carrier}:${alert.city}:${alert.kind}`}>{alert.city} · Elevated {alert.kind === "lost" ? "loss" : "damage"} rate</li>
+        )}</ul>}
+        <details><summary>Show dispatch groups</summary>
+          <table>
+            <thead><tr><th>Week</th><th>City · carrier</th><th>Parcels</th><th>Lost</th><th>Damage</th></tr></thead>
+            <tbody>{insights.groups.map(row => <tr key={`${row.week}:${row.city}:${row.carrier}`}>
+              <td>{row.week}</td><td>{row.city} · {row.carrier}</td>
+              <td>{row.parcels}</td><td>{row.lost_rate}</td><td>{row.damaged_rate}</td>
+            </tr>)}</tbody>
+          </table>
+        </details>
+      </>}
+    </section>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     <button className="primary" type="button" disabled={busy} onClick={() => {

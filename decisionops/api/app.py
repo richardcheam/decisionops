@@ -14,6 +14,7 @@ from psycopg import Error as PsycopgError
 import sqlalchemy as sa
 from sqlalchemy.exc import SQLAlchemyError
 
+from decisionops.domain.overrides import OverrideCode
 from decisionops.store.database import database_engine
 from decisionops.store import schema as db
 from decisionops.domain.cases import (
@@ -49,6 +50,8 @@ class CaseRequest(StrictBody):
 class ResolutionSelection(StrictBody):
     generation: Annotated[int, Field(ge=0)]
     action: Literal["replace", "refund", "voucher", "wait_and_recheck"]
+    override_code: OverrideCode | None = None
+    override_note: Annotated[str, Field(max_length=500)] | None = None
 
 
 class ResolutionVerification(StrictBody):
@@ -70,11 +73,17 @@ class ApprovalPolicyUpdate(StrictBody):
     override_reason: Annotated[str, Field(min_length=1, max_length=500)] | None = None
 
 
+class PolicyUndo(StrictBody):
+    override_code: OverrideCode
+    override_note: Annotated[str, Field(max_length=500)] | None = None
+
+
 class ReviewRequest(StrictBody):
     generation: Annotated[int, Field(ge=1)]
     proposal_id: Annotated[str, Field(min_length=1, max_length=128)]
     content_hash: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
     decision: Literal["approve", "reject"]
+    override_code: OverrideCode | None = None
     reason: Annotated[str, Field(min_length=1, max_length=500)] | None = None
 
 
@@ -83,6 +92,7 @@ class ExecutionRequest(StrictBody):
 
 
 class EscalationRequest(StrictBody):
+    override_code: OverrideCode | None = None
     reason: Annotated[str, Field(min_length=1, max_length=500)]
 
 
@@ -165,6 +175,21 @@ def create_app(
             raise ValueError("Configure one action adapter")
         conversation_router = action_adapter.staff()
         customer_router = action_adapter.customer()
+
+    def write_insight(instruction, features, schema):
+        from uuid import uuid4
+
+        from decisionops.agents.observability import model_trace_config
+
+        return model.extract_json(
+            instruction,
+            features,
+            schema,
+            timeout=4.5,
+            config=model_trace_config(uuid4().hex, model=f"{model.provider}/{model.model}"),
+        )
+
+    insight_writer = write_insight if model else None
     session_mode = "local_llm" if model_name else "fictional_store_rules"
     password = password if password is not None else os.environ.get("COMMERCE_STAFF_PASSWORD", "")
     username = username or os.environ.get("COMMERCE_STAFF_USERNAME", "operator")
@@ -424,6 +449,7 @@ def create_app(
                     router=conversation_router,
                     now=demo_clock() if demo_clock else None,
                     model=model_name,
+                    insight_writer=insight_writer,
                 )
 
         if CONTENT_TYPE in request.headers.get("accept", ""):
@@ -678,12 +704,19 @@ def create_app(
             )
 
     @router.post("/cases/{case_id}/policy-undo", dependencies=[Depends(mutation)])
-    def undo_policy_approval(case_id: str, body: StrictBody, actor: str = Depends(staff)):
+    def undo_policy_approval(case_id: str, body: PolicyUndo, actor: str = Depends(staff)):
         from decisionops.store.approval_automation import cancel_approval
 
         with transaction() as connection:
             authorize_case(connection, case_id)
-            cancel_approval(connection, store_id, case_id, actor)
+            cancel_approval(
+                connection,
+                store_id,
+                case_id,
+                actor,
+                override_code=body.override_code,
+                override_note=body.override_note,
+            )
             return {"status": "cancelled"}
 
     class CarrierNoteRead(StrictBody):
@@ -809,6 +842,15 @@ def create_app(
     class CarrierClaimFile(StrictBody):
         content_hash: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
 
+    @router.get("/operations/insights")
+    def delivery_insights(actor: str = Depends(staff)):
+        from decisionops.agents.weekly_summary import summarize
+        from decisionops.store.delivery_insights import report
+
+        with transaction(readonly=True) as connection:
+            facts = report(connection, store_id, demo_clock() if demo_clock else None)
+        return {**facts, "summary": summarize(facts, insight_writer)}
+
     @router.get("/operations")
     def operations(actor: str = Depends(staff)):
         from decisionops.store.operations_metrics import report
@@ -892,7 +934,14 @@ def create_app(
             case = lock_case(connection, case_id)
             if case["generation"] != body.generation or case["status"] in {"approved", "executed"}:
                 raise HTTPException(409, "Case changed. Reload before choosing a resolution.")
-            return investigate_case(connection, case_id, resolution_action=body.action)
+            return investigate_case(
+                connection,
+                case_id,
+                resolution_action=body.action,
+                override_code=body.override_code,
+                override_note=body.override_note,
+                actor=actor,
+            )
 
     @router.post("/cases/{case_id}/investigate", status_code=202, dependencies=[Depends(mutation)])
     def investigate_case_job(case_id: str, body: StrictBody, actor: str = Depends(staff)):
@@ -955,6 +1004,7 @@ def create_app(
                 body.decision,
                 actor=actor,
                 reason=body.reason,
+                override_code=body.override_code,
             )
         try:
             resume_review(engine, result)
@@ -965,10 +1015,12 @@ def create_app(
         return result
 
     @router.post("/cases/{case_id}/escalate", dependencies=[Depends(mutation)])
-    def escalate(case_id: str, body: EscalationRequest):
+    def escalate(case_id: str, body: EscalationRequest, actor: str = Depends(staff)):
         with transaction() as connection:
             authorize_case(connection, case_id, True)
-            result = escalate_case(connection, case_id, body.reason)
+            result = escalate_case(
+                connection, case_id, body.reason, override_code=body.override_code, actor=actor
+            )
         return result
 
     @router.post("/cases/{case_id}/execute", status_code=202, dependencies=[Depends(mutation)])

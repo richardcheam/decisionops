@@ -46,8 +46,12 @@ def _cancel(connection, pending, actor, reason, now):
     )
 
 
-def cancel_approval(connection, store_id, case_id, actor, *, now=None):
-    lock_case(connection, case_id)
+def cancel_approval(
+    connection, store_id, case_id, actor, *, override_code=None, override_note=None, now=None
+):
+    from decisionops.domain.overrides import record, validate_override
+
+    case = lock_case(connection, case_id)
     now = clock(connection, now)
     pending = (
         connection.execute(
@@ -64,6 +68,16 @@ def cancel_approval(connection, store_id, case_id, actor, *, now=None):
     )
     if pending is None or now >= pending["due_at"]:
         raise ValueError("No approval is within its undo window")
+    override = validate_override(override_code, override_note)
+    record(
+        connection,
+        case,
+        load_proposal(connection, case["proposal_id"]),
+        "undo_policy",
+        actor,
+        override,
+        now,
+    )
     _cancel(connection, pending, actor, "staff_undo", now)
 
 

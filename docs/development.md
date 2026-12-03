@@ -48,3 +48,21 @@ tool output, credentials, and source records stay out of traces. Missing keys
 or an unavailable collector leave the normal workflow running. Stop the
 collector with `docker compose --profile langfuse stop langfuse-web
 langfuse-worker trace-db trace-events trace-objects trace-queue`.
+
+### Review override labels locally
+
+The approval-policy panel shows the staff reason alongside shadow decisions. A reason
+is required when staff reject, change an existing recommendation, escalate against
+an active proposal, or undo a scheduled approval.
+
+Point `COMMERCE_DATABASE_URL` at a dedicated fictional database and run:
+
+```bash
+uv run --locked --all-groups python evals/override_dataset.py --out runs/overrides.jsonl
+```
+
+The file contains structured staff choices and reason codes. It omits free-text notes
+and staff identities. The command prints candidate amount limits for human review.
+Treat the choices as review labels, since a staff override can be wrong too.
+Use `--publish-loopback` only with a configured local Langfuse project to sync the rows
+by stable event ID. The command never changes the approval policy.

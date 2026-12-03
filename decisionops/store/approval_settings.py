@@ -5,6 +5,7 @@ import sqlalchemy as sa
 from decisionops.domain.approval_policy import authorize_mode_change, shadow_statistics
 from decisionops.domain.cases import clock
 from decisionops.store import schema as db
+from decisionops.store.override_history import list_overrides
 
 DEFAULT_RULES = {"actions": ["replace", "refund"], "limit_minor": 3000, "undo_minutes": 10}
 
@@ -78,7 +79,11 @@ def shadow_report(connection, store_id, *, rules=None):
     for row in rows:
         if row["human"] is not None:
             latest_pairs.setdefault(row["proposal_id"], row)
-    return {"statistics": shadow_statistics(latest_pairs.values()), "observations": rows}
+    return {
+        "statistics": shadow_statistics(latest_pairs.values()),
+        "observations": rows,
+        "overrides": list_overrides(connection, store_id, limit=30),
+    }
 
 
 def save(connection, store_id, actor, mode, rules, expected_version, override_reason=None):

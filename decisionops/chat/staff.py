@@ -195,7 +195,19 @@ def status(c, case):
     }
 
 
-def message(c, engine, conversation, text, request_id, mode, router=None, now=None, *, model=None):
+def message(
+    c,
+    engine,
+    conversation,
+    text,
+    request_id,
+    mode,
+    router=None,
+    now=None,
+    *,
+    model=None,
+    insight_writer=None,
+):
     previous = (
         c.execute(
             sa.select(db.conversation_messages).where(
@@ -309,6 +321,11 @@ def message(c, engine, conversation, text, request_id, mode, router=None, now=No
             text=text_reply,
             case_links=[{k: r[k] for k in ("case_id", "order_id", "shipment_id")} for r in rows],
         )
+    elif intent.kind == "delivery_insights":
+        from decisionops.agents.weekly_summary import summarize
+        from decisionops.store.delivery_insights import report
+
+        result.update(text=summarize(report(c, store, now), insight_writer)["text"])
     elif intent.kind == "carrier_claim" and selected:
         from decisionops.store.carrier_claims import claim_view
 

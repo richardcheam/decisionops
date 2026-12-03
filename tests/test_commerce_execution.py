@@ -214,13 +214,18 @@ class ExecutionTests(unittest.TestCase):
             fresh["proposal"]["content_hash"],
             "reject",
             NOW,
+            override_code="wrong_evidence",
         )
         self.assertEqual(rejected["status"], "rejected")
         other = self.ready()
         self.assertEqual(
-            escalate_case(self.connection, other["id"], "Carrier needs staff review", NOW)[
-                "status"
-            ],
+            escalate_case(
+                self.connection,
+                other["id"],
+                "Carrier needs staff review",
+                NOW,
+                override_code="wrong_evidence",
+            )["status"],
             "escalated",
         )
         with self.assertRaises(ValueError):
