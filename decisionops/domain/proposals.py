@@ -44,7 +44,10 @@ def build_resolution_proposal(assessment, eligibility, action):
         currency=eligibility["currency"],
     )
     selected = next((option for option in scoped["allowed"] if option["action"] == action), None)
-    if selected is None or assessment["scope_reasons"]:
+    scope_reasons = set(assessment["scope_reasons"])
+    if eligibility["claim_type"] in {"damaged", "wrong_item", "missing_item"}:
+        scope_reasons.discard("partial_request")
+    if selected is None or scope_reasons:
         return None
     return {
         **binding(assessment),
@@ -52,6 +55,7 @@ def build_resolution_proposal(assessment, eligibility, action):
         "action": action,
         "resolution_policy": POLICY_VERSION,
         "claim_type": eligibility["claim_type"],
+        "case_id": eligibility.get("case_id"),
         "resolution": selected,
         "resolution_evidence_versions": deepcopy(eligibility["evidence_versions"]),
     }

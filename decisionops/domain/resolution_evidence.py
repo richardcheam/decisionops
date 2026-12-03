@@ -5,7 +5,7 @@ import sqlalchemy as sa
 from decisionops.store import schema as db
 
 
-def nonreceipt_eligibility(connection, request, assessment, now):
+def resolution_eligibility(connection, request, assessment, now, *, case_id=None):
     from decisionops.store.delivery import _projection, timeline
 
     order = connection.execute(
@@ -45,13 +45,38 @@ def nonreceipt_eligibility(connection, request, assessment, now):
         loss_confirmed=facts.get("loss_confirmed") is True and status == "lost",
         evidence_conflict=conflict,
     )
-    if facts.get("policy_permits") is not True:
+    claim_type = "not_received"
+    versions = {"carrier_events": [row["id"] for row in events]}
+    if case_id is not None:
+        verified = (
+            connection.execute(
+                sa.select(db.verified_resolution_claims).where(
+                    db.verified_resolution_claims.c.case_id == case_id
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if verified is not None:
+            if verified["request"] != assessment["request"]:
+                return None
+            claim_type = verified["claim_type"]
+            versions["staff_claim"] = verified["revision"]
+            facts.update(
+                delivered=status == "delivered",
+                damage_photo_verified=bool(verified["photo_reference"]),
+                wrong_item_verified=claim_type == "wrong_item",
+                item_missing_verified=claim_type == "missing_item",
+                multi_item_order=len(lines) > 1,
+            )
+    if claim_type == "not_received" and facts.get("policy_permits") is not True:
         return None
     return {
-        "claim_type": "not_received",
+        "claim_type": claim_type,
+        "case_id": case_id,
         "facts": facts,
         "quantity": sum(request.items.values()),
         "item_value_minor": sum(lines[variant] * qty for variant, qty in request.items.items()),
         "currency": order.currency,
-        "evidence_versions": {"carrier_events": [row["id"] for row in events]},
+        "evidence_versions": versions,
     }

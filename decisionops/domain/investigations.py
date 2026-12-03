@@ -12,11 +12,11 @@ from decisionops.domain.proposals import (
     check_proposal,
     document_hash,
 )
-from decisionops.domain.resolution_evidence import nonreceipt_eligibility
+from decisionops.domain.resolution_evidence import resolution_eligibility
 from decisionops.domain.read_tools import AssessmentRequest, canonical, read_assessment
 
 
-def investigate(connection, request, now, *, resolution_action=None):
+def investigate(connection, request, now, *, resolution_action=None, case_id=None):
     assessment = json.loads(canonical(read_assessment(connection, request, now)))
     investigation_id = "INV-" + uuid.uuid4().hex
     connection.execute(
@@ -27,7 +27,7 @@ def investigate(connection, request, now, *, resolution_action=None):
     if resolution_action is None:
         document = build_proposal(assessment)
     else:
-        eligibility = nonreceipt_eligibility(connection, request, assessment, now)
+        eligibility = resolution_eligibility(connection, request, assessment, now, case_id=case_id)
         document = build_resolution_proposal(assessment, eligibility, resolution_action)
         if document is None:
             raise ValueError("Selected resolution is not permitted by current evidence")
@@ -90,7 +90,9 @@ def recheck(connection, proposal_id, now):
     request = AssessmentRequest(**saved["document"]["request"])
     current = read_assessment(connection, request, now)
     eligibility = (
-        nonreceipt_eligibility(connection, request, current, now)
+        resolution_eligibility(
+            connection, request, current, now, case_id=saved["document"].get("case_id")
+        )
         if saved["document"].get("schema_version") == 2
         else None
     )

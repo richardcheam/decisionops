@@ -104,6 +104,45 @@ class DeliveryTests(unittest.TestCase):
             c.exec_driver_sql("SET TRANSACTION READ ONLY")
             self.assertEqual(reconcile(c, operation_id), first)
 
+    def test_delivered_damage_requires_verified_photo_and_revokes_old_approval(self):
+        from decisionops.domain.cases import (
+            investigate_case,
+            open_case,
+            review_case,
+            verify_resolution_claim,
+        )
+        from decisionops.domain.execution import execute
+        from decisionops.domain.read_tools import AssessmentRequest
+
+        self.seeded()
+        with self.engine.begin() as c:
+            case = open_case(
+                c, AssessmentRequest("NONRECEIPT", "PARCEL-NONRECEIPT", {"canvas-tote": 1}), NOW
+            )
+            with self.assertRaisesRegex(ValueError, "photo"):
+                verify_resolution_claim(c, case["id"], "damaged", "reviewer")
+            with self.assertRaisesRegex(ValueError, "not permitted"):
+                investigate_case(c, case["id"], NOW, resolution_action="refund")
+            verify_resolution_claim(
+                c, case["id"], "damaged", "reviewer", photo_reference="fixture-photo"
+            )
+            proposed = investigate_case(c, case["id"], NOW, resolution_action="refund")
+            proposal = proposed["proposal"]
+            self.assertEqual(proposal["document"]["claim_type"], "damaged")
+            approved = review_case(
+                c,
+                case["id"],
+                proposed["generation"],
+                proposal["id"],
+                proposal["content_hash"],
+                "approve",
+                NOW,
+            )
+            self.assertEqual(approved["status"], "approved")
+            verify_resolution_claim(c, case["id"], "wrong_item", "reviewer")
+            with self.assertRaisesRegex(ValueError, "requires an active staff approval"):
+                execute(c, case["id"], approved["approval"]["operation_id"], NOW)
+
     def test_portfolio_seed_has_three_cases_and_keeps_existing_fixture_profile(self):
         from decisionops.store.delivery import queue
         from decisionops.store.delivery_seed import seed as full_seed
