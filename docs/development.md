@@ -204,10 +204,11 @@ uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase sha
 uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase shadow-report --dry-run --out runs/m6b-shadow-report.jsonl
 ```
 
-The reporting command refuses live dispatch because development consent validation
-failed. Review the saved development turns with independently labeled consent
-before reopening the frozen reporting run. A passing simulator outcome establishes
-that the reference action was performed, but cannot establish what the user approved.
+The reporting command refuses live dispatch when structural gates would block more
+than 5% of expected development writes. The saved run exceeds that threshold. The
+consent heuristic has its own diagnostic results. Optional human annotation uses the
+development transcripts and is independent of the structural gate. Exact action
+matches and database scores do not establish consent.
 
 ### Cascade escalation challenge
 
