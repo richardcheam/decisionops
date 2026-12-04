@@ -27,11 +27,18 @@ def date_text(value):
 
 
 def is_policy_followup(question):
-    return bool(re.match(r"^(?:and|what about|does that|et|alors)\b", question.strip(), re.I))
+    return bool(
+        re.search(
+            r"^(?:and|what about|et|alors)\b|\b(?:that|those|them|the (?:last|first) one|"
+            r"ça|cela|celui-ci|celle-là|ce délai)\b",
+            question.strip(),
+            re.I,
+        )
+    )
 
 
 def rewrite_policy_query(question, previous_policy_question=None):
-    if not previous_policy_question or not is_policy_followup(question):
+    if not previous_policy_question:
         return question
     earlier = previous_policy_question.strip().rstrip("?").rstrip()[:650]
     return f"{question.strip().rstrip('?').rstrip()[:1200]} (policy context: {earlier})?"

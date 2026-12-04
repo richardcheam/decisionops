@@ -163,11 +163,13 @@ def test_policy_response_cites_only_text_returned_by_scoped_read():
 
 
 def test_policy_query_rewrite_is_limited_to_followup_turns():
-    from decisionops.chat.staff_reads import rewrite_policy_query
+    from decisionops.chat.staff_reads import is_policy_followup, rewrite_policy_query
 
     prior = "How many replacement items does the shop policy allow?"
     direct = "Where is the parcel?"
-    assert rewrite_policy_query(direct, prior) == direct
+    assert not is_policy_followup(direct)
+    assert rewrite_policy_query(direct) == direct
+    assert is_policy_followup("Et si le colis est perdu ?")
     assert rewrite_policy_query("Et si le colis est perdu ?", prior) == (
         "Et si le colis est perdu (policy context: How many replacement items does the shop policy allow)?"
     )
