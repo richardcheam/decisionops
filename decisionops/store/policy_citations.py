@@ -155,15 +155,16 @@ def cite_policy_check(connection, records, items, permitted, observed_at):
         if over_limit
         else ("confirmed loss replacement paid fully shipped order carrier evidence", "3.1")
     )
-    from decisionops.store.policy_search import get_policy_clause
+    if connection is not None:
+        from decisionops.store.policy_search import get_policy_clause
 
-    current = get_policy_clause(
-        connection,
-        replacement_clause_id(section),
-        store_id=DEMO_POLICY["store_id"],
-    )
-    if current is not None:
-        return {"observed_at": observed_at, "citation": current.citation()}
+        current = get_policy_clause(
+            connection,
+            replacement_clause_id(section),
+            store_id=DEMO_POLICY["store_id"],
+        )
+        if current is not None:
+            return {"observed_at": observed_at, "citation": current.citation()}
     candidates, _ = search(query, connection, document=REPLACEMENT_DOCUMENT)
     clause = next((candidate for candidate in candidates if candidate.section == section), None)
     if clause is None:
