@@ -17,11 +17,11 @@ def test_unanimous_small_vote_can_rank_only_an_allowed_option():
 
 def test_large_disagreement_or_explicit_clarification_goes_to_staff():
     votes = ["replace", "replace", "refund"]
-    assert decision_path(OPTIONS, votes, "refund")["path"] == "ask_person"
+    assert decision_path(OPTIONS, votes, "refund")["path"] == "human"
     assert decision_path(OPTIONS, votes, "replace")["path"] == "large"
     assert decision_path(OPTIONS, votes, HANDOFF)["action"] is None
     human = decision_path(OPTIONS, [HANDOFF] * 3)
-    assert human["path"] == "ask_person"
+    assert human["path"] == "human"
     assert not human["escalated"]
 
 
