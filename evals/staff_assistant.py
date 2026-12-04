@@ -275,7 +275,7 @@ class BedrockTurn:
             )
 
 
-def run_bedrock(rows, output, *, resume):
+def run_bedrock(rows, output, *, resume, ledger):
     if os.environ.get("DECISIONOPS_BEDROCK_LIVE") != "1":
         raise ValueError("Set DECISIONOPS_BEDROCK_LIVE=1 for the paid diagnostic")
     for key in (
@@ -308,7 +308,7 @@ def run_bedrock(rows, output, *, resume):
             or any(item["protocol"] != protocol for item in existing)
         ):
             raise ValueError("Cannot resume a different staff assistant diagnostic")
-        spend = RunSpend(output.with_suffix(".sqlite"), 2)
+        spend = RunSpend(ledger or output.with_suffix(".sqlite"), 2)
         print(
             f"{len(rows)} fictional cases per model. Trace export off. Shared $2 cap.", flush=True
         )
@@ -316,7 +316,9 @@ def run_bedrock(rows, output, *, resume):
             for model in models:
                 if (row["id"], model) in keys:
                     continue
-                turn = BedrockTurn(model, catalog, spend, row["id"], transports.get(model))
+                turn = BedrockTurn(
+                    model, catalog, spend, f"{protocol}:{row['id']}", transports.get(model)
+                )
                 started = monotonic()
                 result = run(turn, row)
                 transports[model] = turn.transport
@@ -353,8 +355,11 @@ def main():
     arm.add_argument("--real-local", action="store_true")
     arm.add_argument("--bedrock", action="store_true")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--ledger", type=Path, help="Reuse an existing Bedrock spend ledger")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
+    if args.ledger and not args.bedrock:
+        parser.error("--ledger requires --bedrock")
     if args.freeze:
         FROZEN.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in fixture()))
         return
@@ -365,7 +370,7 @@ def main():
     if not args.out:
         parser.error("Provide --out")
     if args.bedrock:
-        run_bedrock(rows, args.out, resume=args.resume)
+        run_bedrock(rows, args.out, resume=args.resume, ledger=args.ledger)
         return
     model = ChatModel.from_environment(provider="ollama") if args.real_local else None
     identity = model.model if model else "scripted"

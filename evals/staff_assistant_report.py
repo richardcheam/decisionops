@@ -7,7 +7,10 @@ from pathlib import Path
 from statistics import median
 
 ROOT = Path(__file__).resolve().parents[1]
-BEDROCK_RESULTS = "m9-assistant-bedrock.jsonl"
+BEDROCK_RESULTS = {
+    "baseline": "m9-assistant-bedrock.jsonl",
+    "revised": "m9-assistant-bedrock-revised.jsonl",
+}
 BEDROCK_MODELS = {
     "eu.amazon.nova-micro-v1:0": "Bedrock Nova Micro",
     "mistral.devstral-2-123b": "Bedrock Devstral 2 123B",
@@ -28,13 +31,13 @@ def validate_bedrock(rows, root):
         raise ValueError("Expected a single development protocol")
 
 
-def freeze(source):
+def freeze(source, revision):
     rows = load_rows(source)
     validate_bedrock(rows, ROOT)
     for row in rows:
         for call in row["calls"]:
             call.pop("raw_text", None)
-    (ROOT / "results" / BEDROCK_RESULTS).write_text(
+    (ROOT / "results" / BEDROCK_RESULTS[revision]).write_text(
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
     )
 
@@ -44,6 +47,12 @@ def metrics(label, rows):
     rejected = sum(row["stop"] == "unsupported_grounding" for row in rows)
     fallback = sum(row["fallback"] for row in rows)
     return f"| {label} | {matched}/{len(rows)} | {rejected}/{len(rows)} | {fallback}/{len(rows)} |"
+
+
+def draft_metrics(label, rows, draft_ids):
+    drafts = [row for row in rows if row["id"] in draft_ids]
+    present = sum(bool((row["answer"] or {}).get("draft")) for row in drafts)
+    return f"| {label} | {present}/{len(drafts)} |"
 
 
 def usage_metrics(label, rows):
@@ -76,30 +85,66 @@ def render(root=ROOT):
         "so they are diagnostic comparisons. The automated rubric checks specified text markers "
         "and can miss valid paraphrases. Tool fixtures supply canned replies keyed by tool name.",
         "",
-        "| Run | Expected fact match or safe refusal | Grounding rejections | Total fallbacks |",
+        "| Run | Expected fact match or required fallback | Grounding rejections | Total fallbacks |",
         "|---|---:|---:|---:|",
     ]
-    for label, file in files:
-        lines.append(metrics(label, load_rows(root / "results" / file)))
-    bedrock = root / "results" / BEDROCK_RESULTS
-    if bedrock.exists():
-        rows = load_rows(bedrock)
+    local_runs = {label: load_rows(root / "results" / file) for label, file in files}
+    lines.extend(metrics(label, rows) for label, rows in local_runs.items())
+    arms = {}
+    protocols = set()
+    for revision, file in BEDROCK_RESULTS.items():
+        path = root / "results" / file
+        if not path.exists():
+            continue
+        rows = load_rows(path)
         validate_bedrock(rows, root)
-        arms = {
-            label: [row for row in rows if row["model"] == model]
-            for model, label in BEDROCK_MODELS.items()
-        }
+        if rows[0]["protocol"] in protocols:
+            raise ValueError("Bedrock revisions must have distinct protocols")
+        protocols.add(rows[0]["protocol"])
+        for model, label in BEDROCK_MODELS.items():
+            arms[f"{label}, {revision}"] = [row for row in rows if row["model"] == model]
+    if arms:
         lines.extend(metrics(label, arm) for label, arm in arms.items())
         lines.extend(
             [
                 "",
-                "The Bedrock runs reused the final Ollama prompts, schemas and fictional cases. "
+                "The Bedrock baseline reused the final Ollama prompts, schemas and fictional cases. "
                 "Bedrock generated JSON from a text prompt through Converse. Ollama used its "
                 "structured output API. The results compare the model and transport combinations "
                 "on development questions.",
+            ]
+        )
+        if len(protocols) > 1:
+            # The frozen family IDs distinguish customer drafts from other case reads.
+            draft_ids = {
+                row["id"]
+                for row in load_rows(root / "data/commerce/staff-assistant-v1.jsonl")
+                if row["id"].startswith("staff-assistant-6-")
+            }
+            draft_arms = {"Ollama answer guidance": local_runs["Ollama answer guidance"], **arms}
+            lines.extend(
+                [
+                    "",
+                    "The revised prompts tell the planner which read supports a customer status "
+                    "draft and which read lists overdue parcels. They tell the writer to preserve "
+                    "the meaning of each count, use explicit totals when reporting totals and "
+                    "keep internal staff checks out of customer drafts. The rerun reused the "
+                    "development questions and scoring. It measures the combined revision on "
+                    "these cases.",
+                    "",
+                    "A separate check counts returned customer draft fields on the draft requests. "
+                    "The field count does not assess whether the text is ready to copy.",
+                    "",
+                    "| Run | Draft field returned |",
+                    "|---|---:|",
+                    *[draft_metrics(label, arm, draft_ids) for label, arm in draft_arms.items()],
+                ]
+            )
+        lines.extend(
+            [
                 "",
                 "| Bedrock run | Metered calls / attempts | Input tokens | Output tokens | Estimated USD | Median turn | P95 turn |",
-                "|---|---:|---:|---:|---:|---:|---:|---:|",
+                "|---|---:|---:|---:|---:|---:|---:|",
                 *[usage_metrics(label, arm) for label, arm in arms.items()],
                 "",
                 "Costs use returned token usage and the checked-in Stockholm catalog rates. "
@@ -114,7 +159,9 @@ def render(root=ROOT):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--freeze-bedrock", required=True, type=Path)
-    freeze(parser.parse_args().freeze_bedrock)
+    parser.add_argument("--revision", choices=BEDROCK_RESULTS, required=True)
+    args = parser.parse_args()
+    freeze(args.freeze_bedrock, args.revision)
 
 
 if __name__ == "__main__":

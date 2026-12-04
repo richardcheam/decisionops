@@ -273,20 +273,36 @@ Fictional examples use separately phrased test families with several formatting 
 
 These diagnostics use the same frozen fictional questions and tool results. The scripted run checks the graph contract. The Ollama runs reuse the questions after two revisions, so they are diagnostic comparisons. The automated rubric checks specified text markers and can miss valid paraphrases. Tool fixtures supply canned replies keyed by tool name.
 
-| Run | Expected fact match or safe refusal | Grounding rejections | Total fallbacks |
+| Run | Expected fact match or required fallback | Grounding rejections | Total fallbacks |
 |---|---:|---:|---:|
 | Scripted contract | 50/50 | 5/50 | 5/50 |
 | Ollama initial schema | 5/50 | 0/50 | 47/50 |
 | Ollama separate schemas | 12/50 | 2/50 | 3/50 |
 | Ollama answer guidance | 23/50 | 1/50 | 4/50 |
-| Bedrock Nova Micro | 29/50 | 5/50 | 9/50 |
-| Bedrock Devstral 2 123B | 25/50 | 5/50 | 13/50 |
+| Bedrock Nova Micro, baseline | 29/50 | 5/50 | 9/50 |
+| Bedrock Devstral 2 123B, baseline | 25/50 | 5/50 | 13/50 |
+| Bedrock Nova Micro, revised | 28/50 | 5/50 | 8/50 |
+| Bedrock Devstral 2 123B, revised | 20/50 | 8/50 | 14/50 |
 
-The Bedrock runs reused the final Ollama prompts, schemas and fictional cases. Bedrock generated JSON from a text prompt through Converse. Ollama used its structured output API. The results compare the model and transport combinations on development questions.
+The Bedrock baseline reused the final Ollama prompts, schemas and fictional cases. Bedrock generated JSON from a text prompt through Converse. Ollama used its structured output API. The results compare the model and transport combinations on development questions.
+
+The revised prompts tell the planner which read supports a customer status draft and which read lists overdue parcels. They tell the writer to preserve the meaning of each count, use explicit totals when reporting totals and keep internal staff checks out of customer drafts. The rerun reused the development questions and scoring. It measures the combined revision on these cases.
+
+A separate check counts returned customer draft fields on the draft requests. The field count does not assess whether the text is ready to copy.
+
+| Run | Draft field returned |
+|---|---:|
+| Ollama answer guidance | 0/5 |
+| Bedrock Nova Micro, baseline | 0/5 |
+| Bedrock Devstral 2 123B, baseline | 1/5 |
+| Bedrock Nova Micro, revised | 0/5 |
+| Bedrock Devstral 2 123B, revised | 4/5 |
 
 | Bedrock run | Metered calls / attempts | Input tokens | Output tokens | Estimated USD | Median turn | P95 turn |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Bedrock Nova Micro | 96/96 | 32,804 | 2,970 | $0.001698 | 0.88s | 1.32s |
-| Bedrock Devstral 2 123B | 92/92 | 31,722 | 2,882 | $0.022143 | 1.33s | 1.83s |
+|---|---:|---:|---:|---:|---:|---:|
+| Bedrock Nova Micro, baseline | 96/96 | 32,804 | 2,970 | $0.001698 | 0.88s | 1.32s |
+| Bedrock Devstral 2 123B, baseline | 92/92 | 31,722 | 2,882 | $0.022143 | 1.33s | 1.83s |
+| Bedrock Nova Micro, revised | 98/98 | 36,559 | 3,165 | $0.001870 | 0.87s | 1.26s |
+| Bedrock Devstral 2 123B, revised | 94/94 | 35,293 | 3,049 | $0.024258 | 1.29s | 1.80s |
 
 Costs use returned token usage and the checked-in Stockholm catalog rates. The Nova Micro rate is an illustrative console rate. Wall time includes planning, reads and the response. The historical Ollama run did not record timing or token usage. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)
