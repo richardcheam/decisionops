@@ -152,6 +152,10 @@ def render(results_path=RESULTS, *, dev_path=DEV_RESULTS, selection_path=SELECTI
         "95% intervals over questions using percentile bootstrap, with Wilson intervals for the complete-answer "
         "and refusal rates. The small synthetic question groups limit how much these intervals tell us about support traffic.",
         "",
+        "The dense ablation rung requires cosine similarity of at least 0.40. After the initial "
+        "development results showed weak refusal, we added a 0.50 candidate for development-only "
+        "configuration selection. Both settings were frozen before any held-out retrieval.",
+        "",
         f"The serial run used {environment['embedder']} and {environment['reranker']} on "
         f"{environment['cpu']} ({environment['device']}). Latency covers query processing, retrieval and "
         "quote formatting after one development warm-up query per configuration. Cost records provider billing. "

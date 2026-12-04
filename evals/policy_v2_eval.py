@@ -28,7 +28,7 @@ TYPES = (
     "unanswerable",
     "conversational",
 )
-# Protocol fixed before measurements. Product selection compares eligible steps on dev.
+# The ablation ladder is fixed. Product selection also considers a dev-only calibration arm.
 LADDER = {
     "v1_lexical": ("V1 lexical algorithm on v2 corpus", {}),
     "postgres_fts": ("PostgreSQL full-text search", {"mode": "lexical", "min_lexical_terms": 2}),
@@ -75,6 +75,10 @@ LADDER = {
             "min_rerank_score": -3.0,
             "parent": True,
         },
+    ),
+    "dense_strict": (
+        "Dense with stricter abstention",
+        {"mode": "dense", "min_dense_similarity": 0.50},
     ),
 }
 RESULTS = ROOT / "results/m11-policy-retrieval-v2-heldout.jsonl"
