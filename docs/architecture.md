@@ -115,4 +115,4 @@ Retrieval ranks clause-sized passages from `data/policies/`. With the pgvector
 extension installed it compares local hashed word features in PostgreSQL.
 Otherwise it ranks lexical overlaps. Both run without inference calls. The
 retrieved text helps staff inspect the rule and never supplies an eligibility
-fact or modifies a proposal. [Policy evaluation](evaluation.md#policy-retrieval)
+fact or modifies a proposal. [Policy evaluation](evaluation.md#policy-clause-retrieval)
