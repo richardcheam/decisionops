@@ -33,6 +33,9 @@ def seed(engine, now=None, *, compact=False, connection=None):
         )
         if version == SWEEP_SEED_ID:
             seed_sweep_threads(c)
+        from decisionops.store.policy_search import index_policy_clauses, load_policy_clauses
+
+        index_policy_clauses(c, load_policy_clauses())
         return result
 
 
