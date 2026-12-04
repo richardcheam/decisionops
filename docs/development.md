@@ -262,3 +262,36 @@ python3 -m evals.report
 Policy documents are append-only by version. Add a new document and update the
 rule-to-document binding when the governing text changes. Keep the prior file
 and section IDs for existing links.
+
+### Policy retrieval v2
+
+The demo and CI use the pinned pgvector PostgreSQL image. Existing PostgreSQL
+16 deployments need the pgvector extension files available on the server
+before upgrading to migration 0024. The migration enables the extension. The
+demo indexes its frozen clauses during the normal seed. Full-text lookup works
+before any vector indexing and needs no credentials.
+
+To build both dense indexes for a disposable database, set
+`COMMERCE_DATABASE_URL` to that database. Set `COMMERCE_OLLAMA_URL` to your
+local Ollama server and `COMMERCE_POLICY_EMBEDDING_MODEL` to an installed
+1024-dimensional embedding model, such as `qwen3-embedding:0.6b`. Then run
+`uv run --locked --all-groups python -m decisionops.store.portfolio_seed --policy-embeddings`.
+The original clause IDs and text remain immutable when either embedding index
+is refreshed. See `.env.example` for the lexical, dense and hybrid choices,
+the local reranker setup, and threshold settings. Use a disposable store
+when switching policy editions for a test.
+
+Product and benchmark text is fictional. Paid Bedrock embeddings are an
+opt-in provider. For the proposed Stockholm setup, an account operator would
+first verify model availability with
+`aws bedrock list-foundation-models --region eu-north-1 --by-output-modality EMBEDDING`.
+The AWS model matrix lists Titan Text Embeddings v2 there. The proposed
+allow statement is scoped to the one model. No permission was applied.
+
+```json
+{
+  "Effect": "Allow",
+  "Action": "bedrock:InvokeModel",
+  "Resource": "arn:aws:bedrock:eu-north-1::foundation-model/amazon.titan-embed-text-v2:0"
+}
+```
