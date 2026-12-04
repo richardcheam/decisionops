@@ -95,7 +95,11 @@ def fixture_completion(*, model, **kwargs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=("smoke", "pilot", "probe", "full"), required=True)
+    parser.add_argument(
+        "--phase",
+        choices=("smoke", "pilot", "probe", "full", "shadow-dev", "shadow-report"),
+        required=True,
+    )
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--cap", default="3.00")
@@ -152,9 +156,17 @@ def main():
         "smoke": probe[:1],
         "pilot": probe[:2],
         "probe": probe,
+        "shadow-dev": probe,
+        "shadow-report": [lookup[key] for key in partition["reporting"]],
         "full": [lookup[key] for key in partition["reporting"]],
     }[args.phase]
     trials = protocol["full_trials"] if args.phase == "full" else 1
+    shadow = args.phase.startswith("shadow-")
+    arms = {"baseline": "llm_agent"} if shadow else ARMS
+    if args.phase == "shadow-report":
+        trials = 2
+    from evals.tau2.shadow import expected_write
+
     agent_id, user_id = (
         catalog["selection"][protocol[key]] for key in ("agent_model_key", "user_model_key")
     )
@@ -163,7 +175,7 @@ def main():
     evaluation = EvaluationType.ENV
     identity = {
         "upstream": protocol["commit"],
-        "adapter": "v2",
+        "adapter": "shadow" if shadow else "v2",
         "model": agent_id,
         "user_model": user_id,
         "mode": evaluation.value,
@@ -177,7 +189,7 @@ def main():
         json.dumps(
             {
                 **identity,
-                "planned_simulations": len(tasks) * trials * len(ARMS),
+                "planned_simulations": len(tasks) * trials * len(arms),
                 "cap_usd": args.cap,
                 "trace_volume": 0,
             }
@@ -186,6 +198,19 @@ def main():
     )
     if args.dry_run:
         return
+    if args.phase == "shadow-report":
+        validation = ROOT / "results/m6b-shadow-consent-validation.jsonl"
+        observations = [json.loads(line) for line in validation.read_text().splitlines()]
+        positives = [row for row in observations if row["expected_write_in_pass"]]
+        if not positives or not all(row["detected"] for row in positives):
+            parser.error("Reporting split locked: saved consent validation failed")
+        dev_file = ROOT / "results/m6b-shadow-dev.jsonl"
+        from evals.tau2.scores import estimate
+
+        dev = [json.loads(line) for line in dev_file.read_text().splitlines()]
+        projection = estimate(dev, len(tasks) * trials)
+        if projection is None or not 0 < projection < 10 or projection >= float(args.cap):
+            parser.error("Reporting projection exceeds the approved spend cap")
     if args.phase == "probe":
         pilot = args.out.with_name("m6b-pilot.jsonl")
         observed = (
@@ -222,7 +247,7 @@ def main():
         for index, task in enumerate(tasks):
             for trial in range(1, trials + 1):
                 seed = protocol["seed"] + index * 4 + trial
-                for arm, factory_name in ARMS.items():
+                for arm, factory_name in arms.items():
                     key = (str(task.id), trial, arm)
                     if key in completed:
                         continue
@@ -255,7 +280,7 @@ def main():
                     }
                     started = time.monotonic()
                     try:
-                        with observe_simulation() as captured:
+                        with observe_simulation(shadow=shadow) as captured:
                             result = run_single_task(
                                 config, task, seed=seed, evaluation_type=evaluation
                             )
@@ -278,6 +303,12 @@ def main():
                             ],
                         )
                     simulation = captured[0] if captured else None
+                    if simulation and shadow:
+                        expected = source[key[0]]["evaluation_criteria"]["actions"] or []
+                        for write in simulation.audit:
+                            write["expected"] = expected_write(
+                                write["tool"], write.pop("arguments"), expected
+                            )
                     record.update(
                         transcript=[
                             message.model_dump(mode="json", exclude_none=True)
