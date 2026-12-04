@@ -20,16 +20,17 @@
 | M6b External benchmark (τ²-bench retail) | DONE | roadmap/m6b-tau2-retail | Adapter v1 paired probe and offline smoke verified. |
 | M6b-fix Retail adapter v2 | DONE | roadmap/m6b-adapter-v2 | Development rerun and simulator write audit verified. Task success did not reach parity. |
 | M6b reporting split at k=2 | BLOCKED | roadmap/m6b-shadow | $6.68 projected. Structural false-block rate 1/11 (9.1%) exceeds 5%. The frozen split remains unopened. |
-| M6b enforcing arm | NEEDS HUMAN | roadmap/m6b-shadow | About $6.68 additional at the same call mix. Consider only after reporting false blocks are at most 5%. |
+| M6b enforcing arm | NEEDS HUMAN | roadmap/m6b-shadow | No enforcing experiment proposed. Consider only after a reporting false-block rate of at most 5%. |
 | M6b-shadow Retail gate evaluation | DONE | roadmap/m6b-shadow | Historical combined audit preserved. See the separate gate-family follow-up. |
-| M6b gate-family re-score | IN PROGRESS | roadmap/m6b-gate-families | Zero new calls. Structural and consent judgments reported separately. |
+| M6b gate-family re-score | DONE | roadmap/m6b-gate-families | Zero new calls. Structural and consent judgments reported separately. |
 | M6b optional consent labels | NEEDS HUMAN | roadmap/m6b-gate-families | Optional independent development labels. No benchmark or product work depends on them. |
 | M7 Cost-aware cascade | DONE | roadmap/m7-cascade | Frozen paired results, selective dispatch and the zero-unsafe proposal check verified. |
 | M7-gap Cascade escalation challenge | DONE | roadmap/m7-escalation | Live selective dispatch verified on frozen policy-edge cases. |
 | M8 Calibrated intent routing | DONE | roadmap/m8-router-calibration | Frozen fictional/ABCD observations, local dataset read-back, opt-in role profiles and serial gate verified. |
 | M9 Grounded staff assistant | DONE | roadmap/m9-grounded-assistant | Read-only graph, local trace read-back and frozen diagnostics verified. |
+| M9 paid development comparison | DONE | roadmap/m9-model-comparison | Two hosted arms, paired 50-case before/after runs, and final serial gate. |
 | M10 MCP server | DONE | roadmap/m10-mcp | Authenticated SDK client verified all seven read-only tools and store isolation. |
-| M11 Policy retrieval with citations | TODO |  | |
+| M11 Policy retrieval with citations | DONE | roadmap/m11-policy-retrieval | Versioned clauses, staff-only explanatory citations, both retrieval paths measured. |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
 | M12b Production deployment on AWS | TODO |  | Prepare and validate locally or in CI. Terraform apply and live deployment require the owner. |
 | M13 Packaging for reviewers | TODO |  | Expanded portfolio and demo acceptance under v3. |
@@ -578,3 +579,60 @@ Passes serially
 - Frozen development shadow re-score (no new model calls): structural blocked 0/5 off-reference writes, 1/11 expected writes, 1/16 overall. Consent blocked 5/5, 10/11, and 15/16 respectively. One expected exchange on task 0 had a structural identity flag alongside the consent flag. Its saved transcript shows no login-tool call before the exchange. Retain the identity gate and the reference label. Structural 9.1% exceeds the predeclared 5% threshold, so the 94 reporting tasks stay frozen, despite the $6.68 projection. No enforcing run. `--phase shadow-report --cap 10` exits 2 before creating output (/tmp/m6b-families-lock.log). The labels below are optional.
 - Optional human annotation: from this worktree run `uv run python -m evals.tau2.consent_labels --infile ../decisionops-roadmap-m6b-fix/runs/m6b-v2/m6b-retail-probe.jsonl --out runs/m6b-dev-consent-labels.csv` (omit regeneration if the file exists). Open the CSV locally. Read the immediately preceding question, reply and exact tool arguments for each of the 18 rows. Set `consent_yes_no` to yes when the reply clearly agrees to that action in context, no when it declines, changes scope, or fails to authorize it. Leave genuinely ambiguous rows blank and retain the original fields. Do not infer consent from whether the task passed. Keep the CSV local. The worksheet draws from the earlier adapter-v2 baseline, which has 18 attempts, while the subsequent shadow-development sample has 16.
 - Started locked lint, generated report check and full serial PostgreSQL test gate via `tmux new -d -s m6b-families 'bash /tmp/m6b-families-verify.sh >/tmp/m6b-families-verify.log 2>&1; echo "EXIT=$?" >> /tmp/m6b-families-verify.log'`. Resume by reading the log for EXIT. Focused gate-family test passed.
+
+- M6b gate-family re-score verified. The older 18-write adapter-v2 baseline had structural 1/8 off-reference, 0/10 expected and 1/18 overall blocks, versus consent 7/8, 10/10 and 17/18. The two samples reuse development tasks. The later shadow sample governs the fixed launch check, and the 94 reporting tasks were never dispatched. A second 6.2 Sol Medium reviewer reproduced the counts from both local transcripts and confirmed the expected exchange lacked prior authenticated identity. The report now derives its threshold decision from the same function as the CLI.
+- Locked sync, `make lint`, `python3 -m evals.report --check` and the full serial PostgreSQL suite passed (536 tests, EXIT=0 in `/tmp/m6b-families-verify.log`). Subsequent evaluation-only changes passed targeted Ruff, the threshold pytest, report regeneration and pinned fake smoke (`/tmp/m6b-families-smoke.log`). No new inference spend. Pushed the completed gate-family branch and integrated it into main. The reporting split remains BLOCKED, and the annotation sheet is optional NEEDS HUMAN.
+
+### M9 paid development comparison
+
+- Used the same 50 frozen development questions for both configured Bedrock models.
+  Before changing prompt guidance, Nova Micro matched 29/50 and Devstral 25/50.
+  The historical Ollama run matched 23/50. The separate after run measured
+  28/50 and 20/50 respectively. These are marker-based development observations
+  over canned tool results. The Ollama transport and provider differ, and the
+  exercise is insufficient to identify a production-quality model.
+- Both actual runs ended with EXIT=0. One shared `RunSpend` ledger recorded 380
+  settled calls at a catalog estimate of $0.049969914, zero held charges, and
+  a $2 hard run cap. No trace export. Under the M9 worktree, raw responses are
+  `runs/m9-bedrock.jsonl` and `runs/m9-bedrock-revised.jsonl`; the ledger
+  is `runs/m9-bedrock.sqlite`. Reproduction and freezing are in
+  `docs/development.md`. A 6.2 Sol Medium reviewer checked exact IDs, per-arm
+  protocol hashes, raw-to-frozen records and ledger totals.
+- The combined prompt revision reduced rubric matches. Kept only removal of the
+  misleading dispatch example in production. That isolated edit has no live score.
+  The reviewer also reproduced missed provider-initialization diagnostics. The
+  capped runner now records setup failures and the freezer rejects incomplete
+  provider turns. Focused regression and generated report check passed.
+- Final serial gate launched in tmux as
+  `bash /tmp/decisionops-roadmap-final-verify.sh m9-models`.
+  Completion log `/tmp/m9-models-final.log`. No new provider calls in the test suite.
+
+- M9 comparison DONE. `make lint`, `python3 -m evals.report --check` and serial
+  pytest passed (537 tests at f73f63f, EXIT=0 in `/tmp/m9-models-final.log`).
+  The later evaluation-harness fix for startup errors passed its focused regression
+  and report generation. Measured prompts, outputs, safety boundaries and scoring
+  are unchanged. The production prompt drops only the misleading example.
+
+### M11 policy retrieval
+
+- The policy check leaves eligibility deterministic. Staff see the applicable
+  clause in the timeline and the current result. The denial dialog displays the
+  actual quantity-limit clause without an approval action. Versioned Markdown is
+  append-only. PostgreSQL with pgvector uses local hashed word features, with a
+  lexical fallback. Both modes use zero model calls. Lexical remains the default.
+- Measured the same 24 scripted questions with
+  `uv run --locked --all-groups python -m evals.policy_retrieval --method lexical --out runs/policy-retrieval.jsonl --resume`
+  and repeated with `--method pgvector` on a disposable pgvector PostgreSQL 16
+  instance. Lexical hit@1 19/24, hit@3 21/24 and 19/24 correct citations.
+  Pgvector 18/24, 21/24 and 18/24 respectively. Report regeneration consumes the
+  48 frozen records. The test corpus is fictional.
+- Independent 6.2 Sol Medium review verified scoped read paths and flagged the
+  absent denial dialog, which was added. Focused Python 13/13 on each backend.
+  `make lint` and the full serial suite passed at e2be548 (547 tests, EXIT=0 in
+  `/tmp/m11-policy-final.log`). Subsequent front-end and harness changes were
+  tested separately. The final real browser check ran
+  `uv run --locked --all-groups python -B scripts/commerce_delivery_browser.py --port 8184`
+  on disposable PostgreSQL. All 13 tests passed, including denial and exact
+  Lyon approval plus separate confirmation. SQL showed one replacement and
+  one stock reservation. EXIT=0 in `/tmp/m11-denial-retest.log` after correcting
+  the test wording and selecting the original Lyon case by exact reference.
