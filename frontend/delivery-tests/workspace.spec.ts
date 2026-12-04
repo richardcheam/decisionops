@@ -46,7 +46,7 @@ test('a policy denial opens its governing clause without offering approval', asy
   const conditions = page.getByRole('region', { name: 'Conditions' });
   await conditions.getByRole('link', { name: 'Policy §3.2 · Replacement quantity limit' }).click();
   const result = page.getByRole('dialog', { name: 'Policy check result' });
-  await expect(result).toContainText('maximum replacement quantity is 10 units');
+  await expect(result).toContainText('maximum replacement quantity of 10 units');
   await expect(result.getByRole('link', { name: 'Open policy source' })).toHaveAttribute('href', '/api/policies/replacement-and-returns-v1/3.2');
   await expect(result.getByRole('button', { name: /approve/i })).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -99,11 +99,11 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   const helperContext=await browser.newContext();
   try {
     const helper=await helperContext.newPage();
-    await helper.goto('/');
+    await helper.goto('/staff#case=' + lyon.case_id);
     await helper.getByLabel('Username',{exact:true}).fill('staff');
     await helper.getByLabel('Password',{exact:true}).fill(process.env.COMMERCE_HELPER_PASSWORD!);
     await helper.getByRole('button',{name:'Sign in',exact:true}).click();
-    await helper.getByRole('region',{name:'Delivery cases'}).getByRole('button').filter({hasText:'#FR-10482'}).click();
+    await expect(helper.getByTestId('selected-case')).toHaveAttribute('data-case-id', lyon.case_id);
     await expect(helper.getByText('An approver must review this replacement and confirm its creation separately.',{exact:true})).toBeVisible();
     await expect(helper.getByRole('button',{name:'Approve replacement',exact:true})).toHaveCount(0);
     await expect(helper.getByRole('button',{name:'Create replacement',exact:true})).toHaveCount(0);
