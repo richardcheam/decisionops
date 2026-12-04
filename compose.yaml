@@ -71,7 +71,7 @@ services:
       timeout: 4s
       retries: 15
   database:
-    image: ${COMMERCE_PORTFOLIO_POSTGRES_IMAGE:-postgres:16.15-bookworm@sha256:0ea6700a3b4f0ae6ce746519073558aed4d88a79d8d07622a9a644946c7319c4}
+    image: ${COMMERCE_PORTFOLIO_POSTGRES_IMAGE:-pgvector/pgvector:0.8.2-pg16-bookworm@sha256:00ba258a66dac104fd5171074a0084462a64a1369d8513f3d0a634e2f24d15bc}
     logging: *bounded_logs
     environment:
       POSTGRES_DB: database
