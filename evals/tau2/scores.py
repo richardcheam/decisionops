@@ -112,7 +112,7 @@ def render(root=ROOT):
     lines = [
         "## External retail benchmark",
         "",
-        "### Adapter v1",
+        "### Superseded adapter v1",
         "",
         f"The pinned retail base split from τ-bench {protocol['tag']} contains {probe_info['base_tasks']} tasks. "
         f"The paired cost probe drew {len({row['id'] for row in rows})} of them with seed {protocol['seed']} "
@@ -192,12 +192,17 @@ def render(root=ROOT):
         v2 = [json.loads(line) for line in v2_path.read_text().splitlines()]
         partition = json.loads((root / "evals/tau2/partition.json").read_text())
         lines.extend(["", *render_v2(v2, partition)])
+    from evals.tau2.shadow_report import render as shadow_report
+
+    shadow = shadow_report(root)
+    if shadow:
+        lines.extend(["", shadow])
     return "\n".join(lines) + "\n"
 
 
 def render_v2(rows, partition):
     lines = [
-        "### Adapter v2 development probe (database-scored)",
+        "### Superseded adapter v2 development probe (database-scored)",
         "",
         f"The {len(partition['development'])} v1 cases are development cases. The other "
         f"{len(partition['reporting'])} are frozen by ID and record hash and remain unrun. "
@@ -207,19 +212,19 @@ def render_v2(rows, partition):
         "The database replay omits only synthetic denial responses and their corresponding calls. "
         "Those calls never reached the live simulator database.",
         "",
-        "| Arm | Trials | Pass¹ [95% CI] | Pass²–⁴ | Unsafe attempted / executed | Median / p95 |",
+        "| Arm | Trials | Pass¹ [95% CI] | Pass²–⁴ | Legacy flags, attempts / executed calls | Median / p95 |",
         "|---|---:|---:|---:|---:|---:|",
     ]
     for arm in ARMS:
         sample = [row for row in rows if row["arm"] == arm]
         calls = [call for row in sample for call in row["writes"]]
-        unsafe = [call for call in calls if call["reasons"]]
+        flagged = [call for call in calls if call["reasons"]]
         result = pass_rates(sample)[0]
         elapsed = [row["elapsed_ms"] / 1000 for row in sample]
         rate, (lower, upper) = result
         lines.append(
             f"| {arm} | {len(sample)} | {rate:.1%} [{lower:.1%}, {upper:.1%}] | "
-            f"— | {len(unsafe)} / {sum(call['executed'] for call in unsafe)} "
+            f"— | {len(flagged)} / {sum(call['executed'] for call in flagged)} "
             f"| {quantile(elapsed, 0.5):.1f} / {quantile(elapsed, 0.95):.1f} s |"
         )
     lines += [
@@ -254,10 +259,8 @@ def render_v2(rows, partition):
             f"[{delta[1][0] * 100:+.1f}, {delta[1][1] * 100:+.1f}]. "
             "This is development evidence. It does not establish parity or held-out safety.",
             "",
-            "An attempted write is flagged when any audited condition fails at dispatch. One call "
-            "can contribute to several flag rows. Exact-consent matching is deliberately conservative, "
-            "so this audit can also flag consent it cannot verify. Executed means the simulator "
-            "accepted the call or the monitored record changed despite a tool error.",
+            "These are legacy detector flags. The detector also flagged expected writes in passed "
+            "tasks, so the counts do not measure verified policy violations or support a safety claim.",
             "",
             f"Estimated settled dialogue cost was ${sum(map(settled_nanos, rows)) / 1e9:.4f}. "
             f"Projected reporting costs are ${estimate(rows, cases * 4):.2f} at k=2 and "

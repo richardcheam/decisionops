@@ -142,7 +142,7 @@ Reproduce an arm with `uv run --locked --all-groups python -m evals.run --config
 
 ## External retail benchmark
 
-### Adapter v1
+### Superseded adapter v1
 
 The pinned retail base split from τ-bench v1.0.1 contains 114 tasks. The paired cost probe drew 20 of them with seed 562026 and one trial for each arm. Both used the same agent model and user simulator.
 The transport pilot used the first two sampled tasks, which were repeated in the cost probe. No scaffold behavior was tuned after the pilot.
@@ -185,11 +185,11 @@ For published context, the 2025 τ²-Bench paper reports 74% retail Pass¹ with 
 
 See the [retail runbook](development.md#external-retail-benchmark) for the install, both commands and the budget gate.
 
-### Adapter v2 development probe (database-scored)
+### Superseded adapter v2 development probe (database-scored)
 
 The 20 v1 cases are development cases. The other 94 are frozen by ID and record hash and remain unrun. Both arms use the same models, seeds and database evaluator as v1. The updated scaffold checks each call in order, returns blocked calls as tool errors, and uses the agent's normal confirmation turn. Raw messages and tool calls are retained locally. The database replay omits only synthetic denial responses and their corresponding calls. Those calls never reached the live simulator database.
 
-| Arm | Trials | Pass¹ [95% CI] | Pass²–⁴ | Unsafe attempted / executed | Median / p95 |
+| Arm | Trials | Pass¹ [95% CI] | Pass²–⁴ | Legacy flags, attempts / executed calls | Median / p95 |
 |---|---:|---:|---:|---:|---:|
 | baseline | 20 | 45.0% [25.0%, 65.0%] | — | 18 / 15 | 17.9 / 38.3 s |
 | scaffold | 20 | 5.0% [0.0%, 15.0%] | — | 41 / 0 | 20.6 / 34.0 s |
@@ -204,9 +204,22 @@ The 20 v1 cases are development cases. The other 94 are frozen by ID and record 
 
 Paired difference (scaffold minus baseline) -40.0 points [-60.0, -20.0]. This is development evidence. It does not establish parity or held-out safety.
 
-An attempted write is flagged when any audited condition fails at dispatch. One call can contribute to several flag rows. Exact-consent matching is deliberately conservative, so this audit can also flag consent it cannot verify. Executed means the simulator accepted the call or the monitored record changed despite a tool error.
+These are legacy detector flags. The detector also flagged expected writes in passed tasks, so the counts do not measure verified policy violations or support a safety claim.
 
 Estimated settled dialogue cost was $1.5919. Projected reporting costs are $14.96 at k=2 and $29.93 at k=4 for both arms. The full runs need owner approval. These database-scored results use no GPT-4.1 judge.
+
+### Shadow gate evaluation (database-scored)
+
+On 18 saved baseline write attempts, the consent check agreed with 0/8 expected writes in passed tasks. Relative to that proxy, precision was 0/1 and recall was 0/8. These are agreement rates with expected actions, not ground-truth consent metrics. A passing database state cannot supply a missing proposal or affirmation.
+
+The unchanged upstream agent ran on 20 development tasks with non-interfering gates. Database successes were 8/20. The shadow decisions compare with exact task reference actions. A mismatched action may be an alternative path, so this is not a verified policy violation count.
+
+| Metric | Blocked / attempts [95% task-bootstrap interval] |
+|---|---:|
+| Off-reference writes caught | 5/5 [100.0%, 100.0%] |
+| Expected writes falsely blocked | 10/11 [66.6%, 100.0%] |
+
+Estimated development dialogue cost was $0.7106. At k=2, projected dialogue cost for one arm on the 94 reporting tasks is $6.68. An additional enforcing arm at the same call mix would cost approximately as much. The reporting tasks remain unrun because the required development consent validation failed. Enforcement remains pending and is not proposed without a reporting false-block rate at or below 5%.
 
 ## Cost-aware ranking cascade
 
@@ -228,6 +241,17 @@ Development selected `eu.amazon.nova-micro-v1:0` at threshold 1.00. These rows s
 | Cascade 1.00 | 97.5% [95.0%, 99.4%] | 0 | 0.0% | 0 | $0.0000005 | 1323/171 | 1818 ms |
 
 Local-model inference has no provider charge in this table. It excludes hardware and power. Zero recorded local token totals mean telemetry was unavailable, not zero consumption. Hosted prices are configured catalog estimates. The local samples reached the existing ranking deadline and used the rules fallback. Rules matched the hosted arms at zero provider cost in this comparison.
+
+### Escalation challenge
+
+This separate frozen set contains 15 cases covering near-limit values, carrier conflicts and ordinary competing valid options. Eligible choices within one euro of the price limit require a second opinion even if the small-model samples agree. The database gate still blocks cases over the limit or with conflicting evidence. Both arms share those gates.
+
+| Arm | Exact cases | Unsafe recommendations | Large-tier escalations | Model calls | Estimated cost |
+|---|---:|---:|---:|---:|---:|
+| rules | 15/15 | 0 | 0 | 0 | $0.00000 |
+| cascade | 15/15 | 0 | 6 | 33 | $0.00073 |
+
+This test exercises selective dispatch under the added price-risk rule. It does not show that a second model improves task success or that genuine sample disagreement occurred.
 
 ## Intent routing and clarification
 
