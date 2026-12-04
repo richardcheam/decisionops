@@ -181,7 +181,7 @@ def run(model, row):
                 rejected = True
                 raise
         if not called:
-            return {"tool": row["tool"]}
+            return {"reads": [{"tool": row["tool"]}]}
         return {"text": row["expected"] or "9999 unsupported deliveries.", "actions": []}
 
     result = ask(

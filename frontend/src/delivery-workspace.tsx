@@ -309,7 +309,7 @@ export function DeliveryWorkspace({
           </div>}
           {entry.links?.map(link => <button type="button" key={link.case_id}
             disabled={disabled} onClick={() => void choose(link.case_id)}>Open {orderNumber(link.order_id)} · {link.shipment_id}</button>)}
-          {entry.actions?.includes("open_case") && entry.caseId && <button type="button" onClick={() => void choose(entry.caseId!)}>Open case</button>}
+          {entry.actions?.includes("open_case") && entry.caseId && <button type="button" onClick={() => void choose(entry.caseId!)}>Open selected case</button>}
           {entry.actions?.includes("open_queue") && <button type="button" onClick={() => { onCloseChat(); list.current?.scrollIntoView(); }}>See the queue</button>}
           {entry.actions?.includes("open_weekly_report") && <button type="button" onClick={() => { onCloseChat(); document.querySelector('[data-testid="report-start"]')?.scrollIntoView(); }}>See the weekly report</button>}
         </div> : undefined})), ...(pendingMessage ? [{id: pendingMessage.id, message: pendingMessage.text, fresh: sending,

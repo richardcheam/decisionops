@@ -5,7 +5,7 @@ from decisionops.chat.staff_reads import TOOLS
 def test_grounding_and_read_only_tool_contract():
     replies = iter(
         [
-            {"tool": "get_weekly_report"},
+            {"reads": [{"tool": "get_weekly_report"}]},
             {"text": "8 delivered.", "actions": []},
         ]
     )
@@ -34,13 +34,13 @@ def test_hallucination_and_tool_exhaustion_fall_back():
     called = []
     assert (
         ask(
-            lambda *args, **kwargs: {"tool": "get_queue"},
+            lambda *args, **kwargs: {"reads": [{"tool": "get_queue"}] * 5},
             lambda name, _: called.append(name) or {},
             "What's late?",
         )
         is None
     )
-    assert called == ["get_queue"] * 4
+    assert called == []
 
 
 def test_model_timeout_and_ungrounded_prose_fall_back():
@@ -64,10 +64,10 @@ def test_grounding_rejects_order_amount_date_and_autonomous_action():
         "The refund is €49.99.",
         "It arrived on 28 Nov.",
     ):
-        replies = iter([{"tool": "get_case"}, {"text": false_claim, "actions": []}])
+        replies = iter([{"reads": [{"tool": "get_case"}]}, {"text": false_claim, "actions": []}])
         assert (
             ask(lambda *a, **k: next(replies), lambda *_: {"order": "#FR-10482"}, "What happened?")
             is None
         )
-    replies = iter([{"tool": "get_case"}, {"text": "Ready.", "actions": ["approve"]}])
+    replies = iter([{"reads": [{"tool": "get_case"}]}, {"text": "Ready.", "actions": ["approve"]}])
     assert ask(lambda *a, **k: next(replies), lambda *_: {"status": "ready"}, "Approve it.") is None
