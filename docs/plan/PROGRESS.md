@@ -28,6 +28,7 @@
 | M7-gap Cascade escalation challenge | DONE | roadmap/m7-escalation | Live selective dispatch verified on frozen policy-edge cases. |
 | M8 Calibrated intent routing | DONE | roadmap/m8-router-calibration | Frozen fictional/ABCD observations, local dataset read-back, opt-in role profiles and serial gate verified. |
 | M9 Grounded staff assistant | DONE | roadmap/m9-grounded-assistant | Read-only graph, local trace read-back and frozen diagnostics verified. |
+| M9 paid development comparison | IN PROGRESS | roadmap/m9-model-comparison | Two hosted arms, paired 50-case before/after runs, and final serial gate. |
 | M10 MCP server | DONE | roadmap/m10-mcp | Authenticated SDK client verified all seven read-only tools and store isolation. |
 | M11 Policy retrieval with citations | TODO |  | |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
@@ -559,3 +560,27 @@ Passes serially
 
 - M6b gate-family re-score verified. The older 18-write adapter-v2 baseline had structural 1/8 off-reference, 0/10 expected and 1/18 overall blocks, versus consent 7/8, 10/10 and 17/18. The two samples reuse development tasks. The later shadow sample governs the fixed launch check, and the 94 reporting tasks were never dispatched. A second 6.2 Sol Medium reviewer reproduced the counts from both local transcripts and confirmed the expected exchange lacked prior authenticated identity. The report now derives its threshold decision from the same function as the CLI.
 - Locked sync, `make lint`, `python3 -m evals.report --check` and the full serial PostgreSQL suite passed (536 tests, EXIT=0 in `/tmp/m6b-families-verify.log`). Subsequent evaluation-only changes passed targeted Ruff, the threshold pytest, report regeneration and pinned fake smoke (`/tmp/m6b-families-smoke.log`). No new inference spend. Pushed the completed gate-family branch and integrated it into main. The reporting split remains BLOCKED, and the annotation sheet is optional NEEDS HUMAN.
+
+### M9 paid development comparison
+
+- Used the same 50 frozen development questions for both configured Bedrock models.
+  Before changing prompt guidance, Nova Micro matched 29/50 and Devstral 25/50.
+  The historical Ollama run matched 23/50. The separate after run measured
+  28/50 and 20/50 respectively. These are marker-based development observations
+  over canned tool results. The Ollama transport and provider differ, and the
+  exercise is insufficient to identify a production-quality model.
+- Both actual runs ended with EXIT=0. One shared `RunSpend` ledger recorded 380
+  settled calls at a catalog estimate of $0.049969914, zero held charges, and
+  a $2 hard run cap. No trace export. Under the M9 worktree, raw responses are
+  `runs/m9-bedrock.jsonl` and `runs/m9-bedrock-revised.jsonl`; the ledger
+  is `runs/m9-bedrock.sqlite`. Reproduction and freezing are in
+  `docs/development.md`. A 6.2 Sol Medium reviewer checked exact IDs, per-arm
+  protocol hashes, raw-to-frozen records and ledger totals.
+- The combined prompt revision reduced rubric matches. Kept only removal of the
+  misleading dispatch example in production. That isolated edit has no live score.
+  The reviewer also reproduced missed provider-initialization diagnostics. The
+  capped runner now records setup failures and the freezer rejects incomplete
+  provider turns. Focused regression and generated report check passed.
+- Final serial gate launched in tmux as
+  `bash /tmp/decisionops-roadmap-final-verify.sh m9-models`.
+  Completion log `/tmp/m9-models-final.log`. No new provider calls in the test suite.
