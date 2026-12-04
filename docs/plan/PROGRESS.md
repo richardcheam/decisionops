@@ -25,7 +25,7 @@
 | M7 Cost-aware cascade | DONE | roadmap/m7-cascade | Frozen paired results, selective dispatch and the zero-unsafe proposal check verified. |
 | M7-gap Cascade escalation challenge | DONE | roadmap/m7-escalation | Live selective dispatch verified on frozen policy-edge cases. |
 | M8 Calibrated intent routing | DONE | roadmap/m8-router-calibration | Frozen fictional/ABCD observations, local dataset read-back, opt-in role profiles and serial gate verified. |
-| M9 Grounded staff assistant | IN PROGRESS | roadmap/m9-grounded-assistant | Read-only graph, staff tools and frozen questions candidate. |
+| M9 Grounded staff assistant | DONE | roadmap/m9-grounded-assistant | Read-only graph, local trace read-back and frozen diagnostics verified. |
 | M10 MCP server | TODO |  | |
 | M11 Policy retrieval with citations | TODO |  | |
 | M11b Real platform connector (optional) | TODO |  | Local adapter checks first. Shopify development-store access needed for sandbox verification. |
@@ -540,3 +540,5 @@ Passes serially
 - M9 local Langfuse read-back passed in /tmp/m9-trace-scripted.log (EXIT=0), trace `ec6b45776f483b9be9c3752697097640`. The real local collector recorded the named plan, tool and reply observations on a scripted turn. Its earlier warmup timed out under concurrent load. The live Ollama diagnostics ran with tracing off. Final answer guidance matched 23/50 diagnostic checks, up from 12/50 with separate schemas and 5/50 with the original union.
 
 - M9 first full run exposed an obsolete browser-facing API test expectation that the LLM chat used to launch a run. M9 deliberately gives chat read-only tools. The integration now asserts that chat leaves the case untouched, then invokes the authenticated staff Investigate endpoint and verifies that the real worker still completes the proposed resolution without approval or execution. Isolated reproduction log is /tmp/m9-focused-contract.log. Preserve the first full log before the exact re-run.
+
+- M9 Grounded staff assistant DONE on product candidate 419404a. Locked all-group sync, make lint and serial uv run pytest -p no:xdist -q passed (534 tests on disposable PostgreSQL, EXIT=0 in /tmp/m9-exact.log). Report regeneration and diff checks passed. Subsequent integration changes were documentation only.
