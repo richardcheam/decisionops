@@ -92,12 +92,14 @@ def plot(rows: list[dict], sizes: list[int], path: Path, *, smoke: bool) -> None
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from matplotlib.ticker import FuncFormatter, LogLocator
 
     matplotlib.rcParams["svg.hashsalt"] = "decisionops-m11-scale"
     fig, grid = plt.subplots(
         len(sizes), 3, squeeze=False, layout="constrained", figsize=(10.8, 3.2 * len(sizes) + 0.4)
     )
     markers = {"exact": "x", "vector": "o", "halfvec": "^", "qdrant": "s"}
+    recall_floor = max(0, min(90, min(100 * row["recall"] for row in rows) - 2))
     for size, axes in zip(sizes, grid, strict=True):
         for (filter_name, title), axis in zip(FILTER_NAMES.items(), axes, strict=True):
             for arm, name in NAMES.items():
@@ -115,16 +117,22 @@ def plot(rows: list[dict], sizes: list[int], path: Path, *, smoke: bool) -> None
                 )
             axis.set_title(f"{size:,} vectors · {title}", fontsize=10)
             axis.set_xscale("log")
-            axis.set_ylim(
-                min(90, min(100 * line.get_ydata().min() for line in axis.lines) - 2), 101
-            )
+            axis.xaxis.set_major_locator(LogLocator(base=10, subs=(1, 2, 5)))
+            axis.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
+            axis.xaxis.set_minor_formatter(FuncFormatter(lambda *_: ""))
+            axis.set_ylim(recall_floor, 101)
             axis.grid(alpha=0.22)
             axis.set_xlabel("p95 latency (ms, log scale)")
         axes[0].set_ylabel("Recall@10 (%)")
     handles, labels = grid[0][0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="outside upper center", ncols=4, frameon=False)
-    if smoke:
-        fig.suptitle("Smoke fixture timings", fontsize=10)
+    fig.legend(
+        handles,
+        labels,
+        loc="outside upper center",
+        ncols=4,
+        frameon=False,
+        title="Smoke fixture timings" if smoke else None,
+    )
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, metadata={"Date": None} if path.suffix == ".svg" else {})
     plt.close(fig)
