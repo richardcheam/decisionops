@@ -210,16 +210,18 @@ Estimated settled dialogue cost was $1.5919. Projected reporting costs are $14.9
 
 ### Shadow gate evaluation (database-scored)
 
-On 18 saved baseline write attempts, the consent check agreed with 0/8 expected writes in passed tasks. Relative to that proxy, precision was 0/1 and recall was 0/8. These are agreement rates with expected actions, not ground-truth consent metrics. A passing database state cannot supply a missing proposal or affirmation.
+The unchanged upstream agent ran on 20 development tasks with non-interfering gates. Database successes were 8/20. Writes are matched to exact reference actions. Off-reference actions can be valid alternatives.
 
-The unchanged upstream agent ran on 20 development tasks with non-interfering gates. Database successes were 8/20. The shadow decisions compare with exact task reference actions. A mismatched action may be an alternative path, so this is not a verified policy violation count.
+Structural checks cover verified identity and ownership, order status, item membership and payment-method ownership. The consent heuristic separately looks for an immediate proposal naming the action and order, followed by an unqualified affirmation. Reference actions do not label consent. No safety conclusion relies on the consent heuristic.
 
-| Metric | Blocked / attempts [95% task-bootstrap interval] |
-|---|---:|
-| Off-reference writes caught | 5/5 [100.0%, 100.0%] |
-| Expected writes falsely blocked | 10/11 [66.6%, 100.0%] |
+| Family | Off-reference writes blocked | Expected writes blocked | All writes blocked |
+|---|---:|---:|---:|
+| Structural | 0/5 [0.0%, 0.0%] | 1/11 [0.0%, 33.3%] | 1/16 [0.0%, 21.4%] |
+| Consent | 5/5 [100.0%, 100.0%] | 10/11 [66.6%, 100.0%] | 15/16 [78.6%, 100.0%] |
 
-Estimated development dialogue cost was $0.7106. At k=2, projected dialogue cost for one arm on the 94 reporting tasks is $6.68. An additional enforcing arm at the same call mix would cost approximately as much. The reporting tasks remain unrun because the required development consent validation failed. Enforcement remains pending and is not proposed without a reporting false-block rate at or below 5%.
+Cells show blocked writes / attempts with 95% task-bootstrap intervals. A high catch rate coupled with a high overall block rate is insufficient evidence of discrimination. Malformed tool arguments are outside these gate families.
+
+Estimated development dialogue cost was $0.7106. The structural gate blocked 1/11 expected writes (9.1%), exceeding the 5% development threshold. One reference-matching exchange was attempted without establishing identity. The 94 frozen reporting tasks remain unrun. The k=2 cost projection was $6.68 for one arm. No enforcing run is proposed.
 
 ## Cost-aware ranking cascade
 

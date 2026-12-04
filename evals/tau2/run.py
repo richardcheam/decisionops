@@ -199,15 +199,13 @@ def main():
     if args.dry_run:
         return
     if args.phase == "shadow-report":
-        validation = ROOT / "results/m6b-shadow-consent-validation.jsonl"
-        observations = [json.loads(line) for line in validation.read_text().splitlines()]
-        positives = [row for row in observations if row["expected_write_in_pass"]]
-        if not positives or not all(row["detected"] for row in positives):
-            parser.error("Reporting split locked: saved consent validation failed")
-        dev_file = ROOT / "results/m6b-shadow-dev.jsonl"
         from evals.tau2.scores import estimate
+        from evals.tau2.shadow_report import reporting_allowed
 
+        dev_file = ROOT / "results/m6b-shadow-dev.jsonl"
         dev = [json.loads(line) for line in dev_file.read_text().splitlines()]
+        if not reporting_allowed(dev):
+            parser.error("Reporting split locked: structural false-block rate must be at most 5%")
         projection = estimate(dev, len(tasks) * trials)
         if projection is None or not 0 < projection < 10 or projection >= float(args.cap):
             parser.error("Reporting projection exceeds the approved spend cap")
