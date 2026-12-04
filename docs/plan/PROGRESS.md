@@ -32,17 +32,10 @@
 | M10 MCP server | DONE | roadmap/m10-mcp | Authenticated SDK client verified all seven read-only tools and store isolation. |
 | M11 Policy retrieval with citations | DONE | roadmap/m11-policy-retrieval | Versioned clauses, staff-only explanatory citations, both retrieval paths measured. |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
-| M12b private AWS preparation | IN PROGRESS | roadmap/m12b-aws-preparation | Prepared private preview. Final packaging rechecks running. |
+| M12b private AWS preparation | DONE | roadmap/m12b-aws-preparation | Local private Compose, restore and both rollback failures verified. |
 | M12b AWS plan, apply and private preview | NEEDS HUMAN | roadmap/m12b-aws-preparation | Real account verification, resources and deployment are owner-run only. |
 | M12b public deployment acceptance | BLOCKED | roadmap/m12b-aws-preparation | Public sandbox isolation, provider/spend limits, monitoring and live checks are outside the prepared private preview. |
 | M13 Packaging for reviewers | TODO |  | Expanded portfolio and demo acceptance under v3. |
-
-## Current verification checkpoint
-
-M6b, M9 and M11 have passed their gates and are integrated into main. M12b
-remains on `roadmap/m12b-aws-preparation` until the corrected packaging gate
-passes. Check `/tmp/m12b-serial-retest.log` and `/tmp/m12b-package-retest.log`
-for EXIT. Never deploy from this checkpoint. The original checkout is preserved.
 
 ## Log
 
@@ -669,3 +662,5 @@ Passes serially
   SSH tunnel to verify liveness and readiness, then test one real bucket
   backup and restore. Leave public access closed pending the application
   guardrails, staging drills and public browser acceptance listed in the runbook.
+
+- M12b preparation verification complete on `3d06ae1bc6210c09107fa3184e315b3938a6497d`. Locked sync, lint and exact full serial PostgreSQL suite passed (552 tests, EXIT=0 in `/tmp/m12b-serial-retest.log`). Both app images built at the same SHA, and the corrected Compose layout passed startup, restore and both rollback scenarios (EXIT=0 in `/tmp/m12b-package-retest.log`). Changes since the tested SHA are documentation only. The operator owns live account actions and the public-readiness gaps remain tracked.
