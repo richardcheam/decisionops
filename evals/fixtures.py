@@ -57,7 +57,7 @@ def populate(connection, setup):
                 order_id=ORDER,
                 status="pending" if setup["payment"] == "unpaid" else "paid",
                 currency="EUR",
-                amount_minor=2500 * sum(quantities.values())
+                amount_minor=setup.get("unit_price_minor", 2500) * sum(quantities.values())
                 - int(setup["payment"] == "conflicting"),
             )
         )
