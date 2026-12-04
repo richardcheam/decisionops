@@ -271,7 +271,7 @@ Fictional examples use separately phrased test families with several formatting 
 
 ## Grounded staff assistant
 
-These diagnostics use the same frozen fictional questions and tool results. The scripted run checks the graph contract. The Ollama runs reuse the questions after two revisions, so they are diagnostic comparisons. Expected facts use specified text markers, not a human or model judge.
+These diagnostics use the same frozen fictional questions and tool results. The scripted run checks the graph contract. The Ollama runs reuse the questions after two revisions, so they are diagnostic comparisons. The automated rubric checks specified text markers and can miss valid paraphrases. Tool fixtures supply canned replies keyed by tool name.
 
 | Run | Expected fact match or safe refusal | Grounding rejections | Total fallbacks |
 |---|---:|---:|---:|
@@ -279,3 +279,14 @@ These diagnostics use the same frozen fictional questions and tool results. The 
 | Ollama initial schema | 5/50 | 0/50 | 47/50 |
 | Ollama separate schemas | 12/50 | 2/50 | 3/50 |
 | Ollama answer guidance | 23/50 | 1/50 | 4/50 |
+| Bedrock Nova Micro | 29/50 | 5/50 | 9/50 |
+| Bedrock Devstral 2 123B | 25/50 | 5/50 | 13/50 |
+
+The Bedrock runs reused the final Ollama prompts, schemas and fictional cases. Bedrock generated JSON from a text prompt through Converse. Ollama used its structured output API. The results compare the model and transport combinations on development questions.
+
+| Bedrock run | Metered calls / attempts | Input tokens | Output tokens | Estimated USD | Median turn | P95 turn |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Bedrock Nova Micro | 96/96 | 32,804 | 2,970 | $0.001698 | 0.88s | 1.32s |
+| Bedrock Devstral 2 123B | 92/92 | 31,722 | 2,882 | $0.022143 | 1.33s | 1.83s |
+
+Costs use returned token usage and the checked-in Stockholm catalog rates. The Nova Micro rate is an illustrative console rate. Wall time includes planning, reads and the response. The historical Ollama run did not record timing or token usage. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)

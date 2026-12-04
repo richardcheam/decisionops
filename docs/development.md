@@ -237,3 +237,16 @@ python3 -m evals.report --check
 With a loopback Langfuse project configured, run
 `uv run --locked --all-groups python -m evals.staff_assistant --sync-fictional`
 to import and read back the frozen fictional dataset.
+
+With the configured Stockholm Bedrock models and AWS credentials in the
+shell, run the same fictional cases for Nova Micro and Devstral. Keep both
+models in one run to share the $2 reservation ledger. Resume with the same
+output path and its matching SQLite file. The raw responses stay under `runs/`.
+
+```bash
+umask 077
+export AWS_REGION=eu-north-1 DECISIONOPS_BEDROCK_LIVE=1
+uv run --locked --all-groups python -m evals.staff_assistant --bedrock --out runs/m9-bedrock.jsonl --resume
+python3 -m evals.staff_assistant_report --freeze-bedrock runs/m9-bedrock.jsonl
+python3 -m evals.report
+```
