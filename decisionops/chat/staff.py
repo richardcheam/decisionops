@@ -208,6 +208,8 @@ def message(
     *,
     model=None,
     insight_writer=None,
+    assistant=None,
+    progress=None,
 ):
     previous = (
         c.execute(
@@ -227,6 +229,40 @@ def message(
         return previous["response"]
     store = conversation["store_id"]
     references, unknown_display_number = resolve_order_references(c, store, text)
+    if (
+        assistant is not None
+        and not unknown_display_number
+        and len(references) <= 1
+        and not is_help_request(text)
+    ):
+        from decisionops.chat.assistant import ask
+        from decisionops.chat.staff_reads import StaffReads, TOOLS
+
+        selected_case = conversation["selected_case_id"]
+        # Never pass internal identifiers to the model. An explicit reference
+        # can supply context without changing the saved selection.
+        reads = StaffReads(c, store, selected=selected_case, now=now)
+        order = None
+        if references:
+            order = c.scalar(
+                sa.select(db.orders.c.display_number).where(
+                    db.orders.c.store_id == store, db.orders.c.id == references[0]
+                )
+            )
+
+        def dispatch(name, argument):
+            if name not in TOOLS:
+                raise ValueError("Unknown assistant tool")
+            if name in {"get_case", "get_timeline"}:
+                return getattr(reads, name)(argument or order)
+            if name == "find_cases":
+                return reads.find_cases(argument or "")
+            return getattr(reads, name)()
+
+        result = ask(assistant, dispatch, text, progress=progress, model=model)
+        if result is not None:
+            result.update(intent="assistant", selected_case_id=selected_case)
+            return _save(c, conversation, request_id, text, result)
     # Scope ambiguity is resolved by staff, before any configured router can
     # choose a case or request an investigation on their behalf.
     if unknown_display_number or len(references) > 1:
@@ -234,10 +270,13 @@ def message(
     elif is_help_request(text):
         intent = Intent("help")
     else:
-        intent = (router or DemoRouter()).choose(text)
-    if intent.kind == "investigate" and not re.match(
-        r"^(?:please |can you |could you )?(?:investigate|fix|check|handle)\b",
-        " ".join(text.casefold().split()),
+        intent = (DemoRouter() if assistant is not None else router or DemoRouter()).choose(text)
+    if intent.kind == "investigate" and (
+        assistant is not None
+        or not re.match(
+            r"^(?:please |can you |could you )?(?:investigate|fix|check|handle)\b",
+            " ".join(text.casefold().split()),
+        )
     ):
         intent = Intent("status")
     if not unknown_display_number and len(references) == 1:
@@ -406,6 +445,10 @@ def message(
             else "Several cases or parcels match. Select the exact case.",
             case_links=links,
         )
+    return _save(c, conversation, request_id, text, result)
+
+
+def _save(c, conversation, request_id, text, result):
     # Serialize timestamps once so replay returns byte-equivalent JSON values.
     from decisionops.agents.evidence import canonical
 

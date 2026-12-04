@@ -1,22 +1,50 @@
 """Opt-in chat events. Only completed business replies are authoritative."""
 
 import json
+from queue import Queue
+from threading import BoundedSemaphore, Thread
 
 from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 
 CONTENT_TYPE = "text/event-stream"
+_ASSISTANTS = BoundedSemaphore(4)
 
 
 def _event(kind, value):
     return f"event: {kind}\ndata: {json.dumps(value, ensure_ascii=False)}\n\n"
 
 
-def stream_reply(reply, *, narrator=None, progress):
+def _live_reply(reply):
+    if not _ASSISTANTS.acquire(blocking=False):
+        raise HTTPException(503)
+    updates = Queue()
+
+    def work():
+        try:
+            result = reply(lambda update: updates.put(("progress", update)))
+            updates.put(("reply", result))
+        except Exception as error:
+            updates.put(("error", error))
+        finally:
+            _ASSISTANTS.release()
+
+    Thread(target=work, daemon=True).start()
+    while True:
+        kind, payload = updates.get()
+        if kind == "progress":
+            yield _event(kind, payload)
+        elif kind == "error":
+            raise payload
+        else:
+            return payload
+
+
+def stream_reply(reply, *, narrator=None, progress, live=False):
     def events():
         yield _event("progress", progress)
         try:
-            result = reply()
+            result = (yield from _live_reply(reply)) if live else reply()
         except HTTPException as error:
             yield _event("error", {"status": error.status_code})
             return
