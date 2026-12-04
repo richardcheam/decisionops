@@ -1024,7 +1024,7 @@ def create_app(
                 )
                 recommendation["provider_cost_usd"] = 0
                 observation.update(recommendation)
-            tracer.emit(trace_id, "end", attempt=1, output=recommendation)
+            tracer.emit(trace_id, "stop", attempt=1, output=recommendation)
             options = rank_options(choices["allowed"])
             options.sort(key=lambda option: option["action"] != recommendation["action"])
             return {
