@@ -495,6 +495,49 @@ def _run(args, corpus, cases, fingerprint):
         engine.dispose()
 
 
+def index_benchmark(url):
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine
+
+    from decisionops.llm.policy_models import PolicyModelSettings
+    from decisionops.store.policy_search import index_policy_clauses, load_policy_clauses
+
+    settings = PolicyModelSettings.from_env()
+    if settings.embedding_provider != "ollama":
+        raise ValueError("The benchmark index uses only local Ollama embeddings")
+    engine = create_engine(url)
+    clauses = load_policy_clauses()
+    embedder = settings.embedder()
+    try:
+        with engine.begin() as connection:
+            migration = Config(str(ROOT / "alembic.ini"))
+            migration.attributes["connection"] = connection
+            command.upgrade(migration, "head")
+            indexed = {
+                row.clause_id
+                for row in connection.exec_driver_sql(
+                    "SELECT clause_id FROM commerce_policy_clauses "
+                    "WHERE embedding_model = %s AND embedding IS NOT NULL AND contextual_embedding IS NOT NULL",
+                    (embedder.model_id,),
+                )
+            }
+        pending = [clause for clause in clauses if clause.clause_id not in indexed]
+        print(f"{len(clauses) - len(pending)}/{len(clauses)} clauses already indexed", flush=True)
+        for start in range(0, len(pending), 16):
+            batch = pending[start : start + 16]
+            with engine.begin() as connection:
+                index_policy_clauses(connection, batch, embedder=embedder)
+            print(
+                f"Indexed {min(start + 16, len(pending))}/{len(pending)} remaining clauses",
+                flush=True,
+            )
+        with engine.begin() as connection:
+            connection.exec_driver_sql("ANALYZE commerce_policy_clauses")
+    finally:
+        engine.dispose()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -506,12 +549,18 @@ def main():
     run.add_argument("--selection", type=Path, default=SELECTION)
     run.add_argument("--dev-results", type=Path, default=DEV_RESULTS)
     run.add_argument("--device", default="local host")
+    commands.add_parser("index")
     select = commands.add_parser("select")
     select.add_argument("--dev-results", type=Path, default=DEV_RESULTS)
     select.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     corpus, questions, fingerprint = load_benchmark()
-    if args.command == "run":
+    if args.command == "index":
+        url = os.getenv("COMMERCE_TEST_DATABASE_URL")
+        if not url:
+            parser.error("Set COMMERCE_TEST_DATABASE_URL to a disposable pgvector database")
+        index_benchmark(url)
+    elif args.command == "run":
         if not os.getenv("COMMERCE_TEST_DATABASE_URL"):
             parser.error(
                 "Set COMMERCE_TEST_DATABASE_URL to the indexed, disposable pgvector database"

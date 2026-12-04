@@ -157,13 +157,12 @@ class StaffReads:
             )
             if version is None:
                 return {"citations": []}
-        language = language or (
-            "fr"
-            if re.search(
-                r"[àâçéèêëîïôùûüœ]|\b(?:quels?|quelle|est-ce|pourquoi|quel délai)\b", query, re.I
-            )
-            else "en"
-        )
+        if language is None:
+            if re.search(r"\b(?:in english|en anglais)\b", query, re.I):
+                language = "en"
+            else:
+                french = r"[àâçéèêëîïôùûüœ]|\b(?:quels?|quelle|est-ce|pourquoi|quel délai|combien|en français|in french)\b"
+                language = "fr" if re.search(french, query, re.I) else "en"
         clauses = configured_search_policy(
             self.c,
             query,

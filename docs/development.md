@@ -298,3 +298,13 @@ allow statement is scoped to the one model. No permission was applied.
   "Resource": "arn:aws:bedrock:eu-north-1::foundation-model/amazon.titan-embed-text-v2:0"
 }
 ```
+
+For the full research corpus, set `COMMERCE_TEST_DATABASE_URL` to an empty,
+disposable pgvector database instead of the demo database. With the local
+embedder configured and available, run
+`uv run --locked --all-groups python -m evals.policy_v2_eval index`.
+The command migrates the research database and resumes across committed index
+batches. The eval runner requires all frozen author and date variations to be
+available. M11's reported latency covers retrieval and quotation, including
+local query embeddings where applicable. It excludes the web request and
+staff assistant planning.
