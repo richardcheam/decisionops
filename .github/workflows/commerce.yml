@@ -43,6 +43,8 @@ jobs:
       - run: make setup
       - run: make lint
       - run: make test
+      - name: Model-free product evaluation gate
+        run: uv run --locked python -m evals.ci_gate
       - name: Install Chromium
         run: cd frontend && npx playwright install --with-deps chromium
       - name: Delivery browser verification
