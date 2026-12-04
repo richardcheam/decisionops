@@ -9,7 +9,14 @@ import sqlalchemy as sa
 from decisionops.store import schema as db
 from decisionops.store import delivery
 
-TOOLS = ("get_case", "find_cases", "get_queue", "get_weekly_report", "get_timeline")
+TOOLS = (
+    "get_case",
+    "find_cases",
+    "get_queue",
+    "get_weekly_report",
+    "get_timeline",
+    "search_policy",
+)
 PARIS = ZoneInfo("Europe/Paris")
 
 
@@ -17,6 +24,15 @@ def date_text(value):
     if isinstance(value, str):
         value = datetime.fromisoformat(value)
     return value.astimezone(PARIS).strftime("%d %b %Y, %H:%M").lstrip("0")
+
+
+def policy_answer(result):
+    citations = result["citations"][:2]
+    lines = []
+    for clause in citations:
+        quote = clause["text"] if len(clause["text"]) <= 285 else clause["title"]
+        lines.append(f"{quote} [{clause['clause_id']}]")
+    return {"text": "\n".join(lines) or "No policy covers this.", "actions": []}
 
 
 class StaffReads:
@@ -98,6 +114,48 @@ class StaffReads:
                 if row["verified"]
             ],
         }
+
+    def search_policy(self, query, *, language=None, order=None):
+        from decisionops.domain.cases import clock
+        from decisionops.store.policy_search import configured_search_policy
+
+        if not query.strip():
+            return {"citations": []}
+        case = self._case(order)
+        if (order or self.selected) and not case:
+            return {"citations": []}
+        version = None
+        as_of = clock(self.c, self.now).astimezone(PARIS).date()
+        if case:
+            as_of = case["created_at"].astimezone(PARIS).date()
+            version = self.c.scalar(
+                sa.select(db.policies.c.version)
+                .join(db.orders, db.policies.c.id == db.orders.c.policy_id)
+                .where(
+                    db.orders.c.id == case["order_id"],
+                    db.orders.c.store_id == self.store,
+                    db.policies.c.store_id == self.store,
+                )
+            )
+            if version is None:
+                return {"citations": []}
+        language = language or (
+            "fr"
+            if re.search(
+                r"[àâçéèêëîïôùûüœ]|\b(?:quels?|quelle|est-ce|pourquoi|quel délai)\b", query, re.I
+            )
+            else "en"
+        )
+        clauses = configured_search_policy(
+            self.c,
+            query,
+            store_id=self.store,
+            language=language,
+            as_of=as_of,
+            policy_version=version,
+            limit=3,
+        )
+        return {"citations": [clause.citation() for clause in clauses]}
 
     def _order_numbers(self, order_ids):
         return dict(

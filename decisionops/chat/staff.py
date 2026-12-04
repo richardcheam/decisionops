@@ -250,6 +250,18 @@ def message(
                 )
             )
 
+        previous_policy_question = None
+        if re.search(r"^(?:and|what about|does that|et|alors)\b", text.strip(), re.I):
+            previous_policy_question = c.scalar(
+                sa.select(db.conversation_messages.c.message)
+                .where(
+                    db.conversation_messages.c.conversation_id == conversation["id"],
+                    db.conversation_messages.c.response["policy_lookup"].astext == "true",
+                )
+                .order_by(db.conversation_messages.c.created_at.desc())
+                .limit(1)
+            )
+
         def dispatch(name, argument):
             if name not in TOOLS:
                 raise ValueError("Unknown assistant tool")
@@ -257,6 +269,8 @@ def message(
                 return getattr(reads, name)(argument or order)
             if name == "find_cases":
                 return reads.find_cases(argument or "")
+            if name == "search_policy":
+                return reads.search_policy(argument or text, order=order)
             return getattr(reads, name)()
 
         result = ask(
@@ -267,6 +281,7 @@ def message(
             model=model,
             case_id=selected_case,
             staff_id=conversation["actor"],
+            previous_policy_question=previous_policy_question,
         )
         if result is not None:
             result.update(intent="assistant", selected_case_id=selected_case)

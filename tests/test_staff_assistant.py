@@ -141,3 +141,22 @@ def test_trace_closes_and_keeps_real_tool_name(monkeypatch):
     assert trace.flush()
     assert records[0]["event"] == "start" and records[-1]["event"] == "stop"
     assert any(row.get("tool") == "get_weekly_report" for row in records)
+
+
+def test_policy_response_cites_only_text_returned_by_scoped_read():
+    from decisionops.chat.assistant import ask
+
+    def plan(*args, **kwargs):
+        return {"reads": [{"tool": "search_policy", "argument": "confirmed loss"}]}
+
+    citations = [{"clause_id": "store.en.v100.policy.3.1", "text": "The parcel must be lost."}]
+
+    def read(tool, argument):
+        assert (tool, argument) == ("search_policy", "confirmed loss")
+        return {"citations": citations}
+
+    answer = ask(plan, read, "What does this policy require?")
+    assert answer["text"] == "The parcel must be lost. [store.en.v100.policy.3.1]"
+    assert answer["actions"] == []
+    refused = ask(plan, lambda *_: {"citations": []}, "Does the shop insure pets?")
+    assert refused["text"] == "No policy covers this."

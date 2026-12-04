@@ -45,6 +45,7 @@ def test_mcp_scope_and_read_only_manifest():
                             "get_timeline",
                             "list_conditions",
                             "get_run",
+                            "search_policy",
                         }
                         assert all(
                             tool.annotations and tool.annotations.readOnlyHint for tool in tools
@@ -59,11 +60,19 @@ def test_mcp_scope_and_read_only_manifest():
                             ("get_run", {"order": "#FR-10482"}),
                             ("find_cases", {"query": "#FR-10482"}),
                             ("get_weekly_report", {}),
+                            (
+                                "search_policy",
+                                {"query": "confirmed loss replacement", "language": "en"},
+                            ),
                         ):
                             response = await session.call_tool(tool, arguments)
                             assert not response.isError, tool
                             if not store_has_data and tool == "find_cases":
                                 assert response.structuredContent["cases"] == []
+                            if tool == "search_policy":
+                                assert (
+                                    bool(response.structuredContent["citations"]) == store_has_data
+                                )
                             if not store_has_data and tool == "get_case":
                                 assert "order" not in response.structuredContent
                         assert (await session.call_tool("approve", {"order": "#FR-10482"})).isError
