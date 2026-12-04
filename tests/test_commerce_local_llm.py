@@ -117,10 +117,16 @@ class LLMFlowTests(unittest.TestCase):
         def choose(path, payload):
             prompt = json.loads(payload["messages"][-1]["content"])
             requests.append(prompt)
+            if "question_to_answer" in prompt:
+                return {
+                    "text": "Use Investigate on the case to start the checks.",
+                    "actions": ["open_case"],
+                }
+            if prompt.get("message") == "Please handle the Lyon delivery":
+                return {"reads": [{"tool": "get_case"}]}
             if "message" in prompt:
                 choices = {
                     "What can you help me?": "refund_help",
-                    "Please handle the Lyon delivery": "investigate",
                     "How do I report this parcel missing?": "report_nonreceipt",
                 }
                 return {"kind": choices[prompt["message"]]}
@@ -171,7 +177,13 @@ class LLMFlowTests(unittest.TestCase):
                 json={"message": "Please handle the Lyon delivery", "request_id": "start"},
             )
             self.assertEqual(response.status_code, 200, response.text)
-            run_id = response.json()["investigation"]["id"]
+            self.assertEqual(response.json()["intent"], "assistant")
+            self.assertNotIn("investigation", response.json())
+            details = client.get("/api/cases/" + lyon, auth=staff).json()
+            self.assertIsNone(details["shipment_investigation"])
+            started = client.post("/api/cases/" + lyon + "/investigate", auth=staff, json={})
+            self.assertEqual(started.status_code, 202, started.text)
+            run_id = started.json()["run_id"]
             result = staff_investigations.work_once(self.engine)
             self.assertEqual(result["run_id"], run_id)
             self.assertEqual(result["state"], "proposed")
