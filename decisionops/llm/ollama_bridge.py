@@ -12,7 +12,30 @@ MAX_REQUEST = 256 * 1024
 MAX_RESPONSE = 2 * 1024 * 1024
 
 
-def serve(address, subnet, model):
+def relay_payload(path, request, chat_model, embedding_model):
+    if not isinstance(request, dict):
+        raise ValueError("Expected an object")
+    if path == "/api/chat":
+        if request.get("model") != chat_model or type(request.get("stream")) is not bool:
+            raise PermissionError("Chat model or streaming mode is unavailable")
+        return {**request, "keep_alive": -1}, request["stream"]
+    if not embedding_model or request.get("model") != embedding_model:
+        raise PermissionError("Embedding model is unavailable")
+    source = request.get("input")
+    texts = source if isinstance(source, list) else [source]
+    if not 1 <= len(texts) <= 32 or any(
+        not isinstance(value, str) or not 1 <= len(value) <= 4096 for value in texts
+    ):
+        raise ValueError("Invalid embedding text")
+    return {
+        "model": embedding_model,
+        "input": source,
+        "truncate": False,
+        "keep_alive": "60s",
+    }, False
+
+
+def serve(address, subnet, model, embedding_model=None):
     network = ip_network(subnet)
     if ip_address(address) not in network or not network.is_private or network.is_loopback:
         raise ValueError("Ollama bridge requires a private Docker network")
@@ -22,7 +45,11 @@ def serve(address, subnet, model):
             if ip_address(self.client_address[0]) not in network:
                 self.send_error(403)
                 return
-            if (self.command, self.path) not in {("GET", "/api/version"), ("POST", "/api/chat")}:
+            if (self.command, self.path) not in {
+                ("GET", "/api/version"),
+                ("POST", "/api/chat"),
+                ("POST", "/api/embed"),
+            }:
                 self.send_error(404)
                 return
             length = self.headers.get("Content-Length", "0")
@@ -35,18 +62,13 @@ def serve(address, subnet, model):
             if self.command == "POST":
                 try:
                     body = self.rfile.read(int(length))
-                    request = json.loads(body)
-                    if (
-                        not isinstance(request, dict)
-                        or request.get("model") != model
-                        or type(request.get("stream")) is not bool
-                    ):
-                        self.send_error(403)
-                        return
-                    streaming = request["stream"]
-                    # The demo launcher unloads this model when the last relay stops.
-                    request["keep_alive"] = -1
-                    body = json.dumps(request).encode()
+                    payload, streaming = relay_payload(
+                        self.path, json.loads(body), model, embedding_model
+                    )
+                    body = json.dumps(payload).encode()
+                except PermissionError:
+                    self.send_error(403)
+                    return
                 except (OSError, ValueError):
                     self.send_error(400)
                     return
@@ -108,4 +130,5 @@ if __name__ == "__main__":
         os.environ["COMMERCE_OLLAMA_BRIDGE_ADDRESS"],
         os.environ["COMMERCE_OLLAMA_BRIDGE_SUBNET"],
         os.environ["COMMERCE_LLM_MODEL"],
+        os.environ.get("COMMERCE_POLICY_EMBEDDING_MODEL"),
     )
