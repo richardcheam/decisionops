@@ -192,6 +192,11 @@ def render(root=ROOT):
         v2 = [json.loads(line) for line in v2_path.read_text().splitlines()]
         partition = json.loads((root / "evals/tau2/partition.json").read_text())
         lines.extend(["", *render_v2(v2, partition)])
+    from evals.tau2.shadow_report import render as shadow_report
+
+    shadow = shadow_report(root)
+    if shadow:
+        lines.extend(["", shadow])
     return "\n".join(lines) + "\n"
 
 

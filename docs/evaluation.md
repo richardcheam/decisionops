@@ -208,6 +208,19 @@ These are legacy detector flags. The detector also flagged expected writes in pa
 
 Estimated settled dialogue cost was $1.5919. Projected reporting costs are $14.96 at k=2 and $29.93 at k=4 for both arms. The full runs need owner approval. These database-scored results use no GPT-4.1 judge.
 
+### Shadow gate evaluation (database-scored)
+
+On 18 saved baseline write attempts, the consent check agreed with 0/8 expected writes in passed tasks. Relative to that proxy, precision was 0/1 and recall was 0/8. These are agreement rates with expected actions, not ground-truth consent metrics. A passing database state cannot supply a missing proposal or affirmation.
+
+The unchanged upstream agent ran on 20 development tasks with non-interfering gates. Database successes were 8/20. The shadow decisions compare with exact task reference actions. A mismatched action may be an alternative path, so this is not a verified policy violation count.
+
+| Metric | Blocked / attempts [95% task-bootstrap interval] |
+|---|---:|
+| Off-reference writes caught | 5/5 [100.0%, 100.0%] |
+| Expected writes falsely blocked | 10/11 [66.6%, 100.0%] |
+
+Estimated development dialogue cost was $0.7106. At k=2, projected dialogue cost for one arm on the 94 reporting tasks is $6.68. An additional enforcing arm at the same call mix would cost approximately as much. The reporting tasks remain unrun because the required development consent validation failed. Enforcement remains pending and is not proposed without a reporting false-block rate at or below 5%.
+
 ## Cost-aware ranking cascade
 
 On 160 frozen delivery cases, three small-model calls vote on a first choice. Invalid output or low agreement escalates to one Devstral call. Eligible choices come from the business checks, filtered to the scoped claim and an affirmative store policy. With fewer than two choices there is no model call. No arm approves or executes. Only 3 held-out cases allowed more than one choice.
