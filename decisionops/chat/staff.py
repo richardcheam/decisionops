@@ -259,7 +259,15 @@ def message(
                 return reads.find_cases(argument or "")
             return getattr(reads, name)()
 
-        result = ask(assistant, dispatch, text, progress=progress, model=model)
+        result = ask(
+            assistant,
+            dispatch,
+            text,
+            progress=progress,
+            model=model,
+            case_id=selected_case,
+            staff_id=conversation["actor"],
+        )
         if result is not None:
             result.update(intent="assistant", selected_case_id=selected_case)
             return _save(c, conversation, request_id, text, result)

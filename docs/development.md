@@ -193,3 +193,23 @@ python3 -m evals.report --check
 With a local Langfuse project configured, run
 `uv run --locked --all-groups python -m evals.router_data --sync-fictional`
 to upsert the frozen fictional splits and verify every item through read-back.
+
+## Grounded staff assistant
+
+In the local model demo, open the staff assistant on a selected delivery case
+and ask what is still missing. The panel streams the names of the reads as
+they happen. Ask for a customer draft to see a draft you can copy.
+An approval or investigation still requires the regular staff controls.
+
+Reproduce the scripted or local diagnostic without paid calls:
+
+```bash
+export COMMERCE_LLM_MODEL=qwen35-local:2b
+uv run --locked --all-groups python -m evals.staff_assistant --out runs/staff-assistant-scripted.jsonl --resume
+uv run --locked --all-groups python -m evals.staff_assistant --real-local --out runs/staff-assistant-local.jsonl --resume
+python3 -m evals.report --check
+```
+
+With a loopback Langfuse project configured, run
+`uv run --locked --all-groups python -m evals.staff_assistant --sync-fictional`
+to import and read back the frozen fictional dataset.

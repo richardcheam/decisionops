@@ -10,6 +10,7 @@ if not __package__:
 
 from evals.cascade_report import render as render_cascade
 from evals.end_state_report import render
+from evals.staff_assistant_report import render as render_staff_assistant
 from evals.router_metrics import render as render_router
 from evals.tau2.scores import render as render_retail
 from evals.evidence_report import compare
@@ -145,6 +146,9 @@ def main(argv=None):
     router = render_router() if version == "v3" else ""
     if router:
         lines.extend([router.rstrip(), ""])
+    assistant = render_staff_assistant() if version == "v3" else ""
+    if assistant:
+        lines.extend([assistant.rstrip(), ""])
     args.out.write_text("\n".join(lines), encoding="utf-8")
 
 

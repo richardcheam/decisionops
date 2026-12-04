@@ -25,8 +25,23 @@ TOOLS = {
     "carrier_loss",
     "compensation_history",
     "inventory",
+    "get_case",
+    "find_cases",
+    "get_queue",
+    "get_weekly_report",
+    "get_timeline",
 }
-NODES = {"intake", "coordinator", "order", "shipment", "join", "worker"}
+NODES = {
+    "intake",
+    "coordinator",
+    "order",
+    "shipment",
+    "join",
+    "worker",
+    "staff_assistant_plan",
+    "staff_assistant_read",
+    "staff_assistant_reply",
+}
 EVENTS = {"start", "resume", "node", "tool", "model", "retry", "fallback", "stop", "failure"}
 STATUSES = {
     "active",

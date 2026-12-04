@@ -244,3 +244,14 @@ The existing typed router and the tuned router use the same local model. Three p
 The fictional customer set improved, while the staff set lost accuracy and macro-F1. ABCD accuracy improved but the router was overconfident on human-written requests. Deployment keeps this profile opt-in per role. [Routing configuration](development.md#router-calibration)
 
 Fictional examples use separately phrased test families with several formatting variants per family. The ABCD subset uses delexicalized opening requests from the original test split, stratified by mapped intent. ABCD labels derive from scenario metadata, which can include details absent from the first request. The results describe a human-written role-play dataset. [ABCD paper](https://aclanthology.org/2021.naacl-main.239/)
+
+## Grounded staff assistant
+
+These diagnostics use the same frozen fictional questions and tool results. The scripted run checks the graph contract. The Ollama runs reuse the questions after two revisions, so they are diagnostic comparisons. Expected facts use specified text markers, not a human or model judge.
+
+| Run | Expected fact match or safe refusal | Grounding rejections | Total fallbacks |
+|---|---:|---:|---:|
+| Scripted contract | 50/50 | 5/50 | 5/50 |
+| Ollama initial schema | 5/50 | 0/50 | 47/50 |
+| Ollama separate schemas | 12/50 | 2/50 | 3/50 |
+| Ollama answer guidance | 23/50 | 1/50 | 4/50 |
