@@ -129,8 +129,11 @@ terraform -chdir=infra/terraform test
 
 ## Publish and deploy the private preview (human-run)
 
-Set the repository variable `DECISIONOPS_PUBLISH_IMAGES=true` when you authorize
-publishing. The main-branch publish job pushes SHA-tagged artifacts to GHCR
+Set the repository variable `DECISIONOPS_PUBLISH_IMAGES=true` before the
+reviewed push to `main` that should publish the images. If the code is already
+on `main`, an owner-approved empty commit on a clean up-to-date checkout can
+trigger packaging of the same tree. Use that new commit's digests. The publish
+job pushes SHA-tagged artifacts to GHCR
 after infrastructure checks, the release rehearsal and the same-SHA application
 suite, including the model-free evaluation gate. Copy the app and web
 `sha256:…` digests from its summary. The host pulls by digest. An update to
@@ -247,13 +250,18 @@ inspect it before considering any production change.
 
 ```bash
 umask 077
+restore_dir=$(mktemp -d)
+recovered="$restore_dir/recovered.dump"
+checkout=/opt/decisionops
 aws --profile decisionops-restore s3api get-object --region eu-west-3 \
-  --bucket "$BACKUP_BUCKET" --key "$BACKUP_KEY" recovered.dump
-dc=(docker compose --project-directory "$PWD" -f deploy/production/compose.prod.yaml --env-file .env.production)
-"${dc[@]}" exec -T database pg_restore --list < recovered.dump
+  --bucket "$BACKUP_BUCKET" --key "$BACKUP_KEY" "$recovered"
+dc=(docker compose --project-directory "$checkout"
+    -f "$checkout/deploy/production/compose.prod.yaml"
+    --env-file "$checkout/.env.production")
+"${dc[@]}" exec -T database pg_restore --list < "$recovered"
 "${dc[@]}" exec -T database createdb -U decisionops restored_preview
 "${dc[@]}" exec -T database pg_restore -U decisionops -d restored_preview \
-  --exit-on-error < recovered.dump
+  --exit-on-error < "$recovered"
 "${dc[@]}" exec -T database psql -U decisionops -d restored_preview \
   -Atqc 'SELECT version_num FROM alembic_version; SELECT count(*) FROM orders;'
 ```
