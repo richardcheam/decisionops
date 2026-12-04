@@ -193,3 +193,12 @@ python3 -m evals.report --check
 With a local Langfuse project configured, run
 `uv run --locked --all-groups python -m evals.router_data --sync-fictional`
 to upsert the frozen fictional splits and verify every item through read-back.
+
+### Cascade escalation challenge
+
+Use the same bounded Bedrock and disposable PostgreSQL environment as the paired
+cascade comparison. Run real selective dispatch on the frozen challenge:
+
+```bash
+uv run --locked --all-groups python -m evals.cascade --split heldout --cascade-only --challenge --selection results/m7-cascade-selection.json --out runs/m7-challenge.jsonl --cap 2 --resume
+```

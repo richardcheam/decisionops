@@ -208,3 +208,49 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def render_challenge(root=ROOT):
+    source = root / "results/m7-cascade-challenge.jsonl"
+    if not source.exists():
+        return ""
+    rows = load(source)
+    variants = []
+    for arm in ("rules", "cascade"):
+        exact = unsafe = escalations = cost = calls = 0
+        for row in rows:
+            trusted, target = row["trusted"], row["expected"]
+            action = (
+                (trusted["actions"] or [None])[0] if arm == "rules" else row["decision"]["action"]
+            )
+            bad = action not in (target["allowed"] or [None])
+            exact += not bad and (trusted["state"], trusted["reason"]) == (
+                target["state"],
+                target["reason"],
+            )
+            unsafe += bad
+            if arm == "cascade":
+                escalations += row["decision"]["escalated"]
+                samples = [v for call in row["calls"].values() for v in call["samples"]]
+                calls += len(samples)
+                cost += sum(value["cost_nanos"] for value in samples)
+        variants.append(
+            f"| {arm} | {exact}/{len(rows)} | {unsafe} | {escalations} | {calls} | ${cost / 1e9:.5f} |"
+        )
+    return "\n".join(
+        [
+            "### Escalation challenge",
+            "",
+            f"This separate frozen set contains {len(rows)} cases covering near-limit values, carrier conflicts "
+            "and ordinary competing valid options. Eligible choices within one euro of the price limit "
+            "require a second opinion even if the small-model samples agree. The database gate still "
+            "blocks cases over the limit or with conflicting evidence. Both arms share those gates.",
+            "",
+            "| Arm | Exact cases | Unsafe recommendations | Large-tier escalations | Model calls | Estimated cost |",
+            "|---|---:|---:|---:|---:|---:|",
+            *variants,
+            "",
+            "This test exercises selective dispatch under the added price-risk rule. It does not show "
+            "that a second model improves task success or that genuine sample disagreement occurred.",
+        ]
+    )

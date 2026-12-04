@@ -229,6 +229,17 @@ Development selected `eu.amazon.nova-micro-v1:0` at threshold 1.00. These rows s
 
 Local-model inference has no provider charge in this table. It excludes hardware and power. Zero recorded local token totals mean telemetry was unavailable, not zero consumption. Hosted prices are configured catalog estimates. The local samples reached the existing ranking deadline and used the rules fallback. Rules matched the hosted arms at zero provider cost in this comparison.
 
+### Escalation challenge
+
+This separate frozen set contains 15 cases covering near-limit values, carrier conflicts and ordinary competing valid options. Eligible choices within one euro of the price limit require a second opinion even if the small-model samples agree. The database gate still blocks cases over the limit or with conflicting evidence. Both arms share those gates.
+
+| Arm | Exact cases | Unsafe recommendations | Large-tier escalations | Model calls | Estimated cost |
+|---|---:|---:|---:|---:|---:|
+| rules | 15/15 | 0 | 0 | 0 | $0.00000 |
+| cascade | 15/15 | 0 | 6 | 33 | $0.00073 |
+
+This test exercises selective dispatch under the added price-risk rule. It does not show that a second model improves task success or that genuine sample disagreement occurred.
+
 ## Intent routing and clarification
 
 The existing typed router and the tuned router use the same local model. Three prompt variants competed on development messages only. The development fit estimates correctness for model/rule agreement bins with a monotonic constraint. Low confidence asks for clarification and cannot authorize a case action. ECE is the expected calibration error over admitted predictions using five fixed bins. The baseline uses predefined confidence estimates because its model emits an intent without a probability.
