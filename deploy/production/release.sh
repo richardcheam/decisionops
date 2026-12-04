@@ -19,7 +19,7 @@ port=${DECISIONOPS_PREVIEW_PORT:-8180}
 compose() {
   local env_file=$1
   shift
-  docker compose -p "$project" -f compose.prod.yaml --env-file "$env_file" "$@"
+  docker compose --project-directory "$PWD" -p "$project" -f deploy/production/compose.prod.yaml --env-file "$env_file" "$@"
 }
 
 ready() {

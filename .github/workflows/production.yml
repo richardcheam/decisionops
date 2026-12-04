@@ -47,7 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: docker build -f docker/Dockerfile.app -t decisionops-rehearsal-app:local .
-      - run: docker build -f docker/Dockerfile.production-web -t decisionops-rehearsal-web:local .
+      - run: docker build -f deploy/production/Dockerfile.web -t decisionops-rehearsal-web:local .
       - run: bash deploy/production/rehearse.sh
 
   aws-plan:
@@ -96,7 +96,7 @@ jobs:
           registry="ghcr.io/${GITHUB_REPOSITORY,,}"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker buildx build --push -f docker/Dockerfile.app -t "$registry/app:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/app.json" .
-          docker buildx build --push -f docker/Dockerfile.production-web -t "$registry/web:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/web.json" .
+          docker buildx build --push -f deploy/production/Dockerfile.web -t "$registry/web:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/web.json" .
           for image in app web; do
             digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/$image.json")
             printf '%s@%s\n' "$registry/$image" "$digest" >> "$GITHUB_STEP_SUMMARY"

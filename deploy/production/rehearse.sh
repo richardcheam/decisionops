@@ -20,13 +20,13 @@ cleanup() {
   trap - EXIT
   if [[ -f .env.production ]]; then
     if ((status != 0)); then
-      docker compose -p "$DECISIONOPS_COMPOSE_PROJECT" -f compose.prod.yaml --env-file .env.production ps
-      docker compose -p "$DECISIONOPS_COMPOSE_PROJECT" -f compose.prod.yaml --env-file .env.production logs --tail=40
+      docker compose --project-directory "$PWD" -p "$DECISIONOPS_COMPOSE_PROJECT" -f deploy/production/compose.prod.yaml --env-file .env.production ps
+      docker compose --project-directory "$PWD" -p "$DECISIONOPS_COMPOSE_PROJECT" -f deploy/production/compose.prod.yaml --env-file .env.production logs --tail=40
     fi
-    docker compose -p "$DECISIONOPS_COMPOSE_PROJECT" -f compose.prod.yaml --env-file .env.production down --volumes
+    docker compose --project-directory "$PWD" -p "$DECISIONOPS_COMPOSE_PROJECT" -f deploy/production/compose.prod.yaml --env-file .env.production down --volumes
   else
     DECISIONOPS_APP_IMAGE="$app" DECISIONOPS_WEB_IMAGE="$web" \
-      docker compose -p "$DECISIONOPS_COMPOSE_PROJECT" -f compose.prod.yaml --env-file runtime.env down --volumes
+      docker compose --project-directory "$PWD" -p "$DECISIONOPS_COMPOSE_PROJECT" -f deploy/production/compose.prod.yaml --env-file runtime.env down --volumes
   fi
   docker image rm "$bad_web" "$bad_worker" >/dev/null 2>&1 || true
   rm -rf -- "$scratch"
@@ -35,7 +35,7 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir -p deploy/production
-cp -- "$root/compose.prod.yaml" .
+cp -- "$root/deploy/production/compose.prod.yaml" deploy/production/
 cp -- "$root/deploy/production/release.sh" deploy/production/
 umask 077
 {
@@ -43,11 +43,11 @@ umask 077
   printf 'COMMERCE_STAFF_PASSWORD=%s\n' "$(openssl rand -hex 24)"
 } > runtime.env
 export DECISIONOPS_APP_IMAGE="$app" DECISIONOPS_WEB_IMAGE="$web"
-docker compose -p "$DECISIONOPS_COMPOSE_PROJECT" -f compose.prod.yaml --env-file runtime.env config --quiet
+docker compose --project-directory "$PWD" -p "$DECISIONOPS_COMPOSE_PROJECT" -f deploy/production/compose.prod.yaml --env-file runtime.env config --quiet
 unset DECISIONOPS_APP_IMAGE DECISIONOPS_WEB_IMAGE
 DECISIONOPS_READY_ATTEMPTS=$good_attempts ./deploy/production/release.sh "$app" "$web" < runtime.env
 
-compose=(docker compose -p "$DECISIONOPS_COMPOSE_PROJECT" -f compose.prod.yaml --env-file .env.production)
+compose=(docker compose --project-directory "$PWD" -p "$DECISIONOPS_COMPOSE_PROJECT" -f deploy/production/compose.prod.yaml --env-file .env.production)
 url="http://127.0.0.1:$DECISIONOPS_PREVIEW_PORT"
 curl --fail --silent --max-time 3 "$url/health" | jq -e '.status == "live"' >/dev/null
 curl --fail --silent --max-time 3 "$url/" | grep -q '<title>'

@@ -8,7 +8,7 @@ cd "$root"
 dump=$(mktemp)
 trap 'rm -f -- "$dump"' EXIT
 
-compose=(docker compose -f compose.prod.yaml --env-file .env.production)
+compose=(docker compose --project-directory "$PWD" -f deploy/production/compose.prod.yaml --env-file .env.production)
 "${compose[@]}" exec -T database pg_dump -U decisionops -Fc decisionops > "$dump"
 "${compose[@]}" exec -T database pg_restore --list < "$dump" >/dev/null
 

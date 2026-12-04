@@ -34,7 +34,7 @@ Run these commands from the checkout with Docker Compose v2, OpenSSL, curl, jq a
 
 ```bash
 docker build -f docker/Dockerfile.app -t decisionops-rehearsal-app:local .
-docker build -f docker/Dockerfile.production-web -t decisionops-rehearsal-web:local .
+docker build -f deploy/production/Dockerfile.web -t decisionops-rehearsal-web:local .
 bash deploy/production/rehearse.sh
 ```
 
@@ -208,8 +208,8 @@ completed business actions before starting workers again.
 Inspect the currently configured services on the host.
 
 ```bash
-docker compose -f compose.prod.yaml --env-file .env.production ps
-docker compose -f compose.prod.yaml --env-file .env.production logs --tail=100
+docker compose --project-directory "$PWD" -f deploy/production/compose.prod.yaml --env-file .env.production ps
+docker compose --project-directory "$PWD" -f deploy/production/compose.prod.yaml --env-file .env.production logs --tail=100
 ```
 
 ## Backup, restore and rotation (human-run)
@@ -249,7 +249,7 @@ inspect it before considering any production change.
 umask 077
 aws --profile decisionops-restore s3api get-object --region eu-west-3 \
   --bucket "$BACKUP_BUCKET" --key "$BACKUP_KEY" recovered.dump
-dc=(docker compose -f compose.prod.yaml --env-file .env.production)
+dc=(docker compose --project-directory "$PWD" -f deploy/production/compose.prod.yaml --env-file .env.production)
 "${dc[@]}" exec -T database pg_restore --list < recovered.dump
 "${dc[@]}" exec -T database createdb -U decisionops restored_preview
 "${dc[@]}" exec -T database pg_restore -U decisionops -d restored_preview \
@@ -332,7 +332,7 @@ after confirming retention, remove any old object versions, and delete the
 runtime IAM access keys. Terraform protects a non-empty bucket by default.
 
 ```bash
-docker compose -f compose.prod.yaml --env-file .env.production down
+docker compose --project-directory "$PWD" -f deploy/production/compose.prod.yaml --env-file .env.production down
 terraform -chdir=infra/terraform plan -destroy
 make infra-destroy
 ```
