@@ -1,0 +1,49 @@
+name: decisionops-m11scale
+x-postgres: &postgres
+  image: pgvector/pgvector:0.8.2-pg16-bookworm@sha256:00ba258a66dac104fd5171074a0084462a64a1369d8513f3d0a634e2f24d15bc
+  environment:
+    POSTGRES_USER: m11scale
+    POSTGRES_PASSWORD: m11scale
+    POSTGRES_DB: m11scale
+  command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_parallel_workers=0", "-c", "autovacuum=off"]
+  ports: ["127.0.0.1:55436:5432"]
+  cpus: 2
+  mem_limit: 2g
+  memswap_limit: 2g
+  shm_size: 512m
+  healthcheck:
+    test: ["CMD", "pg_isready", "-U", "m11scale", "-d", "m11scale"]
+    interval: 2s
+    timeout: 2s
+    retries: 15
+services:
+  exact:
+    <<: *postgres
+    container_name: m11scale-exact
+    volumes: ["exact-data:/var/lib/postgresql/data"]
+  vector:
+    <<: *postgres
+    container_name: m11scale-vector
+    volumes: ["vector-data:/var/lib/postgresql/data"]
+  halfvec:
+    <<: *postgres
+    container_name: m11scale-halfvec
+    volumes: ["halfvec-data:/var/lib/postgresql/data"]
+  qdrant:
+    image: qdrant/qdrant:v1.15.5@sha256:0fb8897412abc81d1c0430a899b9a81eb8328aa634e7242d1bc804c1fe8fe863
+    container_name: m11scale-qdrant
+    ports: ["127.0.0.1:56333:6333"]
+    cpus: 2
+    mem_limit: 2g
+    memswap_limit: 2g
+    volumes: ["qdrant-data:/qdrant/storage"]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/6333'"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+volumes:
+  exact-data:
+  vector-data:
+  halfvec-data:
+  qdrant-data:
