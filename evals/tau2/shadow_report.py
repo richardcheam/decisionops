@@ -94,6 +94,16 @@ def render(root=ROOT):
             _fmt(ratio_interval(rows, family, expected)) for expected in GROUPS.values()
         )
         lines.append(f"| {family.capitalize()} | {values} |")
+    threshold = (
+        "meets the 5% development threshold"
+        if reporting_allowed(rows)
+        else "does not meet the 5% development threshold"
+    )
+    rate = (
+        f"{blocked}/{expected} expected writes ({blocked / expected:.1%})"
+        if expected
+        else "no expected writes"
+    )
     lines.extend(
         [
             "",
@@ -102,11 +112,9 @@ def render(root=ROOT):
             "of discrimination. Malformed tool arguments are outside these gate families.",
             "",
             f"Estimated development dialogue cost was ${cost:.4f}. "
-            f"The structural gate blocked {blocked}/{expected} expected writes "
-            f"({blocked / expected:.1%}), exceeding the 5% development threshold. "
-            "One reference-matching exchange was attempted without establishing identity. "
-            f"The 94 frozen reporting tasks remain unrun. The k=2 cost projection was ${projected:.2f} "
-            "for one arm. No enforcing run is proposed.",
+            f"The structural gate blocked {rate}. This result {threshold}. "
+            f"The {len(plan['reporting'])} frozen reporting tasks have no published observations. "
+            f"The k=2 cost projection was ${projected:.2f} for one arm. No enforcing run is proposed.",
         ]
     )
     v2_source = root / "results/m6b-v2-gate-rescore.jsonl"
