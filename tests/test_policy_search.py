@@ -207,3 +207,19 @@ def test_rerank_rejects_low_scores_and_preserves_a_separate_parent_context(index
     assert [(clause.clause_id, clause.text, clause.parent_text) for clause in matches] == [
         ("preferred", "Signalez les colis endommagés.", "Procédure générale")
     ]
+
+
+def test_auto_uses_the_frozen_dense_profile_for_a_matching_local_index(indexed, monkeypatch):
+    from decisionops.llm.policy_models import PolicyModelSettings
+    from decisionops.store.policy_search import configured_search_policy
+
+    monkeypatch.setenv("COMMERCE_POLICY_SEARCH_MODE", "auto")
+    monkeypatch.setenv("COMMERCE_POLICY_EMBEDDING_PROVIDER", "ollama")
+    monkeypatch.setattr(PolicyModelSettings, "embedder", lambda _: FakeEmbedder())
+    connection, _ = indexed
+    scope = dict(store_id="one", language="fr", as_of=date(2026, 8, 1))
+    # This fixture has no literal match for the query. The matching dense
+    # representation supplies the result instead.
+    dense = configured_search_policy(connection, "mots différents", **scope)
+    assert [clause.clause_id for clause in dense] == ["fr-current"]
+    assert configured_search_policy(connection, "parcel", **scope) == []
