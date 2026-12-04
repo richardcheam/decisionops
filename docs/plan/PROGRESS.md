@@ -31,6 +31,10 @@
 | M9 paid development comparison | DONE | roadmap/m9-model-comparison | Two hosted arms, paired 50-case before/after runs, and final serial gate. |
 | M10 MCP server | DONE | roadmap/m10-mcp | Authenticated SDK client verified all seven read-only tools and store isolation. |
 | M11 Policy retrieval with citations | DONE | roadmap/m11-policy-retrieval | Versioned clauses, staff-only explanatory citations, both retrieval paths measured. |
+| M11 v2 Hybrid policy retrieval | IN PROGRESS | roadmap/m11-hybrid-retrieval | Preserve M11 v1 baseline. |
+| M11-scale Vector search at scale | TODO |  | Compare exact, pgvector and Qdrant using frozen public neighbours. |
+| M7b Cascade judgement showcase | TODO |  | Freeze labels first and enforce the $3 combined cap. |
+| M9 Nova Micro miss audit | TODO |  | Audit the 21 saved development misses offline. |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
 | M12b private AWS preparation | DONE | roadmap/m12b-aws-preparation | Local private Compose, restore and both rollback failures verified. |
 | M12b AWS plan, apply and private preview | NEEDS HUMAN | roadmap/m12b-aws-preparation | Real account verification, resources and deployment are owner-run only. |
@@ -664,3 +668,7 @@ Passes serially
   guardrails, staging drills and public browser acceptance listed in the runbook.
 
 - M12b preparation verification complete on `3d06ae1bc6210c09107fa3184e315b3938a6497d`. Locked sync, lint and exact full serial PostgreSQL suite passed (552 tests, EXIT=0 in `/tmp/m12b-serial-retest.log`). Both app images built at the same SHA, and the corrected Compose layout passed startup, restore and both rollback scenarios (EXIT=0 in `/tmp/m12b-package-retest.log`). Changes since the tested SHA are documentation only. The operator owns live account actions and the public-readiness gaps remain tracked.
+
+### Roadmap v3.2
+
+- Imported the owner-supplied v3.2 roadmap. Retained the v1 policy retrieval baseline and the M12b handoff. AWS resource changes and deployment remain owner-run. Resume with M11 v2.
