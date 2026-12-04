@@ -178,16 +178,27 @@ def test_sweep_reproduces_seed_outcomes_with_no_batch_approval_or_creation(batch
 
 
 @pytest.mark.parametrize("mode", ["shadow", "on"])
-def test_policy_sweep_records_shadow_decisions_or_confirms_only_ready_cases(batch_app, mode):
+def test_policy_sweep_records_shadow_decisions_or_confirms_only_ready_cases(
+    batch_app, mode, monkeypatch
+):
     from datetime import timedelta
 
     import sqlalchemy as sa
 
+    from decisionops.agents import run_jobs
     from decisionops.agents.investigation_worker import work_once
     from decisionops.domain.cases import clock
     from decisionops.store import schema as db
     from decisionops.store.approval_automation import advance
 
+    # This test checks policy outcomes, not lease expiry. Keep ownership
+    # stable on a loaded test host; the recovery tests cover short leases.
+    claim = run_jobs.claim
+
+    def claim_for_policy_test(*args, **kwargs):
+        return claim(*args, **{**kwargs, "lease_seconds": 180})
+
+    monkeypatch.setattr(run_jobs, "claim", claim_for_policy_test)
     store = "demo-store"
     engine, api, other = batch_app
     manager = ("batch-manager", "fictional-manager-only")
