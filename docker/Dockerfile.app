@@ -8,6 +8,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --only-group commerce --no-python-downloads --python /usr/local/bin/python
 COPY decisionops ./decisionops
 COPY data/commerce ./data/commerce
+COPY data/policies ./data/policies
 COPY migrations ./migrations
 COPY alembic.ini .python-version ./
 RUN useradd --uid 10001 --create-home commerce

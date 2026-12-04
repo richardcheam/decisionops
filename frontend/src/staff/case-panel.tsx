@@ -1,5 +1,6 @@
 import {OverrideReason, type OverrideCode} from "./override-reason";
 import { Dialog } from "./dialog";
+import { PolicyCitationLink } from "./policy-citation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CaseStatusTag, caseStatusLabels, formatCaseItems, formatCaseTime, resolutionLabels, resolutionSummary, type Resolution, type ResolutionAction, type Case } from "./case-data";
 import { ParcelTracker } from "../parcel-tracker";
@@ -167,7 +168,10 @@ function Conditions({ active, stale }: { active: Case; stale: boolean }) {
         {value === true ? "✓" : value === false ? "×" : value === null ? "?" : "·"}
       </span>
       <strong>{label}</strong>
-      <span>{conditionReason(active, key, value, stale)}</span>
+      <span>{conditionReason(active, key, value, stale)}
+        {key === "policy_permits" && typeof value === "boolean" && active.policy_check &&
+          <><br /><PolicyCitationLink citation={active.policy_check.citation} /></>}
+      </span>
     </li>;
   return <section className="card staff-conditions" aria-labelledby="staff-conditions-title">
     <div className="sectionhead"><h2 id="staff-conditions-title">Conditions</h2>
@@ -197,6 +201,11 @@ function CaseTimeline({ active, conflict, busy, onReadCarrierNote }: {
   const pair = terminalConflict(active);
   const conflicts = new Set(pair ? [pair.lost.id, pair.delivered.id] : []);
   const rows = [
+    ...(active.policy_check ? [{
+      id: "policy-check", at: active.policy_check.observed_at, source: "Coordinator",
+      label: "Store policy checked", note: "", quote: "", conflict: false,
+      citation: active.policy_check.citation,
+    }] : []),
     ...(active.delivery?.carrier_events ?? []).map(event => ({
       id: event.id, at: event.event_at, source: "Carrier", label: carrierLabels[event.status] ?? "Tracking updated",
       note: event.verified ? "Verified record" : "Unverified record", quote: "", conflict: conflicts.has(event.id),
@@ -223,6 +232,7 @@ function CaseTimeline({ active, conflict, busy, onReadCarrierNote }: {
       <div><span className="staff-timeline-source">{row.source}</span> <strong>{row.label}</strong>
         {row.conflict && <span className="staff-conflict-tag">Conflict</span>}
         {row.note && <small>{row.note}</small>}
+        {"citation" in row && row.citation && <small><PolicyCitationLink citation={row.citation} /></small>}
         {row.quote && <blockquote>{row.quote}</blockquote>}
         {row.source === "Carrier" && active.delivery?.carrier_events.some(
           entry => entry.id === row.id && typeof entry.original.note === "string" && entry.original.note.trim()

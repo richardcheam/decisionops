@@ -14,6 +14,7 @@ from evals.staff_assistant_report import render as render_staff_assistant
 from evals.router_metrics import render as render_router
 from evals.tau2.scores import render as render_retail
 from evals.evidence_report import compare
+from evals.policy_retrieval import render as render_policy_retrieval
 from evals.intake_cases import ROOT
 from evals.intake_score import score
 
@@ -152,6 +153,9 @@ def main(argv=None):
     assistant = render_staff_assistant() if version == "v3" else ""
     if assistant:
         lines.extend([assistant.rstrip(), ""])
+    policy_retrieval = render_policy_retrieval() if version == "v3" else ""
+    if policy_retrieval:
+        lines.extend([policy_retrieval.rstrip(), ""])
     args.out.write_text("\n".join(lines), encoding="utf-8")
 
 

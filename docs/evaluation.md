@@ -279,3 +279,21 @@ These diagnostics use the same frozen fictional questions and tool results. The 
 | Ollama initial schema | 5/50 | 0/50 | 47/50 |
 | Ollama separate schemas | 12/50 | 2/50 | 3/50 |
 | Ollama answer guidance | 23/50 | 1/50 | 4/50 |
+
+## Policy clause retrieval
+
+The same 24 hand-authored fictional policy questions were run through both retrieval backends. Hit@k counts whether the labelled clause appears among the first k results. Citation correctness requires the top result to carry the expected document, clause, source text and staff link. All cases remain in the denominator.
+
+| Backend | Hit@1 | Hit@3 | Correct citations |
+|---|---:|---:|---:|
+| Lexical fallback | 19/24 | 21/24 | 19/24 |
+| pgvector with local word features | 18/24 | 21/24 | 18/24 |
+
+These scenarios cover a small fictional corpus and include questions with little word overlap. They measure agreement with scenario labels. Staff case citations use a separate applicability check against the version of the policy read for the case. The approval policy continues to use deterministic rules over business records.
+
+The pgvector backend ranks clause vectors by cosine distance. The default PostgreSQL image uses lexical retrieval. To use pgvector, install its server extension for the Commerce database and run `CREATE EXTENSION IF NOT EXISTS vector` there as an administrator. Reproduce the scores with the [scenario file](../data/commerce/policy-retrieval-v1/scenarios.jsonl) and [saved observations](../results/m11-policy-retrieval-v1.jsonl).
+
+    uv run --locked --group commerce python -m evals.policy_retrieval --method lexical --out runs/policy-retrieval.jsonl --resume
+    uv run --locked --group commerce python -m evals.policy_retrieval --method pgvector --out runs/policy-retrieval.jsonl --resume
+
+For the pgvector run, set `COMMERCE_TEST_DATABASE_URL` to an isolated database with the extension enabled.

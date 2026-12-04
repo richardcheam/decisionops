@@ -68,6 +68,11 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   await expect(updates).toHaveCount(3);
   await caseTimeline.getByRole('button', { name: 'Show all events', exact: true }).click();
   expect(await updates.count()).toBeGreaterThan(3);
+  const timelineCitation = caseTimeline.getByRole('link', { name: 'Policy §3.1 · Confirmed loss replacement' });
+  await expect(timelineCitation).toHaveAttribute('href', '/api/policies/replacement-and-returns-v1/3.1');
+  await timelineCitation.click();
+  await expect(caseTimeline.getByText(/current carrier evidence confirms that the parcel was lost/)).toBeVisible();
+  await timelineCitation.click();
   const timestamps = await caseTimeline.locator('time').evaluateAll(rows =>
     rows.map(row => Date.parse((row as HTMLTimeElement).dateTime)));
   expect(timestamps).toEqual([...timestamps].sort((a, b) => b - a));
@@ -94,6 +99,10 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   await page.getByTestId('staff-conversation').getByRole('button', { name: 'Approve', exact: true }).click();
   const approval = page.getByRole('dialog');
   await expect(approval).not.toContainText(before.proposal.content_hash);
+  const resultCitation = approval.getByRole('link', { name: 'Policy §3.1 · Confirmed loss replacement' });
+  await resultCitation.click();
+  await expect(approval.getByText(/current carrier evidence confirms that the parcel was lost/)).toBeVisible();
+  await expect(approval.getByRole('button', { name: 'Confirm approval', exact: true })).toBeEnabled();
   const approvalRequest = page.waitForRequest(row => row.url().endsWith('/review') && row.method() === 'POST');
   await expect(page.getByRole('button', { name: 'Create replacement', exact: true })).toHaveCount(0);
   await approval.getByRole('button', { name: 'Confirm approval', exact: true }).click();

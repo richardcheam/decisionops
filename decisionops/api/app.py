@@ -7,7 +7,7 @@ import os
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from psycopg import Error as PsycopgError
@@ -582,6 +582,18 @@ def create_app(
             result = open_case(connection, AssessmentRequest(**body.model_dump()))
         return result
 
+    @router.get("/policies/{document}/{section}", response_class=PlainTextResponse)
+    def policy_clause(document: str, section: str):
+        from decisionops.store.policy_citations import DEMO_POLICY, get_clause
+
+        clause = get_clause(document, section) if store_id == DEMO_POLICY["store_id"] else None
+        if clause is None:
+            raise HTTPException(404, "Policy clause not found")
+        return PlainTextResponse(
+            f"Policy §{clause.section} · {clause.title}\n\n{clause.text}\n",
+            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+        )
+
     @router.get("/cases/{case_id}")
     def case_detail(case_id: str):
         with transaction(True) as connection:
@@ -644,9 +656,18 @@ def create_app(
                 )
                 result["policy_confirmation"] = dict(pending) if pending else None
             from decisionops.agents.investigation_worker import view
+            from decisionops.store.policy_citations import cite_assessment
 
-            result["shipment_investigation"] = view(connection, case_id)
+            result["shipment_investigation"] = view(
+                connection, case_id, include_policy_citation=True
+            )
             investigation = result["shipment_investigation"]
+            if investigation and not investigation.get("historical"):
+                result["policy_check"] = investigation.pop("policy_check", None)
+            else:
+                result["policy_check"] = cite_assessment(
+                    connection, result["assessment"] or {}, result["request"]["items"]
+                )
             if (
                 investigation
                 and not investigation.get("historical")

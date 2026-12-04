@@ -1,4 +1,5 @@
 import { productName } from "../customer-account-data";
+import type { PolicyCitation } from "./policy-citation";
 
 type Evidence = {
   requirement: string;
@@ -56,6 +57,7 @@ export type Case = {
     content_hash: string;
     document: { policy_id: string; resolution?: Resolution; request: { items: Record<string, number> } };
   } | null;
+  policy_check?: { observed_at: string; citation: PolicyCitation } | null;
   policy_confirmation?: {due_at: string; status: string} | null;
   approval?: { operation_id: string; actor: string } | null;
   events?: {
