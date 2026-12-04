@@ -74,10 +74,14 @@ jobs:
           TF_VAR_budget_email: operator@example.invalid
         run: terraform -chdir=infra/terraform plan -input=false -refresh=false -no-color
 
+  app-gate:
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.DECISIONOPS_PUBLISH_IMAGES == 'true') || (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy-private-preview'))
+    uses: ./.github/workflows/commerce.yml
+
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DECISIONOPS_PUBLISH_IMAGES == 'true'
     runs-on: ubuntu-24.04
-    needs: [verify-infrastructure, rehearsal]
+    needs: [verify-infrastructure, rehearsal, app-gate]
     timeout-minutes: 30
     permissions:
       contents: read
@@ -98,9 +102,35 @@ jobs:
             printf '%s@%s\n' "$registry/$image" "$digest" >> "$GITHUB_STEP_SUMMARY"
           done
 
+  verify-release-digests:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.action == 'deploy-private-preview'
+    needs: [app-gate]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    timeout-minutes: 5
+    steps:
+      - name: Match both published digests to the verified commit
+        env:
+          APP_DIGEST: ${{ inputs.app_digest }}
+          WEB_DIGEST: ${{ inputs.web_digest }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$APP_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          [[ "$WEB_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          published_digest() {
+            docker buildx imagetools inspect "$registry/$1:$GITHUB_SHA" --format '{{.Manifest.Digest}}'
+          }
+          [[ "$(published_digest app)" == "$APP_DIGEST" ]]
+          [[ "$(published_digest web)" == "$WEB_DIGEST" ]]
+
   deploy-private-preview:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.action == 'deploy-private-preview'
-    needs: [verify-infrastructure, rehearsal]
+    needs: [verify-infrastructure, rehearsal, verify-release-digests]
     environment: production
     runs-on: [self-hosted, linux, decisionops-production]
     timeout-minutes: 15

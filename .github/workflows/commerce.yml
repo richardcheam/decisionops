@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -14,6 +15,7 @@ concurrency:
 
 jobs:
   verify:
+    if: github.event_name != 'push' || vars.DECISIONOPS_PUBLISH_IMAGES != 'true' || github.workflow != 'Verify DecisionOps'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
