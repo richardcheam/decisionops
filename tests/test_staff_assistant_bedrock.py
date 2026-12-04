@@ -35,3 +35,24 @@ def test_bedrock_turn_keeps_usage_and_does_not_repeat_paid_calls(tmp_path):
     assert run(repeated, row)["fallback"]
     assert len(dispatched) == 2
     assert repeated.calls[0]["error"] == "SpendLimit"
+
+
+def test_provider_setup_failure_has_a_call_diagnostic(monkeypatch, tmp_path):
+    import evals.staff_assistant as assistant
+
+    def unavailable(*args, **kwargs):
+        raise ValueError("Invalid provider configuration")
+
+    monkeypatch.setattr(assistant, "BedrockEvidenceModel", unavailable)
+    row = next(fixture())
+    catalog = model_catalog(ROOT / "config/model_costs.toml")
+    turn = BedrockTurn(
+        catalog["selection"]["default_small"],
+        catalog,
+        RunSpend(tmp_path / "spend.sqlite", 2),
+        row["id"],
+    )
+    assert run(turn, row)["fallback"]
+    assert turn.calls[0]["error"] == "ValueError"
+    assert not turn.calls[0]["attempted"]
+    assert turn.calls[0]["usage"] is None
