@@ -532,3 +532,5 @@ Passes serially
 - M9 froze all three Qwen diagnostics and the current scripted contract rows. Each used the same 50 fictional questions, so they are not untouched held-out results. The final model process in /tmp/m9-final-model.log ended EXIT=0. The loopback Langfuse dataset read back all 50 expected items in /tmp/m9-langfuse.log. An independent one-turn local trace check is in /tmp/m9-trace.log.
 
 - M10 prepared the optional official MCP SDK, loopback bearer-token endpoint and read-only database transactions. A real SDK session calls all seven allowlisted reads and checks a different store and a forbidden write call. Integrate the shared M9 read views before running the focused PostgreSQL test.
+
+- M10 initial SDK integration showed that an untyped mapping was serialized as text. Parameterized the return type and required structured output. The real SDK client then passed every tool, token rejection, cross-store lookup and unavailable approve tool in /tmp/m10-focused-fixed.log (EXIT=0). Prepare the final serial gate behind M9.
