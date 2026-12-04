@@ -4,6 +4,13 @@ umask 077
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
+if [[ ${1:-} == --require-sha ]]; then
+  [[ ${2:-} =~ ^[a-f0-9]{40}$ && $(git rev-parse HEAD) == "$2" ]] || {
+    echo "Install the reviewed release checkout on the host first." >&2
+    exit 1
+  }
+  shift 2
+fi
 active=.env.production
 previous=.env.production-previous
 project=${DECISIONOPS_COMPOSE_PROJECT:-decisionops-production}

@@ -147,7 +147,19 @@ Keep it off the Lightsail host and out of PR jobs. Add the environment secrets b
 | `PREVIEW_RUNTIME_ENV` | Exactly two lines, `POSTGRES_PASSWORD=<hex>` and `COMMERCE_STAFF_PASSWORD=<hex>`. Generate each independently with `openssl rand -hex 32`. Preserve the database password across image promotions. |
 
 Dispatch **Verify and package production preparation** on `main` with action
-`deploy-private-preview` and the two digests from the current main SHA. The workflow re-runs the app checks and compares both digests to the SHA tags before a reviewer approves the explicitly
+`deploy-private-preview` and the two digests from the selected main SHA. On the host, stage the reviewed
+checkout before dispatching production promotion.
+
+```bash
+cd /opt/decisionops
+git fetch origin main
+git checkout --detach "$RELEASE_SHA"
+test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+```
+
+Set `RELEASE_SHA` to the published 40-character commit first. The workflow
+re-runs the app checks, matches both digests to the SHA tags and checks the host
+checkout before it changes services. A reviewer approves the explicitly
 dispatched job. The SSH command passes the passwords on stdin, and the host
 writes the successful release's environment with mode 600. If required
 reviewers or a fixed-IP runner are unavailable, run the same release command

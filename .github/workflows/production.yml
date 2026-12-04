@@ -160,4 +160,4 @@ jobs:
             ssh -T -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
               -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
               "$SSH_HOST" /opt/decisionops/deploy/production/release.sh \
-              "$registry/app@$APP_DIGEST" "$registry/web@$WEB_DIGEST"
+              --require-sha "$GITHUB_SHA" "$registry/app@$APP_DIGEST" "$registry/web@$WEB_DIGEST"
