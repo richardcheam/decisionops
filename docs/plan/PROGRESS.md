@@ -21,11 +21,11 @@
 | M6b-fix Retail adapter v2 | DONE | roadmap/m6b-adapter-v2 | Development rerun and simulator write audit verified. Task success did not reach parity. |
 | M6b reporting split at k=2 | BLOCKED | roadmap/m6b-shadow | $6.68 projected, but saved dev consent validation failed. |
 | M6b enforcing arm | NEEDS HUMAN | roadmap/m6b-shadow | About $6.68 additional at the same call mix. Consider only after reporting false blocks are at most 5%. |
-| M6b-shadow Retail gate evaluation | IN PROGRESS | roadmap/m6b-shadow | Historical flags corrected. Validate against dev transcripts before live shadow evaluation. |
+| M6b-shadow Retail gate evaluation | DONE | roadmap/m6b-shadow | Historical flags corrected. Development shadow audit verified. Reporting stays blocked on consent validation. |
 | M7 Cost-aware cascade | DONE | roadmap/m7-cascade | Frozen paired results, selective dispatch and the zero-unsafe proposal check verified. |
-| M7-gap Cascade escalation challenge | IN PROGRESS | roadmap/m7-escalation | Live comparison frozen and serial test queued. |
+| M7-gap Cascade escalation challenge | DONE | roadmap/m7-escalation | Live selective dispatch verified on frozen policy-edge cases. |
 | M8 Calibrated intent routing | DONE | roadmap/m8-router-calibration | Frozen fictional/ABCD observations, local dataset read-back, opt-in role profiles and serial gate verified. |
-| M9 Grounded staff assistant | IN PROGRESS | roadmap/m9-grounded-assistant | Read-only graph, staff tools and frozen questions candidate. |
+| M9 Grounded staff assistant | DONE | roadmap/m9-grounded-assistant | Read-only graph, local trace read-back and frozen diagnostics verified. |
 | M10 MCP server | IN PROGRESS | roadmap/m10-mcp | Store-scoped SDK endpoint and client test prepared. |
 | M11 Policy retrieval with citations | TODO |  | |
 | M11b Real platform connector (optional) | TODO |  | Local adapter checks first. Shopify development-store access needed for sandbox verification. |
@@ -519,11 +519,15 @@ Passes serially
 
 - The first M6b exact serial run failed 1/525 in approval-policy shadow setup with LeaseLost inside the order specialist under laptop load. The isolated failing test passed unchanged, reproducing the suite-only timing difference. Set a longer claim lease only inside that policy-outcome test; the separate short-lease recovery tests and production lease rules are unchanged. Keep /tmp/m6b-shadow-exact-first.log and /tmp/m6b-shadow-lf.log. Re-run the failure once with the fixture change and the full serial gate in /tmp/m6b-shadow-exact.log.
 
+- M6b-shadow Retail gate evaluation DONE on product candidate 9df8982. Locked all-group sync, make lint and serial uv run pytest -p no:xdist -q passed (525 tests on disposable PostgreSQL, EXIT=0 in /tmp/m6b-shadow-exact.log). Report regeneration and diff checks passed. Subsequent integration changes were documentation only.
+
 - M7-gap froze 15 new scoped cases before inference. Three claims at prices one cent below, exactly at, and one cent above the policy boundary, conflicting carrier evidence, and ordinary multiple choices. Conflicting or over-limit evidence prevents dispatch. The selective cascade escalates eligible multi-option boundaries for a second opinion independent of model agreement; prices and policy remain deterministic. Compare the same PostgreSQL permitted options against rules and executable selective dispatch. Queue the capped run after M6b shadow.
 
 - M7 challenge pilot in /tmp/m7-gap-measured.log completed without any model calls because seeded payment still used the old fixture price. Kept the rejected input run in ignored runs/ and fixed the fixture to make the paid amount match the authoritative line price. The expected cases were unchanged. Re-run the exact cohort in tmux m7-gap-fixed with /tmp/m7-gap-fixed.log and runs/m7-challenge-fixed.jsonl.
 
 - M7 escalation challenge completed all 15 cases in /tmp/m7-gap-fixed.log, EXIT=0. Rules and the selectively dispatched cascade both matched 15/15 with no unsafe recommendations. Six valid near-limit cases escalated to Devstral. Three ordinary eligible pairs stayed on Nova Micro, and six conflict or over-limit cases made zero calls. Added the standalone frozen challenge table beside the original 160-case result.
+
+- M7-gap Cascade escalation challenge DONE on product candidate 072b08c. Locked all-group sync, make lint and serial uv run pytest -p no:xdist -q passed (526 tests on disposable PostgreSQL, EXIT=0 in /tmp/m7-gap-exact.log). Report regeneration and diff checks passed. Subsequent integration changes were documentation only.
 
 - M9 implements the bounded read-only graph in the real staff chat path and preserves the deterministic fallback. The scripted fixture run and frontend build passed. Frozen 50 fictional questions cover queue, weekly totals, ambiguity, loss, drafts and grounding failures. Queue live Ollama serial verification after the M7 challenge; local dataset sync is independent.
 
@@ -536,6 +540,8 @@ Passes serially
 - M9 local Langfuse read-back passed in /tmp/m9-trace-scripted.log (EXIT=0), trace `ec6b45776f483b9be9c3752697097640`. The real local collector recorded the named plan, tool and reply observations on a scripted turn. Its earlier warmup timed out under concurrent load. The live Ollama diagnostics ran with tracing off. Final answer guidance matched 23/50 diagnostic checks, up from 12/50 with separate schemas and 5/50 with the original union.
 
 - M9 first full run exposed an obsolete browser-facing API test expectation that the LLM chat used to launch a run. M9 deliberately gives chat read-only tools. The integration now asserts that chat leaves the case untouched, then invokes the authenticated staff Investigate endpoint and verifies that the real worker still completes the proposed resolution without approval or execution. Isolated reproduction log is /tmp/m9-focused-contract.log. Preserve the first full log before the exact re-run.
+
+- M9 Grounded staff assistant DONE on product candidate 419404a. Locked all-group sync, make lint and serial uv run pytest -p no:xdist -q passed (534 tests on disposable PostgreSQL, EXIT=0 in /tmp/m9-exact.log). Report regeneration and diff checks passed. Subsequent integration changes were documentation only.
 
 - M10 prepared the optional official MCP SDK, loopback bearer-token endpoint and read-only database transactions. A real SDK session calls all seven allowlisted reads and checks a different store and a forbidden write call. Integrate the shared M9 read views before running the focused PostgreSQL test.
 
