@@ -133,7 +133,10 @@ def render(root=ROOT):
                     "these cases.",
                     "",
                     "A separate check counts returned customer draft fields on the draft requests. "
-                    "The field count does not assess whether the text is ready to copy.",
+                    "Devstral drafts asked the customer to supply proof of delivery. The case read "
+                    "identified missing evidence without assigning that responsibility to the "
+                    "customer. The staff demo uses the baseline guidance with the dispatch example "
+                    "removed. The table covers the baseline and the combined revision.",
                     "",
                     "| Run | Draft field returned |",
                     "|---|---:|",

@@ -239,14 +239,21 @@ With a loopback Langfuse project configured, run
 to import and read back the frozen fictional dataset.
 
 With AWS credentials in the shell, run the frozen cases for the configured
-Stockholm Nova Micro and Devstral models. The command below uses the revised
-prompts and reuses the same $2 reservation ledger as the baseline. Preserve
-both files together on resume. The raw responses stay under `runs/`.
+Stockholm Nova Micro and Devstral models. Use the source at `d363ddd` for
+the baseline and `5a97ee1` for the combined revision. The staff demo uses
+the baseline guidance with the dispatch example removed. Use the same $2
+reservation ledger across both diagnostics
+and keep it with the JSONL journals for resume. The raw responses stay under
+`runs/`.
 
 ```bash
 umask 077
 export AWS_REGION=eu-north-1 DECISIONOPS_BEDROCK_LIVE=1
+# At the baseline revision
+uv run --locked --all-groups python -m evals.staff_assistant --bedrock --out runs/m9-bedrock.jsonl --resume
+# At the revised prompt commit with access to the same runs directory
 uv run --locked --all-groups python -m evals.staff_assistant --bedrock --out runs/m9-bedrock-revised.jsonl --ledger runs/m9-bedrock.sqlite --resume
+# At the current revision
 python3 -m evals.staff_assistant_report --freeze-bedrock runs/m9-bedrock-revised.jsonl --revision revised
 python3 -m evals.report
 ```

@@ -288,7 +288,7 @@ The Bedrock baseline reused the final Ollama prompts, schemas and fictional case
 
 The revised prompts tell the planner which read supports a customer status draft and which read lists overdue parcels. They tell the writer to preserve the meaning of each count, use explicit totals when reporting totals and keep internal staff checks out of customer drafts. The rerun reused the development questions and scoring. It measures the combined revision on these cases.
 
-A separate check counts returned customer draft fields on the draft requests. The field count does not assess whether the text is ready to copy.
+A separate check counts returned customer draft fields on the draft requests. Devstral drafts asked the customer to supply proof of delivery. The case read identified missing evidence without assigning that responsibility to the customer. The staff demo uses the baseline guidance with the dispatch example removed. The table covers the baseline and the combined revision.
 
 | Run | Draft field returned |
 |---|---:|
