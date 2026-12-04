@@ -16,10 +16,15 @@ compose() {
 }
 
 ready() {
-  local attempt
+  local attempt page asset
   for ((attempt=0; attempt<${DECISIONOPS_READY_ATTEMPTS:-30}; attempt++)); do
     if curl --fail --silent --max-time 3 "http://127.0.0.1:$port/ready" |
-      jq -e '.status == "ready"' >/dev/null; then
+      jq -e '.status == "ready"' >/dev/null &&
+      page=$(curl --fail --silent --max-time 3 "http://127.0.0.1:$port/") &&
+      asset=$(sed -nE 's#.*src="(/assets/[A-Za-z0-9._-]+[.]js)".*#\1#p' <<< "$page") &&
+      [[ -n "$asset" ]] &&
+      curl --fail --silent --max-time 3 --head "http://127.0.0.1:$port$asset" |
+        grep -qi '^content-type:.*javascript'; then
       return 0
     fi
     sleep 2
@@ -28,7 +33,7 @@ ready() {
 }
 
 start() {
-  compose "$1" up -d --no-deps --force-recreate api worker staff-investigator frontend
+  compose "$1" up -d --no-deps --force-recreate --wait --wait-timeout 60 api worker staff-investigator frontend
 }
 
 check_release() {

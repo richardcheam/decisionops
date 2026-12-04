@@ -12,6 +12,7 @@ export DECISIONOPS_REHEARSAL=1
 export DECISIONOPS_PREVIEW_PORT=${DECISIONOPS_PREVIEW_PORT:-18180}
 good_attempts=30
 bad_web="decisionops-rehearsal-bad:$DECISIONOPS_COMPOSE_PROJECT"
+bad_worker="decisionops-rehearsal-bad-worker:$DECISIONOPS_COMPOSE_PROJECT"
 cd "$scratch"
 
 cleanup() {
@@ -27,7 +28,7 @@ cleanup() {
     DECISIONOPS_APP_IMAGE="$app" DECISIONOPS_WEB_IMAGE="$web" \
       docker compose -p "$DECISIONOPS_COMPOSE_PROJECT" -f compose.prod.yaml --env-file runtime.env down --volumes
   fi
-  docker image rm "$bad_web" >/dev/null 2>&1 || true
+  docker image rm "$bad_web" "$bad_worker" >/dev/null 2>&1 || true
   rm -rf -- "$scratch"
   exit "$status"
 }
@@ -89,3 +90,22 @@ web_id=$("${compose[@]}" ps -q frontend)
 curl --fail --silent --max-time 3 "$url/ready" | jq -e '.status == "ready"' >/dev/null
 [[ $("${compose[@]}" exec -T database psql -U decisionops -d decisionops -Atqc "$query") == "$source" ]]
 echo "Rollback restored the previous web image and readiness, with the original database intact."
+
+# Keep Alembic and the API importable while preventing one worker from ticking.
+mkdir failing-worker
+cat > failing-worker/Dockerfile <<DOCKERFILE
+FROM $app
+USER root
+RUN rm /app/decisionops/agents/execution_worker.py
+USER 10001
+DOCKERFILE
+docker build --tag "$bad_worker" failing-worker
+if DECISIONOPS_READY_ATTEMPTS=8 ./deploy/production/release.sh "$bad_worker" "$web" < runtime.env; then
+  echo "The release with a broken worker was unexpectedly accepted." >&2
+  exit 1
+fi
+grep -Fxq "DECISIONOPS_APP_IMAGE=$app" .env.production
+worker_id=$("${compose[@]}" ps -q worker)
+[[ $(docker inspect --format '{{.Config.Image}} {{.State.Health.Status}}' "$worker_id") == "$app healthy" ]]
+curl --fail --silent --max-time 3 "$url/ready" | jq -e '.status == "ready"' >/dev/null
+echo "Rollback rejected the candidate with a broken worker and recovered worker health."

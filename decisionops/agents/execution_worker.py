@@ -1,6 +1,7 @@
 """Durable local rules worker; no inference/provider calls or hosted trace export."""
 
 import argparse
+from pathlib import Path
 import json
 import signal
 import sys
@@ -89,6 +90,7 @@ def main(argv=None):
     run = commands.add_parser("run")
     run.add_argument("--lease-seconds", type=int, default=30)
     run.add_argument("--poll-seconds", type=float, default=1)
+    run.add_argument("--heartbeat-file", type=Path)
     args = parser.parse_args(argv)
     engine = None
     try:
@@ -133,6 +135,8 @@ def main(argv=None):
             while not stopped.is_set():
                 try:
                     result = work_once(engine, args.lease_seconds)
+                    if args.heartbeat_file:
+                        args.heartbeat_file.touch()
                     if result["event"] != "idle":
                         render(result)
                 except (SQLAlchemyError, PsycopgError):

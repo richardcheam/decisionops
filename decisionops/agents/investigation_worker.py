@@ -1,6 +1,7 @@
 """Staff-only durable investigations, with mock and local model modes."""
 
 import argparse
+from pathlib import Path
 import json
 import signal
 import time
@@ -537,6 +538,7 @@ def main():
 
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--step-delay", type=float, default=0)
+    p.add_argument("--heartbeat-file", type=Path)
     args = p.parse_args()
     engine = database_engine()
     mode = os.environ.get("COMMERCE_STAFF_INVESTIGATION_MODE", "rules")
@@ -554,6 +556,8 @@ def main():
                         scheduled_sweep(connection, engine, store, mode, model)
                     next_sweep_probe = time.monotonic() + 15
                 result = work_once(engine, stop, args.step_delay)
+                if args.heartbeat_file:
+                    args.heartbeat_file.touch()
                 if result["event"] != "idle":
                     print(json.dumps(result, default=str), flush=True)
             except Exception as error:
