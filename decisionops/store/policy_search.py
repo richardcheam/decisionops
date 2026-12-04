@@ -433,7 +433,7 @@ def configured_search_policy(
                 except httpx.HTTPError:
                     # Default stays available if the optional local model goes offline.
                     pass
-        return search_policy(connection, query, **scope)
+        return search_policy(connection, query, **scope, options=SearchOptions(min_lexical_terms=2))
     return search_policy(
         connection,
         query,

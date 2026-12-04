@@ -116,7 +116,9 @@ document shape and current evidence versions.
 The staff assistant and MCP can search the store's policy documents. The query
 filters the store, preferred language and active policy edition before ranking.
 A selected case also binds the lookup to the policy version for that order
-and the case date. The assistant quotes sourced clauses with their IDs. It
+and the case date. The ordinary demo activates only the edition enforced by
+its policy row. The additional editions and stores are indexed in disposable
+benchmark databases. The assistant quotes sourced clauses with their IDs. It
 keeps the previous policy question for recognised follow-ups. A query with
 no admitted clause gets a refusal.
 
