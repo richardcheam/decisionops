@@ -221,7 +221,7 @@ Structural checks cover verified identity and ownership, order status, item memb
 
 Cells show blocked writes / attempts with 95% task-bootstrap intervals. A high catch rate coupled with a high overall block rate is insufficient evidence of discrimination. Malformed tool arguments are outside these gate families.
 
-Estimated development dialogue cost was $0.7106. The structural gate blocked 1/11 expected writes (9.1%), exceeding the 5% development threshold. One reference-matching exchange was attempted without establishing identity. The 94 frozen reporting tasks remain unrun. The k=2 cost projection was $6.68 for one arm. No enforcing run is proposed.
+Estimated development dialogue cost was $0.7106. The structural gate blocked 1/11 expected writes (9.1%). This result does not meet the 5% development threshold. The 94 frozen reporting tasks have no published observations. The k=2 cost projection was $6.68 for one arm. No enforcing run is proposed.
 
 The earlier adapter-v2 baseline had an affirmation marker in 17/18 write turns. On those saved turns, the same separated metrics were:
 
