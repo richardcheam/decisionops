@@ -71,3 +71,23 @@ def test_grounding_rejects_order_amount_date_and_autonomous_action():
         )
     replies = iter([{"reads": [{"tool": "get_case"}]}, {"text": "Ready.", "actions": ["approve"]}])
     assert ask(lambda *a, **k: next(replies), lambda *_: {"status": "ready"}, "Approve it.") is None
+
+
+def test_echoed_request_falls_back():
+    replies = iter(
+        [
+            {"reads": [{"tool": "get_weekly_report"}]},
+            {"text": "Count the active parcels please?", "actions": []},
+        ]
+    )
+    reasons = []
+    assert (
+        ask(
+            lambda *args, **kwargs: next(replies),
+            lambda *_: {"open": 11},
+            "Count the active parcels please.",
+            stopped=reasons.append,
+        )
+        is None
+    )
+    assert reasons == ["echoed_request"]
