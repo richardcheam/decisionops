@@ -6,6 +6,10 @@ import pytest
 
 
 def test_mcp_scope_and_read_only_manifest():
+    url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Requires isolated PostgreSQL")
+
     from decisionops.mcp.server import create_app
 
     from evals.database import isolated_schema
@@ -13,21 +17,19 @@ def test_mcp_scope_and_read_only_manifest():
     from mcp import ClientSession
     from mcp.client.streamable_http import streamable_http_client
 
-    url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("Requires isolated PostgreSQL")
-
     async def verify(app, store_has_data):
         token = "fictional-test-token-with-sufficient-length"
         async with app.router.lifespan_context(app):
             async with httpx.AsyncClient(
-                transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1"
+                transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8765"
             ) as client:
                 assert (
                     await client.post("/mcp", headers={"Authorization": "Bearer wrong"})
                 ).status_code == 401
                 client.headers["Authorization"] = f"Bearer {token}"
-                async with streamable_http_client("http://127.0.0.1/mcp", http_client=client) as (
+                async with streamable_http_client(
+                    "http://127.0.0.1:8765/mcp", http_client=client
+                ) as (
                     read,
                     write,
                     _,
@@ -62,6 +64,8 @@ def test_mcp_scope_and_read_only_manifest():
                             assert not response.isError, tool
                             if not store_has_data and tool == "find_cases":
                                 assert response.structuredContent["cases"] == []
+                            if not store_has_data and tool == "get_case":
+                                assert "order" not in response.structuredContent
                         assert (await session.call_tool("approve", {"order": "#FR-10482"})).isError
 
     with isolated_schema(url) as engine:

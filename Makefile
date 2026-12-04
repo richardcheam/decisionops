@@ -1,7 +1,7 @@
 .PHONY: setup test test-unit lint demo demo-reset eval
 
 setup:
-	uv sync --locked --group commerce --group commerce-api --group dev
+	uv sync --locked --group commerce --group commerce-api --group commerce-mcp --group dev
 	npm --prefix frontend ci
 
 test:
