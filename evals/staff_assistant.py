@@ -241,18 +241,19 @@ class BedrockTurn:
 
     def extract_json(self, instruction, features, schema, *, timeout, config):
         stage = "plan" if not self.calls else "reply"
-        provider = BedrockEvidenceModel(
-            self.model,
-            self.catalog,
-            self.spend,
-            f"{self.model}:{self.case_id}:{stage}",
-            capture_raw=True,
-            transport=self.transport,
-        )
-        self.transport = provider.transport
+        provider = None
         error = None
         started = monotonic()
         try:
+            provider = BedrockEvidenceModel(
+                self.model,
+                self.catalog,
+                self.spend,
+                f"{self.model}:{self.case_id}:{stage}",
+                capture_raw=True,
+                transport=self.transport,
+            )
+            self.transport = provider.transport
             return provider.extract_json(instruction, features, schema)
         except Exception as exc:
             error = type(exc).__name__
@@ -264,11 +265,11 @@ class BedrockTurn:
             self.calls.append(
                 {
                     "stage": stage,
-                    "attempted": provider.attempted,
-                    "raw_text": provider.raw_text,
-                    "stop_reason": provider.stop_reason,
-                    "usage": provider.latest_usage,
-                    "cost_nanos": provider.latest_cost,
+                    "attempted": provider.attempted if provider else False,
+                    "raw_text": provider.raw_text if provider else None,
+                    "stop_reason": provider.stop_reason if provider else None,
+                    "usage": provider.latest_usage if provider else None,
+                    "cost_nanos": provider.latest_cost if provider else None,
                     "elapsed_ms": round(1000 * (monotonic() - started)),
                     "error": error,
                 }
@@ -293,6 +294,7 @@ def run_bedrock(rows, output, *, resume, ledger):
         + catalog_path.read_bytes()
         + (ROOT / "decisionops/chat/assistant.py").read_bytes()
         + (ROOT / "decisionops/llm/bedrock.py").read_bytes()
+        + Path(__file__).read_bytes()
     ).hexdigest()
     output.parent.mkdir(parents=True, exist_ok=True)
     transports = {}
@@ -341,7 +343,9 @@ def run_bedrock(rows, output, *, resume, ledger):
                     errors,
                     flush=True,
                 )
-                if errors and not any(call["usage"] for call in turn.calls):
+                if not turn.calls or any(
+                    call["error"] and call["usage"] is None for call in turn.calls
+                ):
                     raise SystemExit(
                         "No usage returned for this turn. Inspect the local journal before resuming."
                     )
