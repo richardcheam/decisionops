@@ -231,7 +231,7 @@ def enqueue(
     return run
 
 
-def view(c, case_id):
+def view(c, case_id, *, include_policy_citation=False):
     run_id = c.execute(
         sa.select(db.adaptive_runs.c.id)
         .where(
@@ -284,6 +284,7 @@ def view(c, case_id):
     now = clock(c)
     active = {o.id: o for o in history.active()}
     evidence = []
+    policy_record = None
     changed = set()
     if historical:
         changed.update(PROJECTIONS)
@@ -323,6 +324,14 @@ def view(c, case_id):
             reason = "conflicting_active_contents"
         if reason:
             applicability = reason
+        if (
+            include_policy_citation
+            and not historical
+            and applicability == "current"
+            and record["tool"] == "replacement_policy"
+            and record["status"] == "success"
+        ):
+            policy_record = record
         evidence.append(
             {
                 "tool": record["tool"],
@@ -363,7 +372,19 @@ def view(c, case_id):
 
     for tool in changed:
         facts[TOOLS[tool]] = None
+    policy_check = None
+    if policy_record is not None:
+        from decisionops.store.policy_citations import cite_policy_check
+
+        policy_check = cite_policy_check(
+            c,
+            policy_record["payload"]["policies"],
+            run["request"]["items"],
+            facts["policy_permits"],
+            policy_record["observed_at"],
+        )
     return {
+        **({"policy_check": policy_check} if policy_check else {}),
         "generation": run["generation"],
         "historical": historical,
         "evidence_current": not changed,

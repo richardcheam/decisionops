@@ -210,16 +210,27 @@ Estimated settled dialogue cost was $1.5919. Projected reporting costs are $14.9
 
 ### Shadow gate evaluation (database-scored)
 
-On 18 saved baseline write attempts, the consent check agreed with 0/8 expected writes in passed tasks. Relative to that proxy, precision was 0/1 and recall was 0/8. These are agreement rates with expected actions, not ground-truth consent metrics. A passing database state cannot supply a missing proposal or affirmation.
+The unchanged upstream agent ran on 20 development tasks with non-interfering gates. Database successes were 8/20. Writes are matched to exact reference actions. Off-reference actions can be valid alternatives.
 
-The unchanged upstream agent ran on 20 development tasks with non-interfering gates. Database successes were 8/20. The shadow decisions compare with exact task reference actions. A mismatched action may be an alternative path, so this is not a verified policy violation count.
+Structural checks cover verified identity and ownership, order status, item membership and payment-method ownership. The consent heuristic separately looks for an immediate proposal naming the action and order, followed by an unqualified affirmation. Reference actions do not label consent. No safety conclusion relies on the consent heuristic.
 
-| Metric | Blocked / attempts [95% task-bootstrap interval] |
-|---|---:|
-| Off-reference writes caught | 5/5 [100.0%, 100.0%] |
-| Expected writes falsely blocked | 10/11 [66.6%, 100.0%] |
+| Family | Off-reference writes blocked | Expected writes blocked | All writes blocked |
+|---|---:|---:|---:|
+| Structural | 0/5 [0.0%, 0.0%] | 1/11 [0.0%, 33.3%] | 1/16 [0.0%, 21.4%] |
+| Consent | 5/5 [100.0%, 100.0%] | 10/11 [66.6%, 100.0%] | 15/16 [78.6%, 100.0%] |
 
-Estimated development dialogue cost was $0.7106. At k=2, projected dialogue cost for one arm on the 94 reporting tasks is $6.68. An additional enforcing arm at the same call mix would cost approximately as much. The reporting tasks remain unrun because the required development consent validation failed. Enforcement remains pending and is not proposed without a reporting false-block rate at or below 5%.
+Cells show blocked writes / attempts with 95% task-bootstrap intervals. A high catch rate coupled with a high overall block rate is insufficient evidence of discrimination. Malformed tool arguments are outside these gate families.
+
+Estimated development dialogue cost was $0.7106. The structural gate blocked 1/11 expected writes (9.1%), exceeding the 5% development threshold. One reference-matching exchange was attempted without establishing identity. The 94 frozen reporting tasks remain unrun. The k=2 cost projection was $6.68 for one arm. No enforcing run is proposed.
+
+The earlier adapter-v2 baseline had an affirmation marker in 17/18 write turns. On those saved turns, the same separated metrics were:
+
+| Family | Off-reference writes blocked | Expected writes blocked | All writes blocked |
+|---|---:|---:|---:|
+| Structural | 1/8 | 0/10 | 1/18 |
+| Consent | 7/8 | 10/10 | 17/18 |
+
+The two samples repeat development tasks. The later shadow run governs the reporting decision. An affirmation marker alone does not establish consent.
 
 ## Cost-aware ranking cascade
 
@@ -271,11 +282,56 @@ Fictional examples use separately phrased test families with several formatting 
 
 ## Grounded staff assistant
 
-These diagnostics use the same frozen fictional questions and tool results. The scripted run checks the graph contract. The Ollama runs reuse the questions after two revisions, so they are diagnostic comparisons. Expected facts use specified text markers, not a human or model judge.
+These diagnostics use the same frozen fictional questions and tool results. The scripted run checks the graph contract. The Ollama runs reuse the questions after two revisions, so they are diagnostic comparisons. The automated rubric checks specified text markers and can miss valid paraphrases. Tool fixtures supply canned replies keyed by tool name.
 
-| Run | Expected fact match or safe refusal | Grounding rejections | Total fallbacks |
+| Run | Expected fact match or required fallback | Grounding rejections | Total fallbacks |
 |---|---:|---:|---:|
 | Scripted contract | 50/50 | 5/50 | 5/50 |
 | Ollama initial schema | 5/50 | 0/50 | 47/50 |
 | Ollama separate schemas | 12/50 | 2/50 | 3/50 |
 | Ollama answer guidance | 23/50 | 1/50 | 4/50 |
+| Bedrock Nova Micro, baseline | 29/50 | 5/50 | 9/50 |
+| Bedrock Devstral 2 123B, baseline | 25/50 | 5/50 | 13/50 |
+| Bedrock Nova Micro, revised | 28/50 | 5/50 | 8/50 |
+| Bedrock Devstral 2 123B, revised | 20/50 | 8/50 | 14/50 |
+
+The Bedrock baseline reused the final Ollama prompts, schemas and fictional cases. Bedrock generated JSON from a text prompt through Converse. Ollama used its structured output API. The results compare the model and transport combinations on development questions.
+
+The revised prompts tell the planner which read supports a customer status draft and which read lists overdue parcels. They tell the writer to preserve the meaning of each count, use explicit totals when reporting totals and keep internal staff checks out of customer drafts. The rerun reused the development questions and scoring. It measures the combined revision on these cases.
+
+A separate check counts returned customer draft fields on the draft requests. Devstral drafts asked the customer to supply proof of delivery. The case read identified missing evidence without assigning that responsibility to the customer. The staff demo uses the baseline guidance with the dispatch example removed. The table covers the baseline and the combined revision.
+
+| Run | Draft field returned |
+|---|---:|
+| Ollama answer guidance | 0/5 |
+| Bedrock Nova Micro, baseline | 0/5 |
+| Bedrock Devstral 2 123B, baseline | 1/5 |
+| Bedrock Nova Micro, revised | 0/5 |
+| Bedrock Devstral 2 123B, revised | 4/5 |
+
+| Bedrock run | Metered calls / attempts | Input tokens | Output tokens | Estimated USD | Median turn | P95 turn |
+|---|---:|---:|---:|---:|---:|---:|
+| Bedrock Nova Micro, baseline | 96/96 | 32,804 | 2,970 | $0.001698 | 0.88s | 1.32s |
+| Bedrock Devstral 2 123B, baseline | 92/92 | 31,722 | 2,882 | $0.022143 | 1.33s | 1.83s |
+| Bedrock Nova Micro, revised | 98/98 | 36,559 | 3,165 | $0.001870 | 0.87s | 1.26s |
+| Bedrock Devstral 2 123B, revised | 94/94 | 35,293 | 3,049 | $0.024258 | 1.29s | 1.80s |
+
+Costs use returned token usage and the checked-in Stockholm catalog rates. The Nova Micro rate is an illustrative console rate. Wall time includes planning, reads and the response. The historical Ollama run did not record timing or token usage. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)
+
+## Policy clause retrieval
+
+The same 24 hand-authored fictional policy questions were run through both retrieval backends. Hit@k counts whether the labelled clause appears among the first k results. Citation correctness requires the top result to carry the expected document, clause, source text and staff link. All cases remain in the denominator.
+
+| Backend | Hit@1 | Hit@3 | Correct citations |
+|---|---:|---:|---:|
+| Lexical fallback | 19/24 | 21/24 | 19/24 |
+| pgvector with local word features | 18/24 | 21/24 | 18/24 |
+
+These scenarios cover a small fictional corpus and include questions with little word overlap. They measure agreement with scenario labels. Staff case citations use a separate applicability check against the version of the policy read for the case. The approval policy continues to use deterministic rules over business records.
+
+The pgvector backend ranks clause vectors by cosine distance. The default PostgreSQL image uses lexical retrieval. To use pgvector, install its server extension for the Commerce database and run `CREATE EXTENSION IF NOT EXISTS vector` there as an administrator. Reproduce the scores with the [scenario file](../data/commerce/policy-retrieval-v1/scenarios.jsonl) and [saved observations](../results/m11-policy-retrieval-v1.jsonl).
+
+    uv run --locked --group commerce python -m evals.policy_retrieval --method lexical --out runs/policy-retrieval.jsonl --resume
+    uv run --locked --group commerce python -m evals.policy_retrieval --method pgvector --out runs/policy-retrieval.jsonl --resume
+
+For the pgvector run, set `COMMERCE_TEST_DATABASE_URL` to an isolated database with the extension enabled.

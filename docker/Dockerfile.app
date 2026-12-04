@@ -11,6 +11,7 @@ FROM base
 COPY --from=dependencies /opt/commerce-venv /opt/commerce-venv
 COPY decisionops ./decisionops
 COPY data/commerce ./data/commerce
+COPY data/policies ./data/policies
 COPY migrations ./migrations
 COPY alembic.ini .python-version ./
 RUN useradd --uid 10001 --create-home commerce

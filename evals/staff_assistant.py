@@ -2,12 +2,16 @@
 
 import argparse
 import fcntl
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
+from time import monotonic
 
 from decisionops.chat.assistant import ask
+from decisionops.llm.bedrock import BedrockEvidenceModel
 from decisionops.llm.model import ChatModel
+from decisionops.llm.spend import RunSpend, model_catalog
 
 ROOT = Path(__file__).resolve().parents[1]
 FROZEN = ROOT / "data/commerce/staff-assistant-v1.jsonl"
@@ -226,14 +230,136 @@ def sync(rows):
     print(f"Verified {len(rows)} fictional dataset items", flush=True)
 
 
+class BedrockTurn:
+    def __init__(self, model, catalog, spend, case_id, transport=None):
+        self.model = model
+        self.catalog = catalog
+        self.spend = spend
+        self.case_id = case_id
+        self.transport = transport
+        self.calls = []
+
+    def extract_json(self, instruction, features, schema, *, timeout, config):
+        stage = "plan" if not self.calls else "reply"
+        provider = BedrockEvidenceModel(
+            self.model,
+            self.catalog,
+            self.spend,
+            f"{self.model}:{self.case_id}:{stage}",
+            capture_raw=True,
+            transport=self.transport,
+        )
+        self.transport = provider.transport
+        error = None
+        started = monotonic()
+        try:
+            return provider.extract_json(instruction, features, schema)
+        except Exception as exc:
+            error = type(exc).__name__
+            details = getattr(exc, "response", None)
+            if isinstance(details, dict):
+                error = details.get("Error", {}).get("Code", error)
+            raise
+        finally:
+            self.calls.append(
+                {
+                    "stage": stage,
+                    "attempted": provider.attempted,
+                    "raw_text": provider.raw_text,
+                    "stop_reason": provider.stop_reason,
+                    "usage": provider.latest_usage,
+                    "cost_nanos": provider.latest_cost,
+                    "elapsed_ms": round(1000 * (monotonic() - started)),
+                    "error": error,
+                }
+            )
+
+
+def run_bedrock(rows, output, *, resume, ledger):
+    if os.environ.get("DECISIONOPS_BEDROCK_LIVE") != "1":
+        raise ValueError("Set DECISIONOPS_BEDROCK_LIVE=1 for the paid diagnostic")
+    for key in (
+        "LANGFUSE_PUBLIC_KEY",
+        "LANGFUSE_SECRET_KEY",
+        "LANGSMITH_TRACING",
+        "LANGCHAIN_TRACING_V2",
+    ):
+        os.environ.pop(key, None)
+    catalog_path = ROOT / "config/model_costs.toml"
+    catalog = model_catalog(catalog_path)
+    models = [catalog["selection"][key] for key in ("default_small", "large")]
+    protocol = sha256(
+        FROZEN.read_bytes()
+        + catalog_path.read_bytes()
+        + (ROOT / "decisionops/chat/assistant.py").read_bytes()
+        + (ROOT / "decisionops/llm/bedrock.py").read_bytes()
+    ).hexdigest()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    transports = {}
+    with output.open("a+" if resume else "x+", encoding="utf-8") as journal:
+        fcntl.flock(journal, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        journal.seek(0)
+        existing = [json.loads(line) for line in journal]
+        keys = {(item["id"], item["model"]) for item in existing}
+        allowed = {(row["id"], model) for row in rows for model in models}
+        if (
+            len(keys) != len(existing)
+            or not keys <= allowed
+            or any(item["protocol"] != protocol for item in existing)
+        ):
+            raise ValueError("Cannot resume a different staff assistant diagnostic")
+        spend = RunSpend(ledger or output.with_suffix(".sqlite"), 2)
+        print(
+            f"{len(rows)} fictional cases per model. Trace export off. Shared $2 cap.", flush=True
+        )
+        for row in rows:
+            for model in models:
+                if (row["id"], model) in keys:
+                    continue
+                turn = BedrockTurn(
+                    model, catalog, spend, f"{protocol}:{row['id']}", transports.get(model)
+                )
+                started = monotonic()
+                result = run(turn, row)
+                transports[model] = turn.transport
+                record = {
+                    **result,
+                    "calls": turn.calls,
+                    "elapsed_ms": round(1000 * (monotonic() - started)),
+                    "pricing_source": catalog["models"][model]["pricing_source"],
+                    "protocol": protocol,
+                }
+                journal.write(json.dumps(record) + "\n")
+                journal.flush()
+                os.fsync(journal.fileno())
+                errors = [call["error"] for call in turn.calls if call["error"]]
+                print(
+                    row["id"],
+                    model,
+                    result["expected_fact_match"],
+                    result["stop"],
+                    errors,
+                    flush=True,
+                )
+                if errors and not any(call["usage"] for call in turn.calls):
+                    raise SystemExit(
+                        "No usage returned for this turn. Inspect the local journal before resuming."
+                    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--freeze", action="store_true")
     parser.add_argument("--sync-fictional", action="store_true")
-    parser.add_argument("--real-local", action="store_true")
+    arm = parser.add_mutually_exclusive_group()
+    arm.add_argument("--real-local", action="store_true")
+    arm.add_argument("--bedrock", action="store_true")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--ledger", type=Path, help="Reuse an existing Bedrock spend ledger")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
+    if args.ledger and not args.bedrock:
+        parser.error("--ledger requires --bedrock")
     if args.freeze:
         FROZEN.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in fixture()))
         return
@@ -243,6 +369,9 @@ def main():
         return
     if not args.out:
         parser.error("Provide --out")
+    if args.bedrock:
+        run_bedrock(rows, args.out, resume=args.resume, ledger=args.ledger)
+        return
     model = ChatModel.from_environment(provider="ollama") if args.real_local else None
     identity = model.model if model else "scripted"
     args.out.parent.mkdir(parents=True, exist_ok=True)

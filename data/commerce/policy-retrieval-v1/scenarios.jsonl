@@ -1,0 +1,24 @@
+{"id":"loss-1","query":"The carrier confirmed the parcel was lost. When can the shop replace the whole paid order?","document":"replacement-and-returns-v1","section":"3.1","quote":"current carrier evidence confirms that the parcel was lost"}
+{"id":"loss-2","query":"Does a lost shipment qualify for a new set of items if it was paid for and I have stock?","document":"replacement-and-returns-v1","section":"3.1","quote":"Stock must be available"}
+{"id":"loss-3","query":"Our agent wants to resend a paid order reported missing. What must be established first?","document":"replacement-and-returns-v1","section":"3.1","quote":"paid, fully shipped order"}
+{"id":"quantity-1","query":"Is the maximum replacement quantity ten per SKU or ten across the request?","document":"replacement-and-returns-v1","section":"3.2","quote":"Count all variants together"}
+{"id":"quantity-2","query":"I need replacements for eleven units from one missing box. What is the cap?","document":"replacement-and-returns-v1","section":"3.2","quote":"10 units in total per request"}
+{"id":"quantity-3","query":"Do the different colors each count against a single overall limit?","document":"replacement-and-returns-v1","section":"3.2","quote":"Count all variants together"}
+{"id":"compensation-1","query":"Can the same item receive another replacement after it has already been refunded?","document":"replacement-and-returns-v1","section":"3.3","quote":"cannot receive another replacement"}
+{"id":"compensation-2","query":"The refund history is incomplete. Who should deal with the loss request?","document":"replacement-and-returns-v1","section":"3.3","quote":"requires staff review"}
+{"id":"compensation-3","query":"We cannot tell if a prior reimbursement was sent for this same item.","document":"replacement-and-returns-v1","section":"3.3","quote":"An incomplete refund or replacement history"}
+{"id":"return-1","query":"I received the item and want to send it back. Where do return authorization instructions fit?","document":"replacement-and-returns-v1","section":"4.1","quote":"use the returns process with proof of purchase"}
+{"id":"return-2","query":"Will I need proof of purchase for a return on goods that arrived?","document":"replacement-and-returns-v1","section":"4.1","quote":"use the returns process with proof of purchase"}
+{"id":"return-3","query":"Can the buyer reverse a completed delivery through the missing parcel process?","document":"replacement-and-returns-v1","section":"4.1","quote":"A return is separate from replacing a parcel"}
+{"id":"damage-1","query":"The box arrived with damaged contents. Should the buyer keep packaging for photos?","document":"replacement-and-returns-v1","section":"4.2","quote":"Keep the packaging and provide photos"}
+{"id":"damage-2","query":"An incorrect item arrived. Should staff verify the issue before choosing a remedy?","document":"replacement-and-returns-v1","section":"4.2","quote":"staff verify the claimed issue"}
+{"id":"damage-3","query":"The product shattered in the carton. Can I throw the carton out?","document":"replacement-and-returns-v1","section":"4.2","quote":"Keep the packaging"}
+{"id":"freshness-1","query":"What's the maximum age of the carrier event before we need to check again?","document":"carrier-terms-v1","section":"2.1","quote":"no more than 24 hours old"}
+{"id":"freshness-2","query":"Can we use a carrier scan with a timestamp in the future to confirm loss?","document":"carrier-terms-v1","section":"2.1","quote":"a timestamp in the future requires a fresh carrier check"}
+{"id":"freshness-3","query":"Is yesterday morning's disappearance notice still recent enough?","document":"carrier-terms-v1","section":"2.1","quote":"no more than 24 hours old"}
+{"id":"conflict-1","query":"Tracking says lost at noon and delivered later. How should staff investigate conflicting scans?","document":"carrier-terms-v1","section":"2.2","quote":"reports both lost and delivered"}
+{"id":"conflict-2","query":"Can a transit scan alone confirm loss of my parcel?","document":"carrier-terms-v1","section":"2.2","quote":"A transit scan alone does not confirm loss"}
+{"id":"conflict-3","query":"Two status updates contradict each other. Should I close the case?","document":"carrier-terms-v1","section":"2.2","quote":"staff investigate the conflicting scans"}
+{"id":"proof-1","query":"What does signed proof of delivery help establish about the recipient?","document":"carrier-terms-v1","section":"2.3","quote":"check the delivery date and recipient"}
+{"id":"proof-2","query":"The delivery receipt is unsigned. Does the slip tell us who got the package?","document":"carrier-terms-v1","section":"2.3","quote":"An unsigned slip does not resolve a dispute"}
+{"id":"proof-3","query":"Can this signature settle the disagreement over who took possession?","document":"carrier-terms-v1","section":"2.3","quote":"signed proof of delivery"}

@@ -269,6 +269,54 @@ class DeliveryTests(unittest.TestCase):
                     self.assertIsNone(run_due_carrier_recheck(c, NOW + timedelta(days=1)))
                 tx.rollback()
 
+    def test_staff_policy_citation_explains_manual_check_without_changing_proposal(self):
+        from unittest.mock import patch
+
+        from fastapi.testclient import TestClient
+
+        from decisionops.api.app import create_app
+        from decisionops.domain.cases import investigate_case, open_case
+        from decisionops.domain.read_tools import AssessmentRequest
+        from decisionops.store.delivery_seed import seed
+
+        current = datetime.now(timezone.utc)
+        seed(self.engine, current)
+        credentials = ("staff", "fictional-test-password")
+        for quantity, expected_section in ((1, "3.1"), (11, "3.2")):
+            with self.engine.begin() as c:
+                case = open_case(
+                    c, AssessmentRequest("LYON", "PARCEL-LYON", {"canvas-tote": quantity}), current
+                )
+                with patch(
+                    "decisionops.store.policy_citations.search",
+                    side_effect=AssertionError("Approval path called citation retrieval"),
+                ):
+                    checked = investigate_case(c, case["id"], current)
+            path = "/api/cases/" + case["id"]
+            with TestClient(
+                create_app(self.engine, username=credentials[0], password=credentials[1])
+            ) as client:
+                result = client.get(path, auth=credentials)
+                self.assertEqual(result.status_code, 200, result.text)
+                detail = result.json()
+                self.assertEqual(detail["status"], checked["status"])
+                self.assertEqual(
+                    detail["proposal"] and detail["proposal"]["content_hash"],
+                    checked["proposal"] and checked["proposal"]["content_hash"],
+                )
+                self.assertEqual(detail["assessment"]["facts"]["policy_permits"], quantity == 1)
+                self.assertIsNone(detail["approval"])
+                self.assertIsNone(detail["operation"])
+                citation = detail["policy_check"]["citation"]
+                self.assertEqual(citation["section"], expected_section)
+                self.assertEqual(client.get(citation["href"]).status_code, 401)
+                source = client.get(citation["href"], auth=credentials)
+                self.assertEqual(source.status_code, 200, source.text)
+                self.assertIn(citation["text"], source.text)
+                self.assertEqual(
+                    client.get("/api/policies/unknown/3.1", auth=credentials).status_code, 404
+                )
+
     def test_staff_resolution_api_requires_auth_and_current_generation(self):
         from fastapi.testclient import TestClient
 

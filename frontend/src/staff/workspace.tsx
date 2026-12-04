@@ -4,6 +4,7 @@ import { ApprovalPolicyPanel } from "./approval-policy";
 import { BatchBoard } from "./batch-board";
 import { CustomerReplyDialog, draftCustomerReply } from "./customer-reply";
 import { Dialog } from "./dialog";
+import { PolicyCitationLink } from "./policy-citation";
 import React, { useEffect, useRef, useState } from "react";
 import { readChatReply, type ChatUpdate } from "../chat-stream";
 import { AssistantToggle } from "../support-chat-widget";
@@ -745,6 +746,10 @@ export function StaffWorkspace() {
             </h2>
             <p>{formatCaseItems(confirm.items)}</p>
             {confirm.resolution && <p>{resolutionSummary(confirm.resolution)}</p>}
+            {confirm.caseId === active.id && confirm.generation === active.generation &&
+              confirm.hash === active.proposal?.content_hash &&
+              (confirm.resolution?.action ?? "replace") === "replace" && active.policy_check &&
+              <p><PolicyCitationLink citation={active.policy_check.citation} /></p>}
             {confirm.action === "reject" && <OverrideReason value={reviewCode} onChange={setReviewCode} />}
             {confirm.action !== "execute" && <label>Reason for your decision <textarea
               value={reviewNote} onChange={event => setReviewNote(event.target.value)} maxLength={500} />
