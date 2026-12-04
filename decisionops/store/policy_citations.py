@@ -11,21 +11,14 @@ from langchain_core.embeddings import Embeddings
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from decisionops.domain.policy_binding import DEMO_POLICY
+
 POLICY_DIR = Path(__file__).resolve().parents[2] / "data" / "policies"
 SECTION = re.compile(r"^## §([0-9.]+) (.+)$", re.MULTILINE)
 STOP_WORDS = frozenset(
     "a an and are as at be by can do does for from how i in is it my of on or that the their them this to was were what when who will with you your".split()
 )
 
-# These document versions describe this exact fictional policy row.
-DEMO_POLICY = {
-    "id": "demo-fr-policy-v1",
-    "store_id": "demo-store",
-    "version": 100,
-    "allow_confirmed_loss": True,
-    "max_units": 10,
-    "carrier_max_age_seconds": 86400,
-}
 REPLACEMENT_DOCUMENT = "replacement-and-returns-v1"
 
 

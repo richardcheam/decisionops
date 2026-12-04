@@ -5,6 +5,7 @@ import hashlib
 import json
 
 from decisionops.domain.eligibility import REQUIREMENTS
+from decisionops.domain.policy_binding import policy_binding
 from decisionops.domain.resolution_policy import POLICY_VERSION, assess_options
 
 
@@ -13,16 +14,18 @@ def document_hash(document):
     return hashlib.sha256(encoded.encode()).hexdigest()
 
 
-def binding(assessment):
+def binding(assessment, action="propose_replacement"):
     versions = {tool["requirement"]: tool["source_version"] for tool in assessment["read_tools"]}
     if set(versions) != set(REQUIREMENTS):
         raise ValueError("Assessment must contain all seven evidence versions")
+    bound_policy = policy_binding(assessment, action)
     return {
         "schema_version": 1,
         "action": "propose_replacement",
         "request": deepcopy(assessment["request"]),
         "policy_id": assessment["policy_id"],
         "source_versions": versions,
+        **({"policy_binding": bound_policy} if bound_policy else {}),
     }
 
 
@@ -57,7 +60,7 @@ def build_resolution_proposal(assessment, eligibility, action):
     if selected is None:
         return None
     return {
-        **binding(assessment),
+        **binding(assessment, action),
         "schema_version": 2,
         "action": action,
         "resolution_policy": POLICY_VERSION,
@@ -79,6 +82,10 @@ def check_proposal(document, current, *, eligibility=None):
         for name in REQUIREMENTS
         if document["source_versions"][name] != current_binding["source_versions"][name]
     ]
+    if latest is not None and "policy_binding" not in document:
+        # Previously signed documents already bind the complete source versions.
+        # Compare their original shape without changing their saved hash.
+        latest.pop("policy_binding", None)
     matches = document == latest
     eligible = latest is not None and (
         document.get("schema_version") == 2
