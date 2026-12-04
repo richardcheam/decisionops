@@ -230,6 +230,39 @@ def message(
     store = conversation["store_id"]
     references, unknown_display_number = resolve_order_references(c, store, text)
     if (
+        assistant is None
+        and not unknown_display_number
+        and len(references) <= 1
+        and re.search(r"\b(?:policy|policies|politique|conditions générales)\b", text, re.I)
+    ):
+        from decisionops.chat.staff_reads import StaffReads, policy_answer
+
+        selected_case = conversation["selected_case_id"]
+        reads = StaffReads(c, store, selected=selected_case, now=now)
+        order = None
+        if references:
+            order = c.scalar(
+                sa.select(db.orders.c.display_number).where(
+                    db.orders.c.store_id == store, db.orders.c.id == references[0]
+                )
+            )
+            if not order:
+                answer = policy_answer({"citations": []})
+                return _save(c, conversation, request_id, text, {**answer, "intent": "assistant"})
+        answer = policy_answer(reads.search_policy(text, order=order))
+        return _save(
+            c,
+            conversation,
+            request_id,
+            text,
+            {
+                **answer,
+                "intent": "assistant",
+                "selected_case_id": selected_case,
+                "policy_lookup": True,
+            },
+        )
+    if (
         assistant is not None
         and not unknown_display_number
         and len(references) <= 1
