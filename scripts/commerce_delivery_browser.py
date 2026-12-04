@@ -51,7 +51,7 @@ def main():
         setup_checkpoints(engine)
         # Existing foreign-store case proves authorization, not merely unknown-ID404.
         from decisionops.store import schema as db
-        from decisionops.domain.cases import open_case
+        from decisionops.domain.cases import investigate_case, open_case
         from decisionops.domain.read_tools import AssessmentRequest
 
         with engine.begin() as c:
@@ -101,6 +101,10 @@ def main():
                 .where(db.inventory.c.variant_id == "shirt-blue-M")
                 .values(on_hand=20)
             )
+        with engine.begin() as c:
+            denied = open_case(c, AssessmentRequest("LYON", "PARCEL-LYON", {"canvas-tote": 11}))
+            denied = investigate_case(c, denied["id"])
+            assert denied["proposal"] is None
         subprocess.run(["npm", "--prefix", "frontend", "run", "build"], cwd=ROOT, check=True)
         env = dict(
             os.environ,
@@ -110,6 +114,7 @@ def main():
             COMMERCE_HELPER_PASSWORD="fictional-helper-demo-only",
             COMMERCE_FOREIGN_CASE_ID=foreign["id"],
             COMMERCE_STALE_CASE_ID=stale_case["id"],
+            COMMERCE_POLICY_DENIED_CASE_ID=denied["id"],
             COMMERCE_WEB_URL=f"http://127.0.0.1:{args.port}",
             LANGSMITH_TRACING="false",
             LANGCHAIN_TRACING_V2="false",

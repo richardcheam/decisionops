@@ -29,6 +29,12 @@ def validate_bedrock(rows, root):
         raise ValueError("Expected one result per frozen question and model")
     if len({row["protocol"] for row in rows}) != 1:
         raise ValueError("Expected a single development protocol")
+    if any(
+        not row["calls"]
+        or any(not call["attempted"] or call["usage"] is None for call in row["calls"])
+        for row in rows
+    ):
+        raise ValueError("Incomplete provider turns cannot be frozen as model outcomes")
 
 
 def freeze(source, revision):

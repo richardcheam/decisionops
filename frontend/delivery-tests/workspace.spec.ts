@@ -38,6 +38,21 @@ test('staff can sign in from a bookmark for a case that no longer exists', async
   await expect(page.getByTestId('selected-case').getByRole('heading').first()).toBeVisible();
 });
 
+test('a policy denial opens its governing clause without offering approval', async ({ page }) => {
+  const denied = process.env.COMMERCE_POLICY_DENIED_CASE_ID;
+  if (!denied) throw new Error('Start the delivery browser runner to seed the denied case');
+  await login(page, '/staff#case=' + denied);
+  await expect(page.getByTestId('selected-case')).toHaveAttribute('data-case-id', denied);
+  const conditions = page.getByRole('region', { name: 'Conditions' });
+  await conditions.getByRole('link', { name: 'Policy §3.2 · Replacement quantity limit' }).click();
+  const result = page.getByRole('dialog', { name: 'Policy check result' });
+  await expect(result).toContainText('maximum replacement quantity is 10 units');
+  await expect(result.getByRole('link', { name: 'Open policy source' })).toHaveAttribute('href', '/api/policies/replacement-and-returns-v1/3.2');
+  await expect(result.getByRole('button', { name: /approve/i })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(result).toHaveCount(0);
+});
+
 test('delivery questions expose computed totals and explicit links; Lyon investigation needs exact approval then confirmation', async ({ page, request, browser }) => {
   await login(page);
   const report = await (await request.get('/api/deliveries', { headers })).json();
