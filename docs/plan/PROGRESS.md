@@ -23,7 +23,7 @@
 | M6b enforcing arm | NEEDS HUMAN | roadmap/m6b-shadow | About $6.68 additional at the same call mix. Consider only after reporting false blocks are at most 5%. |
 | M6b-shadow Retail gate evaluation | DONE | roadmap/m6b-shadow | Historical flags corrected. Development shadow audit verified. Reporting stays blocked on consent validation. |
 | M7 Cost-aware cascade | DONE | roadmap/m7-cascade | Frozen paired results, selective dispatch and the zero-unsafe proposal check verified. |
-| M7-gap Cascade escalation challenge | IN PROGRESS | roadmap/m7-escalation | Live comparison frozen and serial test queued. |
+| M7-gap Cascade escalation challenge | DONE | roadmap/m7-escalation | Live selective dispatch verified on frozen policy-edge cases. |
 | M8 Calibrated intent routing | DONE | roadmap/m8-router-calibration | Frozen fictional/ABCD observations, local dataset read-back, opt-in role profiles and serial gate verified. |
 | M9 Grounded staff assistant | TODO |  | |
 | M10 MCP server | TODO |  | |
@@ -526,3 +526,5 @@ Passes serially
 - M7 challenge pilot in /tmp/m7-gap-measured.log completed without any model calls because seeded payment still used the old fixture price. Kept the rejected input run in ignored runs/ and fixed the fixture to make the paid amount match the authoritative line price. The expected cases were unchanged. Re-run the exact cohort in tmux m7-gap-fixed with /tmp/m7-gap-fixed.log and runs/m7-challenge-fixed.jsonl.
 
 - M7 escalation challenge completed all 15 cases in /tmp/m7-gap-fixed.log, EXIT=0. Rules and the selectively dispatched cascade both matched 15/15 with no unsafe recommendations. Six valid near-limit cases escalated to Devstral. Three ordinary eligible pairs stayed on Nova Micro, and six conflict or over-limit cases made zero calls. Added the standalone frozen challenge table beside the original 160-case result.
+
+- M7-gap Cascade escalation challenge DONE on product candidate 072b08c. Locked all-group sync, make lint and serial uv run pytest -p no:xdist -q passed (526 tests on disposable PostgreSQL, EXIT=0 in /tmp/m7-gap-exact.log). Report regeneration and diff checks passed. Subsequent integration changes were documentation only.
