@@ -239,7 +239,13 @@ def message(
         and not is_help_request(text)
     ):
         from decisionops.chat.assistant import ask
-        from decisionops.chat.staff_reads import StaffReads, TOOLS, policy_answer
+        from decisionops.chat.staff_reads import (
+            StaffReads,
+            TOOLS,
+            is_policy_followup,
+            policy_answer,
+            rewrite_policy_query,
+        )
 
         selected_case = conversation["selected_case_id"]
         # Never pass internal identifiers to the model. An explicit reference
@@ -264,7 +270,7 @@ def message(
             return _save(c, conversation, request_id, text, answer)
 
         previous_policy_question = None
-        if re.search(r"^(?:and|what about|does that|et|alors)\b", text.strip(), re.I):
+        if is_policy_followup(text):
             previous_policy_question = c.scalar(
                 sa.select(db.conversation_messages.c.message)
                 .where(
@@ -283,7 +289,7 @@ def message(
             if name == "find_cases":
                 return reads.find_cases(argument or "")
             if name == "search_policy":
-                return read_policy(argument or text)
+                return read_policy(rewrite_policy_query(text, previous_policy_question))
             return getattr(reads, name)()
 
         result = ask(

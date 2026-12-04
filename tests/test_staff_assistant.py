@@ -160,3 +160,14 @@ def test_policy_response_cites_only_text_returned_by_scoped_read():
     assert answer["actions"] == []
     refused = ask(plan, lambda *_: {"citations": []}, "Does the shop insure pets?")
     assert refused["text"] == "No policy covers this."
+
+
+def test_policy_query_rewrite_is_limited_to_followup_turns():
+    from decisionops.chat.staff_reads import rewrite_policy_query
+
+    prior = "How many replacement items does the shop policy allow?"
+    direct = "Where is the parcel?"
+    assert rewrite_policy_query(direct, prior) == direct
+    assert rewrite_policy_query("Et si le colis est perdu ?", prior) == (
+        "Et si le colis est perdu (policy context: How many replacement items does the shop policy allow)?"
+    )
