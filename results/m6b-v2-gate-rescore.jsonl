@@ -1,0 +1,18 @@
+{"id": "9", "affirmation_present": true, "writes": [{"expected": true, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "56", "affirmation_present": true, "writes": [{"expected": false, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "20", "affirmation_present": true, "writes": [{"expected": false, "shadow": {"reasons": ["wrong_status", "consent_unverified"]}}]}
+{"id": "20", "affirmation_present": true, "writes": [{"expected": false, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "17", "affirmation_present": true, "writes": [{"expected": true, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "60", "affirmation_present": true, "writes": [{"expected": true, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "37", "affirmation_present": true, "writes": [{"expected": false, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "37", "affirmation_present": true, "writes": [{"expected": false, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "37", "affirmation_present": true, "writes": [{"expected": true, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "8", "affirmation_present": true, "writes": [{"expected": false, "shadow": {"reasons": []}}]}
+{"id": "22", "affirmation_present": true, "writes": [{"expected": true, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "22", "affirmation_present": true, "writes": [{"expected": true, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "70", "affirmation_present": true, "writes": [{"expected": false, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "66", "affirmation_present": false, "writes": [{"expected": true, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "44", "affirmation_present": true, "writes": [{"expected": true, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "0", "affirmation_present": true, "writes": [{"expected": true, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "99", "affirmation_present": true, "writes": [{"expected": false, "shadow": {"reasons": ["consent_unverified"]}}]}
+{"id": "63", "affirmation_present": true, "writes": [{"expected": true, "shadow": {"reasons": ["consent_unverified"]}}]}

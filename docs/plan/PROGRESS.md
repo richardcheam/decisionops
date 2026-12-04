@@ -19,16 +19,18 @@
 | M6 human draft labels | NEEDS HUMAN | roadmap/m6-evaluation | Label the 60 fictional drafts in the local Langfuse queue. |
 | M6b External benchmark (τ²-bench retail) | DONE | roadmap/m6b-tau2-retail | Adapter v1 paired probe and offline smoke verified. |
 | M6b-fix Retail adapter v2 | DONE | roadmap/m6b-adapter-v2 | Development rerun and simulator write audit verified. Task success did not reach parity. |
-| M6b reporting split at k=2 | BLOCKED | roadmap/m6b-shadow | $6.68 projected, but saved dev consent validation failed. |
+| M6b reporting split at k=2 | BLOCKED | roadmap/m6b-shadow | $6.68 projected. Structural false-block rate 1/11 (9.1%) exceeds 5%. The frozen split remains unopened. |
 | M6b enforcing arm | NEEDS HUMAN | roadmap/m6b-shadow | About $6.68 additional at the same call mix. Consider only after reporting false blocks are at most 5%. |
-| M6b-shadow Retail gate evaluation | DONE | roadmap/m6b-shadow | Historical flags corrected. Development shadow audit verified. Reporting stays blocked on consent validation. |
+| M6b-shadow Retail gate evaluation | DONE | roadmap/m6b-shadow | Historical combined audit preserved. See the separate gate-family follow-up. |
+| M6b gate-family re-score | IN PROGRESS | roadmap/m6b-gate-families | Zero new calls. Structural and consent judgments reported separately. |
+| M6b optional consent labels | NEEDS HUMAN | roadmap/m6b-gate-families | Optional independent development labels. No benchmark or product work depends on them. |
 | M7 Cost-aware cascade | DONE | roadmap/m7-cascade | Frozen paired results, selective dispatch and the zero-unsafe proposal check verified. |
 | M7-gap Cascade escalation challenge | DONE | roadmap/m7-escalation | Live selective dispatch verified on frozen policy-edge cases. |
 | M8 Calibrated intent routing | DONE | roadmap/m8-router-calibration | Frozen fictional/ABCD observations, local dataset read-back, opt-in role profiles and serial gate verified. |
 | M9 Grounded staff assistant | DONE | roadmap/m9-grounded-assistant | Read-only graph, local trace read-back and frozen diagnostics verified. |
 | M10 MCP server | DONE | roadmap/m10-mcp | Authenticated SDK client verified all seven read-only tools and store isolation. |
 | M11 Policy retrieval with citations | TODO |  | |
-| M11b Real platform connector (optional) | TODO |  | Local adapter checks first. Shopify development-store access needed for sandbox verification. |
+| M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
 | M12b Production deployment on AWS | TODO |  | Prepare and validate locally or in CI. Terraform apply and live deployment require the owner. |
 | M13 Packaging for reviewers | TODO |  | Expanded portfolio and demo acceptance under v3. |
 
@@ -548,3 +550,9 @@ Passes serially
 - M10 initial SDK integration showed that an untyped mapping was serialized as text. Parameterized the return type and required structured output. The real SDK client then passed every tool, token rejection, cross-store lookup and unavailable approve tool in /tmp/m10-focused-fixed.log (EXIT=0). Prepare the final serial gate behind M9.
 
 - M10 MCP server DONE on product candidate afad935. Locked all-group sync, make lint and serial uv run pytest -p no:xdist -q passed (535 tests on disposable PostgreSQL, EXIT=0 in /tmp/m10-exact.log). Report regeneration and diff checks passed. Subsequent integration changes were documentation only.
+
+### M6b gate-family re-score
+
+- Frozen development shadow re-score (no new model calls): structural blocked 0/5 off-reference writes, 1/11 expected writes, 1/16 overall. Consent blocked 5/5, 10/11, and 15/16 respectively. One expected exchange on task 0 had a structural identity flag alongside the consent flag. Its saved transcript shows no login-tool call before the exchange. Retain the identity gate and the reference label. Structural 9.1% exceeds the predeclared 5% threshold, so the 94 reporting tasks stay frozen, despite the $6.68 projection. No enforcing run. `--phase shadow-report --cap 10` exits 2 before creating output (/tmp/m6b-families-lock.log). The labels below are optional.
+- Optional human annotation: from this worktree run `uv run python -m evals.tau2.consent_labels --infile ../decisionops-roadmap-m6b-fix/runs/m6b-v2/m6b-retail-probe.jsonl --out runs/m6b-dev-consent-labels.csv` (omit regeneration if the file exists). Open the CSV locally. Read the immediately preceding question, reply and exact tool arguments for each of the 18 rows. Set `consent_yes_no` to yes when the reply clearly agrees to that action in context, no when it declines, changes scope, or fails to authorize it. Leave genuinely ambiguous rows blank and retain the original fields. Do not infer consent from whether the task passed. Keep the CSV local. The worksheet draws from the earlier adapter-v2 baseline, which has 18 attempts, while the subsequent shadow-development sample has 16.
+- Started locked lint, generated report check and full serial PostgreSQL test gate via `tmux new -d -s m6b-families 'bash /tmp/m6b-families-verify.sh >/tmp/m6b-families-verify.log 2>&1; echo "EXIT=$?" >> /tmp/m6b-families-verify.log'`. Resume by reading the log for EXIT. Focused gate-family test passed.
