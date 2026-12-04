@@ -352,8 +352,10 @@ def create_app(
     async def conflict(request, error):
         return JSONResponse(status_code=409, content={"detail": str(error)})
 
-    @app.get("/health")
-    def health():
+    split_health_probes = os.environ.get("COMMERCE_SPLIT_HEALTH_PROBES") == "1"
+
+    @app.get("/ready")
+    def readiness():
         from decisionops.store.schema_readiness import validate_readiness, SchemaNotReady
 
         try:
@@ -365,6 +367,12 @@ def create_app(
                 "Business schema is not ready for this release; check migrations and schema compatibility",
             ) from None
         return {"status": "ready", "mode": session_mode}
+
+    @app.get("/health")
+    def health():
+        if split_health_probes:
+            return {"status": "live"}
+        return readiness()
 
     router = APIRouter(prefix="/api", dependencies=[Depends(staff)])
 
