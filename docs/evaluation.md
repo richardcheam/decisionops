@@ -264,6 +264,27 @@ This separate frozen set contains 15 cases covering near-limit values, carrier c
 
 This test exercises selective dispatch under the added price-risk rule. It does not show that a second model improves task success or that genuine sample disagreement occurred.
 
+## Judgement under multiple eligible resolutions
+
+These fictional delivery cases separate business eligibility from customer preference. We sampled structured preference facts, set the label using the rubric below, and then wrote the customer thread. Wording families are disjoint between development and held-out. The model receives the customer thread and enumerated options from the scoped PostgreSQL catalogue. Its only output is a choice index. Index zero asks a person to clarify.
+
+### Label rubric
+
+| Customer situation | Reference outcome |
+| --- | --- |
+| The catalogue permits one action | Recommend that action without a model call |
+| A lost, damaged, incorrect or incomplete item is still needed in the same form | Recommend replacement |
+| The customer independently sourced the same item | Recommend refund |
+| The overdue delivery is still in transit and the customer can wait | Check tracking again in 24 hours |
+| The overdue delivery is still in transit and the customer prefers compensation for the wait | Offer an eligible store voucher |
+| Material preference is missing or conflicting with no clear correction | Ask a person to clarify |
+
+The clear tier states the preference, while the subtle tier includes indirect phrasing, code-switching, hedging, irony and corrections. In the unresolvable tier the catalogue admits multiple actions and the thread leaves the choice open. A person reviews or clarifies the case. The evaluation stops at the recommendation.
+
+The comparison uses three Nova Micro draws and one Devstral draw per multi-option case. Rules choose the first eligible action. The one-call arms use their respective draw. Small majority requires two matching draws. The two cascade thresholds represent the distinct majority and unanimity rules for three draws. A cascade sends low agreement to Devstral. The human-tier cascade also requires at least two small replies to corroborate a concrete Devstral recommendation after escalation. Explicit clarification is available in all model arms. A failure-driven fallback alone earns no clarification credit.
+
+Development selects thresholds separately for the two cascade types by fewer unsafe outputs, higher accuracy, lower provider cost, then higher threshold. The prespecified showcase criterion requires the paired 95% accuracy interval to stay within 5 percentage points below large only, at least 20% lower settled provider cost, zero unsafe recommendations and complete charges for the comparison.
+
 ## Intent routing and clarification
 
 The existing typed router and the tuned router use the same local model. Three prompt variants competed on development messages only. The development fit estimates correctness for model/rule agreement bins with a monotonic constraint. Low confidence asks for clarification and cannot authorize a case action. ECE is the expected calibration error over admitted predictions using five fixed bins. The baseline uses predefined confidence estimates because its model emits an intent without a probability.

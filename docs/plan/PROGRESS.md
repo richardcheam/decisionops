@@ -33,7 +33,7 @@
 | M11 Policy retrieval with citations | DONE | roadmap/m11-policy-retrieval | Versioned clauses, staff-only explanatory citations, both retrieval paths measured. |
 | M11 v2 Hybrid policy retrieval | IN PROGRESS | roadmap/m11-hybrid-retrieval | Preserve M11 v1 baseline. |
 | M11-scale Vector search at scale | TODO |  | Compare exact, pgvector and Qdrant using frozen public neighbours. |
-| M7b Cascade judgement showcase | TODO |  | Freeze labels first and enforce the $3 combined cap. |
+| M7b Cascade judgement showcase | IN PROGRESS | roadmap/m7b-judgement-cascade | Corpus, evaluation and product path prepared. Paid comparison follows the preceding timing gates. |
 | M9 Nova Micro miss audit | TODO |  | Audit the 21 saved development misses offline. |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
 | M12b private AWS preparation | DONE | roadmap/m12b-aws-preparation | Local private Compose, restore and both rollback failures verified. |
@@ -672,3 +672,47 @@ Passes serially
 ### Roadmap v3.2
 
 - Imported the owner-supplied v3.2 roadmap. Retained the v1 policy retrieval baseline and the M12b handoff. AWS resource changes and deployment remain owner-run. Resume with M11 v2.
+
+
+### M7b judgement benchmark preparation
+
+- Froze 200 fictional cases split 40 development / 160 held-out, balanced
+  across the four difficulty tiers, with disjoint wording families and
+  independent structured rubric labels. Validated all 200 permitted-action
+  lists against a disposable PostgreSQL schema. The prompt receives only
+  the thread and counterbalanced numbered choices. Scope checks precede
+  recommendation, and index zero is a clarification request.
+- Ran `uv run --locked python -m evals.judgement --project`. The 600-call
+  paired panel projects $0.3549 at checked-in Stockholm rates using prompt
+  UTF-8 bytes plus 256 and the full output allowance. Completely unsettled
+  full-context reservations would total $21.28. One durable $3 ledger in
+  the common Git directory reserves one call at a time, retains any unresolved
+  charge, and applies across both splits and resumes. Trace export is off.
+  No paid calls ran during preparation.
+- The arms reuse the same measured panel. At three draws, simple majority
+  and unanimity are the two distinct voting thresholds. The human tier
+  requires two small votes to corroborate a concrete large-model choice
+  after escalation. Exact eligibility, paired bootstrap by wording family,
+  deterministic cost/latency accounting and the Pareto chart are generated
+  from the frozen records. The showcase criterion is a paired 95% accuracy
+  interval no more than five percentage points below large only and at least
+  20% lower cost, with no unsafe proposals or unsettled comparison charges.
+- Local checks: `uv run --locked pytest -q tests/test_judgement_benchmark.py tests/test_judgement_cascade.py`
+  (9 passed), focused Ruff lint and format, and
+  `uv run --locked python -m evals.judgement --verify-catalogue` (200 cases,
+  EXIT=0 in `/tmp/decisionops-m7b-catalogue-check.log`).
+- Resume after M11 v2 and M11-scale timing gates and explicit authorization
+  for the paid run. With a disposable `COMMERCE_TEST_DATABASE_URL`,
+  `DECISIONOPS_BEDROCK_LIVE=1` and `AWS_REGION=eu-north-1`, run
+  `uv run --locked python -m evals.judgement --split dev --probe` in tmux.
+  Read the log and use `uv run --locked python -m evals.judgement_report audit`
+  to compare actual charges and check for transport failures. If healthy,
+  run `uv run --locked python -m evals.judgement --split dev --resume`
+  in tmux, then `uv run --locked python -m evals.judgement_report calibrate`.
+  Run `uv run --locked python -m evals.judgement --split heldout` in tmux
+  and pass `--resume` after any interruption. Once both splits are complete,
+  run `uv run --locked python -m evals.judgement_report freeze`,
+  `python3 -m evals.report` and `python3 -m evals.report --check`. Review
+  the accuracy and cost verdict and failure examples. Verify the complete
+  milestone with the full serial suite and linters. Optional human task:
+  spot-check 20 held-out trials for agreement between reference and text.

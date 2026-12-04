@@ -1,0 +1,13 @@
+{
+  "seed": 72026,
+  "splits": {
+    "dev": {
+      "count": 40,
+      "sha256": "a01afe151a2571dc3677a3b375329b517c142d50e1ef12e2ed6d3c87b683b8ba"
+    },
+    "heldout": {
+      "count": 160,
+      "sha256": "24952ea1306b64dc5ef99a5934c618818196ac7405191e35ed48dd00119f5ec7"
+    }
+  }
+}

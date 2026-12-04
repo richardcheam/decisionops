@@ -9,6 +9,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from evals.cascade_report import render as render_cascade, render_challenge
+from evals.judgement_report import render as render_judgement
 from evals.end_state_report import render
 from evals.staff_assistant_report import render as render_staff_assistant
 from evals.router_metrics import render as render_router
@@ -147,6 +148,9 @@ def main(argv=None):
     challenge = render_challenge() if version == "v3" else ""
     if challenge:
         lines.extend([challenge.rstrip(), ""])
+    judgement = render_judgement() if version == "v3" else ""
+    if judgement:
+        lines.extend([judgement.rstrip(), ""])
     router = render_router() if version == "v3" else ""
     if router:
         lines.extend([router.rstrip(), ""])
