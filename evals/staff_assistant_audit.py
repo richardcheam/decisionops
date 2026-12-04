@@ -73,10 +73,12 @@ def rescored(question, observed):
     if question["tool"] == "get_timeline" and question["message"].casefold().startswith("when "):
         lost = [event for event in question["facts"].get("events", []) if event["status"] == "lost"]
         if len(lost) == 1:
-            date = " ".join(lost[0]["time"].split()[:2]).casefold()
+            full_time = lost[0]["time"].casefold()
+            date = " ".join(full_time.split()[:2])
             return bool(
                 re.fullmatch(
-                    rf"(?:the )?loss update was on {re.escape(date)}(?: \d{{4}}, \d{{2}}:\d{{2}})?[.!]?",
+                    r"(?:the )?loss update was on "
+                    + rf"(?:{re.escape(date)}|{re.escape(full_time)})[.!]?",
                     text,
                 )
             )
