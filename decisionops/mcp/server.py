@@ -2,7 +2,7 @@
 
 import hmac
 import os
-from typing import Annotated
+from typing import Annotated, Any
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -51,38 +51,38 @@ def create_app(engine=None, *, store=None, token=None):
             connection.exec_driver_sql("SET LOCAL statement_timeout='5s'")
             return getattr(StaffReads(connection, store), name)(*args)
 
-    @server.tool(annotations=read_only)
-    def get_case(order: DisplayOrder) -> dict:
+    @server.tool(annotations=read_only, structured_output=True)
+    def get_case(order: DisplayOrder) -> dict[str, Any]:
         """Read a case by displayed order number."""
         return consult("get_case", order)
 
-    @server.tool(annotations=read_only)
-    def find_cases(query: SearchTerm) -> dict:
+    @server.tool(annotations=read_only, structured_output=True)
+    def find_cases(query: SearchTerm) -> dict[str, Any]:
         """Find cases for a displayed order, customer name or queue status."""
         return consult("find_cases", query)
 
-    @server.tool(annotations=read_only)
-    def get_queue() -> dict:
+    @server.tool(annotations=read_only, structured_output=True)
+    def get_queue() -> dict[str, Any]:
         """Read recent delivery exceptions for this store."""
         return consult("get_queue")
 
-    @server.tool(annotations=read_only)
-    def get_weekly_report() -> dict:
+    @server.tool(annotations=read_only, structured_output=True)
+    def get_weekly_report() -> dict[str, Any]:
         """Read weekly delivery totals for this store in Paris time."""
         return consult("get_weekly_report")
 
-    @server.tool(annotations=read_only)
-    def get_timeline(order: DisplayOrder) -> dict:
+    @server.tool(annotations=read_only, structured_output=True)
+    def get_timeline(order: DisplayOrder) -> dict[str, Any]:
         """Read verified carrier events for a single order."""
         return consult("get_timeline", order)
 
-    @server.tool(annotations=read_only)
-    def list_conditions(order: DisplayOrder) -> dict:
+    @server.tool(annotations=read_only, structured_output=True)
+    def list_conditions(order: DisplayOrder) -> dict[str, Any]:
         """List checked and missing conditions for a single case."""
         return consult("list_conditions", order)
 
-    @server.tool(annotations=read_only)
-    def get_run(order: DisplayOrder) -> dict:
+    @server.tool(annotations=read_only, structured_output=True)
+    def get_run(order: DisplayOrder) -> dict[str, Any]:
         """Read the latest investigation for a single listed order."""
         return consult("get_run", order)
 
