@@ -28,7 +28,7 @@
 | M7-gap Cascade escalation challenge | DONE | roadmap/m7-escalation | Live selective dispatch verified on frozen policy-edge cases. |
 | M8 Calibrated intent routing | DONE | roadmap/m8-router-calibration | Frozen fictional/ABCD observations, local dataset read-back, opt-in role profiles and serial gate verified. |
 | M9 Grounded staff assistant | DONE | roadmap/m9-grounded-assistant | Read-only graph, local trace read-back and frozen diagnostics verified. |
-| M9 paid development comparison | IN PROGRESS | roadmap/m9-model-comparison | Two hosted arms, paired 50-case before/after runs, and final serial gate. |
+| M9 paid development comparison | DONE | roadmap/m9-model-comparison | Two hosted arms, paired 50-case before/after runs, and final serial gate. |
 | M10 MCP server | DONE | roadmap/m10-mcp | Authenticated SDK client verified all seven read-only tools and store isolation. |
 | M11 Policy retrieval with citations | TODO |  | |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
@@ -584,3 +584,9 @@ Passes serially
 - Final serial gate launched in tmux as
   `bash /tmp/decisionops-roadmap-final-verify.sh m9-models`.
   Completion log `/tmp/m9-models-final.log`. No new provider calls in the test suite.
+
+- M9 comparison DONE. `make lint`, `python3 -m evals.report --check` and serial
+  pytest passed (537 tests at f73f63f, EXIT=0 in `/tmp/m9-models-final.log`).
+  The later evaluation-harness fix for startup errors passed its focused regression
+  and report generation. Measured prompts, outputs, safety boundaries and scoring
+  are unchanged. The production prompt drops only the misleading example.
