@@ -26,7 +26,7 @@
 | M7-gap Cascade escalation challenge | DONE | roadmap/m7-escalation | Live selective dispatch verified on frozen policy-edge cases. |
 | M8 Calibrated intent routing | DONE | roadmap/m8-router-calibration | Frozen fictional/ABCD observations, local dataset read-back, opt-in role profiles and serial gate verified. |
 | M9 Grounded staff assistant | DONE | roadmap/m9-grounded-assistant | Read-only graph, local trace read-back and frozen diagnostics verified. |
-| M10 MCP server | IN PROGRESS | roadmap/m10-mcp | Store-scoped SDK endpoint and client test prepared. |
+| M10 MCP server | DONE | roadmap/m10-mcp | Authenticated SDK client verified all seven read-only tools and store isolation. |
 | M11 Policy retrieval with citations | TODO |  | |
 | M11b Real platform connector (optional) | TODO |  | Local adapter checks first. Shopify development-store access needed for sandbox verification. |
 | M12b Production deployment on AWS | TODO |  | Prepare and validate locally or in CI. Terraform apply and live deployment require the owner. |
@@ -546,3 +546,5 @@ Passes serially
 - M10 prepared the optional official MCP SDK, loopback bearer-token endpoint and read-only database transactions. A real SDK session calls all seven allowlisted reads and checks a different store and a forbidden write call. Integrate the shared M9 read views before running the focused PostgreSQL test.
 
 - M10 initial SDK integration showed that an untyped mapping was serialized as text. Parameterized the return type and required structured output. The real SDK client then passed every tool, token rejection, cross-store lookup and unavailable approve tool in /tmp/m10-focused-fixed.log (EXIT=0). Prepare the final serial gate behind M9.
+
+- M10 MCP server DONE on product candidate afad935. Locked all-group sync, make lint and serial uv run pytest -p no:xdist -q passed (535 tests on disposable PostgreSQL, EXIT=0 in /tmp/m10-exact.log). Report regeneration and diff checks passed. Subsequent integration changes were documentation only.
