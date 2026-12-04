@@ -12,6 +12,10 @@ DEMO_POLICY = {
 }
 
 
+def replacement_clause_id(section):
+    return f"demo-store.en.v100.replacement.{section}"
+
+
 def policy_binding(assessment, action):
     check = next(
         (row for row in assessment["read_tools"] if row["requirement"] == "policy_permits"),
@@ -29,7 +33,7 @@ def policy_binding(assessment, action):
         and assessment.get("facts", {}).get("loss_confirmed") is True
     )
     clauses = (
-        ["demo-store.en.v100.replacement.3.1", "demo-store.en.v100.replacement.3.2"]
+        [replacement_clause_id(section) for section in ("3.1", "3.2")]
         if cites_replacement and all(record.get(key) == value for key, value in DEMO_POLICY.items())
         else []
     )
