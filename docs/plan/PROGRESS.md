@@ -30,7 +30,7 @@
 | M9 Grounded staff assistant | DONE | roadmap/m9-grounded-assistant | Read-only graph, local trace read-back and frozen diagnostics verified. |
 | M9 paid development comparison | DONE | roadmap/m9-model-comparison | Two hosted arms, paired 50-case before/after runs, and final serial gate. |
 | M10 MCP server | DONE | roadmap/m10-mcp | Authenticated SDK client verified all seven read-only tools and store isolation. |
-| M11 Policy retrieval with citations | TODO |  | |
+| M11 Policy retrieval with citations | DONE | roadmap/m11-policy-retrieval | Versioned clauses, staff-only explanatory citations, both retrieval paths measured. |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
 | M12b Production deployment on AWS | TODO |  | Prepare and validate locally or in CI. Terraform apply and live deployment require the owner. |
 | M13 Packaging for reviewers | TODO |  | Expanded portfolio and demo acceptance under v3. |
@@ -590,3 +590,27 @@ Passes serially
   The later evaluation-harness fix for startup errors passed its focused regression
   and report generation. Measured prompts, outputs, safety boundaries and scoring
   are unchanged. The production prompt drops only the misleading example.
+
+### M11 policy retrieval
+
+- The policy check leaves eligibility deterministic. Staff see the applicable
+  clause in the timeline and the current result. The denial dialog displays the
+  actual quantity-limit clause without an approval action. Versioned Markdown is
+  append-only. PostgreSQL with pgvector uses local hashed word features, with a
+  lexical fallback. Both modes use zero model calls. Lexical remains the default.
+- Measured the same 24 scripted questions with
+  `uv run --locked --all-groups python -m evals.policy_retrieval --method lexical --out runs/policy-retrieval.jsonl --resume`
+  and repeated with `--method pgvector` on a disposable pgvector PostgreSQL 16
+  instance. Lexical hit@1 19/24, hit@3 21/24 and 19/24 correct citations.
+  Pgvector 18/24, 21/24 and 18/24 respectively. Report regeneration consumes the
+  48 frozen records. The test corpus is fictional.
+- Independent 6.2 Sol Medium review verified scoped read paths and flagged the
+  absent denial dialog, which was added. Focused Python 13/13 on each backend.
+  `make lint` and the full serial suite passed at e2be548 (547 tests, EXIT=0 in
+  `/tmp/m11-policy-final.log`). Subsequent front-end and harness changes were
+  tested separately. The final real browser check ran
+  `uv run --locked --all-groups python -B scripts/commerce_delivery_browser.py --port 8184`
+  on disposable PostgreSQL. All 13 tests passed, including denial and exact
+  Lyon approval plus separate confirmation. SQL showed one replacement and
+  one stock reservation. EXIT=0 in `/tmp/m11-denial-retest.log` after correcting
+  the test wording and selecting the original Lyon case by exact reference.
