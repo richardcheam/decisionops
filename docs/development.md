@@ -269,7 +269,10 @@ The demo and CI use the pinned pgvector PostgreSQL image. Existing PostgreSQL
 16 deployments need the pgvector extension files available on the server
 before upgrading to migration 0024. The migration enables the extension. The
 demo indexes its frozen clauses during the normal seed. Full-text lookup works
-before any vector indexing and needs no credentials.
+before any vector indexing and needs no credentials. By default, an indexed
+local corpus uses the frozen dense setting at cosine similarity 0.50, selected
+on development under a 300 ms p95 budget. If the matching index is missing
+or the local provider is unavailable, the demo uses full-text lookup.
 
 To build both dense indexes for a disposable database, set
 `COMMERCE_DATABASE_URL` to that database. Set `COMMERCE_OLLAMA_URL` to your

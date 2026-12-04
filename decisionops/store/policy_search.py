@@ -8,7 +8,10 @@ import json
 from math import isfinite
 import os
 from pathlib import Path
+import tomllib
 from typing import Literal, Protocol
+
+import httpx
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
@@ -103,8 +106,9 @@ class SearchOptions:
             value = os.getenv("COMMERCE_POLICY_" + name)
             return float(value) if value else None
 
+        mode = os.getenv("COMMERCE_POLICY_SEARCH_MODE", "auto")
         return cls(
-            mode=os.getenv("COMMERCE_POLICY_SEARCH_MODE", "lexical"),
+            mode="lexical" if mode == "auto" else mode,
             headers=os.getenv("COMMERCE_POLICY_HEADERS") == "1",
             rerank=os.getenv("COMMERCE_POLICY_RERANK") == "1",
             parent=os.getenv("COMMERCE_POLICY_PARENT") == "1",
@@ -386,15 +390,55 @@ def configured_search_policy(
 
     options = SearchOptions.from_env()
     settings = PolicyModelSettings.from_env()
-    return search_policy(
-        connection,
-        query,
+    scope = dict(
         store_id=store_id,
         language=language,
         as_of=as_of,
         policy_version=policy_version,
+        limit=limit,
+    )
+    if os.getenv("COMMERCE_POLICY_SEARCH_MODE", "auto") == "auto":
+        if settings.embedding_provider == "ollama":
+            embedder = settings.embedder()
+            indexed = connection.scalar(
+                text(f"""
+                    SELECT EXISTS (
+                        SELECT 1 FROM {CLAUSE_TABLE}
+                        WHERE store_id=:store AND language=:language AND embedding_model=:model
+                        AND version=coalesce(:version, version) AND effective_from <= :as_of
+                        AND authoritative AND embedding IS NOT NULL
+                    )
+                """),
+                {
+                    "store": store_id,
+                    "language": language,
+                    "model": embedder.model_id,
+                    "version": policy_version,
+                    "as_of": as_of,
+                },
+            )
+            if indexed:
+                default = tomllib.loads(DEFAULT_CORPUS.with_name("product-search.toml").read_text())
+                try:
+                    return search_policy(
+                        connection,
+                        query,
+                        **scope,
+                        embedder=embedder,
+                        options=SearchOptions(
+                            mode=default["mode"],
+                            min_dense_similarity=default["min_dense_similarity"],
+                        ),
+                    )
+                except httpx.HTTPError:
+                    # Default stays available if the optional local model goes offline.
+                    pass
+        return search_policy(connection, query, **scope)
+    return search_policy(
+        connection,
+        query,
+        **scope,
         options=options,
         embedder=settings.embedder() if options.mode != "lexical" else None,
         reranker=settings.reranker() if options.rerank else None,
-        limit=limit,
     )
