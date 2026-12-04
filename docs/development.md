@@ -258,3 +258,7 @@ uv run --locked --all-groups python -m evals.staff_assistant --bedrock --out run
 python3 -m evals.staff_assistant_report --freeze-bedrock runs/m9-bedrock-revised.jsonl --revision revised
 python3 -m evals.report
 ```
+
+Policy documents are append-only by version. Add a new document and update the
+rule-to-document binding when the governing text changes. Keep the prior file
+and section IDs for existing links.

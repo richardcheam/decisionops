@@ -170,7 +170,7 @@ function Conditions({ active, stale }: { active: Case; stale: boolean }) {
       <strong>{label}</strong>
       <span>{conditionReason(active, key, value, stale)}
         {key === "policy_permits" && typeof value === "boolean" && active.policy_check &&
-          <><br /><PolicyCitationLink citation={active.policy_check.citation} /></>}
+          <><br /><PolicyCitationLink citation={active.policy_check.citation} showInDialog={value === false} /></>}
       </span>
     </li>;
   return <section className="card staff-conditions" aria-labelledby="staff-conditions-title">
