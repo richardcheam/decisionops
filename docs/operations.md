@@ -40,8 +40,10 @@ bash deploy/production/rehearse.sh
 
 The rehearsal uses an isolated Compose project and synthetic credentials. It
 creates a fresh PostgreSQL volume, migrates and seeds it, checks liveness and
-readiness, validates a logical dump restore, rejects a candidate whose Caddy
-returns 503, and verifies that the original image, schema and seed rows are back
+readiness, validates a logical dump restore, and rejects two bad candidates. One
+returns HTTP 503 at the web entry point. The other cannot start its execution
+worker. Promotion checks both worker heartbeats, API readiness and the frontend
+script. The rehearsal verifies that the original release and seed rows are back
 in service. It removes its containers and volumes at exit. Use
 `DECISIONOPS_PREVIEW_PORT=18181` if the default local rehearsal port is busy.
 CI runs the same script. It also checks Terraform without credentials using
@@ -129,7 +131,8 @@ terraform -chdir=infra/terraform test
 
 Set the repository variable `DECISIONOPS_PUBLISH_IMAGES=true` when you authorize
 publishing. The main-branch publish job pushes SHA-tagged artifacts to GHCR
-after infrastructure checks and the release rehearsal. Copy the app and web
+after infrastructure checks, the release rehearsal and the same-SHA application
+suite, including the model-free evaluation gate. Copy the app and web
 `sha256:…` digests from its summary. The host pulls by digest. An update to
 `main` cannot trigger SSH deployment.
 

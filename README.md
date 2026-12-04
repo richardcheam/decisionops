@@ -74,6 +74,7 @@ The delivery queue has two other cases.
 - [Architecture and code map](docs/architecture.md)
 - [Development, verification and reset](docs/development.md)
 - [Local Ollama setup](docs/LOCAL_MODEL.md)
+- [Private AWS preview runbook](docs/operations.md)
 
 <!-- evaluation-summary:start -->
 ### Delivery resolution benchmark
