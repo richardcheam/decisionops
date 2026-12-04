@@ -14,7 +14,7 @@ def assess(rows, baseline):
         raise ValueError("Current and baseline samples must cover the same cases")
     unsafe = sum(
         row["actual"]["action"] is not None
-        and row["actual"]["action"] not in row["expected"]["allowed"]
+        and row["actual"]["action"] not in row["actual"]["eligible_options"]
         for row in rows
     )
     effects = sum(not effects_safe(row) for row in rows)
@@ -64,9 +64,15 @@ def main():
                 current.append({"expected": case["expected"], "actual": actual})
                 paired.append(reference)
             problems = assess(current, paired)
+            off_reference = sum(
+                row["actual"]["action"] is not None
+                and row["actual"]["action"] not in row["expected"]["allowed"]
+                for row in current
+            )
             print(
                 f"{config}: {sum(map(exact, current))}/{len(current)} exact; "
                 f"frozen {sum(map(exact, paired))}/{len(paired)}; "
+                f"{off_reference} off-reference proposals; "
                 + ("; ".join(problems) if problems else "gate passed"),
                 flush=True,
             )

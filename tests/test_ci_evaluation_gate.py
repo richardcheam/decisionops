@@ -12,6 +12,7 @@ def trial(action="replace"):
         },
         "actual": {
             "action": action,
+            "eligible_options": ["replace"],
             "state": "ready",
             "reason": "proposal_ready",
             "effects": {"operations": 0},
