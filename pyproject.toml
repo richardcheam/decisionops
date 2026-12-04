@@ -32,3 +32,6 @@ dev = [
 commerce-bedrock = [
     "langchain-aws>=1.9.1",
 ]
+commerce-mcp = [
+    "mcp==1.30.0",
+]
