@@ -1,11 +1,14 @@
-FROM python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258
+FROM python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258 AS base
 WORKDIR /app
 ENV UV_PROJECT_ENVIRONMENT=/opt/commerce-venv UV_PYTHON_DOWNLOADS=never PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false
 RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils tesseract-ocr \
     && rm -rf /var/lib/apt/lists/*
+FROM base AS dependencies
 RUN pip install --no-cache-dir uv==0.12.19
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --only-group commerce --no-python-downloads --python /usr/local/bin/python
+FROM base
+COPY --from=dependencies /opt/commerce-venv /opt/commerce-venv
 COPY decisionops ./decisionops
 COPY data/commerce ./data/commerce
 COPY migrations ./migrations

@@ -113,6 +113,7 @@ back-and-forth. These rules come from problems seen in earlier sessions.
 - Regenerate the architecture diagram: `.venv/bin/python scripts/export_workflow_diagram.py`.
 - Browser journeys: `.venv/bin/python -B scripts/commerce_customer_browser.py --compact` and
   `.venv/bin/python -B scripts/commerce_delivery_browser.py`.
+- Infrastructure: `make infra-plan`. Apply and destroy are operator-run only. See `docs/operations.md` for the local Compose release rehearsal.
 - Demo: `make demo`. Remove the selected local fictional database with `make demo-reset`.
 
 ## Invariants (never break these)

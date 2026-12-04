@@ -27,3 +27,19 @@ demo-reset:
 
 eval:
 	uv run --locked --group commerce python -m pytest -q -k 'workflow_registry or adaptive_evidence'
+
+.PHONY: infra-plan infra-apply infra-destroy
+TERRAFORM ?= terraform
+INFRA_DIR := infra/terraform
+
+infra-plan:
+	$(TERRAFORM) -chdir=$(INFRA_DIR) init
+	$(TERRAFORM) -chdir=$(INFRA_DIR) plan -out=decisionops.tfplan
+
+# Operator only. Apply the saved plan after reviewing it.
+infra-apply:
+	$(TERRAFORM) -chdir=$(INFRA_DIR) apply decisionops.tfplan
+
+# Operator only. Terraform prompts after showing the destroy plan.
+infra-destroy:
+	$(TERRAFORM) -chdir=$(INFRA_DIR) destroy

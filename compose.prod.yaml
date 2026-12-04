@@ -1,0 +1,80 @@
+name: decisionops-production
+
+x-logging: &bounded_logs
+  driver: json-file
+  options: {max-size: 10m, max-file: "3"}
+
+x-runtime: &runtime
+  image: ${DECISIONOPS_APP_IMAGE:?Set DECISIONOPS_APP_IMAGE to the release image}
+  environment: &store
+    COMMERCE_DATABASE_URL: postgresql+psycopg://decisionops:${POSTGRES_PASSWORD:?Set a hexadecimal database password}@database:5432/decisionops
+    LANGSMITH_TRACING: "false"
+    LANGCHAIN_TRACING_V2: "false"
+  logging: *bounded_logs
+  mem_limit: 512m
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+
+services:
+  database:
+    image: postgres:16.15-bookworm@sha256:0ea6700a3b4f0ae6ce746519073558aed4d88a79d8d07622a9a644946c7319c4
+    environment:
+      POSTGRES_DB: decisionops
+      POSTGRES_USER: decisionops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a hexadecimal database password}
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, decisionops, -d, decisionops]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    logging: *bounded_logs
+    mem_limit: 512m
+    restart: unless-stopped
+
+  migrate:
+    <<: *runtime
+    command: [sh, -ec, "alembic upgrade head && python -B -m decisionops.store.portfolio_seed && python -B -m decisionops.agents.execution_worker setup"]
+    restart: "no"
+    profiles: [maintenance]
+
+  api:
+    <<: *runtime
+    environment:
+      <<: *store
+      COMMERCE_ORIGINS: http://127.0.0.1:${DECISIONOPS_PREVIEW_PORT:-8180}
+      COMMERCE_SPLIT_HEALTH_PROBES: "1"
+      COMMERCE_STAFF_USERNAME: operator
+      COMMERCE_STAFF_PASSWORD: ${COMMERCE_STAFF_PASSWORD:?Set a strong operator password}
+      COMMERCE_STAFF_INVESTIGATION_MODE: rules
+    command: [python, -B, -m, uvicorn, "decisionops.api.app:create_app", --factory, --host, "0.0.0.0", --port, "8000", --no-proxy-headers, --no-access-log]
+
+  worker:
+    <<: *runtime
+    command: [python, -B, -m, decisionops.agents.execution_worker, run]
+
+  staff-investigator:
+    <<: *runtime
+    command: [python, -B, -m, decisionops.agents.investigation_worker]
+
+  frontend:
+    image: ${DECISIONOPS_WEB_IMAGE:?Set DECISIONOPS_WEB_IMAGE to the release image}
+    networks: [default, ingress]
+    ports: ['127.0.0.1:${DECISIONOPS_PREVIEW_PORT:-8180}:8080']
+    logging: *bounded_logs
+    mem_limit: 128m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+networks:
+  ingress: {}
+  default:
+    internal: true
+
+volumes:
+  postgres:

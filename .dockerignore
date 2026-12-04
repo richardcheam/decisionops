@@ -17,3 +17,6 @@ frontend/artifacts
 
 # Optional cached local model environment
 .venv-models
+
+# Local Terraform state, plan files and downloaded providers are never image inputs.
+infra

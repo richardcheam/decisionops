@@ -1,0 +1,13 @@
+FROM node:24-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS build
+WORKDIR /app
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend ./
+RUN npm run build
+
+FROM caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+# The preview listens on 8080 and runs without Linux capabilities.
+RUN setcap -r /usr/bin/caddy
+COPY deploy/production/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/dist /srv
+USER 10002:10002

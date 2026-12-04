@@ -1,0 +1,6 @@
+backup_bucket_name = "decisionops-replace-with-unique-suffix"
+budget_email       = "operator@example.invalid"
+# ssh_ipv4_cidrs    = ["203.0.113.10/32"]
+# ssh_key_pair_name = "decisionops-operator"
+# Add exact model ARNs only after confirming region, runtime availability and approval.
+# bedrock_model_arns = []

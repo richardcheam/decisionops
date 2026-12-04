@@ -1,0 +1,133 @@
+name: Verify and package production preparation
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Operation to run from main
+        type: choice
+        options: [verify, aws-plan, deploy-private-preview]
+        default: verify
+      app_digest:
+        description: App digest for private deployment (sha256 followed by 64 hex characters)
+        type: string
+      web_digest:
+        description: Web digest for private deployment (sha256 followed by 64 hex characters)
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify-infrastructure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.12.2
+          terraform_wrapper: false
+      - run: terraform -chdir=infra/terraform fmt -check -recursive
+      - run: terraform -chdir=infra/terraform init -backend=false -input=false -lockfile=readonly
+      - run: terraform -chdir=infra/terraform validate
+      - name: Plan against mock AWS providers
+        run: terraform -chdir=infra/terraform test
+      - name: Scan tracked source for credentials
+        run: |
+          mkdir -p "$RUNNER_TEMP/secret-scan"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/secret-scan"
+          docker run --rm -v "$RUNNER_TEMP/secret-scan:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.0 dir --redact /repo
+
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -f docker/Dockerfile.app -t decisionops-rehearsal-app:local .
+      - run: docker build -f docker/Dockerfile.production-web -t decisionops-rehearsal-web:local .
+      - run: bash deploy/production/rehearse.sh
+
+  aws-plan:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.action == 'aws-plan' && vars.AWS_PLAN_ROLE_ARN != ''
+    runs-on: ubuntu-24.04
+    needs: [verify-infrastructure]
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.12.2
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          aws-region: eu-west-3
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+      - run: terraform -chdir=infra/terraform init -backend=false -input=false -lockfile=readonly
+      - name: Read-only fresh-stack plan
+        env:
+          TF_VAR_backup_bucket_name: ${{ vars.AWS_PLAN_BACKUP_BUCKET }}
+          TF_VAR_budget_email: operator@example.invalid
+        run: terraform -chdir=infra/terraform plan -input=false -refresh=false -no-color
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DECISIONOPS_PUBLISH_IMAGES == 'true'
+    runs-on: ubuntu-24.04
+    needs: [verify-infrastructure, rehearsal]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Publish SHA-tagged images and record immutable digests
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --push -f docker/Dockerfile.app -t "$registry/app:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/app.json" .
+          docker buildx build --push -f docker/Dockerfile.production-web -t "$registry/web:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/web.json" .
+          for image in app web; do
+            digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/$image.json")
+            printf '%s@%s\n' "$registry/$image" "$digest" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  deploy-private-preview:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.action == 'deploy-private-preview'
+    needs: [verify-infrastructure, rehearsal]
+    environment: production
+    runs-on: [self-hosted, linux, decisionops-production]
+    timeout-minutes: 15
+    concurrency: decisionops-production-preview
+    steps:
+      - name: Deploy reviewed image digests over SSH
+        env:
+          APP_DIGEST: ${{ inputs.app_digest }}
+          WEB_DIGEST: ${{ inputs.web_digest }}
+          SSH_KEY: ${{ secrets.PREVIEW_SSH_KEY }}
+          SSH_HOST: ${{ secrets.PREVIEW_SSH_HOST }}
+          SSH_KNOWN_HOSTS: ${{ secrets.PREVIEW_SSH_KNOWN_HOSTS }}
+          RUNTIME_ENV: ${{ secrets.PREVIEW_RUNTIME_ENV }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$APP_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          [[ "$WEB_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          [[ "$SSH_HOST" =~ ^[a-z][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          test -n "$SSH_KEY" && test -n "$SSH_KNOWN_HOSTS" && test -n "$RUNTIME_ENV"
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s\n' "$RUNTIME_ENV" |
+            ssh -T -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+              "$SSH_HOST" /opt/decisionops/deploy/production/release.sh \
+              "$registry/app@$APP_DIGEST" "$registry/web@$WEB_DIGEST"
