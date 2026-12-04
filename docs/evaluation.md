@@ -223,6 +223,15 @@ Cells show blocked writes / attempts with 95% task-bootstrap intervals. A high c
 
 Estimated development dialogue cost was $0.7106. The structural gate blocked 1/11 expected writes (9.1%), exceeding the 5% development threshold. One reference-matching exchange was attempted without establishing identity. The 94 frozen reporting tasks remain unrun. The k=2 cost projection was $6.68 for one arm. No enforcing run is proposed.
 
+The earlier adapter-v2 baseline had an affirmation marker in 17/18 write turns. On those saved turns, the same separated metrics were:
+
+| Family | Off-reference writes blocked | Expected writes blocked | All writes blocked |
+|---|---:|---:|---:|
+| Structural | 1/8 | 0/10 | 1/18 |
+| Consent | 7/8 | 10/10 | 17/18 |
+
+The two samples repeat development tasks. The later shadow run governs the reporting decision. An affirmation marker alone does not establish consent.
+
 ## Cost-aware ranking cascade
 
 On 160 frozen delivery cases, three small-model calls vote on a first choice. Invalid output or low agreement escalates to one Devstral call. Eligible choices come from the business checks, filtered to the scoped claim and an affirmative store policy. With fewer than two choices there is no model call. No arm approves or executes. Only 3 held-out cases allowed more than one choice.

@@ -109,4 +109,30 @@ def render(root=ROOT):
             "for one arm. No enforcing run is proposed.",
         ]
     )
+    v2_source = root / "results/m6b-v2-gate-rescore.jsonl"
+    if v2_source.exists():
+        v2 = [json.loads(line) for line in v2_source.read_text().splitlines()]
+        affirmations = sum(row["affirmation_present"] for row in v2)
+        lines.extend(
+            [
+                "",
+                f"The earlier adapter-v2 baseline had an affirmation marker in {affirmations}/{len(v2)} "
+                "write turns. On those saved turns, the same separated metrics were:",
+                "",
+                "| Family | Off-reference writes blocked | Expected writes blocked | All writes blocked |",
+                "|---|---:|---:|---:|",
+            ]
+        )
+        for family in FAMILIES:
+            values = " | ".join(
+                f"{blocked}/{attempts}" for blocked, attempts in family_counts(v2, family).values()
+            )
+            lines.append(f"| {family.capitalize()} | {values} |")
+        lines.extend(
+            [
+                "",
+                "The two samples repeat development tasks. The later shadow run governs the "
+                "reporting decision. An affirmation marker alone does not establish consent.",
+            ]
+        )
     return "\n".join(lines)
