@@ -229,47 +229,17 @@ def message(
         return previous["response"]
     store = conversation["store_id"]
     references, unknown_display_number = resolve_order_references(c, store, text)
+    policy_lookup = assistant is None and re.search(
+        r"\b(?:policy|policies|politique|conditions générales)\b", text, re.I
+    )
     if (
-        assistant is None
-        and not unknown_display_number
-        and len(references) <= 1
-        and re.search(r"\b(?:policy|policies|politique|conditions générales)\b", text, re.I)
-    ):
-        from decisionops.chat.staff_reads import StaffReads, policy_answer
-
-        selected_case = conversation["selected_case_id"]
-        reads = StaffReads(c, store, selected=selected_case, now=now)
-        order = None
-        if references:
-            order = c.scalar(
-                sa.select(db.orders.c.display_number).where(
-                    db.orders.c.store_id == store, db.orders.c.id == references[0]
-                )
-            )
-            if not order:
-                answer = policy_answer({"citations": []})
-                return _save(c, conversation, request_id, text, {**answer, "intent": "assistant"})
-        answer = policy_answer(reads.search_policy(text, order=order))
-        return _save(
-            c,
-            conversation,
-            request_id,
-            text,
-            {
-                **answer,
-                "intent": "assistant",
-                "selected_case_id": selected_case,
-                "policy_lookup": True,
-            },
-        )
-    if (
-        assistant is not None
+        (assistant is not None or policy_lookup)
         and not unknown_display_number
         and len(references) <= 1
         and not is_help_request(text)
     ):
         from decisionops.chat.assistant import ask
-        from decisionops.chat.staff_reads import StaffReads, TOOLS
+        from decisionops.chat.staff_reads import StaffReads, TOOLS, policy_answer
 
         selected_case = conversation["selected_case_id"]
         # Never pass internal identifiers to the model. An explicit reference
@@ -282,6 +252,16 @@ def message(
                     db.orders.c.store_id == store, db.orders.c.id == references[0]
                 )
             )
+
+        def read_policy(question):
+            if references and not order:
+                return {"citations": []}
+            return reads.search_policy(question, order=order)
+
+        if policy_lookup:
+            answer = policy_answer(read_policy(text))
+            answer.update(intent="assistant", selected_case_id=selected_case, policy_lookup=True)
+            return _save(c, conversation, request_id, text, answer)
 
         previous_policy_question = None
         if re.search(r"^(?:and|what about|does that|et|alors)\b", text.strip(), re.I):
@@ -303,7 +283,7 @@ def message(
             if name == "find_cases":
                 return reads.find_cases(argument or "")
             if name == "search_policy":
-                return reads.search_policy(argument or text, order=order)
+                return read_policy(argument or text)
             return getattr(reads, name)()
 
         result = ask(
