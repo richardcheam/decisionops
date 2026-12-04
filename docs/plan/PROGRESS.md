@@ -34,6 +34,28 @@
 | M12b Production deployment on AWS | TODO |  | Prepare and validate locally or in CI. Terraform apply and live deployment require the owner. |
 | M13 Packaging for reviewers | TODO |  | Expanded portfolio and demo acceptance under v3. |
 
+## Current verification checkpoint
+
+The original checkout is preserved. The independent milestones are isolated
+under `~/projects/decisionops-roadmap-{m6b-families,m9-models,m11,m12b}`.
+Branches are pushed for recovery. Wait for a recorded `EXIT=0` before promoting
+each milestone, in this order.
+
+| Branch | Serial test log | Additional verification |
+|---|---|---|
+| `roadmap/m6b-gate-families` | `/tmp/m6b-families-verify.log` | Zero-cost re-score, focused threshold test, pinned fake simulator smoke and reporting lock. |
+| `roadmap/m9-model-comparison` | `/tmp/m9-models-final.log` | Both paid benchmark logs completed. Shared estimated spend $0.049969914 of the $2 run cap. Provider setup failure fix checked locally. |
+| `roadmap/m11-policy-retrieval` | `/tmp/m11-policy-final.log` | Exact policy-denial browser rerun in `/tmp/m11-denial-retest.log`. Earlier vector/lexical and browser evidence in the M11 worktree. |
+| `roadmap/m12b-aws-preparation` | `/tmp/m12b-serial-final.log` | Integrated package and rollback in `/tmp/m12b-exact-package.log`. Terraform mock plans and archived-source scan passed. |
+
+The serial gates use `uv sync --locked --all-groups`, `make lint`,
+`python3 -m evals.report --check` and `uv run --locked --all-groups pytest
+-p no:xdist -q` on separate temporary PostgreSQL instances. The temporary
+wrapper `/tmp/decisionops-roadmap-final-verify.sh <milestone>` records the SHA
+and owns database teardown via its milestone-specific script. Each tmux
+session appends the command exit code. The optional draft labels and all
+deployment actions remain operator work. M11b was skipped as requested.
+
 ## Log
 
 ### M0 · 2026-12-01
