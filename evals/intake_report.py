@@ -8,8 +8,9 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evals.cascade_report import render as render_cascade
+from evals.cascade_report import render as render_cascade, render_challenge
 from evals.end_state_report import render
+from evals.staff_assistant_report import render as render_staff_assistant
 from evals.router_metrics import render as render_router
 from evals.tau2.scores import render as render_retail
 from evals.evidence_report import compare
@@ -142,9 +143,15 @@ def main(argv=None):
     cascade = render_cascade() if version == "v3" else ""
     if cascade:
         lines.extend([cascade.rstrip(), ""])
+    challenge = render_challenge() if version == "v3" else ""
+    if challenge:
+        lines.extend([challenge.rstrip(), ""])
     router = render_router() if version == "v3" else ""
     if router:
         lines.extend([router.rstrip(), ""])
+    assistant = render_staff_assistant() if version == "v3" else ""
+    if assistant:
+        lines.extend([assistant.rstrip(), ""])
     args.out.write_text("\n".join(lines), encoding="utf-8")
 
 

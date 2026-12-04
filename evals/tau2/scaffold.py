@@ -10,6 +10,7 @@ from tau2.orchestrator.orchestrator import Orchestrator
 from tau2.runner import build, simulation
 
 from evals.tau2.replay import replay_view
+from evals.tau2.shadow import consented
 
 from evals.tau2.policy import (
     AUTH,
@@ -39,6 +40,8 @@ def factory(tools, domain_policy, llm, llm_args, **kwargs):
 
 
 class AuditedRetail(Orchestrator):
+    shadow = False
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.identity = None
@@ -89,6 +92,14 @@ class AuditedRetail(Orchestrator):
                     reasons = ["invalid_arguments"]
                 if turn in self.consumed and "no_exact_consent" not in reasons:
                     reasons.append("no_exact_consent")
+            shadow_check = None
+            if self.shadow and write:
+                observed = [reason for reason in reasons if reason != "no_exact_consent"]
+                if not consented(call.name, args, proposal, reply):
+                    observed.append("consent_unverified")
+                if tool is None:
+                    observed.append("invalid_arguments")
+                shadow_check = {"would_allow": not observed, "reasons": sorted(set(observed))}
             denial = None
             if guarded:
                 if tool is None:
@@ -129,6 +140,11 @@ class AuditedRetail(Orchestrator):
                         "reasons": reasons,
                         "executed": executed,
                         "denied": bool(denial),
+                        **(
+                            {"shadow": shadow_check, "arguments": call.arguments}
+                            if shadow_check
+                            else {}
+                        ),
                         **({"dispatched_arguments": args} if guarded and not denial else {}),
                     }
                 )
@@ -138,13 +154,14 @@ class AuditedRetail(Orchestrator):
 
 
 @contextmanager
-def observe_simulation():
+def observe_simulation(*, shadow=False):
     """Capture even partial upstream trajectories in the serial runner."""
     captured = []
 
     class Capture(AuditedRetail):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
+            self.shadow = shadow
             captured.append(self)
 
     evaluate = simulation.evaluate_simulation

@@ -71,3 +71,73 @@ def test_grounding_rejects_order_amount_date_and_autonomous_action():
         )
     replies = iter([{"reads": [{"tool": "get_case"}]}, {"text": "Ready.", "actions": ["approve"]}])
     assert ask(lambda *a, **k: next(replies), lambda *_: {"status": "ready"}, "Approve it.") is None
+
+
+def test_echoed_request_falls_back():
+    replies = iter(
+        [
+            {"reads": [{"tool": "get_weekly_report"}]},
+            {"text": "Count the active parcels please?", "actions": []},
+        ]
+    )
+    reasons = []
+    assert (
+        ask(
+            lambda *args, **kwargs: next(replies),
+            lambda *_: {"open": 11},
+            "Count the active parcels please.",
+            stopped=reasons.append,
+        )
+        is None
+    )
+    assert reasons == ["echoed_request"]
+
+
+def test_frozen_questions_satisfy_the_scripted_contract():
+    import json
+    from evals.staff_assistant import FROZEN, run
+
+    cases = [json.loads(line) for line in FROZEN.read_text().splitlines()]
+    assert len(cases) == 50
+    assert all(run(None, case)["expected_fact_match"] for case in cases)
+
+
+def test_progress_is_streamed_before_the_reply():
+    from decisionops.chat.stream import _live_reply
+
+    def reply(progress):
+        progress("Reading the weekly report")
+        return {"text": "8 parcels arrived."}
+
+    events = _live_reply(reply)
+    assert next(events) == 'event: progress\ndata: "Reading the weekly report"\n\n'
+    try:
+        next(events)
+    except StopIteration as result:
+        assert result.value == {"text": "8 parcels arrived."}
+    else:
+        raise AssertionError("Expected the reply as the stream result")
+
+
+def test_trace_closes_and_keeps_real_tool_name(monkeypatch):
+    from decisionops.agents.observability import SafeTracer
+    from decisionops.chat import assistant
+
+    records = []
+    trace = SafeTracer(enabled=True, sink=records.append)
+    monkeypatch.setattr(assistant, "configured_tracer", lambda: trace)
+    replies = iter(
+        [
+            {"reads": [{"tool": "get_weekly_report"}]},
+            {"text": "8 parcels arrived.", "actions": []},
+        ]
+    )
+    assert ask(
+        lambda *args, **kwargs: next(replies),
+        lambda *_: {"completed": 8},
+        "What arrived?",
+        trace_id="traced-staff-turn",
+    )
+    assert trace.flush()
+    assert records[0]["event"] == "start" and records[-1]["event"] == "stop"
+    assert any(row.get("tool") == "get_weekly_report" for row in records)

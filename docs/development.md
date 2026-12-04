@@ -193,3 +193,47 @@ python3 -m evals.report --check
 With a local Langfuse project configured, run
 `uv run --locked --all-groups python -m evals.router_data --sync-fictional`
 to upsert the frozen fictional splits and verify every item through read-back.
+
+### Shadow retail gate
+
+Use the pinned simulator and authorized Bedrock environment above. The shadow gate
+audits the stock agent's calls while leaving simulator responses unchanged.
+
+```bash
+uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase shadow-dev --out runs/m6b-shadow-dev.jsonl --cap 2 --resume
+uv run --project "$tau_source" --no-sync -- python -m evals.tau2.run --phase shadow-report --dry-run --out runs/m6b-shadow-report.jsonl
+```
+
+The reporting command refuses live dispatch because development consent validation
+failed. Review the saved development turns with independently labeled consent
+before reopening the frozen reporting run. A passing simulator outcome establishes
+that the reference action was performed, but cannot establish what the user approved.
+
+### Cascade escalation challenge
+
+Use the same bounded Bedrock and disposable PostgreSQL environment as the paired
+cascade comparison. Run real selective dispatch on the frozen challenge:
+
+```bash
+uv run --locked --all-groups python -m evals.cascade --split heldout --cascade-only --challenge --selection results/m7-cascade-selection.json --out runs/m7-challenge.jsonl --cap 2 --resume
+```
+
+## Grounded staff assistant
+
+In the local model demo, open the staff assistant on a selected delivery case
+and ask what is still missing. The panel streams the names of the reads as
+they happen. Ask for a customer draft to see a draft you can copy.
+An approval or investigation still requires the regular staff controls.
+
+Reproduce the scripted or local diagnostic without paid calls:
+
+```bash
+export COMMERCE_LLM_MODEL=qwen35-local:2b
+uv run --locked --all-groups python -m evals.staff_assistant --out runs/staff-assistant-scripted.jsonl --resume
+uv run --locked --all-groups python -m evals.staff_assistant --real-local --out runs/staff-assistant-local.jsonl --resume
+python3 -m evals.report --check
+```
+
+With a loopback Langfuse project configured, run
+`uv run --locked --all-groups python -m evals.staff_assistant --sync-fictional`
+to import and read back the frozen fictional dataset.

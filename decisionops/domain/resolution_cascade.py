@@ -19,3 +19,10 @@ def choose(small, large, eligible, threshold):
     if candidate in eligible and confidence >= threshold:
         return candidate, False
     return (large if large in eligible else eligible[0]), True
+
+
+def boundary_review(value_minor):
+    """Treat monetary values within one euro of the eligibility limit as uncertain."""
+    from decisionops.domain.resolution_policy import MAX_COMPENSABLE_EUR_MINOR
+
+    return type(value_minor) is int and 0 <= MAX_COMPENSABLE_EUR_MINOR - value_minor <= 100
