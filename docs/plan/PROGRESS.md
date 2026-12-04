@@ -672,3 +672,22 @@ Passes serially
 ### Roadmap v3.2
 
 - Imported the owner-supplied v3.2 roadmap. Retained the v1 policy retrieval baseline and the M12b handoff. AWS resource changes and deployment remain owner-run. Resume with M11 v2.
+
+- M11 v2 checkpoint. Pinned pgvector for the demo, CI and private-preview
+  packaging. Bound documented policy version and clause IDs into proposals
+  while retaining already signed document hashes. Added staff-only search,
+  immutable source URLs and conversational follow-up rewriting. Corpus and
+  labels were frozen at `e877beb` before retrieval. It has 352 clauses,
+  45 development questions and 144 held-out questions. Use the paired v1
+  ranker on the new corpus plus the historical v1 row.
+- Focused application verification so far includes the proposal binding tests
+  (15/15 with option tests), assistant tests (10/10), and the combined
+  policy/health sweep (15 passes). The final exact gate and browser test
+  are pending. The isolated backend uses a pgvector PostgreSQL container,
+  `decisionops-m11v2-backend-test`. Real local indexing is tracked in
+  `/tmp/m11v2-index.log`. No hosted or paid calls in M11. Keep M11-scale's
+  measured jobs off until the policy timings have finished.
+- AWS embedding discovery was read-only; the CLI session was expired.
+  The AWS regional matrix lists the Titan Text Embeddings v2 model in
+  Stockholm. Enable access or adjust IAM only as the account owner. M12b
+  remains NEEDS HUMAN.
