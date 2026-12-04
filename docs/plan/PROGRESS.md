@@ -32,30 +32,17 @@
 | M10 MCP server | DONE | roadmap/m10-mcp | Authenticated SDK client verified all seven read-only tools and store isolation. |
 | M11 Policy retrieval with citations | DONE | roadmap/m11-policy-retrieval | Versioned clauses, staff-only explanatory citations, both retrieval paths measured. |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
-| M12b Production deployment on AWS | TODO |  | Prepare and validate locally or in CI. Terraform apply and live deployment require the owner. |
+| M12b private AWS preparation | IN PROGRESS | roadmap/m12b-aws-preparation | Prepared private preview. Final packaging rechecks running. |
+| M12b AWS plan, apply and private preview | NEEDS HUMAN | roadmap/m12b-aws-preparation | Real account verification, resources and deployment are owner-run only. |
+| M12b public deployment acceptance | BLOCKED | roadmap/m12b-aws-preparation | Public sandbox isolation, provider/spend limits, monitoring and live checks are outside the prepared private preview. |
 | M13 Packaging for reviewers | TODO |  | Expanded portfolio and demo acceptance under v3. |
 
 ## Current verification checkpoint
 
-The original checkout is preserved. The independent milestones are isolated
-under `~/projects/decisionops-roadmap-{m6b-families,m9-models,m11,m12b}`.
-Branches are pushed for recovery. Wait for a recorded `EXIT=0` before promoting
-each milestone, in this order.
-
-| Branch | Serial test log | Additional verification |
-|---|---|---|
-| `roadmap/m6b-gate-families` | `/tmp/m6b-families-verify.log` | Zero-cost re-score, focused threshold test, pinned fake simulator smoke and reporting lock. |
-| `roadmap/m9-model-comparison` | `/tmp/m9-models-final.log` | Both paid benchmark logs completed. Shared estimated spend $0.049969914 of the $2 run cap. Provider setup failure fix checked locally. |
-| `roadmap/m11-policy-retrieval` | `/tmp/m11-policy-final.log` | Exact policy-denial browser rerun in `/tmp/m11-denial-retest.log`. Earlier vector/lexical and browser evidence in the M11 worktree. |
-| `roadmap/m12b-aws-preparation` | `/tmp/m12b-serial-final.log` | Integrated package and rollback in `/tmp/m12b-exact-package.log`. Terraform mock plans and archived-source scan passed. |
-
-The serial gates use `uv sync --locked --all-groups`, `make lint`,
-`python3 -m evals.report --check` and `uv run --locked --all-groups pytest
--p no:xdist -q` on separate temporary PostgreSQL instances. The temporary
-wrapper `/tmp/decisionops-roadmap-final-verify.sh <milestone>` records the SHA
-and owns database teardown via its milestone-specific script. Each tmux
-session appends the command exit code. The optional draft labels and all
-deployment actions remain operator work. M11b was skipped as requested.
+M6b, M9 and M11 have passed their gates and are integrated into main. M12b
+remains on `roadmap/m12b-aws-preparation` until the corrected packaging gate
+passes. Check `/tmp/m12b-serial-retest.log` and `/tmp/m12b-package-retest.log`
+for EXIT. Never deploy from this checkpoint. The original checkout is preserved.
 
 ## Log
 
@@ -636,3 +623,49 @@ Passes serially
   Lyon approval plus separate confirmation. SQL showed one replacement and
   one stock reservation. EXIT=0 in `/tmp/m11-denial-retest.log` after correcting
   the test wording and selecting the original Lyon case by exact reference.
+
+### M12b private AWS preparation
+
+- Prepared the Paris Lightsail 4 GB preview, scoped Terraform and budget
+  alerts, private rules-only PostgreSQL/Caddy Compose stack, SHA-tagged GHCR
+  packaging, gated manual promotion, seven-slot logical backups and the
+  operator runbook. No AWS resources were created, changed or destroyed.
+  No hosted deploy, live Bedrock or cloud traces ran for this milestone.
+- Separate command paths keep the demo simple. From repository root,
+  `bash deploy/production/rehearse.sh` exercises the private package after
+  building its two images per `docs/operations.md`. The app and deployment
+  share an app image. The special Caddy Dockerfile and deployment Compose
+  manifest live in `deploy/production/`.
+- Local Terraform locked init, fmt, validate and three mock provider plans
+  passed (`/tmp/m12b-terraform-final.log`). Actionlint and Gitleaks passed.
+  The two model-free gate arms each scored 9/16 exact, matching their frozen
+  samples. Two off-reference proposals per arm remained within the product's
+  deterministic allowed options, and the gate reports these separately. An
+  injected out-of-policy proposal fails the check. See `/tmp/m12b-eval-gate-integrated.log`.
+- Independent 6.2 Sol Medium review caught missing application gate and
+  image-to-SHA verification, host checkout drift and ineffective worker
+  readiness. The workflow now requires the same-SHA app suite and matches
+  both image digests. The SSH script checks the host revision. Local
+  rehearsal verifies worker health, shipped JavaScript, PostgreSQL logical
+  restore, and rollback after both web and worker failures.
+- Initial serial run found one regression (551 passed, one failed,
+  `/tmp/m12b-serial-final.log`). The added top-level Compose file and third
+  Dockerfile violated the existing demo packaging invariant. Moved both
+  production-specific assets under `deploy/production/`, with scripts and CI
+  paths adjusted. `pytest --lf -p no:xdist -q tests/test_portfolio_packaging.py`
+  passed the failing test; all seven packaging tests passed separately.
+  Started the corrected SHA 3d06ae1 in tmux. Serial command
+  `bash /tmp/decisionops-roadmap-final-verify.sh m12b` logs to
+  `/tmp/m12b-serial-retest.log`. Exact local package command
+  `sg docker -c "bash /tmp/m12b-package-verify.sh"` logs to
+  `/tmp/m12b-package-retest.log`. Read EXIT lines before promotion.
+- NEEDS HUMAN for any authorized private AWS preview: follow the steps
+  in `docs/operations.md` in order. Set the backup bucket name, budget email
+  and restricted SSH IPs in private Terraform variables, run
+  `make infra-plan`, and review the plan and the roughly $26/month estimate.
+  Only the owner runs `make infra-apply`. Configure GHCR publishing and
+  the restricted GitHub production environment, stage the published SHA,
+  and dispatch the preview with the two verified image digests. Use the
+  SSH tunnel to verify liveness and readiness, then test one real bucket
+  backup and restore. Leave public access closed pending the application
+  guardrails, staging drills and public browser acceptance listed in the runbook.
