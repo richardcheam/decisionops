@@ -535,6 +535,8 @@ Passes serially
 
 - M9 local Langfuse read-back passed in /tmp/m9-trace-scripted.log (EXIT=0), trace `ec6b45776f483b9be9c3752697097640`. The real local collector recorded the named plan, tool and reply observations on a scripted turn. Its earlier warmup timed out under concurrent load. The live Ollama diagnostics ran with tracing off. Final answer guidance matched 23/50 diagnostic checks, up from 12/50 with separate schemas and 5/50 with the original union.
 
+- M9 first full run exposed an obsolete browser-facing API test expectation that the LLM chat used to launch a run. M9 deliberately gives chat read-only tools. The integration now asserts that chat leaves the case untouched, then invokes the authenticated staff Investigate endpoint and verifies that the real worker still completes the proposed resolution without approval or execution. Isolated reproduction log is /tmp/m9-focused-contract.log. Preserve the first full log before the exact re-run.
+
 - M10 prepared the optional official MCP SDK, loopback bearer-token endpoint and read-only database transactions. A real SDK session calls all seven allowlisted reads and checks a different store and a forbidden write call. Integrate the shared M9 read views before running the focused PostgreSQL test.
 
 - M10 initial SDK integration showed that an untyped mapping was serialized as text. Parameterized the return type and required structured output. The real SDK client then passed every tool, token rejection, cross-store lookup and unavailable approve tool in /tmp/m10-focused-fixed.log (EXIT=0). Prepare the final serial gate behind M9.
