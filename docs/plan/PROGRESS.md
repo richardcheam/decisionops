@@ -21,7 +21,7 @@
 | M6b-fix Retail adapter v2 | DONE | roadmap/m6b-adapter-v2 | Development rerun and simulator write audit verified. Task success did not reach parity. |
 | M6b reporting split at k=2 | BLOCKED | roadmap/m6b-shadow | $6.68 projected, but saved dev consent validation failed. |
 | M6b enforcing arm | NEEDS HUMAN | roadmap/m6b-shadow | About $6.68 additional at the same call mix. Consider only after reporting false blocks are at most 5%. |
-| M6b-shadow Retail gate evaluation | IN PROGRESS | roadmap/m6b-shadow | Historical flags corrected. Validate against dev transcripts before live shadow evaluation. |
+| M6b-shadow Retail gate evaluation | DONE | roadmap/m6b-shadow | Historical flags corrected. Development shadow audit verified. Reporting stays blocked on consent validation. |
 | M7 Cost-aware cascade | DONE | roadmap/m7-cascade | Frozen paired results, selective dispatch and the zero-unsafe proposal check verified. |
 | M8 Calibrated intent routing | DONE | roadmap/m8-router-calibration | Frozen fictional/ABCD observations, local dataset read-back, opt-in role profiles and serial gate verified. |
 | M9 Grounded staff assistant | TODO |  | |
@@ -517,3 +517,5 @@ Passes serially
 - Shadow development `--phase shadow-dev --out runs/m6b-shadow-dev.jsonl --cap 2 --resume` finished 20 tasks, EXIT=0 in /tmp/m6b-shadow-measured.log. The unchanged agent passed 8/20. The shadow gate caught 5/5 off-reference writes and would block 10/11 expected attempts. Saved-transcript validation against expected passed writes had proxy precision 0/1 and recall 0/8. A layout/turn mismatch and absent affirmations make this criterion fail without inferring consent from the outcome. Projection $6.68 for 188 single-arm simulations. The reporting CLI refused dispatch, verified in /tmp/m6b-shadow-lock.log. Preserve the frozen partition. No enforcing run is proposed.
 
 - The first M6b exact serial run failed 1/525 in approval-policy shadow setup with LeaseLost inside the order specialist under laptop load. The isolated failing test passed unchanged, reproducing the suite-only timing difference. Set a longer claim lease only inside that policy-outcome test; the separate short-lease recovery tests and production lease rules are unchanged. Keep /tmp/m6b-shadow-exact-first.log and /tmp/m6b-shadow-lf.log. Re-run the failure once with the fixture change and the full serial gate in /tmp/m6b-shadow-exact.log.
+
+- M6b-shadow Retail gate evaluation DONE on product candidate 9df8982. Locked all-group sync, make lint and serial uv run pytest -p no:xdist -q passed (525 tests on disposable PostgreSQL, EXIT=0 in /tmp/m6b-shadow-exact.log). Report regeneration and diff checks passed. Subsequent integration changes were documentation only.
