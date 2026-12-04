@@ -88,3 +88,29 @@ def test_mcp_scope_and_read_only_manifest():
                     expected,
                 )
             )
+
+
+def test_policy_source_requires_staff_and_exact_store():
+    url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Requires isolated PostgreSQL")
+
+    from fastapi.testclient import TestClient
+
+    from decisionops.api.app import create_app
+    from decisionops.store.portfolio_seed import seed
+    from evals.database import isolated_schema
+
+    password = "fictional-test-password"
+    href = "/api/policies/v2/demo-store.en.v100.replacement.3.1"
+    with isolated_schema(url) as engine:
+        seed(engine, compact=True)
+        for store, expected in (("demo-store", 200), ("foreign-store", 404)):
+            with TestClient(
+                create_app(engine, store_id=store, username="staff", password=password)
+            ) as client:
+                assert client.get(href).status_code == 401
+                result = client.get(href, auth=("staff", password))
+                assert result.status_code == expected
+                if expected == 200:
+                    assert "current carrier evidence" in result.text
