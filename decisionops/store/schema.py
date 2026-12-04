@@ -1,7 +1,7 @@
 """Fictional store records, immutable audit, cases and local replacement ledger."""
 
 import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 
 metadata = sa.MetaData()
 
@@ -1134,4 +1134,36 @@ carrier_claims = sa.Table(
     sa.Column("receipt", JSONB, nullable=False),
     sa.Column("actor", sa.String(128), nullable=False),
     sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+)
+
+
+class HalfVector(sa.types.UserDefinedType):
+    cache_ok = True
+
+    def get_col_spec(self, **kw):
+        return "halfvec(1024)"
+
+
+policy_clauses = sa.Table(
+    "commerce_policy_clauses",
+    metadata,
+    sa.Column("clause_id", sa.String, primary_key=True),
+    sa.Column("document", sa.String, nullable=False),
+    sa.Column("document_title", sa.String, nullable=False),
+    sa.Column("section", sa.String, nullable=False),
+    sa.Column("title", sa.String, nullable=False),
+    sa.Column("text", sa.String, nullable=False),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("language", sa.String(2), nullable=False),
+    sa.Column("version", sa.Integer, nullable=False),
+    sa.Column("effective_from", sa.Date, nullable=False),
+    sa.Column("parent_section", sa.String),
+    sa.Column("parent_text", sa.String),
+    sa.Column("authoritative", sa.Boolean, nullable=False),
+    sa.Column("contextual_passage", sa.String, nullable=False),
+    sa.Column("embedding_model", sa.String),
+    sa.Column("embedding", HalfVector()),
+    sa.Column("contextual_embedding", HalfVector()),
+    sa.Column("lexical", TSVECTOR, nullable=False),
+    sa.Column("contextual_lexical", TSVECTOR, nullable=False),
 )

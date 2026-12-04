@@ -6,9 +6,18 @@ migration engine or a complete adversarial schema-definition integrity verifier.
 
 import sqlalchemy as sa
 from sqlalchemy.exc import SQLAlchemyError
-from decisionops.store.schema import metadata
+from sqlalchemy.dialects.postgresql import TSVECTOR
+from decisionops.store.schema import HalfVector, metadata
 
-SUPPORTED_REVISION = "0023"
+SUPPORTED_REVISION = "0024"
+
+POLICY_INDEXES = {
+    "commerce_policy_clauses_scope": "btree",
+    "commerce_policy_clauses_lexical_gin": "gin",
+    "commerce_policy_clauses_contextual_lexical_gin": "gin",
+    "commerce_policy_clauses_embedding_hnsw": "hnsw",
+    "commerce_policy_clauses_contextual_embedding_hnsw": "hnsw",
+}
 
 
 class SchemaNotReady(RuntimeError):
@@ -66,6 +75,9 @@ def expected_type(column):
         (sa.Boolean, "bool"),
         (sa.LargeBinary, "bytea"),
         (sa.DateTime, "timestamptz"),
+        (sa.Date, "date"),
+        (HalfVector, "halfvec"),
+        (TSVECTOR, "tsvector"),
         (sa.Numeric, "numeric"),
         (sa.String, "varchar"),
     ):
@@ -84,7 +96,7 @@ def validate_readiness(connection):
         if versions != [SUPPORTED_REVISION]:
             raise SchemaNotReady("Unsupported business schema revision")
         rows = connection.exec_driver_sql("""SELECT table_name,column_name,udt_name,is_nullable,
-            character_maximum_length,numeric_precision,numeric_scale
+            character_maximum_length,numeric_precision,numeric_scale,is_generated
             FROM information_schema.columns WHERE table_schema=current_schema()""").mappings()
         actual = {(r["table_name"], r["column_name"]): r for r in rows}
         for table in metadata.tables.values():
@@ -110,6 +122,28 @@ def validate_readiness(connection):
                     column.type.scale,
                 ):
                     raise SchemaNotReady("Required decimal shape incompatible")
+                if kind == "tsvector" and row["is_generated"] != "ALWAYS":
+                    raise SchemaNotReady("Required policy text search column must be generated")
+        dimensions = dict(
+            connection.exec_driver_sql("""SELECT a.attname, a.atttypmod
+                FROM pg_attribute a JOIN pg_class t ON t.oid=a.attrelid
+                JOIN pg_namespace n ON n.oid=t.relnamespace
+                WHERE n.nspname=current_schema() AND t.relname='commerce_policy_clauses'
+                    AND a.attname IN ('embedding','contextual_embedding')""").all()
+        )
+        if dimensions != {"embedding": 1024, "contextual_embedding": 1024}:
+            raise SchemaNotReady("Required policy embedding dimensions incompatible")
+        indexes = dict(
+            connection.exec_driver_sql("""SELECT i.relname, a.amname
+                FROM pg_index x JOIN pg_class i ON i.oid=x.indexrelid
+                JOIN pg_class t ON t.oid=x.indrelid
+                JOIN pg_am a ON a.oid=i.relam
+                JOIN pg_namespace n ON n.oid=t.relnamespace
+                WHERE n.nspname=current_schema() AND t.relname='commerce_policy_clauses'
+                    AND x.indisready AND x.indisvalid""").all()
+        )
+        if any(indexes.get(name) != method for name, method in POLICY_INDEXES.items()):
+            raise SchemaNotReady("Required policy retrieval index missing or incompatible")
         guards = connection.exec_driver_sql("""SELECT c.relname,t.tgname,p.proname,t.tgenabled
             FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
             JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_proc p ON p.oid=t.tgfoid
