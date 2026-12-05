@@ -964,6 +964,8 @@ Passes serially
 
 - The first exact M13 suite passed 591 tests and failed the legacy README launcher assertion. The fix checks the documented `make demo` command and a dry run through the same shell launcher. The last-failed check passed. The full retry will verify the updated candidate before publication.
 
+- A separate dry-run reproduced GNU Make's directory messages when nested under `make test`. Stopped the earlier retry (54 passes, EXIT=2 in `/tmp/m13-makelevel-interrupted.log`) to verify the corrected candidate. The packaging tests passed 7/7 with `MAKELEVEL=1`. The exact serial retry remains in `/tmp/m13-final.log`.
+
 ### Owner checklist
 
 - [ ] **M6 human labels.** Label the 60 fictional drafts from the
