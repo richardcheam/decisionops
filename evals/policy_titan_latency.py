@@ -3,6 +3,7 @@
 from argparse import ArgumentParser
 from datetime import date
 from hashlib import sha256
+from math import isfinite
 import json
 import os
 from pathlib import Path
@@ -47,7 +48,7 @@ class MeteredTitan(BedrockEmbedder):
         return values
 
 
-def run(output, retest_dir=None):
+def run(output, retest_dir=None, *, index_only=False):
     _, questions = inputs()
     output.parent.mkdir(parents=True, exist_ok=True)
     embedder = MeteredTitan(output.with_suffix(".calls"), 865 if retest_dir else CALL_CAP)
@@ -82,9 +83,12 @@ def run(output, retest_dir=None):
                 with engine.begin() as connection:
                     index_policy_clauses(connection, [clause], embedder=embedder)
         print(f"Index prepared; {embedder.attempts} invocations reserved", flush=True)
+        if index_only:
+            return
         with engine.connect() as connection, output.open("a", buffering=1) as journal:
             connection.exec_driver_sql("ANALYZE commerce_policy_clauses")
             if reranker:
+                embedder.embed_query("Warm up the policy embedding client")
                 reranker.score("Warm up the selector", ["Fictional store policy"])
             for question in questions:
                 if question["id"] in completed:
@@ -106,8 +110,6 @@ def run(output, retest_dir=None):
                     scores = reranker.score(
                         question["query"], [clause.passage(False) for clause in candidates]
                     )
-                    from math import isfinite
-
                     if len(scores) != len(candidates) or not all(isfinite(x) for x in scores):
                         raise ValueError("Invalid selector response")
                     ranked = sorted(zip(scores, candidates, strict=True), key=lambda pair: -pair[0])
@@ -156,8 +158,9 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--report", action="store_true")
     parser.add_argument("--retest-with-minilm", type=Path)
+    parser.add_argument("--index-only", action="store_true")
     args = parser.parse_args()
     if args.report:
         report(args.out)
     else:
-        run(args.out, args.retest_with_minilm)
+        run(args.out, args.retest_with_minilm, index_only=args.index_only)
