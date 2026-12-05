@@ -45,6 +45,7 @@ def test_mcp_scope_and_read_only_manifest():
                             "get_timeline",
                             "list_conditions",
                             "get_run",
+                            "search_policy",
                         }
                         assert all(
                             tool.annotations and tool.annotations.readOnlyHint for tool in tools
@@ -59,11 +60,19 @@ def test_mcp_scope_and_read_only_manifest():
                             ("get_run", {"order": "#FR-10482"}),
                             ("find_cases", {"query": "#FR-10482"}),
                             ("get_weekly_report", {}),
+                            (
+                                "search_policy",
+                                {"query": "confirmed loss replacement", "language": "en"},
+                            ),
                         ):
                             response = await session.call_tool(tool, arguments)
                             assert not response.isError, tool
                             if not store_has_data and tool == "find_cases":
                                 assert response.structuredContent["cases"] == []
+                            if tool == "search_policy":
+                                assert (
+                                    bool(response.structuredContent["citations"]) == store_has_data
+                                )
                             if not store_has_data and tool == "get_case":
                                 assert "order" not in response.structuredContent
                         assert (await session.call_tool("approve", {"order": "#FR-10482"})).isError
@@ -79,3 +88,29 @@ def test_mcp_scope_and_read_only_manifest():
                     expected,
                 )
             )
+
+
+def test_policy_source_requires_staff_and_exact_store():
+    url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Requires isolated PostgreSQL")
+
+    from fastapi.testclient import TestClient
+
+    from decisionops.api.app import create_app
+    from decisionops.store.portfolio_seed import seed
+    from evals.database import isolated_schema
+
+    password = "fictional-test-password"
+    href = "/api/policies/v2/demo-store.en.v100.replacement.3.1"
+    with isolated_schema(url) as engine:
+        seed(engine, compact=True)
+        for store, expected in (("demo-store", 200), ("foreign-store", 404)):
+            with TestClient(
+                create_app(engine, store_id=store, username="staff", password=password)
+            ) as client:
+                assert client.get(href).status_code == 401
+                result = client.get(href, auth=("staff", password))
+                assert result.status_code == expected
+                if expected == 200:
+                    assert "current carrier evidence" in result.text

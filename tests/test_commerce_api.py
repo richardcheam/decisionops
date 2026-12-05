@@ -55,17 +55,26 @@ class APITests(unittest.TestCase):
         self.assertEqual(result.status_code, 201, result.text)
         return result.json()
 
-    def test_health_accepts_current_0023_schema_without_migration(self):
+    def test_health_accepts_current_0024_schema_without_migration(self):
         with self.engine.connect() as c:
             self.assertEqual(
-                c.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one(), "0023"
+                c.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one(), "0024"
             )
         response = self.client.get("/health")
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["mode"], "fictional_store_rules")
 
     def test_health_fails_closed_for_missing_old_new_and_multiple_revisions(self):
-        for versions in ([], ["0005"], ["0007"], ["0008"], ["0016"], ["0024"], ["0008", "0009"]):
+        for versions in (
+            [],
+            ["0005"],
+            ["0007"],
+            ["0008"],
+            ["0016"],
+            ["0023"],
+            ["0025"],
+            ["0008", "0009"],
+        ):
             with self.subTest(versions=versions):
                 with self.engine.begin() as c:
                     c.exec_driver_sql("DELETE FROM alembic_version")
@@ -75,7 +84,7 @@ class APITests(unittest.TestCase):
                 self.assertEqual(response.status_code, 503, response.text)
         with self.engine.begin() as c:
             c.exec_driver_sql(
-                "DELETE FROM alembic_version; INSERT INTO alembic_version VALUES ('0023')"
+                "DELETE FROM alembic_version; INSERT INTO alembic_version VALUES ('0024')"
             )
 
     def test_health_rejects_missing_or_incompatible_required_schema(self):
@@ -85,6 +94,7 @@ class APITests(unittest.TestCase):
             "ALTER TABLE commerce_cases DISABLE TRIGGER commerce_case_revision",
             "ALTER TABLE commerce_specialist_calls RENAME COLUMN request_hash TO absent_hash",
             "ALTER TABLE commerce_specialist_calls DISABLE TRIGGER commerce_specialist_binding",
+            "DROP INDEX commerce_policy_clauses_embedding_hnsw",
             "DROP TABLE alembic_version",
         ):
             with self.subTest(change=change):

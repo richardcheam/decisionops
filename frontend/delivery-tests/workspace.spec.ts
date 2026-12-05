@@ -47,7 +47,7 @@ test('a policy denial opens its governing clause without offering approval', asy
   await conditions.getByRole('link', { name: 'Policy §3.2 · Replacement quantity limit' }).click();
   const result = page.getByRole('dialog', { name: 'Policy check result' });
   await expect(result).toContainText('maximum replacement quantity of 10 units');
-  await expect(result.getByRole('link', { name: 'Open policy source' })).toHaveAttribute('href', '/api/policies/replacement-and-returns-v1/3.2');
+  await expect(result.getByRole('link', { name: 'Open policy source' })).toHaveAttribute('href', '/api/policies/v2/demo-store.en.v100.replacement.3.2');
   await expect(result.getByRole('button', { name: /approve/i })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(result).toHaveCount(0);
@@ -84,7 +84,7 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   await caseTimeline.getByRole('button', { name: 'Show all events', exact: true }).click();
   expect(await updates.count()).toBeGreaterThan(3);
   const timelineCitation = caseTimeline.getByRole('link', { name: 'Policy §3.1 · Confirmed loss replacement' });
-  await expect(timelineCitation).toHaveAttribute('href', '/api/policies/replacement-and-returns-v1/3.1');
+  await expect(timelineCitation).toHaveAttribute('href', '/api/policies/v2/demo-store.en.v100.replacement.3.1');
   await timelineCitation.click();
   await expect(caseTimeline.getByText(/current carrier evidence confirms that the parcel was lost/)).toBeVisible();
   await timelineCitation.click();
