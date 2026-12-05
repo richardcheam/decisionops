@@ -364,3 +364,24 @@ uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 \
 The runner resumes from completed model/question pairs in the output.
 The report reads the frozen copy at
 `results/m11-policy-titan-selector-dev.jsonl`.
+
+The independent retest uses the checked-in `data/policies/v2/titan-retest.json`
+manifest. It includes the cutoff, evaluation input and model artifact hashes.
+Use a dedicated pgvector database with Stockholm Titan access. Prepare the
+index, then run one serial evaluation while the machine is idle.
+
+```bash
+uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 \
+  python -m evals.policy_titan_latency --index-only \
+  --retest-with-minilm runs/policy-minilm \
+  --out runs/m11-followup/titan-retest.jsonl
+uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 \
+  python -m evals.policy_titan_latency \
+  --retest-with-minilm runs/policy-minilm \
+  --out runs/m11-followup/titan-retest.jsonl
+```
+
+The same journal and its `.calls` ledger resume interrupted work. After a
+complete authorized run, copy the observations to
+`results/m11-policy-titan-selector-heldout.jsonl` and regenerate the report.
+The original held-out files are inputs and remain unchanged.
