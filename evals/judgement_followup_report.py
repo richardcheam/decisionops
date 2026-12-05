@@ -129,6 +129,15 @@ def render(root=ROOT):
                 "EU inference profile" if row["model"].startswith("eu.") else "Stockholm in-region"
             )
             lines.append(f"| {row['model']} | {route} | {row['error']} |")
+        if any(row["model"].startswith("mistral.ministral") for row in unavailable):
+            lines.extend(
+                [
+                    "",
+                    "A minimal direct Stockholm Converse request also rejected each Ministral "
+                    "identifier as invalid. This is a runtime availability result. No permission "
+                    "change was inferred from the validation error.",
+                ]
+            )
         lines.extend(
             [
                 "",

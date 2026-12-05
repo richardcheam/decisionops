@@ -983,3 +983,10 @@ Passes serially
 - The six focused follow-up/benchmark tests passed and the bake-off
   followed the recovery freeze. The shared ledger still includes the
   original run's $0.9142 in unsettled reservations.
+- Runtime access observed in Stockholm through Converse for Nova Micro,
+  Nova Lite, Nova 2 Lite and GPT-OSS 20B. Both Ministral IDs returned
+  `ValidationException`. A separate minimal, metered Converse call for
+  each returned `The provided model identifier is invalid` and settled
+  zero. No permission grant is inferred for those runtime errors. M9 is on
+  main at `9e3e5df` after 592 serial tests. M13's stale launcher assertion
+  was fixed and its serial retest is active at `/tmp/m13-final.log`.
