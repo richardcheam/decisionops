@@ -44,7 +44,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/secret-scan"
           git archive HEAD | tar -x -C "$RUNNER_TEMP/secret-scan"
-          docker run --rm -v "$RUNNER_TEMP/secret-scan:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.0 dir --redact /repo
+          docker run --rm -v "$RUNNER_TEMP/secret-scan:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.0 dir --config /repo/.gitleaks.toml --redact /repo
 
   rehearsal:
     runs-on: ubuntu-24.04

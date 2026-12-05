@@ -158,7 +158,10 @@ class SandboxRegistry:
 
     def create(self, token, client):
         with self.engine.begin() as connection:
-            connection.exec_driver_sql("SET LOCAL statement_timeout='15s'")
+            # A full burst queues at most eight successful fresh schemas behind
+            # this lock. Allow time for their migrations while keeping a bound
+            # below Caddy's public upstream header deadline.
+            connection.exec_driver_sql("SET LOCAL statement_timeout='40s'")
             connection.exec_driver_sql(ADMISSION_LOCK)
             digest = _digest(token)
             if digest:
