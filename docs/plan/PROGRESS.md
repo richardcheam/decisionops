@@ -32,7 +32,7 @@
 | M10 MCP server | DONE | roadmap/m10-mcp | Authenticated SDK client verified all seven read-only tools and store isolation. |
 | M11 Policy retrieval with citations | DONE | roadmap/m11-policy-retrieval | Versioned clauses, staff-only explanatory citations, both retrieval paths measured. |
 | M11 v2 Hybrid policy retrieval | DONE | roadmap/m11-hybrid-retrieval | Scope, exact policy binding, v1/v2 report and local verification completed. |
-| M11 dense promotion and reliable unsupported-answer refusal | BLOCKED | roadmap/m11-hybrid-retrieval | Frozen strict dense exceeded the held-out p95 budget and refused 4/16 unsupported questions. FTS remains the demo default. |
+| M11 Titan selector default | DONE | roadmap/m11-retrieval-followup | Frozen independent retest met all promotion criteria. Full-text is the fallback. |
 | M7b Cascade judgement showcase | IN PROGRESS | roadmap/m7b-judgement-cascade | Corpus, evaluation and product path prepared. Paid comparison follows the preceding timing gates. |
 | M11-scale Vector search at scale | DONE | roadmap/m11-scale-vector-search | Both scales measured. Lint and 574 serial PostgreSQL tests passed. |
 | M9 Nova Micro miss audit | TODO |  | Audit the 21 saved development misses offline. |
@@ -914,3 +914,5 @@ Passes serially
   and tracing stays off. Inspect `/tmp/m7b-measure-after-probe.log` and
   `results/m7b-judgement-*.jsonl` after EXIT=0. Inspect the metric and
   safety gates before marking the milestone or publishing.
+
+- Release candidate `5e72a339d346acf38c22db90445a9e098d8e2beb` passed locked sync, lint, report/regression checks (579 passed in 660.08s (0:11:00)). The isolated app image build and no-network dependency smoke passed in `/tmp/m11-promotion-image.log`. Both logs ended EXIT=0.
