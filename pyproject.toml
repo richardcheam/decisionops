@@ -32,6 +32,11 @@ dev = [
 commerce-bedrock = [
     "langchain-aws>=1.9.1",
 ]
+commerce-policy = [
+    "boto3>=1.44.18,<2",
+    "onnxruntime==1.24.4",
+    "tokenizers==0.22.2",
+]
 commerce-mcp = [
     "mcp==1.30.0",
 ]

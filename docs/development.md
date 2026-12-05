@@ -296,7 +296,7 @@ The demo and CI use the pinned pgvector PostgreSQL image. Existing PostgreSQL
 16 deployments need the pgvector extension files available on the server
 before upgrading to migration 0024. The migration enables the extension. The
 demo indexes its frozen clauses during the normal seed. Full-text lookup works
-before any vector indexing and needs no credentials. The demo defaults to full-text
+before any vector indexing and needs no credentials. The default demo uses the full-text fallback
 search. The dense profile missed the 300 ms p95 budget on held-out questions,
 so it remains opt-in via `COMMERCE_POLICY_SEARCH_MODE=auto` with a local index.
 That uses the frozen dense threshold of 0.50 with a full-text fallback if
@@ -336,3 +336,112 @@ batches. The eval runner requires all frozen author and date variations to be
 available. M11's reported latency covers retrieval and quotation, including
 local query embeddings where applicable. It excludes the web request and
 staff assistant planning.
+
+### Repeat the development-only policy reranker comparison
+
+This comparison was added after the first held-out run. Use a disposable
+pgvector database and an installed local `qwen3-embedding:0.6b` model.
+Run with no competing CPU or inference jobs. The following retrieves public
+artifacts and runs local inference only.
+
+```bash
+export COMMERCE_POLICY_RERANKER_DIR="$PWD/runs/policy-minilm"
+hf download cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 \
+  tokenizer.json onnx/model_quint8_avx2.onnx \
+  --revision 1427fd652930e4ba29e8149678df786c240d8825 --local-dir "$COMMERCE_POLICY_RERANKER_DIR"
+hf download onnx-community/bge-reranker-v2-m3-ONNX \
+  tokenizer.json onnx/model_int8.onnx \
+  --revision 6f5ff65298512715a1e669753bc754d2bc8f367b --local-dir runs/policy-bge
+uv run --locked python -m evals.policy_v2_eval index
+uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 \
+  python -m evals.policy_v2_followup --resume \
+  --out runs/m11-followup/dev.jsonl --bge-dir runs/policy-bge
+uv run --locked python -m evals.policy_v2_followup --report \
+  --out runs/m11-followup/dev.jsonl
+```
+
+Set `COMMERCE_TEST_DATABASE_URL` to the disposable database before indexing.
+The JSONL stores real score vectors and timings, with inputs hashed for resume.
+Keep the original held-out files unchanged.
+
+For the production-path latency comparison, use a separate disposable database
+with the restricted Bedrock identity authorized for Titan V2 in Stockholm.
+The runner creates matching index vectors and measures the 45 development
+queries. Keep the output and its sibling `.calls` ledger to resume an interrupted
+run. The ledger limits the total number of attempted requests to 760.
+
+```bash
+uv run --locked --all-groups python -m evals.policy_titan_latency \
+  --out runs/m11-followup/titan.jsonl
+uv run --locked --all-groups python -m evals.policy_titan_latency \
+  --report --out runs/m11-followup/titan.jsonl
+```
+
+Compare citation selection and refusal on the saved Titan development
+candidates without calling Bedrock again. Use the same MiniLM and BGE
+artifacts as in the local comparison.
+
+```bash
+uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 \
+  python -m evals.policy_dense_selector \
+  --minilm-dir runs/policy-minilm --bge-dir runs/policy-bge \
+  --out runs/m11-followup/titan-selector.jsonl
+```
+
+The runner resumes from completed model/question pairs in the output.
+The report reads the frozen copy at
+`results/m11-policy-titan-selector-dev.jsonl`.
+
+The independent retest uses the checked-in `data/policies/v2/titan-retest.json`
+manifest. It includes the cutoff, evaluation input and model artifact hashes.
+Use a dedicated pgvector database with Stockholm Titan access. Prepare the
+index, then run one serial evaluation while the machine is idle.
+
+```bash
+uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 \
+  python -m evals.policy_titan_latency --index-only \
+  --retest-with-minilm runs/policy-minilm \
+  --out runs/m11-followup/titan-retest.jsonl
+uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 \
+  python -m evals.policy_titan_latency \
+  --retest-with-minilm runs/policy-minilm \
+  --out runs/m11-followup/titan-retest.jsonl
+```
+
+The same journal and its `.calls` ledger resume interrupted work. After a
+complete authorized run, copy the observations to
+`results/m11-policy-titan-selector-heldout.jsonl` and regenerate the report.
+The original held-out files are inputs and remain unchanged.
+
+### Product policy search
+
+The default `titan` mode uses Stockholm Titan Text Embeddings V2, at most
+five scoped dense candidates, and the pinned MiniLM selector from the
+independent retest. It falls back to PostgreSQL full-text when the active
+policy edition lacks a complete Titan index, the pinned selector is missing,
+or inference fails. A successful selector refusal returns no citations.
+Set `COMMERCE_POLICY_SEARCH_MODE=lexical` to always use full-text.
+
+The app image includes the `commerce-policy` dependency group. For a native
+checkout, install it with `uv sync --locked --group commerce --group commerce-policy`.
+Place the two pinned MiniLM files from the reranker comparison in a directory
+and point `COMMERCE_POLICY_RERANKER_DIR` to it. For containers, mount that
+directory read-only in the API container and set the variable to the
+container path. The runtime verifies both artifact hashes. Configure an
+approved workload identity with access to the Stockholm Titan runtime and
+allow outbound HTTPS to that endpoint before enabling this in a hosted API.
+The existing private-preview Compose rehearsal has internal networking and
+continues to exercise the fallback. No deployed environment was changed.
+
+To prepare Titan vectors in an isolated fictional demo database, use the
+demo seeder once with the approved credentials:
+
+```bash
+COMMERCE_POLICY_EMBEDDING_PROVIDER=bedrock \
+  uv run --locked --group commerce --group commerce-policy \
+  python -m decisionops.store.portfolio_seed --policy-embeddings
+```
+
+This seeds fictional data. Keep it separate from production store data. A
+store rollout should index the actual published policy edition via
+`index_policy_clauses` with `BedrockEmbedder`.

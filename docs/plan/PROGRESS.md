@@ -33,8 +33,8 @@
 | M11 Policy retrieval with citations | DONE | roadmap/m11-policy-retrieval | Versioned clauses, staff-only explanatory citations, both retrieval paths measured. |
 | M11 v2 Hybrid policy retrieval | DONE | roadmap/m11-hybrid-retrieval | Scope, exact policy binding, v1/v2 report and local verification completed. |
 | M11 dense promotion and reliable unsupported-answer refusal | BLOCKED | roadmap/m11-hybrid-retrieval | Frozen strict dense exceeded the held-out p95 budget and refused 4/16 unsupported questions. FTS remains the demo default. |
-| M11-scale Vector search at scale | TODO |  | Compare exact, pgvector and Qdrant using frozen public neighbours. |
 | M7b Cascade judgement showcase | IN PROGRESS | roadmap/m7b-judgement-cascade | Corpus, evaluation and product path prepared. Paid comparison follows the preceding timing gates. |
+| M11-scale Vector search at scale | DONE | roadmap/m11-scale-vector-search | Both scales measured. Lint and 574 serial PostgreSQL tests passed. |
 | M9 Nova Micro miss audit | TODO |  | Audit the 21 saved development misses offline. |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
 | M12b private AWS preparation | DONE | roadmap/m12b-aws-preparation | Local private Compose, restore and both rollback failures verified. |
@@ -782,3 +782,123 @@ Passes serially
   configured secondary judgement model, with a 60-second residency.
   Focused check: `.venv/bin/pytest -q tests/test_policy_embedding_relay.py`
   passed 2/2. Resume at the Bedrock probe after M11-scale finishes and merges.
+
+### M11 v2 follow-up
+
+- Added after the first held-out run. Compare on the original 45 dev questions
+  only. Held-out evidence, selection and tables remain frozen. Use original
+  full-text/dense fusion (up to 30 candidates), separate reranking from
+  per-passage abstention, and test a standalone refusal gate that scores the
+  top five dense results. The gate returns the same dense ranking or no answer.
+  Dev thresholds maximize the mean of exact-citation and unsupported-refusal
+  rates with deterministic tie breaking. These scores are in-sample.
+- Acquired the public ONNX BGE v2 M3 INT8 artifact at revision
+  `6f5ff65298512715a1e669753bc754d2bc8f367b` in the HDD cache. Runner and
+  output are separate from v2; focused ranking and citation checks passed.
+- Production-path latency is NEEDS HUMAN. The restricted application's
+  `InvokeModel` probe in `eu-north-1` returned `AccessDeniedException`.
+  Grant `bedrock:InvokeModel` on
+  `arn:aws:bedrock:eu-north-1::foundation-model/amazon.titan-embed-text-v2:0`
+  to the benchmark identity to enable it. Then build a separate Titan-backed
+  index and time embedding plus scoped PostgreSQL retrieval on dev. Local
+  CPU results do not set expectations for hosted network latency.
+- Keep full-text as the product default until the production-path latency
+  and independent citation/refusal evidence support changing it. The new
+  threshold is tuned on dev and cannot establish generalization.
+- Local measurement is queued in tmux `m11-followup` using
+  `bash /tmp/decisionops-m11-followup.sh`. Check `/tmp/m11-followup.log`
+  for EXIT and the per-question journal at `runs/m11-followup/dev.jsonl`.
+  It waits for the ongoing 1M scale benchmark to leave the machine idle,
+  then indexes a dedicated pgvector database and runs MiniLM and BGE
+  serially. After EXIT=0, freeze the journal with the runner's default
+  `results/` filename and regenerate `docs/evaluation.md`.
+  The original held-out journal SHA-256 is
+  `40ac46abdebc23fd70dfc9f7d18c4b1a32fae94ef32406de25734f037e174abc`.
+- Owner confirmed the Stockholm Titan V2 runtime permission was granted.
+  The latency run uses 352 fictional clauses (two index views per clause)
+  and 45 dev queries, with a durable limit of 760 requests, no SDK retries,
+  no trace export and no AWS resource changes. The model's 8,192-token
+  maximum and AWS's published example rate of $0.02 per million input tokens
+  imply a conservative upper estimate of $0.125 at the call cap.
+  Command: `sg docker -c "bash /tmp/decisionops-titan-measure.sh"`.
+  Check `/tmp/m11-titan.log` for EXIT and the JSONL under `runs/m11-followup/`.
+- Titan run completed with EXIT=0 (749 attempts, 704 index embeddings and
+  45 development queries). End-to-end dense retrieval p50/p95 was
+  95.1/116.1 ms, including Bedrock embedding p50/p95 of 91.9/113.0 ms.
+  The laptop called the Stockholm endpoint and searched disposable loopback
+  PostgreSQL. There was no deployment or AWS resource change. The earlier
+  IAM block is resolved. Unthresholded Titan was 90.0% Recall@5, 3/40
+  exact citations and 0/5 correct unsupported refusals. Keep full-text as
+  the default on quality grounds. The original held-out journal and
+  selection are unchanged.
+- Both local rerankers completed the 45 dev questions (90 records total).
+  Without a cutoff, each reached 92.5% Recall@5 from the matched 90.0%
+  hybrid baseline. Passage filtering traded recall for correct refusals.
+  Both dense refusal gates refused 5/5 unsupported questions on dev, but
+  exact citations were 3/40 (MiniLM) and 5/40 (BGE). Thresholds were selected
+  on those same questions. Do not treat them as independent evidence.
+- Titan selector follow-up, after the first held-out run. Source inspection
+  verified that the 90% Recall@5 Titan run used no cosine floor. Its exact
+  citation and refusal metrics reflect the first-two quotation strategy and
+  absence of a relevance gate. Reuse its saved top five per query and compare
+  score-ranked selection and model-pair-specific refusal cutoffs with the
+  same MiniLM and BGE scorers used on Qwen. No additional Bedrock calls.
+  The tmux session `m11-titan-selector` waits for serial verification to
+  leave the laptop idle. Check `/tmp/m11-titan-selector.log` for EXIT.
+- Titan selector replay finished with EXIT=0 and 90 saved observations. The
+  recorded command used `taskset -c 4,5 uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 python -m evals.policy_dense_selector` with the paths above.
+  CPU replay was pinned while prior serial tests continued on the shared
+  host, so summed p95 is a component estimate. At separately selected cutoffs,
+  Titan + MiniLM was 13/40 exact citations, 5/5 refusals, estimated p95 259 ms.
+  Titan + BGE was 18/40, 5/5, and 1,713 ms. Qwen matched those citation/refusal
+  counts at 521 ms and 1,870 ms. Preserve full-text default. Titan + MiniLM
+  warrants independent validation before promotion. Original held-out
+  records remain byte-identical.
+- Frozen independent Titan + MiniLM retest uses cutoff 0.26195013523101807.
+  The manifest pins the dev selection evidence, held-out dataset and earlier
+  results, and both MiniLM artifacts. Promotion requires strictly better
+  exact and lenient citations and refusals, zero scope/version errors and
+  p95 at most 300 ms. The dedicated index starts now. Query timing waits
+  for the active serial suite. The 865-request cap (704 index, 144 queries,
+  warm-up and a small resume allowance) implies a conservative estimated
+  maximum of $0.142 at the published Titan example rate. No trace export.
+  Check `/tmp/m11-titan-retest.log` and the resumable journal
+  `runs/m11-followup/titan-retest.jsonl`. Cohere Rerank 3.5 is outside this
+  Stockholm run because AWS does not list Stockholm for that model.
+- Independent retest EXIT=0, 144 unique held-out observations. No answerable
+  question exceeded the two-quote cap (0/128 held-out, 0/40 dev). Full-text
+  scored 23/128 exact, 24/128 lenient and 3/16 refusals. Titan + MiniLM scored
+  42/128, 48/128, 16/16, zero scope/version errors and 261.5 ms retrieval
+  p95, meeting the predeclared promotion criteria. The product default
+  now uses the frozen configuration when the matching index and artifacts
+  are ready. Missing prerequisites and provider failures fall back to
+  scoped full-text. A genuine refusal remains empty. No AWS resources changed.
+- Scale passed 574 serial tests and was fast-forwarded to origin/main at
+  `4c20c4a`. Integrate it before the follow-up release gate.
+
+### M11-scale
+
+- Verified the pinned SIFT1M SHA-256 from the public ANN-Benchmarks mirror.
+  Dataset stays under ignored `runs/m11scale/`. The 4k Docker smoke exercised
+  all four engines and NumPy reproduced all 24 exact cutoffs. The final protocol
+  measures 100k and 1M with 256 questions per filter, single engine at a time.
+- Resume with `sg docker -c "scripts/m11_scale.sh measured --resume"` under
+  tmux and read `runs/m11scale/run.log` for EXIT. The benchmark requires 28 GiB
+  free on startup and holds at least 20 GiB throughout. Do not start local
+  inference, long tests or another timed stage while these timings run.
+- Checkpoint: all 100k arms finished, and 1M started with the exact reference
+  scan. There is no final EXIT yet. The `m11scale-freeze` tmux session waits
+  for EXIT=0 before copying journals and generating the figure and tables.
+  Check `/tmp/m11scale-freeze.log`, then review the generated decision guide,
+  commit the frozen results, clean up the dedicated engine volumes, and
+  run the serial verification gate.
+- Measured run and freeze exited 0. Eight journals preserve the two sizes
+  and four arms. The generated guide uses qualifying settings at ≥95%
+  mean recall@10. Qdrant led on the 10% and 1% synthetic filters at both
+  sizes. pgvector led for unfiltered queries at both sizes. Retain the
+  in-database index for the product workload. See the architecture guide
+  for the limits of extrapolating from SIFT descriptors to policy text.
+- The full serial gate is queued after Titan query timing to keep other
+  workloads out of the latency measurement. Check `/tmp/m11scale-final.log`.
+
+- Candidate `6cd00a8` passed locked sync, Ruff, mypy, frontend build, report regeneration and 574 serial PostgreSQL tests. `/tmp/m11scale-final.log` records EXIT=0. The isolated benchmark engine containers and volumes were removed.

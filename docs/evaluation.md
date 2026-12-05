@@ -517,3 +517,156 @@ Question groups use the same configurations as the full set. Rewriting applies t
 The shared follow-up rewrite changed 16/16 conversational queries. This experiment supplies the preceding policy turn and measures retrieval from that context. It does not measure whether the assistant detects a policy follow-up in live conversations.
 
 Replay the reported scores from [development observations](../results/m11-policy-retrieval-v2-dev.jsonl), the [frozen selection](../results/m11-policy-retrieval-v2-selection.json) and [held-out observations](../results/m11-policy-retrieval-v2-heldout.jsonl).
+
+### Policy reranking follow-up (added after the first held-out run)
+
+The original 45 development questions (40 answerable, five unsupported) are the only questions used below. Reranking uses the same up-to-30 hybrid candidates with or without a passage cutoff. The standalone refusal gate scores the top five dense results. It keeps the original order when the highest score meets the threshold and returns no citations otherwise. This also suppresses hits from recall when the system refuses. The original MiniLM passage cutoff is −3. The BGE passage cutoff and both refusal gates were selected on this development set by balancing exact citation and unsupported refusal rates. These are in-sample results. Latencies cover local query embedding, scoped PostgreSQL retrieval and reranker scoring where used.
+
+| Reranker | Arm | Threshold | Recall@5 | Exact citation | Unsupported refused | Scope/version errors | Local p95 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| — | Full-text (original dev run) | — | 65.0% | 20.0% | 0.0% | 0 | 3 ms |
+| BAAI/bge-reranker-v2-m3 | Dense ranking only | — | 95.0% | 15.0% | 20.0% | 0 | 307 ms |
+| BAAI/bge-reranker-v2-m3 | Hybrid ranking only | — | 90.0% | 12.5% | 0.0% | 0 | 294 ms |
+| BAAI/bge-reranker-v2-m3 | Rerank only | — | 92.5% | 12.5% | 0.0% | 0 | 11280 ms |
+| BAAI/bge-reranker-v2-m3 | Rerank + passage abstention | -1.0130620002746582 | 53.8% | 50.0% | 100.0% | 0 | 11280 ms |
+| BAAI/bge-reranker-v2-m3 | Dense ranking + refusal gate | -0.8774207234382629 | 50.0% | 12.5% | 100.0% | 0 | 1870 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Dense ranking only | — | 95.0% | 15.0% | 20.0% | 0 | 284 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Hybrid ranking only | — | 90.0% | 12.5% | 0.0% | 0 | 315 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Rerank only | — | 92.5% | 12.5% | 0.0% | 0 | 1576 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Rerank + passage abstention | -3.0 | 61.3% | 37.5% | 80.0% | 0 | 1576 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Dense ranking + refusal gate | 0.6789070963859558 | 42.5% | 7.5% | 100.0% | 0 | 521 ms |
+
+The held-out results above are frozen.
+
+#### Production embedding path (added after the first held-out run)
+
+From the laptop, 45 serial development queries used Titan Text Embeddings V2 in Stockholm, then searched a separate Titan-backed PostgreSQL index on loopback. The Bedrock client was warm from indexing. This timing excludes the staff assistant, browser, and a hosted app-to-database network hop.
+
+| Stage | p50 | p95 |
+| --- | ---: | ---: |
+| Bedrock embedding | 91.9 ms | 113.0 ms |
+| Scoped retrieval and ranking | 3.2 ms | 3.8 ms |
+| Combined | 95.1 ms | 116.1 ms |
+
+The unthresholded Titan ranking reached 90.0% recall@5, 7.5% exact citation and 0.0% correct unsupported refusal on dev. The independent retest below used a frozen MiniLM gate.
+
+#### Dense citation selector (added after the first held-out run)
+
+Both cross-encoders score the first five dense hits. The selector ranks those hits and cites up to two passages. With the gate enabled, it drops passages below the dev-selected cutoff and refuses if nothing passes. Each embedding and reranker pair has its own relevance cutoff. No Titan cosine cutoff was used. The Qwen candidate pool retains the original follow-up’s Qwen-only 0.40 cosine floor.
+
+| Embedding | Reranker | Arm | Cutoff | Exact citations | Correct refusals | Scope/version errors | p95 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen3 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select citations | — | 6/40 | 1/5 | 0 | 521 ms |
+| Qwen3 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select + refuse | 0.678907 | 13/40 | 5/5 | 0 | 521 ms |
+| Qwen3 | BAAI/bge-reranker-v2-m3 | Select citations | — | 6/40 | 1/5 | 0 | 1870 ms |
+| Qwen3 | BAAI/bge-reranker-v2-m3 | Select + refuse | -0.877421 | 18/40 | 5/5 | 0 | 1870 ms |
+| Titan V2 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select citations | — | 5/40 | 0/5 | 0 | 259 ms |
+| Titan V2 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select + refuse | 0.26195 | 13/40 | 5/5 | 0 | 259 ms |
+| Titan V2 | BAAI/bge-reranker-v2-m3 | Select citations | — | 5/40 | 0/5 | 0 | 1713 ms |
+| Titan V2 | BAAI/bge-reranker-v2-m3 | Select + refuse | -0.89616 | 18/40 | 5/5 | 0 | 1713 ms |
+
+Titan totals add each saved Stockholm embedding-plus-PostgreSQL timing to the CPU reranker time measured on the same question. The replay used two pinned CPU cores while serial tests ran on the same host. These estimates cover sequential retrieval latency with a local reranker. The hosted app and a hosted reranker remain unmeasured. The gate results are calibrated on the same dev questions used for scoring, including only five unsupported questions.
+
+The dev comparison nominated Titan with MiniLM for an independent retest. Its estimated p95 fits the 300 ms budget, and it gives exact citations for only 13 of 40 answerable dev questions. BGE gains five exact citations at a p95 above one second. The five successful refusals per gated variant are in-sample, so they cannot establish refusal reliability.
+
+#### Titan and MiniLM independent retest (selected on dev after the first held-out run)
+
+Under the two-quote cap, 0/128 answerable held-out questions and 0/40 answerable dev questions require more than two clauses. The held-out exact-citation ceiling is 128/128. Lenient credit requires at least one required clause and all citations verified and relevant. The previous held-out results and selections are unchanged.
+
+Titan ranked the top five with no cosine floor. MiniLM selected up to two after the frozen dev cutoff of 0.26195014. Time includes the live Stockholm embedding call, local PostgreSQL retrieval and local CPU reranking in a single request. It excludes the web app and a network hop to a hosted database.
+
+| Arm | Exact citations | Lenient citations | Correct refusals | Scope/version errors | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full-text, original records | 23/128 | 24/128 | 3/16 | 0 | 2.1 ms |
+| Titan + MiniLM, frozen cutoff | 42/128 | 48/128 | 16/16 | 0 | 261.5 ms |
+
+Titan passed the registered promotion criteria. The product now prefers the frozen Titan and MiniLM path, with full-text fallback when the models or matching index are unavailable.
+
+## Vector search at scale
+
+The benchmark used 100,000 and 1,000,000 128-dimensional SIFT descriptors and Euclidean distance. Each setting ran the same 256 queries per filter and corpus size.
+It ran on one Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz host with 7966500 kB total RAM, using at most 2 CPUs and 2 GiB per engine.
+The 10% and 1% filters were balanced equality predicates on synthetic region and store fields.
+The unindexed PostgreSQL scan supplied exact neighbors for each filter and corpus size. At full size, unfiltered exact results were checked against the public SIFT1M ground truth.
+Recall credits results tied at the exact tenth-neighbor distance. Intervals are query-bootstrap 95% intervals.
+QPS is the reciprocal of mean client latency with one request in flight.
+
+| Vectors | Engine | Filter | ef | Recall@10 (95% CI) | p50 ms | p95 ms | QPS | Mean hits |
+|---:|---|---|---:|---:|---:|---:|---:|---:|
+| 100,000 | PostgreSQL exact | No filter | — | 100.0% (100.0%–100.0%) | 23.58 | 27.51 | 41.7 | 10.00 |
+| 100,000 | PostgreSQL exact | 10% region | — | 100.0% (100.0%–100.0%) | 12.43 | 15.57 | 77.4 | 10.00 |
+| 100,000 | PostgreSQL exact | 1% store | — | 100.0% (100.0%–100.0%) | 10.31 | 11.53 | 95.3 | 10.00 |
+| 100,000 | pgvector float32 | No filter | 40 | 97.2% (96.4%–97.9%) | 1.00 | 1.36 | 976.6 | 10.00 |
+| 100,000 | pgvector float32 | No filter | 100 | 99.3% (98.9%–99.7%) | 1.48 | 1.82 | 682.1 | 10.00 |
+| 100,000 | pgvector float32 | No filter | 200 | 99.8% (99.6%–100.0%) | 2.14 | 2.74 | 470.5 | 10.00 |
+| 100,000 | pgvector float32 | 10% region | 40 | 94.3% (93.4%–95.4%) | 1.64 | 2.40 | 595.7 | 10.00 |
+| 100,000 | pgvector float32 | 10% region | 100 | 97.2% (96.6%–97.9%) | 1.72 | 2.58 | 558.8 | 10.00 |
+| 100,000 | pgvector float32 | 10% region | 200 | 99.3% (99.0%–99.6%) | 2.11 | 2.57 | 478.3 | 10.00 |
+| 100,000 | pgvector float32 | 1% store | 40 | 98.0% (97.5%–98.5%) | 6.75 | 10.19 | 146.5 | 10.00 |
+| 100,000 | pgvector float32 | 1% store | 100 | 98.6% (98.2%–99.1%) | 6.79 | 10.23 | 145.5 | 10.00 |
+| 100,000 | pgvector float32 | 1% store | 200 | 98.9% (98.5%–99.3%) | 6.84 | 10.12 | 144.4 | 10.00 |
+| 100,000 | pgvector float16 | No filter | 40 | 97.3% (96.6%–98.0%) | 1.01 | 1.28 | 977.1 | 10.00 |
+| 100,000 | pgvector float16 | No filter | 100 | 99.4% (99.0%–99.7%) | 1.50 | 1.84 | 671.9 | 10.00 |
+| 100,000 | pgvector float16 | No filter | 200 | 99.8% (99.6%–100.0%) | 2.08 | 2.63 | 483.3 | 10.00 |
+| 100,000 | pgvector float16 | 10% region | 40 | 94.3% (93.3%–95.4%) | 1.64 | 2.45 | 595.1 | 10.00 |
+| 100,000 | pgvector float16 | 10% region | 100 | 97.3% (96.6%–98.0%) | 1.70 | 2.54 | 565.0 | 10.00 |
+| 100,000 | pgvector float16 | 10% region | 200 | 99.3% (99.0%–99.6%) | 2.14 | 2.58 | 471.8 | 10.00 |
+| 100,000 | pgvector float16 | 1% store | 40 | 98.0% (97.5%–98.5%) | 6.43 | 9.58 | 153.4 | 10.00 |
+| 100,000 | pgvector float16 | 1% store | 100 | 98.6% (98.2%–99.1%) | 6.34 | 9.88 | 151.4 | 10.00 |
+| 100,000 | pgvector float16 | 1% store | 200 | 98.9% (98.5%–99.3%) | 6.46 | 9.75 | 152.0 | 10.00 |
+| 100,000 | Qdrant float32 | No filter | 40 | 97.8% (97.0%–98.5%) | 2.56 | 8.81 | 240.6 | 10.00 |
+| 100,000 | Qdrant float32 | No filter | 100 | 99.7% (99.5%–99.9%) | 1.94 | 2.40 | 480.0 | 10.00 |
+| 100,000 | Qdrant float32 | No filter | 200 | 99.9% (99.7%–100.0%) | 2.21 | 2.69 | 445.1 | 10.00 |
+| 100,000 | Qdrant float32 | 10% region | 40 | 99.2% (98.8%–99.5%) | 1.84 | 2.11 | 541.6 | 10.00 |
+| 100,000 | Qdrant float32 | 10% region | 100 | 99.9% (99.7%–100.0%) | 2.11 | 2.41 | 469.8 | 10.00 |
+| 100,000 | Qdrant float32 | 10% region | 200 | 100.0% (100.0%–100.0%) | 2.39 | 2.94 | 408.7 | 10.00 |
+| 100,000 | Qdrant float32 | 1% store | 40 | 99.9% (99.8%–100.0%) | 1.77 | 2.09 | 564.4 | 10.00 |
+| 100,000 | Qdrant float32 | 1% store | 100 | 100.0% (100.0%–100.0%) | 1.94 | 2.36 | 506.9 | 10.00 |
+| 100,000 | Qdrant float32 | 1% store | 200 | 100.0% (100.0%–100.0%) | 2.22 | 2.60 | 444.2 | 10.00 |
+| 1,000,000 | PostgreSQL exact | No filter | — | 100.0% (100.0%–100.0%) | 299.20 | 335.75 | 3.2 | 10.00 |
+| 1,000,000 | PostgreSQL exact | 10% region | — | 100.0% (100.0%–100.0%) | 194.18 | 211.13 | 5.0 | 10.00 |
+| 1,000,000 | PostgreSQL exact | 1% store | — | 100.0% (100.0%–100.0%) | 165.38 | 181.53 | 5.9 | 10.00 |
+| 1,000,000 | pgvector float32 | No filter | 40 | 92.7% (91.1%–94.0%) | 5.70 | 24.64 | 108.8 | 10.00 |
+| 1,000,000 | pgvector float32 | No filter | 100 | 97.7% (96.9%–98.4%) | 4.83 | 6.68 | 204.6 | 10.00 |
+| 1,000,000 | pgvector float32 | No filter | 200 | 99.3% (98.7%–99.7%) | 8.04 | 10.62 | 126.3 | 10.00 |
+| 1,000,000 | pgvector float32 | 10% region | 40 | 88.2% (86.4%–89.9%) | 25.84 | 72.89 | 33.6 | 10.00 |
+| 1,000,000 | pgvector float32 | 10% region | 100 | 94.2% (93.0%–95.3%) | 7.02 | 13.60 | 126.7 | 10.00 |
+| 1,000,000 | pgvector float32 | 10% region | 200 | 97.7% (96.9%–98.3%) | 9.32 | 14.29 | 102.0 | 10.00 |
+| 1,000,000 | pgvector float32 | 1% store | 40 | 93.8% (92.7%–95.0%) | 43.01 | 145.99 | 16.9 | 10.00 |
+| 1,000,000 | pgvector float32 | 1% store | 100 | 94.8% (93.8%–95.9%) | 31.74 | 53.84 | 30.4 | 10.00 |
+| 1,000,000 | pgvector float32 | 1% store | 200 | 95.9% (94.9%–96.8%) | 32.56 | 50.89 | 30.4 | 10.00 |
+| 1,000,000 | pgvector float16 | No filter | 40 | 92.9% (91.2%–94.2%) | 5.97 | 11.75 | 91.4 | 10.00 |
+| 1,000,000 | pgvector float16 | No filter | 100 | 98.0% (97.2%–98.6%) | 4.16 | 5.76 | 237.7 | 10.00 |
+| 1,000,000 | pgvector float16 | No filter | 200 | 99.5% (99.3%–99.8%) | 6.89 | 9.10 | 148.3 | 10.00 |
+| 1,000,000 | pgvector float16 | 10% region | 40 | 88.2% (86.3%–89.9%) | 21.57 | 37.61 | 43.9 | 10.00 |
+| 1,000,000 | pgvector float16 | 10% region | 100 | 94.2% (93.0%–95.3%) | 6.17 | 11.13 | 150.1 | 10.00 |
+| 1,000,000 | pgvector float16 | 10% region | 200 | 97.7% (97.0%–98.4%) | 7.47 | 10.69 | 133.1 | 10.00 |
+| 1,000,000 | pgvector float16 | 1% store | 40 | 93.9% (92.7%–95.0%) | 29.76 | 49.98 | 31.8 | 10.00 |
+| 1,000,000 | pgvector float16 | 1% store | 100 | 94.9% (93.8%–95.9%) | 27.14 | 43.71 | 36.0 | 10.00 |
+| 1,000,000 | pgvector float16 | 1% store | 200 | 95.9% (94.9%–96.8%) | 28.55 | 46.39 | 34.3 | 10.00 |
+| 1,000,000 | Qdrant float32 | No filter | 40 | 95.5% (94.3%–96.6%) | 19.18 | 115.42 | 28.6 | 10.00 |
+| 1,000,000 | Qdrant float32 | No filter | 100 | 99.2% (98.7%–99.5%) | 5.67 | 8.39 | 170.3 | 10.00 |
+| 1,000,000 | Qdrant float32 | No filter | 200 | 99.7% (99.5%–99.9%) | 4.60 | 6.64 | 212.7 | 10.00 |
+| 1,000,000 | Qdrant float32 | 10% region | 40 | 98.6% (98.1%–99.1%) | 2.33 | 2.88 | 424.8 | 10.00 |
+| 1,000,000 | Qdrant float32 | 10% region | 100 | 100.0% (100.0%–100.0%) | 2.96 | 3.78 | 330.9 | 10.00 |
+| 1,000,000 | Qdrant float32 | 10% region | 200 | 100.0% (100.0%–100.0%) | 3.60 | 4.57 | 276.0 | 10.00 |
+| 1,000,000 | Qdrant float32 | 1% store | 40 | 99.3% (98.5%–99.8%) | 2.06 | 2.49 | 469.5 | 10.00 |
+| 1,000,000 | Qdrant float32 | 1% store | 100 | 99.9% (99.6%–100.0%) | 2.49 | 3.23 | 386.6 | 10.00 |
+| 1,000,000 | Qdrant float32 | 1% store | 200 | 100.0% (100.0%–100.0%) | 3.07 | 4.21 | 310.8 | 10.00 |
+
+| Vectors | Engine | Load s | Index build s | Disk MiB | HNSW MiB | Build peak RAM MiB | Query RAM MiB | Query anonymous RAM MiB |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 100,000 | PostgreSQL exact | 1.5 | 0.0 | 55.9 | 0.0 | 202.2 | 213.4 | 6.7 |
+| 100,000 | pgvector float32 | 1.5 | 28.0 | 135.2 | 79.4 | 514.5 | 476.3 | 12.2 |
+| 100,000 | pgvector float16 | 1.5 | 26.8 | 83.4 | 54.4 | 359.7 | 332.2 | 20.9 |
+| 100,000 | Qdrant float32 | 4.3 | 35.3 | 128.7 | — | 396.9 | 299.7 | 102.9 |
+| 1,000,000 | PostgreSQL exact | 15.5 | 0.0 | 558.4 | 0.0 | 951.6 | 1207.4 | 7.1 |
+| 1,000,000 | pgvector float32 | 15.8 | 1274.4 | 1339.9 | 781.5 | 1594.8 | 1844.6 | 11.4 |
+| 1,000,000 | pgvector float16 | 16.1 | 754.5 | 825.1 | 535.6 | 1872.0 | 1330.0 | 11.2 |
+| 1,000,000 | Qdrant float32 | 41.5 | 1890.3 | 972.8 | — | 1514.4 | 995.0 | 203.5 |
+
+Memory is cgroup usage including charged file cache. Query memory is the largest post-cohort reading. The build peak includes startup and ingest, and covers the container lifetime up to build completion. PostgreSQL disk is total relation size. Qdrant disk is the collection directory's allocated size.
+
+[SIFT1M ground truth](https://github.com/erikbern/ann-benchmarks#data-sets)
+
+![Recall and latency by engine and filter](assets/m11-scale-recall-latency.svg)

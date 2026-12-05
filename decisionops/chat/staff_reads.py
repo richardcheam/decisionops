@@ -44,15 +44,6 @@ def rewrite_policy_query(question, previous_policy_question=None):
     return f"{question.strip().rstrip('?').rstrip()[:1200]} (policy context: {earlier})?"
 
 
-def policy_answer(result):
-    citations = result["citations"][:2]
-    lines = []
-    for clause in citations:
-        quote = clause["text"] if len(clause["text"]) <= 350 else clause["title"]
-        lines.append(f"{quote} [{clause['clause_id']}]")
-    return {"text": "\n".join(lines) or "No policy covers this.", "actions": []}
-
-
 class StaffReads:
     def __init__(self, connection, store, *, selected=None, now=None):
         self.c, self.store, self.selected, self.now = connection, store, selected, now
