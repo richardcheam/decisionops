@@ -16,6 +16,7 @@ from evals.router_metrics import render as render_router
 from evals.tau2.scores import render as render_retail
 from evals.evidence_report import compare
 from evals.policy_retrieval import render as render_policy_retrieval
+from evals.policy_v2_report import render as render_policy_v2
 from evals.intake_cases import ROOT
 from evals.intake_score import score
 
@@ -160,6 +161,9 @@ def main(argv=None):
     policy_retrieval = render_policy_retrieval() if version == "v3" else ""
     if policy_retrieval:
         lines.extend([policy_retrieval.rstrip(), ""])
+    policy_v2 = render_policy_v2() if version == "v3" else ""
+    if policy_v2:
+        lines.extend([policy_v2.rstrip(), ""])
     args.out.write_text("\n".join(lines), encoding="utf-8")
 
 

@@ -601,6 +601,18 @@ def create_app(
             result = open_case(connection, AssessmentRequest(**body.model_dump()))
         return result
 
+    @router.get("/policies/v2/{clause_id}", response_class=PlainTextResponse)
+    def versioned_policy_clause(clause_id: str):
+        from decisionops.store.policy_search import get_policy_clause
+
+        if not 1 <= len(clause_id) <= 160:
+            raise HTTPException(404, "Policy clause not found")
+        with transaction(True) as connection:
+            clause = get_policy_clause(connection, clause_id, store_id=store_id)
+        if clause is None:
+            raise HTTPException(404, "Policy clause not found")
+        return PlainTextResponse(f"{clause.title} · {clause.clause_id}\n\n{clause.text}\n")
+
     @router.get("/policies/{document}/{section}", response_class=PlainTextResponse)
     def policy_clause(document: str, section: str):
         from decisionops.store.policy_citations import DEMO_POLICY, get_clause

@@ -2,7 +2,7 @@
 
 import hmac
 import os
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -45,11 +45,11 @@ def create_app(engine=None, *, store=None, token=None):
     server = FastMCP("DecisionOps staff", json_response=True, stateless_http=True)
     read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 
-    def consult(name, *args):
+    def consult(name, *args, **kwargs):
         with engine.begin() as connection:
             connection.exec_driver_sql("SET TRANSACTION READ ONLY")
             connection.exec_driver_sql("SET LOCAL statement_timeout='5s'")
-            return getattr(StaffReads(connection, store), name)(*args)
+            return getattr(StaffReads(connection, store), name)(*args, **kwargs)
 
     @server.tool(annotations=read_only, structured_output=True)
     def get_case(order: DisplayOrder) -> dict[str, Any]:
@@ -85,6 +85,15 @@ def create_app(engine=None, *, store=None, token=None):
     def get_run(order: DisplayOrder) -> dict[str, Any]:
         """Read the latest investigation for a single listed order."""
         return consult("get_run", order)
+
+    @server.tool(annotations=read_only, structured_output=True)
+    def search_policy(
+        query: SearchTerm,
+        language: Literal["en", "fr"] | None = None,
+        order: DisplayOrder | None = None,
+    ) -> dict[str, Any]:
+        """Find policy clauses for this store and optional case date."""
+        return consult("search_policy", query, language=language, order=order)
 
     app = server.streamable_http_app()
     app.add_middleware(StaffToken, token=token)
