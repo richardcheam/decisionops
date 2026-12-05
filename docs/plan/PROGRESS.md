@@ -1052,6 +1052,8 @@ Passes serially
 
 - M13 candidate `2dea106e8b2c03a8bc0a065d5ae30b39edd8e952` passed locked sync, lint, report regeneration and the full serial suite (592 passed in 690.67s (0:11:30)). Fresh clone plus `make demo` in rules mode passed. See `/tmp/m13-final.log` and `/tmp/m13-candidate-demo.log` for EXIT=0.
 
+- Final M7b candidate `0ad8f370c9167e2a0910ffaafba3bfa77a5043da` passed locked sync, lint, report regeneration and the full serial PostgreSQL suite (594 passed in 673.06s (0:11:13)). See `/tmp/m7b-jury-final.log`. The held-out journal and spend audit are in `/tmp/m7b-jury-heldout.log`, EXIT=0. The evaluation records the conclusion under the unchanged promotion criterion.
+
 ### Owner checklist
 
 - [ ] **M6 human labels.** Label the 60 fictional drafts from the
