@@ -193,6 +193,51 @@ def report(path):
             )
 
 
+def production_latency(root):
+    path = root / "results/m11-policy-titan-latency-dev.jsonl"
+    if not path.is_file():
+        return ""
+    corpus, questions = inputs()
+    dev = {q["id"]: q for q in questions}
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    if sorted(row["id"] for row in rows) != sorted(dev):
+        raise ValueError("Incomplete Titan development results")
+    ranked = [
+        {"id": row["id"], "dense": {"ids": row["candidates"], "retrieval_ms": row["total_ms"]}}
+        for row in rows
+    ]
+    quality = statistics(ranked, corpus, dev, "dense")
+    lines = [
+        "\n#### Production embedding path (added after the first held-out run)",
+        "",
+        f"From the laptop, {len(rows)} serial development queries used Titan Text Embeddings V2 "
+        "in Stockholm, then searched a separate Titan-backed PostgreSQL index on loopback. "
+        "The Bedrock client was warm from indexing. This timing excludes the staff assistant, "
+        "browser, and a hosted app-to-database network hop.",
+        "",
+        "| Stage | p50 | p95 |",
+        "| --- | ---: | ---: |",
+    ]
+    for label, field in (
+        ("Bedrock embedding", "embedding_ms"),
+        ("Scoped retrieval and ranking", "retrieval_ms"),
+        ("Combined", "total_ms"),
+    ):
+        values = [row[field] for row in rows]
+        lines.append(
+            f"| {label} | {quantile(values, 0.5):.1f} ms | {quantile(values, 0.95):.1f} ms |"
+        )
+    lines += [
+        "",
+        f"The unthresholded Titan ranking reached {quality['recall_at_5']:.1%} recall@5, "
+        f"{quality['citation_correct']:.1%} exact citation and {quality['refusal_correct']:.1%} "
+        "correct unsupported refusal on dev. Full-text stays the default while correct refusal "
+        "and citation quality lack independent evidence.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def render(root=ROOT):
     records = root / FROZEN.relative_to(ROOT)
     if not records.is_file():
@@ -215,9 +260,7 @@ def render(root=ROOT):
         + table.getvalue()
         + "\nThe held-out results above are frozen. Full-text search remains the "
         "default pending independent quality and production-path latency evidence. "
-        "The production-path latency measurement uses Stockholm Titan V2 and disposable PostgreSQL. "
-        "See the production-path latency subsection when available. "
-        "[Titan V2 regional availability](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-titan-text-embeddings-v2.html).\n"
+        + production_latency(root)
     )
 
 
