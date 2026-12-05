@@ -737,3 +737,9 @@ Passes serially
   tmux and read `runs/m11scale/run.log` for EXIT. The benchmark requires 28 GiB
   free on startup and holds at least 20 GiB throughout. Do not start local
   inference, long tests or another timed stage while these timings run.
+- Checkpoint: all 100k arms finished, and 1M started with the exact reference
+  scan. There is no final EXIT yet. The `m11scale-freeze` tmux session waits
+  for EXIT=0 before copying journals and generating the figure and tables.
+  Check `/tmp/m11scale-freeze.log`, then review the generated decision guide,
+  commit the frozen results, clean up the dedicated engine volumes, and
+  run the serial verification gate.
