@@ -5,7 +5,14 @@ import json
 
 from decisionops.chat.policy_answer import policy_answer
 from evals.metrics import quantile
-from evals.policy_v2_eval import ROOT, active_editions, load_benchmark, score_item
+from evals.policy_v2_eval import (
+    ROOT,
+    active_edition,
+    active_editions,
+    citation_matches,
+    load_benchmark,
+    score_item,
+)
 
 PROTOCOL = ROOT / "data/policies/v2/titan-retest.json"
 RETEST = ROOT / "data/policies/v2/heldout.jsonl"
@@ -38,8 +45,20 @@ def score(rows, questions, corpus):
         refusals += point["refusal_correct"] or 0
         scope += point["wrong_scope_citations"] + point["wrong_version_citations"]
         required = {cid for cid, grade in question["grades"].items() if grade == 2}
-        cited = {citation["clause_id"] for citation in row["citations"]}
-        lenient += bool(required & cited) and point["support_precision"] == 1
+        citations = row["citations"]
+        expected = active_edition(question, editions)
+        cited = {citation["clause_id"] for citation in citations}
+        lenient += bool(required & cited) and all(
+            (clause := corpus.get(citation["clause_id"])) is not None
+            and clause["authoritative"]
+            and citation["clause_id"] in question["grades"]
+            and (clause["effective_from"], clause["version"]) == expected
+            and clause["store_id"] == question["store_id"]
+            and clause["language"] == question["language"]
+            and citation_matches(citation, clause)
+            for citation in citations
+        )
+
     return exact, lenient, refusals, scope, quantile([r["latency_ms"] for r in rows], 0.95)
 
 
@@ -47,14 +66,12 @@ def render_retest(root=ROOT):
     output = root / OBSERVATIONS
     if not output.is_file():
         return ""
-    corpus, questions, _ = load_benchmark()
-    questions = questions["heldout"]
+    corpus, splits, _ = load_benchmark()
+    questions = splits["heldout"]
     answerable = sum(bool(q["grades"]) for q in questions)
     unsupported = len(questions) - answerable
     beyond_cap = sum(sum(grade == 2 for grade in q["grades"].values()) > 2 for q in questions)
-    too_many_dev = sum(
-        sum(g == 2 for g in q["grades"].values()) > 2 for q in load_benchmark()[1]["dev"]
-    )
+    too_many_dev = sum(sum(g == 2 for g in q["grades"].values()) > 2 for q in splits["dev"])
     contract = load_protocol()
     fts = [
         row
