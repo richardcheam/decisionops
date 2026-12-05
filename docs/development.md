@@ -262,3 +262,30 @@ python3 -m evals.report
 Policy documents are append-only by version. Add a new document and update the
 rule-to-document binding when the governing text changes. Keep the prior file
 and section IDs for existing links.
+
+### Rehearse the four judgement paths
+
+Use an isolated fictional sweep database. Start the regular demo in rules mode
+with `COMMERCE_JUDGEMENT_ENABLED=1` and `COMMERCE_JUDGEMENT_DEMO=1`.
+Seed the four scenarios in the running API container:
+
+```bash
+docker compose -p decisionops-judgement exec api \
+  python -m decisionops.store.portfolio_seed --judgement-demo
+```
+
+Use `COMMERCE_DEMO_PROJECT=decisionops-judgement` to choose that project when
+starting and stopping the demo. In staff **Resolution options**, select
+**Check available options**. The four examples show Rules, a unanimous small
+vote, escalation to a larger model, and a staff handoff. The badges label
+the simulated responses and show zero provider charges. The scripted outcomes
+exercise the same checked roster and leave creation to the existing approval
+and confirmation steps.
+
+For a live local recommendation, omit `COMMERCE_JUDGEMENT_DEMO`, enable the
+usual Ollama investigation mode, and configure an installed Ollama tag in
+`COMMERCE_JUDGEMENT_LARGE_MODEL` if you want the second opinion. The small
+model is the configured staff model. The assistant reads scoped customer
+reports and ranks only the resolutions allowed by the case records. Local
+inference has no provider charge. If the context or a supported recommendation
+is missing, the options remain visible for staff to decide.

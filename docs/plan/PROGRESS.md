@@ -716,3 +716,10 @@ Passes serially
   the accuracy and cost verdict and failure examples. Verify the complete
   milestone with the full serial suite and linters. Optional human task:
   spot-check 20 held-out trials for agreement between reference and text.
+
+- M7b product has an optional, read-only recommendation roster and four
+  explicitly simulated rehearsal fixtures. The API test validated all paths,
+  the matching trace result, and unchanged proposal, approval and operation
+  counts. Hosted comparisons remain paused until M11-scale finishes to keep
+  the timing stages separate. The frozen generator and model-free catalogue
+  checks are ready.
