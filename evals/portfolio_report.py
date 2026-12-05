@@ -67,6 +67,14 @@ def judgement_summaries(root):
             + judgement.comparison(rows, arm, summaries)
         )
         output.append(sentence)
+    throttled = sum(
+        call["error"] == "ThrottlingException" for row in rows for call in row["calls"].values()
+    )
+    if throttled:
+        output[0] += (
+            f" The held-out panel retained {throttled} throttled calls. "
+            "Unsettled reservations are separate from the settled costs above."
+        )
     return output
 
 
