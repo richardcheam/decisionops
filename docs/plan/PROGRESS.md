@@ -990,3 +990,15 @@ Passes serially
   zero. No permission grant is inferred for those runtime errors. M9 is on
   main at `9e3e5df` after 592 serial tests. M13's stale launcher assertion
   was fixed and its serial retest is active at `/tmp/m13-final.log`.
+- Final M7b jury request arrived after the single-model Nova Micro held-out
+  run had dispatched calls. Interrupted it before scoring and kept its
+  journal and reservations. The jury uses the first recorded dev draw from
+  each of Nova Lite, Nova 2 Lite and GPT-OSS 20B. It begins with the same
+  unanimous rule and shares the same Devstral fallback as the single-model
+  arms. This needs no extra dev calls. Compare all arms by the existing
+  safety, combined clear/subtle exact accuracy, settled cost, agreement and
+  p95 priority, using the intended unanimous cascade for all candidates.
+  Treat invalid draws separately from genuine vote differences. Freeze
+  this protocol before evaluating the jury. If the dev winner is Nova
+  Micro, resume its existing held-out journal. Otherwise preserve those
+  observations as superseded and open only the winning receipt.

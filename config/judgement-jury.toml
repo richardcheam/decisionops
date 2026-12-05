@@ -1,0 +1,6 @@
+# Final M7b dev selection. No held-out observations informed this rule.
+temperature = 0.35
+threshold = "3/3"
+source_draw = "small-1"
+models = ["eu.amazon.nova-lite-v1:0", "eu.amazon.nova-2-lite-v1:0", "openai.gpt-oss-20b-1:0"]
+objective = ["unsafe", "clear_plus_subtle_exact_desc", "settled_cost", "unanimity_desc", "p95", "name"]
