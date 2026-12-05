@@ -798,3 +798,14 @@ Passes serially
   counts at 521 ms and 1,870 ms. Preserve full-text default. Titan + MiniLM
   warrants independent validation before promotion. Original held-out
   records remain byte-identical.
+- Frozen independent Titan + MiniLM retest uses cutoff 0.26195013523101807.
+  The manifest pins the dev selection evidence, held-out dataset and earlier
+  results, and both MiniLM artifacts. Promotion requires strictly better
+  exact and lenient citations and refusals, zero scope/version errors and
+  p95 at most 300 ms. The dedicated index starts now. Query timing waits
+  for the active serial suite. The 865-request cap (704 index, 144 queries,
+  warm-up and a small resume allowance) implies a conservative estimated
+  maximum of $0.142 at the published Titan example rate. No trace export.
+  Check `/tmp/m11-titan-retest.log` and the resumable journal
+  `runs/m11-followup/titan-retest.jsonl`. Cohere Rerank 3.5 is outside this
+  Stockholm run because AWS does not list Stockholm for that model.
