@@ -1,0 +1,178 @@
+{
+  "collected_date": "2026-12-05",
+  "eu_member_state_profiles": {
+    "eu.amazon.nova-2-lite-v1:0": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.amazon.nova-lite-v1:0": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.amazon.nova-micro-v1:0": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.amazon.nova-pro-v1:0": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.anthropic.claude-haiku-4-5-20251001-v1:0": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.anthropic.claude-haiku-5-5": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.anthropic.claude-opus-4-5-20251101-v1:0": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.anthropic.claude-opus-4-6-v1": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.anthropic.claude-opus-4-7": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.anthropic.claude-opus-4-8": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.anthropic.claude-opus-5": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.anthropic.claude-opus-5-5": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.anthropic.claude-sonnet-4-5-20250929-v1:0": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.anthropic.claude-sonnet-4-6": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.anthropic.claude-sonnet-5": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.anthropic.claude-sonnet-5-5": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.cohere.embed-v4:0": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.mistral.pixtral-large-2502-v1:0": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-west-1",
+      "eu-west-3"
+    ],
+    "eu.twelvelabs.pegasus-1-2-v1:0": [
+      "eu-central-1",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-3"
+    ]
+  },
+  "foundation_models_catalogue_on_demand_text": [
+    "amazon.nova-2-5-sonic",
+    "amazon.nova-2-sonic-v1:0",
+    "amazon.nova-lite-v1:0",
+    "deepseek.v3-v1:0",
+    "deepseek.v3.2",
+    "minimax.minimax-m2.1",
+    "minimax.minimax-m2.5",
+    "mistral.devstral-2-123b",
+    "moonshotai.kimi-k2.5",
+    "nvidia.nemotron-super-3-120b",
+    "openai.gpt-oss-120b-1:0",
+    "openai.gpt-oss-20b-1:0",
+    "qwen.qwen3-235b-a22b-2507-v1:0",
+    "qwen.qwen3-32b-v1:0",
+    "qwen.qwen3-coder-30b-a3b-v1:0",
+    "qwen.qwen3-coder-480b-a35b-v1:0",
+    "zai.glm-4.7",
+    "zai.glm-4.7-flash",
+    "zai.glm-5"
+  ],
+  "region": "eu-north-1",
+  "runtime_access_verified": [
+    "eu.amazon.nova-micro-v1:0",
+    "eu.amazon.nova-lite-v1:0",
+    "eu.amazon.nova-2-lite-v1:0",
+    "openai.gpt-oss-20b-1:0",
+    "mistral.devstral-2-123b"
+  ]
+}

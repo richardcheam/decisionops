@@ -118,14 +118,31 @@ def render(root=ROOT):
         contract = json.loads((directory / "m7b-bakeoff-selection.json").read_text())
         if hashlib.sha256(dev_file.read_bytes()).hexdigest() != contract["dev_sha256"]:
             raise ValueError("Frozen bake-off dev data do not match selection")
+        catalogue_path = directory / "m7b-bedrock-catalogue.json"
+        if catalogue_path.is_file():
+            catalogue = json.loads(catalogue_path.read_text())
+            catalogue_status = (
+                f"The Stockholm control plane listed "
+                f"{len(catalogue['foundation_models_catalogue_on_demand_text'])} on-demand "
+                f"foundation models advertising text output and "
+                f"{len(catalogue['eu_member_state_profiles'])} profiles with EU member-state "
+                "destinations. [Frozen catalogue and observed runtime access]"
+                "(../results/m7b-bedrock-catalogue.json). Listing establishes availability; "
+                "the scoped Converse runs establish credential access for the tested models."
+            )
+        else:
+            catalogue_status = (
+                "The restricted identity was denied both Bedrock catalogue listing calls."
+            )
         unavailable = [row for row in read(dev_file) if "error" in row]
         lines.extend(
             [
                 "",
                 "### Stockholm runtime access",
                 "",
-                "The restricted identity was denied both Bedrock catalogue listing calls. "
-                "The table therefore covers the scoped candidates observed through Converse. "
+                catalogue_status,
+                "",
+                "The table covers the scoped candidates observed through Converse. "
                 "EU Nova profiles are sourced in Stockholm and use the destinations listed on "
                 "the AWS model cards. Direct models invoke Stockholm only.",
                 "",
@@ -195,6 +212,51 @@ def render(root=ROOT):
             f"Frozen small-tier selection: `{contract['selected_model']}` with the original 3/3 threshold.",
             "",
         ]
+        jury_path = directory / "m7b-jury-selection.json"
+        if jury_path.is_file():
+            from evals.judgement_jury import select as select_jury, vote_counts
+
+            jury = json.loads(jury_path.read_text())
+            if jury != select_jury(root):
+                raise ValueError("Frozen jury selection differs from the development evidence")
+            lines += [
+                "### Final dev comparison with a mixed jury",
+                "",
+                f"All small-model draws requested temperature {jury['temperature']}. "
+                "Devstral requested temperature 0. The mixed jury uses the first stored draw "
+                "from Nova Lite, Nova 2 Lite and GPT-OSS 20B on each dev case. Both a differing "
+                "valid answer and an incomplete vote send the unanimous cascade to Devstral. "
+                "These are empirical votes from the same prompt and case, so repeated draws "
+                "need not provide independent evidence.",
+                "",
+                "| Dev arm | Clear exact | Subtle exact | All 3 agree | Valid votes differ | Incomplete vote | Correct ambiguous handoffs | Wrong concrete unanimity on ambiguous cases | Settled USD/million multi-option cases |",
+                "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            ]
+            for name, stats in jury["stats"].items():
+                lines.append(
+                    f"| {name} | {stats['clear']}/10 | {stats['subtle']}/10 | "
+                    f"{stats['unanimous']}/30 | {stats['different']}/30 | {stats['incomplete']}/30 | "
+                    f"{stats['handoffs']}/10 | {stats['unanimous_concrete_on_ambiguous']}/10 | "
+                    f"${stats['cost_per_million_cases']:.2f} |"
+                )
+            lines += [
+                "",
+                "The selection applies the prespecified priority to each unanimous cascade: "
+                "fewer unsafe outputs, more exact clear plus subtle answers, lower settled cost, "
+                "more unanimous votes, then lower p95. "
+                f"The frozen winner is `{jury['winner']}`. The partially dispatched "
+                "single-model run was stopped before scoring, then resumed after the same model "
+                "won the expanded dev comparison.",
+                "",
+            ]
+            for label, rows in (("Run 1", original), ("Run 2", repaired)):
+                votes = vote_counts([row for row in rows if row["calls"]])
+                lines.append(
+                    f"{label} among 120 multi-option held-out cases: {votes['unanimous']} unanimous, "
+                    f"{votes['different']} with three valid draws that differed, "
+                    f"{votes['incomplete']} incomplete."
+                )
+            lines.append("")
         panel_file = directory / "m7b-bakeoff-heldout.jsonl"
         if panel_file.is_file():
             observed = read(panel_file)
@@ -227,4 +289,12 @@ def render(root=ROOT):
             comparison_table(
                 lines, [("Dev-selected models", panel, (*selected, "large"))], selected
             )
+            if jury_path.is_file():
+                votes = vote_counts([row for row in panel if row["calls"]])
+                lines += [
+                    "",
+                    f"Final held-out vote counts: {votes['unanimous']}/120 unanimous, "
+                    f"{votes['different']}/120 with three valid draws that differed, and "
+                    f"{votes['incomplete']}/120 incomplete.",
+                ]
     return "\n".join(lines) + "\n"

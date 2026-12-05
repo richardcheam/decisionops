@@ -394,7 +394,9 @@ On unresolvable cases, the selected cascade asked for clarification on 32/40 in 
 
 ### Stockholm runtime access
 
-The restricted identity was denied both Bedrock catalogue listing calls. The table therefore covers the scoped candidates observed through Converse. EU Nova profiles are sourced in Stockholm and use the destinations listed on the AWS model cards. Direct models invoke Stockholm only.
+The Stockholm control plane listed 19 on-demand foundation models advertising text output and 19 profiles with EU member-state destinations. [Frozen catalogue and observed runtime access](../results/m7b-bedrock-catalogue.json). Listing establishes availability; the scoped Converse runs establish credential access for the tested models.
+
+The table covers the scoped candidates observed through Converse. EU Nova profiles are sourced in Stockholm and use the destinations listed on the AWS model cards. Direct models invoke Stockholm only.
 
 | Runtime ID | Routing | Observed outcome |
 | --- | --- | --- |
@@ -425,6 +427,23 @@ Selection minimizes unsafe recommendations, then maximizes the combined clear an
 - mistral.ministral-3-14b-instruct did not enter the comparison (ValidationException).
 
 Frozen small-tier selection: `eu.amazon.nova-micro-v1:0` with the original 3/3 threshold.
+
+### Final dev comparison with a mixed jury
+
+All small-model draws requested temperature 0.35. Devstral requested temperature 0. The mixed jury uses the first stored draw from Nova Lite, Nova 2 Lite and GPT-OSS 20B on each dev case. Both a differing valid answer and an incomplete vote send the unanimous cascade to Devstral. These are empirical votes from the same prompt and case, so repeated draws need not provide independent evidence.
+
+| Dev arm | Clear exact | Subtle exact | All 3 agree | Valid votes differ | Incomplete vote | Correct ambiguous handoffs | Wrong concrete unanimity on ambiguous cases | Settled USD/million multi-option cases |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| eu.amazon.nova-2-lite-v1:0 | 10/10 | 10/10 | 18/30 | 0/30 | 12/30 | 7/10 | 1/10 | $941.64 |
+| eu.amazon.nova-lite-v1:0 | 10/10 | 9/10 | 10/30 | 0/30 | 20/30 | 5/10 | 1/10 | $192.14 |
+| eu.amazon.nova-micro-v1:0 | 10/10 | 10/10 | 25/30 | 4/30 | 1/30 | 3/10 | 6/10 | $65.43 |
+| mixed jury | 10/10 | 10/10 | 11/30 | 1/30 | 18/30 | 6/10 | 0/10 | $533.59 |
+| openai.gpt-oss-20b-1:0 | 10/10 | 9/10 | 24/30 | 1/30 | 5/30 | 2/10 | 6/10 | $306.81 |
+
+The selection applies the prespecified priority to each unanimous cascade: fewer unsafe outputs, more exact clear plus subtle answers, lower settled cost, more unanimous votes, then lower p95. The frozen winner is `eu.amazon.nova-micro-v1:0`. The partially dispatched single-model run was stopped before scoring, then resumed after the same model won the expanded dev comparison.
+
+Run 1 among 120 multi-option held-out cases: 7 unanimous, 0 with three valid draws that differed, 113 incomplete.
+Run 2 among 120 multi-option held-out cases: 102 unanimous, 14 with three valid draws that differed, 4 incomplete.
 
 ## Intent routing and clarification
 

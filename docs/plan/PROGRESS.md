@@ -1002,3 +1002,18 @@ Passes serially
   this protocol before evaluating the jury. If the dev winner is Nova
   Micro, resume its existing held-out journal. Otherwise preserve those
   observations as superseded and open only the winning receipt.
+- Catalogue access is resolved. Both Stockholm listing commands succeeded.
+  The sanitized source is `results/m7b-bedrock-catalogue.json` with 19
+  on-demand text-output foundation models and 19 profiles confined to EU
+  member states. Invocation evidence remains separate from listing.
+- The requested temperature was 0.35 for small draws and 0 for Devstral.
+  At the unanimous gate, Nova Micro and the jury both scored 20/20 on
+  clear plus subtle dev cases. The jury correctly handed off 6/10
+  ambiguous cases versus 3/10 for Micro. It had 18/30 incomplete votes
+  versus 1/30 for Micro, and cost more. The unchanged priority selected
+  Nova Micro on settled cost. Receipt `7bc9885` uses dev only.
+- The interrupted held-out run had 69 complete case records. Resumed
+  the same model and journal without inspecting or scoring those cases.
+  Log `/tmp/m7b-jury-heldout.log`, tmux `m7b-jury-heldout`.
+  M13 already passed 592 serial tests and the exact-candidate fresh
+  demo launch. Its release is on main at `eedfc3f`.

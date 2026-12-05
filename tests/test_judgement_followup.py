@@ -19,3 +19,37 @@ def test_recovery_replaces_exactly_the_throttled_small_draws():
         recovery_panel(original, [recovered, recovered])
     with pytest.raises(ValueError, match="identity or model"):
         recovery_panel(original, [{**recovered, "call": {**bad, "model": "other"}}])
+
+
+def test_mixed_jury_uses_the_same_preselected_draw_for_each_model():
+    from evals.judgement_jury import mixed_panel, vote_counts
+
+    base = {
+        "id": "a",
+        "tier": "unresolvable",
+        "expected": {"best": "ask_person"},
+        "calls": {"large": {"action": "ask_person"}},
+    }
+    one, two, three = [
+        [
+            {
+                "case_id": "a",
+                "id": f"{model}:a",
+                "calls": {
+                    "small-1": {"action": action, "model": model},
+                    "small-2": {"action": "replace", "model": model},
+                },
+            }
+        ]
+        for model, action in (("x", "replace"), ("y", "ask_person"), ("z", None))
+    ]
+    panel = mixed_panel([base], [one, two, three], "small-1")
+    assert [panel[0]["calls"][role]["action"] for role in ("small-1", "small-2", "small-3")] == [
+        "replace",
+        "ask_person",
+        None,
+    ]
+    assert panel[0]["calls"]["large"] is base["calls"]["large"]
+    assert vote_counts(panel)["incomplete"] == 1
+    three[0]["calls"]["small-1"]["action"] = "replace"
+    assert vote_counts(mixed_panel([base], [one, two, three], "small-1"))["different"] == 1
