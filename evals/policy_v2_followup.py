@@ -13,7 +13,7 @@ from statistics import mean
 from time import perf_counter
 
 from evals.metrics import quantile
-from evals.policy_v2_eval import DATA, LADDER, ROOT, active_editions, score_item
+from evals.policy_v2_eval import DATA, DEV_RESULTS, LADDER, ROOT, active_editions, score_item
 
 BGE = "BAAI/bge-reranker-v2-m3"
 FROZEN = ROOT / "results/m11-policy-retrieval-v2-followup-dev.jsonl"
@@ -152,6 +152,24 @@ def report(path):
         "| Reranker | Arm | Threshold | Recall@5 | Exact citation | Unsupported refused | Scope/version errors | Local p95 |"
     )
     print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+    editions = active_editions(corpus)
+    lexical = [
+        score_item(questions[row["id"]], row, corpus, editions)
+        for row in map(json.loads, DEV_RESULTS.read_text().splitlines())
+        if row["method"] == "postgres_fts"
+    ]
+    recall, citation, refusal = (
+        mean(point[key] for point in lexical if point[key] is not None)
+        for key in ("recall_at_5", "citation_correct", "refusal_correct")
+    )
+    errors = sum(
+        point["wrong_scope_citations"] + point["wrong_version_citations"] for point in lexical
+    )
+    p95 = quantile([point["latency_ms"] for point in lexical], 0.95)
+    print(
+        f"| — | Full-text (original dev run) | — | {recall:.1%} | {citation:.1%} | "
+        f"{refusal:.1%} | {errors} | {p95:.0f} ms |"
+    )
     for model in models:
         measured = [row for row in rows if row["model"] == model]
         variants = [
@@ -184,7 +202,7 @@ def render(root=ROOT):
         report(records)
     return (
         "### Policy reranking follow-up (added after the first held-out run)\n\n"
-        "The original 45 development questions are the only questions used below. "
+        "The original 45 development questions (40 answerable, five unsupported) are the only questions used below. "
         "Reranking uses the same up-to-30 hybrid candidates with or without a passage "
         "cutoff. The standalone refusal gate scores the top five dense results. It "
         "keeps the original order when the highest score meets the threshold and "
