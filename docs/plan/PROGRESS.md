@@ -33,7 +33,7 @@
 | M11 Policy retrieval with citations | DONE | roadmap/m11-policy-retrieval | Versioned clauses, staff-only explanatory citations, both retrieval paths measured. |
 | M11 v2 Hybrid policy retrieval | DONE | roadmap/m11-hybrid-retrieval | Scope, exact policy binding, v1/v2 report and local verification completed. |
 | M11 dense promotion and reliable unsupported-answer refusal | BLOCKED | roadmap/m11-hybrid-retrieval | Frozen strict dense exceeded the held-out p95 budget and refused 4/16 unsupported questions. FTS remains the demo default. |
-| M11-scale Vector search at scale | IN PROGRESS | roadmap/m11-scale-vector-search | SIFT1M loaded locally. Serial benchmark has a dedicated journal. |
+| M11-scale Vector search at scale | DONE | roadmap/m11-scale-vector-search | Both scales measured. Lint and 574 serial PostgreSQL tests passed. |
 | M7b Cascade judgement showcase | TODO |  | Freeze labels first and enforce the $3 combined cap. |
 | M9 Nova Micro miss audit | TODO |  | Audit the 21 saved development misses offline. |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
@@ -751,3 +751,5 @@ Passes serially
   for the limits of extrapolating from SIFT descriptors to policy text.
 - The full serial gate is queued after Titan query timing to keep other
   workloads out of the latency measurement. Check `/tmp/m11scale-final.log`.
+
+- Candidate `6cd00a8` passed locked sync, Ruff, mypy, frontend build, report regeneration and 574 serial PostgreSQL tests. `/tmp/m11scale-final.log` records EXIT=0. The isolated benchmark engine containers and volumes were removed.
