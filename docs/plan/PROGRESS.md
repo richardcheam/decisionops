@@ -902,3 +902,15 @@ Passes serially
   workloads out of the latency measurement. Check `/tmp/m11scale-final.log`.
 
 - Candidate `6cd00a8` passed locked sync, Ruff, mypy, frontend build, report regeneration and 574 serial PostgreSQL tests. `/tmp/m11scale-final.log` records EXIT=0. The isolated benchmark engine containers and volumes were removed.
+
+### M7b measured run handoff
+
+- Both measured M11 branches are integrated into the M7b candidate. The
+  probe is gated on the final Titan release checks and fast-forward to main.
+  Chain log: `/tmp/m11-publish-then-m7b.log`.
+- After a technically usable paired probe, `m7b-measure-after-probe`
+  projects the remaining cost, resumes dev under the same spend ledger,
+  freezes thresholds, and runs held-out serially. Hard combined cap is $3
+  and tracing stays off. Inspect `/tmp/m7b-measure-after-probe.log` and
+  `results/m7b-judgement-*.jsonl` after EXIT=0. Inspect the metric and
+  safety gates before marking the milestone or publishing.
