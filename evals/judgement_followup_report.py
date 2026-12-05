@@ -106,6 +106,40 @@ def render(root=ROOT):
         contract = json.loads((directory / "m7b-bakeoff-selection.json").read_text())
         if hashlib.sha256(dev_file.read_bytes()).hexdigest() != contract["dev_sha256"]:
             raise ValueError("Frozen bake-off dev data do not match selection")
+        unavailable = [row for row in read(dev_file) if "error" in row]
+        lines.extend(
+            [
+                "",
+                "### Stockholm runtime access",
+                "",
+                "The restricted identity was denied both Bedrock catalogue listing calls. "
+                "The table therefore covers the scoped candidates observed through Converse. "
+                "EU Nova profiles are sourced in Stockholm and use the destinations listed on "
+                "the AWS model cards. Direct models invoke Stockholm only.",
+                "",
+                "| Runtime ID | Routing | Observed outcome |",
+                "| --- | --- | --- |",
+            ]
+        )
+        for model in contract["metrics"]:
+            route = "EU inference profile" if model.startswith("eu.") else "Stockholm in-region"
+            lines.append(f"| {model} | {route} | Completed dev panel |")
+        for row in unavailable:
+            route = (
+                "EU inference profile" if row["model"].startswith("eu.") else "Stockholm in-region"
+            )
+            lines.append(f"| {row['model']} | {route} | {row['error']} |")
+        lines.extend(
+            [
+                "",
+                "[Nova Micro](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-micro.html), "
+                "[Nova Lite](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html), "
+                "[Nova 2 Lite](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.html), "
+                "[GPT-OSS 20B](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-oss-20b.html), "
+                "[Ministral 8B](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-mistral-ai-ministral-3-8b.html) "
+                "and [Ministral 14B](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-mistral-ai-ministral-14b-3-0.html).",
+            ]
+        )
         lines.extend(
             [
                 "",
@@ -127,7 +161,7 @@ def render(root=ROOT):
                 f"| {model} | {s['clear']}/10 | {s['subtle']}/10 | {s['agreement']}/30 | "
                 f"{s['invalid']} | {s['other_errors']} | ${s['cost_per_million_cases']:.2f} | {s['p95']:.0f} ms |"
             )
-        for row in read(dev_file):
+        for row in unavailable:
             if "error" in row:
                 lines.append(f"\n- {row['model']} did not enter the comparison ({row['error']}).")
                 if row["error"] == "AccessDeniedException":
