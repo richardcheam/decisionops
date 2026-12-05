@@ -266,6 +266,8 @@ This test exercises selective dispatch under the added price-risk rule. It does 
 
 ## Judgement under multiple eligible resolutions
 
+The original comparison below is Run 1 (under throttling).
+
 These fictional delivery cases separate business eligibility from customer preference. We sampled structured preference facts, set the label using the rubric below, and then wrote the customer thread. Wording families are disjoint between development and held-out. The model receives the customer thread and enumerated options from the scoped PostgreSQL catalogue. Its only output is a choice index. Index zero asks a person to clarify.
 
 ### Label rubric

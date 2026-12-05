@@ -1,0 +1,25 @@
+# Only in-region Stockholm models or profiles confined to EU member states.
+region = "eu-north-1"
+candidates = [
+  "eu.amazon.nova-micro-v1:0",
+  "eu.amazon.nova-lite-v1:0",
+  "eu.amazon.nova-2-lite-v1:0",
+  "openai.gpt-oss-20b-1:0",
+  "mistral.ministral-3-8b-instruct",
+  "mistral.ministral-3-14b-instruct",
+]
+
+[models."openai.gpt-oss-20b-1:0"]
+max_input_tokens = 131072
+input = "0.07"
+output = "0.30"
+
+[models."mistral.ministral-3-8b-instruct"]
+max_input_tokens = 262144
+input = "0.18"
+output = "0.18"
+
+[models."mistral.ministral-3-14b-instruct"]
+max_input_tokens = 262144
+input = "0.24"
+output = "0.24"

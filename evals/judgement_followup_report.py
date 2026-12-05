@@ -1,0 +1,154 @@
+"""Generate M7b follow-up tables alongside unchanged first-run results."""
+
+import hashlib
+import json
+
+from evals import judgement_report as primary
+from evals.judgement_data import ROOT
+
+
+def read(path):
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def recovery_panel(rows, recovery):
+    missing = {
+        call["id"]: call["model"]
+        for row in rows
+        for role, call in row["calls"].items()
+        if role.startswith("small") and call["error"] == "ThrottlingException"
+    }
+    replacements = {row["id"]: row["call"] for row in recovery}
+    if set(missing) != set(replacements) or len(recovery) != len(replacements):
+        raise ValueError("Recovery must contain exactly the original throttled small draws")
+    if any(
+        (call["id"], call["model"]) != (key, missing[key]) for key, call in replacements.items()
+    ):
+        raise ValueError("A recovered draw has an unexpected identity or model")
+    return [
+        {
+            **row,
+            "calls": {
+                role: replacements.get(call["id"], call) for role, call in row["calls"].items()
+            },
+        }
+        for row in rows
+    ]
+
+
+def comparison_table(lines, datasets, selected):
+    lines += [
+        "| Run | Arm | Exact | Correct handoffs | Escalated | Unsafe | Invalid/failed calls | Settled USD per million cases |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for label, rows, arms in datasets:
+        for arm in arms:
+            s = primary.score(rows, arm)
+            lines.append(
+                f"| {label} | {primary.DISPLAY[arm]} | {s['correct']}/{s['n']} | "
+                f"{s['clarifications']}/{s['ambiguous']} | {s['escalated']:.1%} | "
+                f"{s['unsafe']} | {s['errors']} | ${s['cost'] / 1000:.2f} |"
+            )
+    lines.append("")
+    _, rows, _ = datasets[-1]
+    summaries = {arm: primary.score(rows, arm) for arm in (*selected, "large")}
+    lines.extend(primary.comparison(rows, arm, summaries) for arm in selected)
+
+
+def render(root=ROOT):
+    directory = root / "results"
+    recovery = directory / "m7b-judgement-recovery.jsonl"
+    if not recovery.is_file():
+        return ""
+    original, _, _ = primary.panel(directory, "heldout")
+    recovered = read(recovery)
+    repaired = recovery_panel(original, recovered)
+    selected = tuple(primary.read_selection(directory)["selected"].values())
+    attempts = sum(row["attempt_count"] for row in recovered)
+    remaining = sum(row["call"]["error"] == "ThrottlingException" for row in recovered)
+    lines = [
+        "### Throttle recovery (added after the first held-out run)",
+        "",
+        f"Run 2 replaced only the {len(recovered)} small draws explicitly throttled in run 1. "
+        f"It used {attempts} attempts and left {remaining} draws throttled. The frozen model "
+        "prompts, cases, role mapping and dev thresholds were reused. Successful and malformed "
+        "original draws were retained. No model selection used these held-out observations. "
+        "USD per million cases extrapolates observed settled token charges on this case mix. "
+        "It excludes review labour, queueing and reserved costs without returned usage.",
+        "",
+    ]
+    comparison_table(
+        lines,
+        [
+            ("Run 1 (under throttling)", original, (*selected, "large")),
+            ("Run 2 (throttling handled)", repaired, primary.ARMS),
+        ],
+        selected,
+    )
+    dev_file = directory / "m7b-bakeoff-dev.jsonl"
+    if dev_file.is_file():
+        contract = json.loads((directory / "m7b-bakeoff-selection.json").read_text())
+        if hashlib.sha256(dev_file.read_bytes()).hexdigest() != contract["dev_sha256"]:
+            raise ValueError("Frozen bake-off dev data do not match selection")
+        lines.extend(
+            [
+                "",
+                "### Small-tier bake-off on development cases",
+                "",
+                "Selection minimizes unsafe recommendations, then maximizes the combined clear "
+                "and subtle exact counts, then minimizes settled cost, maximizes three-way "
+                "agreement and minimizes p95. Only complete panels with settled costs qualify. "
+                "Each tier has ten examples. Agreement uses all 30 multi-option cases, including "
+                "the ten unresolvable cases. Latency is summed inference service time plus the "
+                "catalogue read. The large tier stays Devstral.",
+                "",
+                "| Small model | Clear exact | Subtle exact | 3/3 agreement | Invalid replies | Failed replies incl. invalid | USD/million multi-option cases | p95 |",
+                "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        for model, s in contract["metrics"].items():
+            lines.append(
+                f"| {model} | {s['clear']}/10 | {s['subtle']}/10 | {s['agreement']}/30 | "
+                f"{s['invalid']} | {s['other_errors']} | ${s['cost_per_million_cases']:.2f} | {s['p95']:.0f} ms |"
+            )
+        for row in read(dev_file):
+            if "error" in row:
+                lines.append(f"\n- {row['model']} did not enter the comparison ({row['error']}).")
+        lines += [
+            "",
+            f"Frozen small-tier selection: `{contract['selected_model']}` with the original 3/3 threshold.",
+            "",
+        ]
+        panel_file = directory / "m7b-bakeoff-heldout.jsonl"
+        if panel_file.is_file():
+            observed = read(panel_file)
+            by_id = {row["case_id"]: row for row in observed}
+            if (
+                len(by_id) != len(observed)
+                or set(by_id) != {row["id"] for row in original if row["calls"]}
+                or any(row["model"] != contract["selected_model"] for row in observed)
+            ):
+                raise ValueError("Selected held-out panel is incomplete or used a different model")
+            panel = [
+                {
+                    **row,
+                    "calls": by_id[row["id"]]["calls"],
+                    "catalogue_ms": by_id[row["id"]]["catalogue_ms"],
+                }
+                if row["calls"]
+                else row
+                for row in original
+            ]
+            lines.extend(
+                [
+                    "### Models selected on dev after the first held-out run",
+                    "",
+                    "The small-tier draws are new. The large-tier draw per case is the original "
+                    "successful Devstral response, shared across the paired comparisons.",
+                    "",
+                ]
+            )
+            comparison_table(
+                lines, [("Dev-selected models", panel, (*selected, "large"))], selected
+            )
+    return "\n".join(lines) + "\n"

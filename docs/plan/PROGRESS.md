@@ -934,3 +934,31 @@ Passes serially
   `/tmp/m7b-final.log` recording EXIT.
 
 - M7b candidate `83c4150`. Serial gate: 590 passed in 700.10s (0:11:40).
+
+### M7b throttling and model-selection follow-up
+
+- Preserve the original frozen rows as run 1. Run 2 retries only the 185
+  explicit Nova throttles, using the same prompt, roles, data and thresholds.
+  Pace request starts at least 3.25 seconds apart and retry explicit
+  throttling with bounded exponential jitter. Original successful and
+  malformed draws remain. The original, recovery and bake-off attempts
+  share the existing $3 ledger. No trace export.
+- Recovery command: `sg docker -c "bash /tmp/decisionops-m7b-recovery.sh"`.
+  tmux `m7b-recovery`, log `/tmp/m7b-recovery.log`, resumable journal
+  `runs/m7b-followup/recovery.jsonl`. Complete and score before any new
+  candidate inference. The selection rule is frozen in the runner before
+  the new dev calls and leaves Devstral and the original 3/3 cutoff fixed.
+- NEEDS HUMAN for complete account catalogue enumeration. The restricted
+  identity was denied both Stockholm control-plane commands. Exact
+  read-only IAM statement:
+  `{"Effect":"Allow","Action":["bedrock:ListFoundationModels","bedrock:ListInferenceProfiles"],"Resource":"*"}`.
+  AWS model cards list direct Stockholm GPT-OSS 20B and both Ministrals,
+  and EU member-state destinations for the three Nova profiles. The
+  candidate benchmark will distinguish runtime access from catalogue
+  availability. No global, US or UK profile will be used.
+- Stockholm rates for extra candidates are $0.07/$0.30 per million tokens
+  for GPT-OSS 20B, $0.18/$0.18 for Ministral 8B, and $0.24/$0.24 for
+  Ministral 14B. Sources: [AWS regional offer](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/current/eu-north-1/index.json)
+  and [AWS pricing](https://aws.amazon.com/bedrock/pricing/). The optional
+  large-tier sweep is deferred and the original successful Devstral
+  results remain the large comparison.

@@ -10,6 +10,7 @@ if not __package__:
 
 from evals.cascade_report import render as render_cascade, render_challenge
 from evals.judgement_report import render as render_judgement
+from evals.judgement_followup_report import render as render_judgement_followup
 from evals.end_state_report import render
 from evals.staff_assistant_report import render as render_staff_assistant
 from evals.router_metrics import render as render_router
@@ -154,6 +155,9 @@ def main(argv=None):
     judgement = render_judgement() if version == "v3" else ""
     if judgement:
         lines.extend([judgement.rstrip(), ""])
+    judgement_followup = render_judgement_followup() if version == "v3" else ""
+    if judgement_followup:
+        lines.extend([judgement_followup.rstrip(), ""])
     router = render_router() if version == "v3" else ""
     if router:
         lines.extend([router.rstrip(), ""])

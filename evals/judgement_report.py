@@ -257,6 +257,8 @@ def render(root=ROOT):
     lines = [
         "## Judgement under multiple eligible resolutions",
         "",
+        "The original comparison below is Run 1 (under throttling).",
+        "",
         "These fictional delivery cases separate business eligibility from customer preference. "
         "We sampled structured preference facts, set the label using the rubric below, and then "
         "wrote the customer thread. Wording families are disjoint between development and held-out. "
