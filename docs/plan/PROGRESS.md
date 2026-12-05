@@ -749,3 +749,12 @@ Passes serially
 - Keep full-text as the product default until the production-path latency
   and independent citation/refusal evidence support changing it. The new
   threshold is tuned on dev and cannot establish generalization.
+- Local measurement is queued in tmux `m11-followup` using
+  `bash /tmp/decisionops-m11-followup.sh`. Check `/tmp/m11-followup.log`
+  for EXIT and the per-question journal at `runs/m11-followup/dev.jsonl`.
+  It waits for the ongoing 1M scale benchmark to leave the machine idle,
+  then indexes a dedicated pgvector database and runs MiniLM and BGE
+  serially. After EXIT=0, freeze the journal with the runner's default
+  `results/` filename and regenerate `docs/evaluation.md`.
+  The original held-out journal SHA-256 is
+  `40ac46abdebc23fd70dfc9f7d18c4b1a32fae94ef32406de25734f037e174abc`.
