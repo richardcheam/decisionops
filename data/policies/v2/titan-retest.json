@@ -1,0 +1,20 @@
+{
+  "label": "selected on dev after the first held-out run",
+  "embedding": "amazon.titan-embed-text-v2:0",
+  "region": "eu-north-1",
+  "reranker": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "cutoff": 0.26195013523101807,
+  "candidates": 5,
+  "quote_cap": 2,
+  "latency_budget_ms": 300,
+  "input_sha256": {
+    "results/m11-policy-titan-selector-dev.jsonl": "99c4cc1d60f78d6adbbb1de7ac72904aff3c09bd545f7d9cc0d73d3d7e29de32",
+    "data/policies/v2/heldout.jsonl": "6f8e7d9922cb74e2d6dc77d9f4aff1f7e5dd0af209c4ace77c7f6b750d6f9aed",
+    "data/policies/v2/clauses.jsonl": "25b6b24dc83be87ea01cecb74c8d166d4c0321c4fba7242cc4506e11cfd777bd",
+    "results/m11-policy-retrieval-v2-heldout.jsonl": "40ac46abdebc23fd70dfc9f7d18c4b1a32fae94ef32406de25734f037e174abc"
+  },
+  "artifact_sha256": {
+    "onnx/model_quint8_avx2.onnx": "6c2513767fb63d008a4377bef7a7a3555433d9436342bb53e35a3a72ffc52d4b",
+    "tokenizer.json": "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626"
+  }
+}

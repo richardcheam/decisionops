@@ -243,8 +243,9 @@ def production_latency(root):
 
 def _render_dense_selector(root):
     from evals.policy_dense_selector import render_selector
+    from evals.policy_titan_retest import render_retest
 
-    return render_selector(root)
+    return render_selector(root) + render_retest(root)
 
 
 def render(root=ROOT):
