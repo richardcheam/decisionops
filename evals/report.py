@@ -5,26 +5,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from evals.cascade_report import chart as cascade_chart
-from evals.end_state_report import ROOT, accuracy_table, pass_chart, read_study
+from evals.end_state_report import ROOT, pass_chart, read_study
 from evals.intake_report import main as render_report
+from evals.portfolio_report import render as render_portfolio, replace_section
 from evals.router_metrics import chart as router_chart
-
-START = "<!-- evaluation-summary:start -->"
-END = "<!-- evaluation-summary:end -->"
-
-
-def summary_readme(text, study):
-    table = (
-        "### Delivery resolution benchmark\n\n"
-        + accuracy_table(study)
-        + "\n\n[Methods and results](docs/evaluation.md)"
-    )
-    block = START + "\n" + table + "\n" + END
-    if START in text:
-        before, remainder = text.split(START, 1)
-        _, after = remainder.split(END, 1)
-        return before + block + after
-    return text.rstrip() + "\n\n" + block + "\n"
 
 
 def main():
@@ -46,7 +30,12 @@ def main():
     study = read_study()
     if study:
         readme = ROOT / "README.md"
-        outputs[readme] = summary_readme(readme.read_text(), study)
+        writeup = ROOT / "docs/writeup.md"
+        headlines, external, table, measured = render_portfolio()
+        text = replace_section(readme.read_text(), "portfolio-headlines", headlines)
+        text = replace_section(text, "portfolio-retail", external)
+        outputs[readme] = replace_section(text, "evaluation-summary", table)
+        outputs[writeup] = replace_section(writeup.read_text(), "portfolio-writeup", measured)
         outputs[ROOT / "docs/assets/end-state-pass-k.svg"] = pass_chart(study)
     for path, value in outputs.items():
         if args.check:

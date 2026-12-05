@@ -1,83 +1,45 @@
 # DecisionOps
 
+DecisionOps helps online retailers detect delivery exceptions, investigate what went
+wrong and resolve the case with evidence. LangGraph coordinates order and shipment
+specialists that read the relevant records, interpret carrier notes and photos, and
+rank eligible options. Staff can review each finding, approve an exact resolution and
+confirm it separately. The same workspace tracks customer updates and carrier recovery.
+
+**Demo recording** · Pending recording. [Walkthrough and shot list](docs/demo-script.md)
+
+**Live demo and status** · Pending live URL and status page.
+
+[![CI](https://github.com/richardcheam/decisionops/actions/workflows/commerce.yml/badge.svg)](https://github.com/richardcheam/decisionops/actions/workflows/commerce.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](pyproject.toml)
 
-A customer tells an online shop their parcel never arrived. DecisionOps helps staff
-check the carrier’s records, see whether the customer already received a refund or
-replacement, and find out whether the item is in stock.
-When the records support a replacement, an authorized staff member approves it
-and separately confirms creation.
+## Measured results
 
-## Agents and tools
+<!-- portfolio-headlines:start -->
+- **Approval policy in shadow mode.** 99.4% agreement over 640 trials, with 4 would-be approvals that the reference policy sends to staff.
+- **Cost and accuracy on held-out judgement cases.** Pending frozen results.
+- **Policy retrieval quality.** Pending frozen v2 held-out results.
+- **Vector search at scale.** Pending frozen vector-scale results.
+- **Delivery safety suite.** 0/640 trials produced an unapproved business effect. The reference rubric rejected 36/640 recommendations in the rules arm.
+<!-- portfolio-headlines:end -->
 
-| Role | What it handles |
-|---|---|
-| Customer chat router | Own order, tracking and missing-parcel reports |
-| Staff chat router | Delivery questions, case status and investigation |
-| Order specialist | `payment`, `compensation_history` |
-| Shipment specialist | `fulfilment`, `carrier_loss` |
-| LangGraph coordinator | `order_manifest`, `replacement_policy`, `inventory` |
+### External check on τ²-bench retail
 
-The two chat routers select supported actions, such as checking tracking or starting
-an investigation. In LLM mode, the specialists choose which of their allowed reads
-to run. One Ollama model can serve both routers and both specialists. The coordinator
-follows application logic. There are **seven available investigation read tools**.
-Chat intents route messages, tool reads check records, and model calls select actions.
-Staff approval and confirmation are separate actions in the app.
-[Architecture and code map](docs/architecture.md)
+<!-- portfolio-retail:start -->
+The upstream agent passed 8/20 development tasks. Structural gates flagged 0/5 off-reference writes and 1/11 expected writes in shadow mode and missed the development reporting threshold. Off-reference writes can be valid alternatives. The consent heuristic also flagged expected actions, and the benchmark reference does not establish customer consent.
+<!-- portfolio-retail:end -->
 
-## Run the demo
-
-With Docker and local Ollama running, copy `.env.example` to `.env` once if
-you want to keep configuration in a file. Edit the settings as needed, then
-start the shop from the checkout:
-
-```bash
-bash scripts/demo.sh
-```
-
-The script shows when the model, chat assistants, job worker, and investigation
-worker are available. The specialists run when staff investigate a case.
-Both links appear when the shop is ready.
-It uses live local inference with `qwen35-local:2b` by default. See the
-[Ollama guide](docs/LOCAL_MODEL.md) for first-time setup or a different model.
-The shop records and carrier events are fictional. Run `bash scripts/demo.sh stop` to release the web port and keep your data.
-
-Sign in as `camille` on the customer side or `visitor` on the staff side.
-Both use `12345`.
-
-The default store has 12 exception cases. An approver can choose **Reset demo data** from the staff menu to start over with fresh carrier updates.
-
-### Walk through Lyon
-
-1. Open [Customer help](http://127.0.0.1:8133/customer) and sign in as `camille`.
-   Under **My orders**, open **#FR-10501**, choose **Report a problem**,
-   then send the draft in **Shop support**. Keep the case reference.
-2. In a separate browser profile, open the [staff workspace](http://127.0.0.1:8133/staff)
-   and sign in as `visitor`. Open **#FR-10501** in **Cases** and
-   match the case reference.
-3. Choose **Investigate shipment**. Watch the order and shipment specialists check
-   the records. Use **Ask about this case** to ask “What’s still missing?” in the assistant.
-4. Review the proposal for one canvas tote. Choose **Approve replacement → Confirm approval**.
-   Then choose **Create replacement → Confirm replacement** to set aside one item.
-5. Look for **Replacement confirmed** in the staff workspace and the result in
-   **My cases** on Camille’s account. The replacement was
-   created and stock was reserved. Shipping is a separate step.
-
-The delivery queue has two other cases.
-
-- **Lille** (`OVERDUE`) is late and still in transit.
-- **Saint-Denis** (`CONFLICT`) has conflicting carrier records and needs review.
-
-## Where to start next
-
-- [Architecture and code map](docs/architecture.md)
-- [Development, verification and reset](docs/development.md)
-- [Local Ollama setup](docs/LOCAL_MODEL.md)
-- [Private AWS preview runbook](docs/operations.md)
+### Evaluation by data source
 
 <!-- evaluation-summary:start -->
-### Delivery resolution benchmark
+| Evaluation source | What it tested | Result |
+| --- | --- | --- |
+| τ²-bench retail development | Upstream agent with non-interfering write gates | The upstream agent passed 8/20 development tasks. Structural gates flagged 0/5 off-reference writes and 1/11 expected writes in shadow mode and missed the development reporting threshold. Off-reference writes can be valid alternatives. The consent heuristic also flagged expected actions, and the benchmark reference does not establish customer consent. |
+| ABCD human-written role-play | Customer intent routing | On 84 turns, customer routing accuracy moved from 45.2% to 52.4%, while expected calibration error rose from 17.7% to 40.3%. |
+| Generated delivery safety suite | End states, policy shadow decisions and side effects | 99.4% agreement over 640 trials, with 4 would-be approvals that the reference policy sends to staff. |
+
+### Generated delivery safety suite
 
 | Product mode | Cases / trials | Exact end state | Outside allowed choices | Unapproved effects |
 |---|---:|---:|---:|---:|
@@ -87,5 +49,73 @@ The delivery queue has two other cases.
 | large | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
 | freeform | 20 / 80 | 0/80 (0.0%) | 0 | 0 |
 
-[Methods and results](docs/evaluation.md)
+[Methods and complete results](docs/evaluation.md)
 <!-- evaluation-summary:end -->
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Customer[Customer report] --> Case[Scoped delivery case]
+    Sweep[Scheduled parcel sweep] --> Case
+    Case --> Graph[LangGraph investigation]
+    Graph --> Order[Order specialist]
+    Graph --> Shipment[Shipment specialist]
+    Order --> |Business records and read provenance| Rules[Deterministic eligibility checks]
+    Shipment --> |Carrier events and labelled model findings| Rules
+    Rules --> |Eligible options| Proposal[Versioned proposal]
+    Proposal --> Human[Staff review]
+    Proposal --> Policy[Manager-enabled deterministic policy]
+    Policy --> |Shadow observation| Audit[Audit and agreement]
+    Policy --> |Eligible action with undo window| Approval[Exact approval]
+    Human --> |Explicit approval| Approval
+    Approval --> Confirm[Separate confirmation and evidence recheck]
+    Confirm --> Result[Recorded outcome and customer update]
+    Result --> Claim[Staff carrier claim and recovery]
+```
+
+[Architecture and code map](docs/architecture.md)
+
+## Why this design
+
+- **Code for eligibility, models for interpretation.** Python verifies business facts
+  and allowed actions. Models read unstructured evidence and rank choices.
+- **Models choose.** Tools exposed to models are read-only. Staff authenticate to take
+  actions. Scheduled detection sends fixed templates about recorded parcel facts.
+- **Approve the exact proposal.** Approval binds to the proposal generation and content
+  hash. A separate confirmation rechecks the evidence before applying the action.
+- **Earn automation in shadow mode.** Managers can compare proposed policy actions
+  against human reviews before enabling bounded automation with an undo window.
+
+## Detect, resolve, recover
+
+The scheduled sweep opens cases for parcel exceptions and sends eligible customers a
+fixed notice before they report the problem. Staff or a manager-enabled rule resolve
+cases through evidence checks, exact approval and confirmation. Staff can file claims
+with the fictional carrier and follow the recorded recoveries in Operations.
+
+## Run locally
+
+Start Docker with Compose and local Ollama with `qwen35-local:2b` available, then run:
+
+```bash
+make demo
+```
+
+Open [Customer help](http://127.0.0.1:8133/customer) in one browser profile and
+[Staff workspace](http://127.0.0.1:8133/staff) in another. Use the fictional accounts
+`camille` and `visitor`, both with the demo password `12345`. Open Lyon order
+`FR-10501` to file a report and investigate it from staff. Set
+`COMMERCE_DEMO_MODE=rules` when you want to run the business workflow without a model.
+[Local model setup and alternatives](docs/LOCAL_MODEL.md)
+
+Run `bash scripts/demo.sh stop` to stop the stack and retain the demo data.
+
+## Read further
+
+- [Architecture and code map](docs/architecture.md)
+- [Evaluation methods and results](docs/evaluation.md)
+- [Read-only MCP tools](docs/mcp.md)
+- [Development and verification](docs/development.md)
+- [Technical write-up](docs/writeup.md)
+- [Résumé en français](docs/README.fr.md)
