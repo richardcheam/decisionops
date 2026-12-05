@@ -25,9 +25,10 @@ def install(
     router=None,
     narrator=None,
     intake_extractor=None,
+    public=False,
 ):
-    configured = dict(accounts or {})
-    for name in SWEEP_NAMES:
+    configured = dict(accounts or {}) if not public else {}
+    for name in () if public else SWEEP_NAMES:
         password = os.environ.get("COMMERCE_CUSTOMER_" + name.upper() + "_PASSWORD")
         if password:
             configured.setdefault(name, {"password": password, "customer_id": name})
@@ -41,7 +42,7 @@ def install(
             raise ValueError("Invalid local customer account")
     basic = HTTPBasic(auto_error=False)
 
-    def principal(credentials: HTTPBasicCredentials | None = Depends(basic)):
+    def private_principal(credentials: HTTPBasicCredentials | None = Depends(basic)):
         account = configured.get(credentials.username) if credentials else None
         # Uniform response; never fall through to staff authentication.
         expected = account["password"] if account else "unconfigured-fictional-customer"
@@ -51,6 +52,9 @@ def install(
             raise HTTPException(401, "Customer authentication required")
         return account["customer_id"]
 
+    from decisionops.api.sandbox import customer_principal
+
+    principal = customer_principal if public else private_principal
     api = APIRouter(prefix="/customer-api", dependencies=[Depends(principal)])
 
     class Selection(StrictBody):

@@ -15,10 +15,14 @@ from decisionops.agents.runner import tick
 from decisionops.domain.cases import clock
 
 
+def adaptive_schema(business):
+    return "commerce_adaptive_graph_" + hashlib.sha256(business.encode()).hexdigest()[:16]
+
+
 def checkpoint_url(engine):
     with service.transaction(engine, readonly=True) as c:
         business = c.exec_driver_sql("SELECT current_schema()").scalar_one()
-    namespace = "commerce_adaptive_graph_" + hashlib.sha256(business.encode()).hexdigest()[:16]
+    namespace = adaptive_schema(business)
     parsed = engine.url.set(drivername="postgresql").update_query_dict(
         {
             "options": "-csearch_path="

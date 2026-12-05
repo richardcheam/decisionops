@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import './customer.css';
 import { orderNumbers, orderDetails, currency, type PublicOrderNumber, type AccountOrderLine } from './customer-account-data';
 import { readChatReply, type ChatUpdate } from './chat-stream';
+import type { DemoSession } from './demo';
 import { ParcelTracker, parcelPresentation, type ParcelTracking } from './parcel-tracker';
 import { AssistantToggle, SupportChatWidget } from './support-chat-widget';
 
@@ -53,7 +54,10 @@ class CustomerRequestError extends Error {
 }
 
 /** Authentication and ownership are resolved by the server; this component only presents its allowlisted customer views. */
-export function CustomerPortal() {
+export function CustomerPortal({ demo }: { demo?: DemoSession }) {
+  const demoOpened = useRef(false);
+  const requestedCustomer = new URLSearchParams(location.search).get('as');
+  const demoCustomer = requestedCustomer && Object.keys(demo?.customers ?? {}).includes(requestedCustomer) ? requestedCustomer : demo?.default_customer;
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [auth, setAuth] = useState<string | null>(null);
@@ -156,12 +160,14 @@ export function CustomerPortal() {
     try {
       const response = await fetch('/customer-api' + path, {
         method: body === undefined ? 'GET' : 'POST',
-        headers: { Authorization: credentials, ...(update ? { Accept: 'text/event-stream' } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+        headers: { ...(demo && demoCustomer ? { 'X-DecisionOps-Customer': demoCustomer } : { Authorization: credentials }), ...(update ? { Accept: 'text/event-stream' } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: controller.signal,
         cache: 'no-store',
       });
       if (!response.ok) {
+        if (demo && response.status === 401) location.replace('/#expired');
+        if (demo && response.status === 429) throw new CustomerRequestError('Too many demo requests. Try again shortly.', 429);
         if (response.status === 401) throw new CustomerRequestError('Please check your customer username and password.', response.status);
         if (response.status === 404) throw new CustomerRequestError('That order or conversation is not available to this account.', response.status);
         if (response.status === 403 || response.status === 503) {
@@ -199,14 +205,10 @@ export function CustomerPortal() {
     }
   }
 
-  async function signIn(event: React.FormEvent) {
-    event.preventDefault();
+  async function openAccount(credentials: string) {
     const login = ++currentLogin.current;
     setBusy(true); setError('');
     try {
-      // UTF-8 encoding keeps non-ASCII credentials from crashing the form.
-      const bytes = new TextEncoder().encode(username + ':' + password);
-      const credentials = 'Basic ' + btoa(Array.from(bytes, value => String.fromCharCode(value)).join(''));
       const customer = await request<CustomerSession>('/session', credentials);
       const owned = await request<CustomerOrder[]>('/orders', credentials);
       const key = 'decisionops-customer:' + customer.customer_id + ':conversation';
@@ -230,6 +232,18 @@ export function CustomerPortal() {
       if (login === currentLogin.current) setError(failure instanceof Error ? failure.message : 'Sign-in failed.');
     } finally { if (login === currentLogin.current) setBusy(false); }
   }
+
+  function signIn(event: React.FormEvent) {
+    event.preventDefault();
+    const bytes = new TextEncoder().encode(username + ':' + password);
+    void openAccount('Basic ' + btoa(Array.from(bytes, value => String.fromCharCode(value)).join('')));
+  }
+  useEffect(() => {
+    if (demo && !demoOpened.current) {
+      demoOpened.current = true;
+      void openAccount('sandbox');
+    }
+  }, [demo]);
 
   useEffect(() => {
     if (!auth || !conversation || busy) return;
@@ -500,11 +514,13 @@ export function CustomerPortal() {
               {!!updates.unread && <button type="button" onClick={() => void readUpdates()}>Mark all as read</button>}
             </section>
           </details>
-          <button type="button" onClick={signOut}>Sign out</button>
+          {demo ? <a href="/staff">Staff workspace</a> : <button type="button" onClick={signOut}>Sign out</button>}
         </div>}
       </div>
     </header>
-    {!session ? <main className="account-login">
+    {!session && demo ? <main className="account-login">
+      {error ? <><p role="alert" className="customer-error">{error}</p><button className="account-primary" onClick={() => void openAccount('sandbox')}>Try again</button></> : <p role="status">Opening your customer account…</p>}
+    </main> : !session ? <main className="account-login">
       <h1>Customer sign in</h1>
       {error && <p role="alert" className="customer-error">{error}</p>}
       <form onSubmit={event => void signIn(event)}>

@@ -1,5 +1,6 @@
 """Opt-in chat events. Only completed business replies are authoritative."""
 
+from contextvars import copy_context
 import json
 from queue import Queue
 from threading import BoundedSemaphore, Thread
@@ -29,7 +30,7 @@ def _live_reply(reply):
         finally:
             _ASSISTANTS.release()
 
-    Thread(target=work, daemon=True).start()
+    Thread(target=copy_context().run, args=(work,), daemon=True).start()
     while True:
         kind, payload = updates.get()
         if kind == "progress":

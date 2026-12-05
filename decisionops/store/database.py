@@ -6,7 +6,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
 
-def database_engine(url=None):
+def database_engine(url=None, **engine_options):
     url = url or os.environ.get("COMMERCE_DATABASE_URL")
     if not url:
         raise ValueError("Set COMMERCE_DATABASE_URL; see docs/development.md")
@@ -25,4 +25,5 @@ def database_engine(url=None):
         pool_pre_ping=True,
         isolation_level="REPEATABLE READ",
         hide_parameters=True,
+        **engine_options,
     )
