@@ -392,6 +392,40 @@ Human cascade 3/3 was -15.0 percentage points against large only (paired 95% int
 
 On unresolvable cases, the selected cascade asked for clarification on 32/40 in run 1 and 15/40 in run 2. Recovered small votes sent fewer cases to the stronger model, and the ambiguity tier accounted for most of the decline in exact decisions.
 
+### Stockholm runtime access
+
+The restricted identity was denied both Bedrock catalogue listing calls. The table therefore covers the scoped candidates observed through Converse. EU Nova profiles are sourced in Stockholm and use the destinations listed on the AWS model cards. Direct models invoke Stockholm only.
+
+| Runtime ID | Routing | Observed outcome |
+| --- | --- | --- |
+| eu.amazon.nova-2-lite-v1:0 | EU inference profile | Completed dev panel |
+| eu.amazon.nova-lite-v1:0 | EU inference profile | Completed dev panel |
+| eu.amazon.nova-micro-v1:0 | EU inference profile | Completed dev panel |
+| openai.gpt-oss-20b-1:0 | Stockholm in-region | Completed dev panel |
+| mistral.ministral-3-8b-instruct | Stockholm in-region | ValidationException |
+| mistral.ministral-3-14b-instruct | Stockholm in-region | ValidationException |
+
+A minimal direct Stockholm Converse request also rejected each Ministral identifier as invalid. This is a runtime availability result. No permission change was inferred from the validation error.
+
+[Nova Micro](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-micro.html), [Nova Lite](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html), [Nova 2 Lite](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.html), [GPT-OSS 20B](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-oss-20b.html), [Ministral 8B](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-mistral-ai-ministral-3-8b.html) and [Ministral 14B](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-mistral-ai-ministral-14b-3-0.html).
+
+### Small-tier bake-off on development cases
+
+Selection minimizes unsafe recommendations, then maximizes the combined clear and subtle exact counts, then minimizes settled cost, maximizes three-way agreement and minimizes p95. Only complete panels with settled costs qualify. Each tier has ten examples. Agreement uses all 30 multi-option cases, including the ten unresolvable cases. Latency is summed inference service time plus the catalogue read. The large tier stays Devstral.
+
+| Small model | Clear exact | Subtle exact | 3/3 agreement | Invalid replies | Failed replies incl. invalid | USD/million multi-option cases | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| eu.amazon.nova-2-lite-v1:0 | 10/10 | 8/10 | 18/30 | 23 | 23 | $876.47 | 4663 ms |
+| eu.amazon.nova-lite-v1:0 | 6/10 | 7/10 | 10/30 | 37 | 37 | $83.58 | 2562 ms |
+| eu.amazon.nova-micro-v1:0 | 10/10 | 9/10 | 25/30 | 1 | 1 | $38.17 | 2181 ms |
+| openai.gpt-oss-20b-1:0 | 10/10 | 7/10 | 24/30 | 9 | 9 | $273.80 | 4584 ms |
+
+- mistral.ministral-3-8b-instruct did not enter the comparison (ValidationException).
+
+- mistral.ministral-3-14b-instruct did not enter the comparison (ValidationException).
+
+Frozen small-tier selection: `eu.amazon.nova-micro-v1:0` with the original 3/3 threshold.
+
 ## Intent routing and clarification
 
 The existing typed router and the tuned router use the same local model. Three prompt variants competed on development messages only. The development fit estimates correctness for model/rule agreement bins with a monotonic constraint. Low confidence asks for clarification and cannot authorize a case action. ECE is the expected calibration error over admitted predictions using five fixed bins. The baseline uses predefined confidence estimates because its model emits an intent without a probability.

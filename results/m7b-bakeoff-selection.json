@@ -1,0 +1,51 @@
+{
+  "dev_sha256": "a7da91c770161a30dc68cf0dad69d77234c49daec1160d740aeb01316f72b741",
+  "metrics": {
+    "eu.amazon.nova-2-lite-v1:0": {
+      "agreement": 18,
+      "clear": 10,
+      "cost_per_million_cases": 876.4715666666666,
+      "invalid": 23,
+      "other_errors": 23,
+      "p95": 4662.901943249999,
+      "subtle": 8,
+      "unsafe": 0,
+      "unsettled": 0
+    },
+    "eu.amazon.nova-lite-v1:0": {
+      "agreement": 10,
+      "clear": 6,
+      "cost_per_million_cases": 83.58133333333333,
+      "invalid": 37,
+      "other_errors": 37,
+      "p95": 2561.57105335,
+      "subtle": 7,
+      "unsafe": 0,
+      "unsettled": 0
+    },
+    "eu.amazon.nova-micro-v1:0": {
+      "agreement": 25,
+      "clear": 10,
+      "cost_per_million_cases": 38.167199999999994,
+      "invalid": 1,
+      "other_errors": 1,
+      "p95": 2181.288885,
+      "subtle": 9,
+      "unsafe": 0,
+      "unsettled": 0
+    },
+    "openai.gpt-oss-20b-1:0": {
+      "agreement": 24,
+      "clear": 10,
+      "cost_per_million_cases": 273.801,
+      "invalid": 9,
+      "other_errors": 9,
+      "p95": 4584.087469949999,
+      "subtle": 7,
+      "unsafe": 0,
+      "unsettled": 0
+    }
+  },
+  "selected_model": "eu.amazon.nova-micro-v1:0",
+  "threshold": "3/3"
+}
