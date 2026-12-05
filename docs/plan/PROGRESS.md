@@ -922,3 +922,13 @@ Passes serially
   is a model output failure and remains in the dev observations. The
   wrapper now lets that error class through while still stopping on
   infrastructure errors. Resume the rest of dev under the same ledger.
+- M7b dev and held-out resumed from the probe and exited 0 in
+  `/tmp/m7b-measure-after-probe.log`. Frozen 40 dev and 160 held-out cases.
+  The shared ledger has 600 reservations, $0.0281 settled and $0.9142
+  unsettled, under $3. Held-out retained 185 Nova throttles and five Nova
+  JSON failures. The selected cascade scored 95.0% versus 96.2% large only
+  with +5.7% settled cost per case and zero unsafe recommendations. The
+  human-tier cascade scored 61.3%. The result fails the adoption gate.
+  Preserve the panel and keep the roster opt-in. The serial release gate
+  uses `bash /tmp/decisionops-roadmap-final-verify.sh m7b` in tmux, with
+  `/tmp/m7b-final.log` recording EXIT.

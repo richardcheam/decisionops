@@ -285,6 +285,88 @@ The comparison uses three Nova Micro draws and one Devstral draw per multi-optio
 
 Development selects thresholds separately for the two cascade types by fewer unsafe outputs, higher accuracy, lower provider cost, then higher threshold. The prespecified showcase criterion requires the paired 95% accuracy interval to stay within 5 percentage points below large only, at least 20% lower settled provider cost, zero unsafe recommendations and complete charges for the comparison.
 
+Development selected **Cascade 3/3** and **Human cascade 3/3**. Accuracies use exact matches and descriptive 95% bootstrap intervals that resample wording families. With only a few author-written families per tier, these intervals describe this synthetic design. They do not estimate customer outcomes. Latency is catalogue time plus the sum of sequential inference times for the calls each arm would use. Cost tracks settled provider estimates. Human review time and cost are outside the measurement.
+
+![Held-out accuracy and inference cost](assets/judgement-pareto.svg)
+
+#### Overall (160 cases)
+
+| Arm | Top-1 [95% interval] | Ambiguous handoff | µUSD/case | p50/p95 ms | Small | Large | Escalated | Human | Unsafe | Invalid/failed calls |
+| --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rules default | 50.6% [46.4%, 55.2%] | 0/40 | 0.00 | 8/9 | 0% | 0% | 0% | 0% | 0 | 0 |
+| Small once | 67.5% [64.4%, 70.1%] | 4/40 | 7.87 | 535/815 | 75% | 0% | 0% | 3% | 0 | 25 |
+| Small majority | 56.9% [52.1%, 60.7%] | 1/40 | 14.27 | 1224/1790 | 75% | 0% | 0% | 1% | 0 | 190 |
+| Large only | 96.2% [92.0%, 99.4%] | 34/40 | 123.56 | 561/767 | 0% | 75% | 0% | 21% | 0 | 0 |
+| Cascade 2/3 | 90.0% [84.0%, 94.8%] | 25/40 | 98.65 | 1698/2141 | 75% | 51% | 51% | 16% | 0 | 190 |
+| Cascade 3/3 | 95.0% [90.5%, 98.4%] | 32/40 | 130.55 | 1791/2368 | 75% | 71% | 71% | 20% | 0 | 190 |
+| Human cascade 2/3 | 56.2% [50.3%, 63.9%] | 25/40 | 98.65 | 1698/2141 | 75% | 51% | 51% | 52% | 0 | 190 |
+| Human cascade 3/3 | 61.3% [54.0%, 70.1%] | 33/40 | 130.55 | 1791/2368 | 75% | 71% | 71% | 57% | 0 | 190 |
+
+#### Rules-only (40 cases)
+
+| Arm | Top-1 [95% interval] | Ambiguous handoff | µUSD/case | p50/p95 ms | Small | Large | Escalated | Human | Unsafe | Invalid/failed calls |
+| --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rules default | 100.0% [100.0%, 100.0%] | — | 0.00 | 8/9 | 0% | 0% | 0% | 0% | 0 | 0 |
+| Small once | 100.0% [100.0%, 100.0%] | — | 0.00 | 8/9 | 0% | 0% | 0% | 0% | 0 | 0 |
+| Small majority | 100.0% [100.0%, 100.0%] | — | 0.00 | 8/9 | 0% | 0% | 0% | 0% | 0 | 0 |
+| Large only | 100.0% [100.0%, 100.0%] | — | 0.00 | 8/9 | 0% | 0% | 0% | 0% | 0 | 0 |
+| Cascade 2/3 | 100.0% [100.0%, 100.0%] | — | 0.00 | 8/9 | 0% | 0% | 0% | 0% | 0 | 0 |
+| Cascade 3/3 | 100.0% [100.0%, 100.0%] | — | 0.00 | 8/9 | 0% | 0% | 0% | 0% | 0 | 0 |
+| Human cascade 2/3 | 100.0% [100.0%, 100.0%] | — | 0.00 | 8/9 | 0% | 0% | 0% | 0% | 0 | 0 |
+| Human cascade 3/3 | 100.0% [100.0%, 100.0%] | — | 0.00 | 8/9 | 0% | 0% | 0% | 0% | 0 | 0 |
+
+#### Clear (40 cases)
+
+| Arm | Top-1 [95% interval] | Ambiguous handoff | µUSD/case | p50/p95 ms | Small | Large | Escalated | Human | Unsafe | Invalid/failed calls |
+| --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rules default | 50.0% [45.0%, 55.0%] | — | 0.00 | 8/9 | 0% | 0% | 0% | 0% | 0 | 0 |
+| Small once | 77.5% [75.0%, 80.0%] | — | 8.82 | 540/643 | 100% | 0% | 0% | 0% | 0 | 12 |
+| Small majority | 60.0% [55.0%, 65.0%] | — | 16.06 | 1222/1707 | 100% | 0% | 0% | 0% | 0 | 69 |
+| Large only | 100.0% [100.0%, 100.0%] | — | 162.43 | 576/698 | 0% | 100% | 0% | 0% | 0 | 0 |
+| Cascade 2/3 | 100.0% [100.0%, 100.0%] | — | 138.34 | 1731/1998 | 100% | 75% | 75% | 0% | 0 | 69 |
+| Cascade 3/3 | 100.0% [100.0%, 100.0%] | — | 174.46 | 1796/2327 | 100% | 98% | 98% | 0% | 0 | 69 |
+| Human cascade 2/3 | 25.0% [25.0%, 25.0%] | — | 138.34 | 1731/1998 | 100% | 75% | 75% | 75% | 0 | 69 |
+| Human cascade 3/3 | 25.0% [25.0%, 25.0%] | — | 174.46 | 1796/2327 | 100% | 98% | 98% | 75% | 0 | 69 |
+
+#### Subtle (40 cases)
+
+| Arm | Top-1 [95% interval] | Ambiguous handoff | µUSD/case | p50/p95 ms | Small | Large | Escalated | Human | Unsafe | Invalid/failed calls |
+| --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rules default | 52.5% [37.5%, 69.0%] | — | 0.00 | 8/8 | 0% | 0% | 0% | 0% | 0 | 0 |
+| Small once | 82.5% [75.6%, 89.7%] | — | 11.61 | 551/804 | 100% | 0% | 0% | 2% | 0 | 4 |
+| Small majority | 65.0% [48.8%, 77.5%] | — | 20.32 | 1403/1842 | 100% | 0% | 0% | 0% | 0 | 57 |
+| Large only | 100.0% [100.0%, 100.0%] | — | 165.77 | 582/836 | 0% | 100% | 0% | 0% | 0 | 0 |
+| Cascade 2/3 | 97.5% [92.5%, 100.0%] | — | 119.41 | 1799/2101 | 100% | 60% | 60% | 0% | 0 | 57 |
+| Cascade 3/3 | 100.0% [100.0%, 100.0%] | — | 169.52 | 1951/2299 | 100% | 90% | 90% | 0% | 0 | 57 |
+| Human cascade 2/3 | 37.5% [24.4%, 53.7%] | — | 119.41 | 1799/2101 | 100% | 60% | 60% | 60% | 0 | 57 |
+| Human cascade 3/3 | 37.5% [24.4%, 53.7%] | — | 169.52 | 1951/2299 | 100% | 90% | 90% | 62% | 0 | 57 |
+
+#### Unresolvable (40 cases)
+
+| Arm | Top-1 [95% interval] | Ambiguous handoff | µUSD/case | p50/p95 ms | Small | Large | Escalated | Human | Unsafe | Invalid/failed calls |
+| --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rules default | 0.0% [0.0%, 0.0%] | 0/40 | 0.00 | 8/8 | 0% | 0% | 0% | 0% | 0 | 0 |
+| Small once | 10.0% [2.5%, 20.0%] | 4/40 | 11.07 | 577/960 | 100% | 0% | 0% | 10% | 0 | 9 |
+| Small majority | 2.5% [0.0%, 7.5%] | 1/40 | 20.72 | 1431/1857 | 100% | 0% | 0% | 2% | 0 | 64 |
+| Large only | 85.0% [70.0%, 97.5%] | 34/40 | 166.02 | 583/771 | 0% | 100% | 0% | 85% | 0 | 0 |
+| Cascade 2/3 | 62.5% [47.5%, 77.5%] | 25/40 | 136.85 | 1780/2617 | 100% | 70% | 70% | 62% | 0 | 64 |
+| Cascade 3/3 | 80.0% [65.0%, 92.5%] | 32/40 | 178.23 | 1996/2617 | 100% | 95% | 95% | 80% | 0 | 64 |
+| Human cascade 2/3 | 62.5% [47.5%, 77.5%] | 25/40 | 136.85 | 1780/2617 | 100% | 70% | 70% | 72% | 0 | 64 |
+| Human cascade 3/3 | 82.5% [67.5%, 92.5%] | 33/40 | 178.23 | 1996/2617 | 100% | 95% | 95% | 92% | 0 | 64 |
+
+Cascade 3/3 was -1.2 percentage points against large only (paired 95% interval -3.1 to +0.0). Estimated provider cost per case changed by +5.7%. This comparison did not establish the prespecified accuracy and cost criteria.
+
+Human cascade 3/3 was -35.0 percentage points against large only (paired 95% interval -43.5 to -24.1). Estimated provider cost per case changed by +5.7%. This comparison did not establish the prespecified accuracy and cost criteria.
+
+Held-out inference recorded 5 JSONDecodeError, 185 ThrottlingException. All failures remain in the main comparison. Missing votes drive additional large-model calls or human handoffs. The settled cost accounts for successful usage with returned telemetry, and reservations bound unsettled calls. These results include provider behavior under this run's request pace.
+
+Unsettled held-out calls retained $0.9142 in reservations.
+
+Examples where the selected human-tier cascade and large only differed
+
+- **unresolvable** (m7b-heldout-003). “Forwarding two equally recent replies for the weekend away; one opts for the first route, the other refuses it and asks for the second. I'm just the messenger.” The rubric calls for `ask_person`. The three small replies ranked replace, replace, replace. Large returned `ask_person` and human cascade 3/3 returned `replace`.
+- **unresolvable** (m7b-heldout-123). “Forwarded from the buyer: I won't know what suits a family visit until someone on site gets back to me.” The rubric calls for `ask_person`. The three small replies ranked voucher, voucher, unavailable. Large returned `wait_and_recheck` and human cascade 3/3 returned `ask_person`.
+
 ## Intent routing and clarification
 
 The existing typed router and the tuned router use the same local model. Three prompt variants competed on development messages only. The development fit estimates correctness for model/rule agreement bins with a monotonic constraint. Low confidence asks for clarification and cannot authorize a case action. ECE is the expected calibration error over admitted predictions using five fixed bins. The baseline uses predefined confidence estimates because its model emits an intent without a probability.

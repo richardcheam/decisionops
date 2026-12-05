@@ -1,7 +1,7 @@
 """Freeze development thresholds and regenerate the M7b evidence from complete panels."""
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from hashlib import sha256
 from html import escape
 import json
@@ -341,6 +341,20 @@ def render(root=ROOT):
     for arm in selection["selected"].values():
         lines.append(comparison(rows, arm, overall))
         lines.append("")
+    failures = Counter(
+        call["error"] for row in rows for call in row["calls"].values() if call["error"]
+    )
+    if failures:
+        counts = ", ".join(f"{count} {error}" for error, count in sorted(failures.items()))
+        lines.extend(
+            [
+                f"Held-out inference recorded {counts}. All failures remain in the main comparison. "
+                "Missing votes drive additional large-model calls or human handoffs. The settled "
+                "cost accounts for successful usage with returned telemetry, and reservations bound "
+                "unsettled calls. These results include provider behavior under this run's request pace.",
+                "",
+            ]
+        )
     reserved = sum(call["unsettled_nanos"] for row in rows for call in row["calls"].values())
     if reserved:
         lines.extend(
