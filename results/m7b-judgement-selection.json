@@ -1,0 +1,8 @@
+{
+  "dev_corpus_sha256": "a01afe151a2571dc3677a3b375329b517c142d50e1ef12e2ed6d3c87b683b8ba",
+  "dev_results_sha256": "c4995fe6e2a942006a726605cdfe6ba69fdbb7278816cfddd0371a0011bd9a92",
+  "selected": {
+    "cascade": "cascade 3/3",
+    "human cascade": "human cascade 3/3"
+  }
+}

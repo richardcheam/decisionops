@@ -8,6 +8,7 @@ from evals.cascade_report import chart as cascade_chart
 from evals.end_state_report import ROOT, pass_chart, read_study
 from evals.intake_report import main as render_report
 from evals.portfolio_report import render as render_portfolio, replace_section
+from evals.judgement_report import chart as judgement_chart
 from evals.router_metrics import chart as router_chart
 
 
@@ -24,6 +25,9 @@ def main():
     cascade = cascade_chart()
     if cascade:
         outputs[ROOT / "docs/assets/cascade-pareto.svg"] = cascade
+    judgement = judgement_chart()
+    if judgement:
+        outputs[ROOT / "docs/assets/judgement-pareto.svg"] = judgement
     router = router_chart()
     if router:
         outputs[ROOT / "docs/assets/router-reliability.svg"] = router

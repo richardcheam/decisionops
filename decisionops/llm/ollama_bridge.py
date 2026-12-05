@@ -12,13 +12,19 @@ MAX_REQUEST = 256 * 1024
 MAX_RESPONSE = 2 * 1024 * 1024
 
 
-def relay_payload(path, request, chat_model, embedding_model):
+def relay_payload(path, request, chat_model, embedding_model, large_model=None):
     if not isinstance(request, dict):
         raise ValueError("Expected an object")
     if path == "/api/chat":
-        if request.get("model") != chat_model or type(request.get("stream")) is not bool:
+        model = request.get("model")
+        allowed_models = {name for name in (chat_model, large_model) if name}
+        if (
+            not isinstance(model, str)
+            or model not in allowed_models
+            or type(request.get("stream")) is not bool
+        ):
             raise PermissionError("Chat model or streaming mode is unavailable")
-        return {**request, "keep_alive": -1}, request["stream"]
+        return {**request, "keep_alive": -1 if model == chat_model else "60s"}, request["stream"]
     if not embedding_model or request.get("model") != embedding_model:
         raise PermissionError("Embedding model is unavailable")
     source = request.get("input")
@@ -35,7 +41,7 @@ def relay_payload(path, request, chat_model, embedding_model):
     }, False
 
 
-def serve(address, subnet, model, embedding_model=None):
+def serve(address, subnet, model, embedding_model=None, large_model=None):
     network = ip_network(subnet)
     if ip_address(address) not in network or not network.is_private or network.is_loopback:
         raise ValueError("Ollama bridge requires a private Docker network")
@@ -63,7 +69,7 @@ def serve(address, subnet, model, embedding_model=None):
                 try:
                     body = self.rfile.read(int(length))
                     payload, streaming = relay_payload(
-                        self.path, json.loads(body), model, embedding_model
+                        self.path, json.loads(body), model, embedding_model, large_model
                     )
                     body = json.dumps(payload).encode()
                 except PermissionError:
@@ -131,4 +137,5 @@ if __name__ == "__main__":
         os.environ["COMMERCE_OLLAMA_BRIDGE_SUBNET"],
         os.environ["COMMERCE_LLM_MODEL"],
         os.environ.get("COMMERCE_POLICY_EMBEDDING_MODEL"),
+        os.environ.get("COMMERCE_JUDGEMENT_LARGE_MODEL"),
     )

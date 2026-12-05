@@ -110,11 +110,13 @@ customer consent.
 <!-- portfolio-writeup:start -->
 Shadow mode recorded 99.4% agreement over 640 trials, with 4 would-be approvals that the reference policy sends to staff. In the generated suite, the deterministic workflow reached the complete expected end state in 408/640 trials. The reference rejected 36 recommendations. 0/640 trials produced an approval, execution or reservation outside the review flow.
 
-The held-out judgement comparison is pending frozen results.
+Cascade 3/3 matched 152/160 held-out decisions at $0.000131 estimated settled provider cost per case. Large only matched 154/160 at $0.000124 per case. The cascade made 0/160 unsafe recommendations under the synthetic rubric. Cascade 3/3 was -1.2 percentage points against large only (paired 95% interval -3.1 to +0.0). Estimated provider cost per case changed by +5.7%. This comparison did not establish the prespecified accuracy and cost criteria.
 
-Dense with stricter abstention reached 86.3% recall@5, answered 25/128 supported questions completely and correctly refused 4/16 unsupported questions. It returned 0 wrong-edition and 0 wrong-scope citations across 144 held-out fictional queries. Retrieval and quote formatting took 347 ms at p95.
+Human cascade 3/3 matched 98/160 held-out decisions at $0.000131 estimated settled provider cost per case. Large only matched 154/160 at $0.000124 per case. The cascade made 0/160 unsafe recommendations under the synthetic rubric. Human cascade 3/3 was -35.0 percentage points against large only (paired 95% interval -43.5 to -24.1). Estimated provider cost per case changed by +5.7%. This comparison did not establish the prespecified accuracy and cost criteria.
 
-Pending frozen vector-scale results.
+Titan V2 and MiniLM scored 42/128 exact citations, 48/128 lenient citations and 16/16 correct refusals with 0 scope or edition errors in the frozen retest. Live Stockholm embeddings plus local retrieval and reranking took 261 ms at p95.
+
+At 100,000 vectors, exact search took 27.51 ms p95 and pgvector float16 reached 97.3% recall@10 at 1.28 ms p95 (256 queries). At 1,000,000 vectors, exact search took 335.75 ms p95 and pgvector float16 reached 98.0% recall@10 at 5.76 ms p95 (256 queries). These are unfiltered, single-client SIFT comparisons. See the scale report for filters and resource use.
 
 On external retail tasks, the upstream agent passed 8/20 development tasks. Structural gates flagged 0/5 off-reference writes and 1/11 expected writes in shadow mode and missed the development reporting threshold. Off-reference writes can be valid alternatives. The consent heuristic also flagged expected actions, and the benchmark reference does not establish customer consent.
 

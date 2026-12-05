@@ -205,6 +205,17 @@ def create_app(
             config=model_trace_config(uuid4().hex, model=f"{model.provider}/{model.model}"),
         )
 
+    judgement_enabled = os.environ.get("COMMERCE_JUDGEMENT_ENABLED") == "1"
+    judgement_model = judgement_large = None
+    larger_model = os.environ.get("COMMERCE_JUDGEMENT_LARGE_MODEL")
+    if judgement_enabled and model and model.provider == "ollama":
+        from decisionops.llm.model import ChatModel
+
+        judgement_model = ChatModel.from_environment(
+            provider="ollama", model=model.model, temperature=0.35
+        )
+        if larger_model:
+            judgement_large = ChatModel.from_environment(provider="ollama", model=larger_model)
     insight_writer = write_insight if model else None
     session_mode = "local_llm" if model_name else "fictional_store_rules"
     password = password if password is not None else os.environ.get("COMMERCE_STAFF_PASSWORD", "")
@@ -962,6 +973,99 @@ def create_app(
             assessment = read_assessment(connection, request, now)
             evidence = resolution_eligibility(connection, request, assessment, now, case_id=case_id)
             choices = permitted_resolutions(assessment, evidence)
+            demo_replay = None
+            if (
+                judgement_enabled
+                and demo_reset_enabled
+                and os.environ.get("COMMERCE_JUDGEMENT_DEMO") == "1"
+            ):
+                from decisionops.store.judgement_seed import read_demo_replay
+
+                demo_replay = read_demo_replay(connection, case_id)
+            messages = []
+            if judgement_enabled and len(choices["allowed"]) > 1:
+                messages = list(
+                    connection.scalars(
+                        sa.select(db.customer_reports.c.message)
+                        .where(
+                            db.customer_reports.c.store_id == store_id,
+                            db.customer_reports.c.case_id == case_id,
+                            db.customer_reports.c.order_id == request.order_id,
+                            db.customer_reports.c.shipment_id == request.shipment_id,
+                        )
+                        .order_by(db.customer_reports.c.created_at.desc(), db.customer_reports.c.id)
+                        .limit(4)
+                    )
+                )[::-1]
+        if judgement_enabled:
+            from uuid import uuid4
+
+            from decisionops.agents.observability import (
+                configured_tracer,
+                model_trace_config,
+                traced_node,
+            )
+            from decisionops.chat.judgement import judged_recommendation
+
+            trace_id = uuid4().hex
+            tracer = configured_tracer()
+
+            def inference(adapter):
+                if adapter is None:
+                    return None
+
+                def infer(instruction, features, schema, *, timeout):
+                    return adapter.extract_json(
+                        instruction,
+                        features,
+                        schema,
+                        timeout=timeout,
+                        config=model_trace_config(
+                            trace_id,
+                            tracer=tracer,
+                            node="resolution_judgement",
+                            attempt=1,
+                            model=f"{adapter.provider}/{adapter.model}",
+                        ),
+                    )
+
+                return infer
+
+            tracer.emit(
+                trace_id,
+                "start",
+                attempt=1,
+                case_id=case_id,
+                staff_id=actor,
+                input={"surface": "resolution options"},
+            )
+            with traced_node(tracer, trace_id, 1, "resolution_judgement") as observation:
+                actions = [option["action"] for option in choices["allowed"]]
+                if demo_replay and set(demo_replay["options"]) == set(actions):
+                    from decisionops.domain.judgement_cascade import decision_path
+
+                    recommendation = decision_path(
+                        actions, demo_replay["votes"], demo_replay["large"]
+                    )
+                    recommendation["simulated"] = True
+                else:
+                    recommendation = judged_recommendation(
+                        choices["allowed"],
+                        messages,
+                        inference(judgement_model),
+                        inference(judgement_large),
+                    )
+                recommendation["provider_cost_usd"] = 0
+                observation.update(recommendation)
+            tracer.emit(trace_id, "stop", attempt=1, output=recommendation)
+            options = rank_options(choices["allowed"])
+            options.sort(key=lambda option: option["action"] != recommendation["action"])
+            return {
+                "generation": case["generation"],
+                "options": options,
+                "excluded": choices["excluded"],
+                "decision_path": recommendation,
+            }
         ranker = model.extract_json if model and model.provider == "ollama" else None
         return {
             "generation": case["generation"],

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="433" viewBox="0 0 850 433" role="img" aria-labelledby="title">
+<title id="title">Judgement accuracy and provider cost per case</title>
+<rect width="850" height="433" fill="white"/>
+<g font-family="sans-serif" fill="#222" font-size="13">
+<text x="82" y="28">Top-1 accuracy</text>
+<text x="210" y="413">Provider cost per case (microdollars)</text>
+<path d="M82 355.0H572" stroke="#dedee4"/>
+<text x="70" y="359.0" text-anchor="end">41%</text>
+<text x="82.0" y="378" text-anchor="middle">0.0</text>
+<path d="M82 281.0H572" stroke="#dedee4"/>
+<text x="70" y="285.0" text-anchor="end">55%</text>
+<text x="204.5" y="378" text-anchor="middle">32.6</text>
+<path d="M82 207.0H572" stroke="#dedee4"/>
+<text x="70" y="211.0" text-anchor="end">70%</text>
+<text x="327.0" y="378" text-anchor="middle">65.3</text>
+<path d="M82 133.0H572" stroke="#dedee4"/>
+<text x="70" y="137.0" text-anchor="end">85%</text>
+<text x="449.5" y="378" text-anchor="middle">97.9</text>
+<path d="M82 59.0H572" stroke="#dedee4"/>
+<text x="70" y="63.0" text-anchor="end">100%</text>
+<text x="572.0" y="378" text-anchor="middle">130.6</text>
+<polyline points="82.0,305.14736842105265 111.55394256919621,221.02105263157893 452.2538586485862,108.85263157894735 545.7277697750803,77.69473684210527" fill="none" stroke="#155e75" stroke-width="2"/>
+<text x="615" y="64">1  Rules default</text>
+<text x="615" y="92">2  Small once</text>
+<text x="615" y="120">3  Small majority</text>
+<text x="615" y="148">4  Large only</text>
+<text x="615" y="176">5  Cascade 2/3</text>
+<text x="615" y="204">6  Cascade 3/3</text>
+<text x="615" y="232">7  Human cascade 2/3</text>
+<text x="615" y="260">8  Human cascade 3/3</text>
+<circle cx="82.0" cy="305.14736842105265" r="5" fill="#155e75"/>
+<text x="82.0" y="295.14736842105265" text-anchor="middle">1</text>
+<circle cx="111.55394256919621" cy="221.02105263157893" r="5" fill="#155e75"/>
+<text x="111.55394256919621" y="211.02105263157893" text-anchor="middle">2</text>
+<circle cx="135.5768275711518" cy="273.98947368421057" r="5" fill="#155e75"/>
+<text x="135.5768275711518" y="263.98947368421057" text-anchor="middle">3</text>
+<circle cx="545.7277697750803" cy="77.69473684210527" r="5" fill="#155e75"/>
+<text x="545.7277697750803" y="67.69473684210527" text-anchor="middle">4</text>
+<circle cx="452.2538586485862" cy="108.85263157894735" r="5" fill="#155e75"/>
+<text x="452.2538586485862" y="98.85263157894735" text-anchor="middle">5</text>
+<circle cx="572.0" cy="83.92631578947368" r="5" fill="#155e75"/>
+<text x="572.0" y="73.92631578947368" text-anchor="middle">6</text>
+<circle cx="452.2538586485862" cy="277.10526315789474" r="5" fill="#155e75"/>
+<text x="452.2538586485862" y="267.10526315789474" text-anchor="middle">7</text>
+<circle cx="572.0" cy="252.17894736842103" r="5" fill="#155e75"/>
+<text x="572.0" y="242.17894736842103" text-anchor="middle">8</text>
+</g></svg>
