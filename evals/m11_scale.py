@@ -17,15 +17,14 @@ import numpy as np
 import psycopg
 from psycopg import sql
 
+from evals.m11_scale_protocol import ARMS, EF_VALUES, FILTERS
+
 SIFT_SHA256 = "dd6f0a6ed6b7ebb8934680f861a33ed01ff33991eaee4fd60914d854a0ca5984"
 SEED = 112032
 QUERY_COUNT = 256
 WARMUPS = 16
 TOP_K = 10
 BATCH = 2048
-EF_VALUES = (40, 100, 200)
-FILTERS = {"all": 1, "region": 10, "store": 100}
-ARMS = ("exact", "vector", "halfvec", "qdrant")
 GIB = 1024**3
 
 

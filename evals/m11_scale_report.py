@@ -5,10 +5,10 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from statistics import mean
 
-import numpy as np
-
-from evals.m11_scale import ARMS, EF_VALUES, FILTERS
+from evals.metrics import bootstrap, quantile
+from evals.m11_scale_protocol import ARMS, EF_VALUES, FILTERS
 
 NAMES = {
     "exact": "PostgreSQL exact",
@@ -30,14 +30,12 @@ def read_results(path: Path) -> tuple[dict, list[dict]]:
     attempts = [row for row in records if row["key"].startswith("attempt:")]
     build = by_key["build"]
     summary = []
-    rng = np.random.default_rng(11032)
-    resamples = rng.integers(len(manifest["query_ids"]), size=(1000, len(manifest["query_ids"])))
     for filter_name in FILTERS:
         for ef in (0,) if arm == "exact" else EF_VALUES:
             prefix = f"{filter_name}:{ef}"
             rows = [by_key[f"{prefix}:{query}"] for query in manifest["query_ids"]]
-            recall = np.array([row["recall_at_10"] for row in rows])
-            times_ms = np.array([row["latency_ns"] / 1e6 for row in rows])
+            recall = [row["recall_at_10"] for row in rows]
+            times_ms = [row["latency_ns"] / 1e6 for row in rows]
             finish = by_key[f"finish:{prefix}"]
             summary.append(
                 {
@@ -45,13 +43,13 @@ def read_results(path: Path) -> tuple[dict, list[dict]]:
                     "size": size,
                     "filter": filter_name,
                     "ef": ef,
-                    "recall": np.mean(recall),
+                    "recall": mean(recall),
                     "query_count": len(rows),
-                    "recall_ci": np.quantile(np.mean(recall[resamples], axis=1), [0.025, 0.975]),
-                    "p50": np.quantile(times_ms, 0.5),
-                    "p95": np.quantile(times_ms, 0.95),
-                    "qps": 1000 / np.mean(times_ms),
-                    "mean_returned": np.mean([len(row["ids"]) for row in rows]),
+                    "recall_ci": bootstrap(recall, seed=11032),
+                    "p50": quantile(times_ms, 0.5),
+                    "p95": quantile(times_ms, 0.95),
+                    "qps": 1000 / mean(times_ms),
+                    "mean_returned": mean([len(row["ids"]) for row in rows]),
                     "index_seconds": build["index_seconds"],
                     "load_seconds": build["load_seconds"],
                     "disk_bytes": build["disk_bytes"],
@@ -262,6 +260,15 @@ def decision_guide(rows: list[dict], sizes: list[int]) -> str:
         ]
     )
     return "\n".join(lines) + "\n"
+
+
+def render(root=Path(__file__).resolve().parents[1]):
+    frozen = root / "results/m11-scale"
+    if not frozen.exists():
+        return ""
+    sizes = [100_000, 1_000_000]
+    rows = collect(frozen, sizes, smoke=False)
+    return markdown(rows, sizes, smoke=False)
 
 
 def main() -> None:
