@@ -31,7 +31,8 @@
 | M9 paid development comparison | DONE | roadmap/m9-model-comparison | Two hosted arms, paired 50-case before/after runs, and final serial gate. |
 | M10 MCP server | DONE | roadmap/m10-mcp | Authenticated SDK client verified all seven read-only tools and store isolation. |
 | M11 Policy retrieval with citations | DONE | roadmap/m11-policy-retrieval | Versioned clauses, staff-only explanatory citations, both retrieval paths measured. |
-| M11 v2 Hybrid policy retrieval | IN PROGRESS | roadmap/m11-hybrid-retrieval | Preserve M11 v1 baseline. |
+| M11 v2 Hybrid policy retrieval | DONE | roadmap/m11-hybrid-retrieval | Scope, exact policy binding, v1/v2 report and local verification completed. |
+| M11 dense promotion and reliable unsupported-answer refusal | BLOCKED | roadmap/m11-hybrid-retrieval | Frozen strict dense exceeded the held-out p95 budget and refused 4/16 unsupported questions. FTS remains the demo default. |
 | M11-scale Vector search at scale | TODO |  | Compare exact, pgvector and Qdrant using frozen public neighbours. |
 | M7b Cascade judgement showcase | TODO |  | Freeze labels first and enforce the $3 combined cap. |
 | M9 Nova Micro miss audit | TODO |  | Audit the 21 saved development misses offline. |
@@ -672,3 +673,56 @@ Passes serially
 ### Roadmap v3.2
 
 - Imported the owner-supplied v3.2 roadmap. Retained the v1 policy retrieval baseline and the M12b handoff. AWS resource changes and deployment remain owner-run. Resume with M11 v2.
+
+- M11 v2 checkpoint. Pinned pgvector for the demo, CI and private-preview
+  packaging. Bound documented policy version and clause IDs into proposals
+  while retaining already signed document hashes. Added staff-only search,
+  immutable source URLs and conversational follow-up rewriting. Corpus and
+  labels were frozen at `e877beb` before retrieval. It has 352 clauses,
+  45 development questions and 144 held-out questions. Use the paired v1
+  ranker on the new corpus plus the historical v1 row.
+- Focused application verification so far includes the proposal binding tests
+  (15/15 with option tests), assistant tests (10/10), and the combined
+  policy/health sweep (15 passes). The final exact gate and browser test
+  are pending. The isolated backend uses a pgvector PostgreSQL container,
+  `decisionops-m11v2-backend-test`. Real local indexing is tracked in
+  `/tmp/m11v2-index.log`. No hosted or paid calls in M11. Keep M11-scale's
+  measured jobs off until the policy timings have finished.
+- AWS embedding discovery was read-only; the CLI session was expired.
+  The AWS regional matrix lists the Titan Text Embeddings v2 model in
+  Stockholm. Enable access or adjust IAM only as the account owner. M12b
+  remains NEEDS HUMAN.
+
+- M11 v2 local evaluation completed with 352 indexed clauses, 365
+  development observations and 1,168 held-out observations. The first
+  dev wrapper failed at its final move because `m11_out` was unset.
+  The subsequent calibration resumed the saved records, wrote the
+  stricter candidate, and froze selection before the held-out runner
+  began. Held-out `EXIT=0` is in `/tmp/m11v2-heldout.log`. Strict dense
+  had 86.3% recall@5 and zero wrong-version citations, but 346.68 ms
+  retrieval p95 versus 300 ms and refused only 4/16 unsupported questions.
+  Retain the full-text default. Treat dense promotion and reliable
+  abstention as open. No AWS changes or paid calls.
+- First full serial gate ended `EXIT=1` in `/tmp/m11v2-final.log`.
+  It passed 569 tests and detected actual Alembic drift in the policy
+  indexes. Added matching generated-column/index metadata and halfvec
+  reflection. Eleven targeted PostgreSQL tests then passed, including
+  the migration comparison. Resume with `/tmp/m11v2-retest.log` and
+  `/tmp/m11v2-browser.log`. Browser tests exercise the real app.
+- A configured local dense lookup returned the expected v100 clause first
+  after the measured runs. One end-to-end search-function smoke took
+  633 ms. This includes the live configuration/index check and is not
+  a latency distribution. The embedding model was unloaded after that
+  smoke. The research indexing CLI resumed all 352 saved embeddings.
+- Browser `EXIT=0` in `/tmp/m11v2-browser.log`: 13/13, one Lyon
+  replacement and reservation, zero paid calls. Fresh rules-mode Compose
+  reproduced readiness, pgvector 0.8.2, migration 0024 and 88 serving
+  clauses in `/tmp/m11v2-compose-check.log`. Its disposable project was
+  cleaned up. The full serial retest is the remaining promotion gate.
+- The durable tmux trigger `m11v2-promote-scale` waits for all three EXIT
+  codes before it can push main. It then queues the serial M11-scale run
+  with its own journal. Its log is `/tmp/m11v2-promote-scale.log`. Independent
+  preparation meanwhile is saved on the M7b, M9 audit and M13 branches.
+  The latter three will integrate and verify after their predecessors.
+
+- M11 v2 candidate `8ee662ebd56e54eb900e8a9369df02bc7539b3c3` passed locked sync, lint and the full serial PostgreSQL suite (570 tests in `/tmp/m11v2-retest.log`). The 13-case browser journey and fresh pgvector Compose launch passed (`/tmp/m11v2-browser.log`, `/tmp/m11v2-compose-check.log`). All logs record EXIT=0. The lexical v1 baseline and frozen held-out ablations remain in the generated report. Dense promotion stays blocked on latency and reliable refusal. AWS permissions are owner work.

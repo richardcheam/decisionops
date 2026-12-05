@@ -78,3 +78,41 @@ class ProposalTests(unittest.TestCase):
         )
         self.assertEqual(check_proposal(proposal, assessment)["status"], "valid_for_review")
         self.assertFalse(check_proposal(proposal, assessment)["execution_authorized"])
+
+    def test_new_hash_binds_policy_and_clause_versions_but_legacy_remains_valid(self):
+        assessment = self.assessment()
+        assessment["policy_id"] = "demo-fr-policy-v1"
+        legacy = build_proposal(assessment)
+        policy = next(
+            row for row in assessment["read_tools"] if row["requirement"] == "policy_permits"
+        )
+        policy["details"] = {
+            "records": [
+                {
+                    "id": "demo-fr-policy-v1",
+                    "store_id": "demo-store",
+                    "version": 100,
+                    "max_units": 10,
+                    "allow_confirmed_loss": True,
+                    "carrier_max_age_seconds": 86400,
+                }
+            ]
+        }
+        candidate = build_proposal(assessment)
+        self.assertEqual(
+            candidate["policy_binding"],
+            {
+                "version": 100,
+                "clause_ids": [
+                    "demo-store.en.v100.replacement.3.1",
+                    "demo-store.en.v100.replacement.3.2",
+                ],
+            },
+        )
+        self.assertNotEqual(document_hash(candidate), document_hash(legacy))
+        self.assertEqual(check_proposal(legacy, assessment)["status"], "valid_for_review")
+        self.assertEqual(check_proposal(candidate, assessment)["status"], "valid_for_review")
+        policy["details"]["records"][0]["version"] = 101
+        self.assertEqual(
+            check_proposal(candidate, assessment)["status"], "requires_reinvestigation"
+        )

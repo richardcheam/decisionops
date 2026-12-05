@@ -104,15 +104,35 @@ In model mode, the model can summarize the aggregates. The application rejects
 unrecognized numbers, dates and order references and uses a summary built from
 the saved counts if generation fails.
 
-## Policy citations
+## Policy retrieval and proposal binding
 
-The resolution rule still decides eligibility from saved business records. The
-staff API looks up a matching clause after that decision and shows it in the
-timeline and result dialog. The citation is tied to the version of the fictional
-store policy. A stale check or an unknown policy version has no citation.
+Deterministic rules decide eligibility from payment, shipping and other saved
+business records. A new proposal records the version of the policy row and
+the governing clause IDs where a matching clause is documented. The same
+proposal hash still binds the requested items and source versions. A previous
+approval retains its original hash and is checked against the original
+document shape and current evidence versions.
 
-Retrieval ranks clause-sized passages from `data/policies/`. With the pgvector
-extension installed it compares local hashed word features in PostgreSQL.
-Otherwise it ranks lexical overlaps. Both run without inference calls. The
-retrieved text helps staff inspect the rule and never supplies an eligibility
-fact or modifies a proposal. [Policy evaluation](evaluation.md#policy-clause-retrieval)
+The staff assistant and MCP can search the store's policy documents. The query
+filters the store, preferred language and active policy edition before ranking.
+A selected case also binds the lookup to the policy version for that order
+and the case date. The ordinary demo activates only the edition enforced by
+its policy row. The additional editions and stores are indexed in disposable
+benchmark databases. The assistant quotes sourced clauses with their IDs. It
+keeps the previous policy question for recognised follow-ups. A query with
+no admitted clause gets a refusal.
+
+Policy chunks are whole clauses. PostgreSQL stores the text, edition and date
+alongside the case database. It can apply those filters in the same query on
+either side of hybrid search. GIN supports French and English full-text search.
+The pgvector HNSW indexes use half-precision vectors and cosine distance.
+The hybrid mode combines lexical and dense ranks with reciprocal rank fusion.
+Contextual headers, multilingual reranking and parent-section context are
+independently configurable. The staff rules and approval path do not read
+model-generated retrieval results.
+
+This setup avoids operating a second database for a few hundred clauses.
+HyDE, GraphRAG, ColBERT and multi-hop search add models or indexing complexity
+without an identified requirement from this corpus. The separate scale
+benchmark measures whether a dedicated store helps at larger sizes.
+[Policy evaluation](evaluation.md#policy-clause-retrieval)

@@ -1,0 +1,67 @@
+{
+  "benchmark": "c9dcf57957317d989d5f2b1ef703687222d4922972bac66912f8758dc86ed38a",
+  "dev_sha256": "f86d94d9ae9f5bfbe65d017579a4e9696256281aaf9b83de36e9bf8af8dc3b56",
+  "method": "dense_strict",
+  "options": {
+    "mode": "dense",
+    "min_dense_similarity": 0.5
+  },
+  "diagnostics": {
+    "postgres_fts": {
+      "p95_ms": 2.8593800000000003,
+      "budget_ms": 300,
+      "citation_correctness": 0.2,
+      "correct_refusal": 0.0,
+      "ndcg_at_10": 0.6223197315178594,
+      "scope_errors": 0
+    },
+    "dense": {
+      "p95_ms": 267.17242,
+      "budget_ms": 300,
+      "citation_correctness": 0.15,
+      "correct_refusal": 0.2,
+      "ndcg_at_10": 0.8661732909393883,
+      "scope_errors": 0
+    },
+    "headers": {
+      "p95_ms": 302.23568,
+      "budget_ms": 300,
+      "citation_correctness": 0.1,
+      "correct_refusal": 0.0,
+      "ndcg_at_10": 0.8589920370096416,
+      "scope_errors": 0
+    },
+    "hybrid": {
+      "p95_ms": 332.3850399999999,
+      "budget_ms": 300,
+      "citation_correctness": 0.125,
+      "correct_refusal": 0.0,
+      "ndcg_at_10": 0.8517722611202233,
+      "scope_errors": 0
+    },
+    "reranker": {
+      "p95_ms": 1668.5800399999998,
+      "budget_ms": 1000,
+      "citation_correctness": 0.375,
+      "correct_refusal": 0.8,
+      "ndcg_at_10": 0.6153286798191365,
+      "scope_errors": 0
+    },
+    "parent": {
+      "p95_ms": 1665.54816,
+      "budget_ms": 1000,
+      "citation_correctness": 0.375,
+      "correct_refusal": 0.8,
+      "ndcg_at_10": 0.6153286798191365,
+      "scope_errors": 0
+    },
+    "dense_strict": {
+      "p95_ms": 268.44199999999995,
+      "budget_ms": 300,
+      "citation_correctness": 0.25,
+      "correct_refusal": 0.4,
+      "ndcg_at_10": 0.8238598893089806,
+      "scope_errors": 0
+    }
+  }
+}
