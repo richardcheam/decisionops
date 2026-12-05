@@ -932,3 +932,11 @@ Passes serially
   Preserve the panel and keep the roster opt-in. The serial release gate
   uses `bash /tmp/decisionops-roadmap-final-verify.sh m7b` in tmux, with
   `/tmp/m7b-final.log` recording EXIT.
+
+### M9 Nova Micro miss audit
+
+- Reviewed all 21 saved dev misses. Two answers earned credit under the
+  more precise wording scorer. Nineteen remain task or contract errors.
+  Original 29/50 and audited 31/50 are both in the regenerated report.
+  No model calls were made. Focused audit tests passed 2/2. Full serial
+  verification follows the M7b gate and is logged in `/tmp/m9-audit-final.log`.
