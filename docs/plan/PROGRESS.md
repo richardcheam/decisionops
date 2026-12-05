@@ -743,3 +743,11 @@ Passes serially
   Check `/tmp/m11scale-freeze.log`, then review the generated decision guide,
   commit the frozen results, clean up the dedicated engine volumes, and
   run the serial verification gate.
+- Measured run and freeze exited 0. Eight journals preserve the two sizes
+  and four arms. The generated guide uses qualifying settings at ≥95%
+  mean recall@10. Qdrant led on the 10% and 1% synthetic filters at both
+  sizes. pgvector led for unfiltered queries at both sizes. Retain the
+  in-database index for the product workload. See the architecture guide
+  for the limits of extrapolating from SIFT descriptors to policy text.
+- The full serial gate is queued after Titan query timing to keep other
+  workloads out of the latency measurement. Check `/tmp/m11scale-final.log`.

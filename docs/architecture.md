@@ -136,3 +136,24 @@ HyDE, GraphRAG, ColBERT and multi-hop search add models or indexing complexity
 without an identified requirement from this corpus. The separate scale
 benchmark measures whether a dedicated store helps at larger sizes.
 [Policy evaluation](evaluation.md#policy-clause-retrieval)
+
+## Choosing a vector engine
+
+DecisionOps keeps pgvector so policy evidence can be versioned and filtered in the case database. A separate search service adds an index to build, synchronize, back up, and monitor.
+
+The benchmark compared the lowest observed p95 latency among approximate settings with at least 95% mean recall@10. Values describe a single-client, local benchmark with balanced metadata filters.
+
+| Vectors | Filter | Fastest qualifying pgvector setting | Fastest qualifying Qdrant setting |
+|---:|---|---|---|
+| 100,000 | No filter | pgvector float16 ef=40, 1.28 ms | Qdrant float32 ef=100, 2.40 ms |
+| 100,000 | 10% region | pgvector float16 ef=100, 2.54 ms | Qdrant float32 ef=40, 2.11 ms |
+| 100,000 | 1% store | pgvector float16 ef=40, 9.58 ms | Qdrant float32 ef=40, 2.09 ms |
+| 1,000,000 | No filter | pgvector float16 ef=100, 5.76 ms | Qdrant float32 ef=200, 6.64 ms |
+| 1,000,000 | 10% region | pgvector float16 ef=200, 10.69 ms | Qdrant float32 ef=40, 2.88 ms |
+| 1,000,000 | 1% store | pgvector float16 ef=200, 46.39 ms | Qdrant float32 ef=40, 2.49 ms |
+
+- **No filter.** No Qdrant crossover was observed up to 1,000,000 vectors.
+- **10% region.** Qdrant first led at 100,000 vectors, the smallest tested size.
+- **1% store.** Qdrant first led at 100,000 vectors, the smallest tested size.
+
+The synthetic filters, SIFT descriptor distribution, and forced PostgreSQL HNSW plans limit transfer to production. Recheck with the production filter distribution and include the PostgreSQL planner's exact filtered path before deciding to operate a second engine.
