@@ -1,0 +1,9 @@
+# Use a reviewed, pinned Canonical Ubuntu 24.04 LTS AMD64 AMI ID in eu-north-1.
+ami_id            = "ami-0123456789abcdef0"
+ssh_key_pair_name = "decisionops-operator"
+ssh_ipv4_cidrs    = ["203.0.113.10/32"]
+
+# Optional, use a unique name different from any Lightsail backup bucket.
+# backup_bucket_name = "decisionops-public-replace-with-unique-suffix"
+# Only set this if the AWS account needs a new account-wide budget.
+# budget_email = "operator@example.invalid"
