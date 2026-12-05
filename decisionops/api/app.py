@@ -142,6 +142,11 @@ def create_app(
     intake_extractor=None,
 ):
     from decisionops.agents.investigation_worker import MODES
+    from decisionops.llm.public_bedrock import PublicBedrockModel, public_demo, public_models
+
+    public = public_demo()
+    if public:
+        staff_investigation_mode = "llm" if public_models() else "rules"
 
     staff_investigation_mode = staff_investigation_mode or os.environ.get(
         "COMMERCE_STAFF_INVESTIGATION_MODE", "rules"
@@ -161,7 +166,7 @@ def create_app(
         from decisionops.agents.observability import model_trace_config
         from decisionops.llm.model import ChatModel
 
-        model = ChatModel.from_environment()
+        model = PublicBedrockModel() if public else ChatModel.from_environment()
         model_name = model.model
 
         def route_with_metrics(request):
@@ -169,7 +174,9 @@ def create_app(
 
             role = request["role"]
             profile = routing_profile(model_name, role)
-            config = model_trace_config(uuid4().hex, model=f"ollama/{model_name}")
+            config = model_trace_config(
+                uuid4().hex, model=model_name if public else f"ollama/{model_name}"
+            )
             if profile is None:
                 return model.route(request, config=config)
             try:
@@ -185,7 +192,7 @@ def create_app(
                 )
             }
 
-        action_adapter = ModelActionAdapter(route_with_metrics, timeout_seconds=5, fallback=False)
+        action_adapter = ModelActionAdapter(route_with_metrics, timeout_seconds=5, fallback=public)
     if action_adapter is not None:
         if conversation_router is not None or customer_router is not None:
             raise ValueError("Configure one action adapter")
@@ -208,7 +215,10 @@ def create_app(
     judgement_enabled = os.environ.get("COMMERCE_JUDGEMENT_ENABLED") == "1"
     judgement_model = judgement_large = None
     larger_model = os.environ.get("COMMERCE_JUDGEMENT_LARGE_MODEL")
-    if judgement_enabled and model and model.provider == "ollama":
+    if judgement_enabled and public and model:
+        judgement_model = model
+        judgement_large = PublicBedrockModel("large")
+    elif judgement_enabled and model and model.provider == "ollama":
         from decisionops.llm.model import ChatModel
 
         judgement_model = ChatModel.from_environment(
@@ -217,7 +227,13 @@ def create_app(
         if larger_model:
             judgement_large = ChatModel.from_environment(provider="ollama", model=larger_model)
     insight_writer = write_insight if model else None
-    session_mode = "local_llm" if model_name else "fictional_store_rules"
+    session_mode = (
+        "bedrock"
+        if public and model_name
+        else "local_llm"
+        if model_name
+        else "fictional_store_rules"
+    )
     password = password if password is not None else os.environ.get("COMMERCE_STAFF_PASSWORD", "")
     username = username or os.environ.get("COMMERCE_STAFF_USERNAME", "operator")
     store_id = store_id or os.environ.get("COMMERCE_STORE_ID", "demo-store")
@@ -235,14 +251,14 @@ def create_app(
     def valid_password(value):
         return len(value) >= 16 or (local_demo_passwords and value == "12345")
 
-    if not valid_password(password) or not 1 <= len(username) <= 128:
+    if not public and (not valid_password(password) or not 1 <= len(username) <= 128):
         raise ValueError(
             "Configure a staff password of at least 16 characters and a bounded username before startup"
         )
-    accounts = {username: {"password": password, "role": "approver"}}
-    staff_accounts = dict(staff_accounts or {})
+    accounts = {username: {"password": password, "role": "approver"}} if not public else {}
+    staff_accounts = dict(staff_accounts or {}) if not public else {}
     helper_password = os.environ.get("COMMERCE_HELPER_PASSWORD")
-    if helper_password:
+    if helper_password and not public:
         staff_accounts.setdefault("staff", {"password": helper_password, "role": "staff"})
     for name, account in staff_accounts.items():
         if (
@@ -254,13 +270,29 @@ def create_app(
             raise ValueError("Invalid local staff account")
         accounts[name] = dict(account)
     owned = engine is None
-    engine = engine or database_engine()
+    registry = None
+    if public:
+        from decisionops.api.sandbox import STAFF_ACTOR, VisitorEngine
+        from decisionops.store.sandbox import STORE_ID, SandboxRegistry, sandbox_control_engine
+
+        store_id = STORE_ID
+        registry = SandboxRegistry(engine if engine is not None else sandbox_control_engine())
+        accounts = {STAFF_ACTOR: {"role": "approver"}}
+        engine = VisitorEngine()
+    else:
+        engine = engine or database_engine()
 
     @asynccontextmanager
     async def lifespan(app):
-        yield
-        if owned:
-            engine.dispose()
+        from starlette.concurrency import run_in_threadpool
+
+        try:
+            if registry is not None:
+                await run_in_threadpool(registry.initialize)
+            yield
+        finally:
+            if owned:
+                (registry.engine if registry else engine).dispose()
 
     app = FastAPI(
         title="DecisionOps Commerce",
@@ -270,16 +302,9 @@ def create_app(
         openapi_url=None,
     )
 
-    @app.middleware("http")
-    async def private_responses(request, call_next):
-        response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        return response
-
     basic = HTTPBasic(auto_error=False)
 
-    def staff(credentials: HTTPBasicCredentials | None = Depends(basic)):
+    def private_staff(credentials: HTTPBasicCredentials | None = Depends(basic)):
         if credentials is None:
             raise HTTPException(
                 401,
@@ -299,6 +324,11 @@ def create_app(
             )
         return credentials.username
 
+    def visitor_staff():
+        return STAFF_ACTOR
+
+    staff = visitor_staff if public else private_staff
+
     def approver(actor: str = Depends(staff)):
         if accounts[actor]["role"] != "approver":
             raise HTTPException(403, "Approver permission required")
@@ -313,6 +343,20 @@ def create_app(
         origin = request.headers.get("origin")
         if origin is not None and origin not in origins:
             raise HTTPException(403, "Origin is not permitted")
+
+    if registry is not None:
+        from decisionops.api.public_status import make_status_router
+        from decisionops.api.sandbox import install as install_sandbox
+
+        install_sandbox(app, registry, mutation)
+        app.include_router(make_status_router())
+
+    @app.middleware("http")
+    async def private_responses(request, call_next):
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
 
     @contextmanager
     def transaction(readonly=False):
@@ -370,8 +414,12 @@ def create_app(
         from decisionops.store.schema_readiness import validate_readiness, SchemaNotReady
 
         try:
-            with transaction(True) as connection:
-                validate_readiness(connection)
+            if registry is not None:
+                if not registry.ready():
+                    raise SchemaNotReady("Sandbox registry is unavailable")
+            else:
+                with transaction(True) as connection:
+                    validate_readiness(connection)
         except SchemaNotReady:
             raise HTTPException(
                 503,
@@ -388,7 +436,9 @@ def create_app(
     router = APIRouter(prefix="/api", dependencies=[Depends(staff)])
 
     demo_reset_enabled = (
-        store_id == "demo-store" and os.environ.get("COMMERCE_ENABLE_DEMO_RESET") == "1"
+        not public
+        and store_id == "demo-store"
+        and os.environ.get("COMMERCE_ENABLE_DEMO_RESET") == "1"
     )
 
     @router.get("/demo-data")
@@ -800,8 +850,8 @@ def create_app(
         from decisionops.domain.model_evidence import read_carrier_note
         from decisionops.store.carrier_findings import load_note, save_findings
 
-        if model is None or model.provider != "ollama":
-            raise HTTPException(503, "Configure the local model to read carrier notes")
+        if model is None or model.provider not in {"ollama", "bedrock"}:
+            raise HTTPException(503, "No model is available to read carrier notes")
         with transaction(readonly=True) as connection:
             authorize_case(connection, case_id)
             try:
@@ -821,7 +871,7 @@ def create_app(
     class VisualEvidenceRead(StrictBody):
         kind: Literal["slip", "damage"]
         format: Literal["png", "pdf"]
-        encoded: Annotated[str, Field(min_length=32, max_length=2_666_668)]
+        encoded: Annotated[str, Field(min_length=32, max_length=2_666_668)] | None = None
         generation: Annotated[int, Field(ge=0)]
 
     @router.post("/cases/{case_id}/visual-evidence", dependencies=[Depends(mutation)])
@@ -835,10 +885,8 @@ def create_app(
         from decisionops.llm.model import ChatModel
 
         vision_name = os.environ.get("COMMERCE_LOCAL_VISION_MODEL")
-        if not vision_name:
-            raise HTTPException(
-                503, "Configure the local vision model before reading an attachment"
-            )
+        if not public_models() and (public or not vision_name):
+            raise HTTPException(503, "No vision model is available to read an attachment")
         with transaction(readonly=True) as connection:
             authorize_case(connection, case_id)
             case = show_case(connection, case_id)
@@ -846,20 +894,39 @@ def create_app(
                 raise HTTPException(409, "Case changed. Reload before reading evidence.")
         source_id = identifier("VISUAL")
         try:
+            if public:
+                if body.encoded is not None or body.format != "png":
+                    raise HTTPException(422, "Use a supplied fictional sample in the public demo.")
+                sample = (
+                    Path(__file__).resolve().parents[2]
+                    / "data/commerce/evidence-v1"
+                    / f"dev-{body.kind}-0.png"
+                )
+                content = sample.read_bytes()
+            else:
+                if body.encoded is None:
+                    raise HTTPException(422, "Choose an attachment first.")
+                content = base64.b64decode(body.encoded, validate=True)
             with TemporaryDirectory(prefix="decisionops-image-") as directory:
                 upload = Path(directory) / ("evidence." + body.format)
-                upload.write_bytes(base64.b64decode(body.encoded, validate=True))
+                upload.write_bytes(content)
                 preview, _, _ = load_visual(upload)
                 png = Path(directory) / "preview.png"
                 png.write_bytes(preview)
-                vision = ChatModel.from_environment(model=vision_name, provider="ollama")
+                vision = (
+                    PublicBedrockModel("vision")
+                    if public
+                    else ChatModel.from_environment(model=vision_name, provider="ollama")
+                )
                 result = read_visual_evidence(
                     png,
                     body.kind,
                     source_id=source_id,
                     threshold=0.8,
                     vision=vision,
-                    text_model=model if model is not None and model.provider == "ollama" else None,
+                    text_model=model
+                    if model is not None and model.provider in {"ollama", "bedrock"}
+                    else None,
                     context={"ordered_items": case["request"]["items"]},
                 )
         except (ValueError, TimeoutError):
@@ -1224,7 +1291,7 @@ def create_app(
     app.include_router(router)
     from decisionops.api.customer import install as install_customer_api
 
-    if model is not None and intake_extractor is None:
+    if not public and model is not None and intake_extractor is None:
         from decisionops.chat.intake import extract_delivery_claim
 
         def intake_extractor(text):
@@ -1239,6 +1306,7 @@ def create_app(
         store_id=store_id,
         staff_names=set(accounts),
         accounts=customer_accounts,
+        public=public,
         router=customer_router,
         valid_password=valid_password,
         narrator=model.introduction if model else None,

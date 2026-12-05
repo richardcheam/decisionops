@@ -7,6 +7,7 @@ import { Dialog } from "./dialog";
 import { PolicyCitationLink } from "./policy-citation";
 import React, { useEffect, useRef, useState } from "react";
 import { readChatReply, type ChatUpdate } from "../chat-stream";
+import { endDemo, type DemoSession } from "../demo";
 import { AssistantToggle } from "../support-chat-widget";
 import { DeliveryWorkspace, type ChatReply } from "../delivery-workspace";
 import { formatCaseItems, resolutionLabels, resolutionSummary, type Resolution, type Case } from "./case-data";
@@ -38,7 +39,8 @@ class StaffRequestError extends Error {
   }
 }
 
-export function StaffWorkspace() {
+export function StaffWorkspace({ demo }: { demo?: DemoSession }) {
+  const demoOpened = useRef(false);
   const topBar = useRef<HTMLElement>(null);
   const staffMain = useRef<HTMLElement>(null);
   const [auth, setAuth] = useState("");
@@ -126,7 +128,7 @@ export function StaffWorkspace() {
 
   const [demoData, setDemoData] = useState<{aging: boolean; can_reset: boolean} | null>(null);
   useEffect(() => {
-    if (!auth) return;
+    if (!auth || demo) return;
     let active = true;
     void request<{aging: boolean; can_reset: boolean}>("/api/demo-data").then(
       data => { if (active) setDemoData(data); },
@@ -189,10 +191,10 @@ export function StaffWorkspace() {
     try {
       response = await fetch(path, {
         method: body === undefined ? "GET" : "POST",
-        credentials: "omit",
+        credentials: demo ? "same-origin" : "omit",
         cache: "no-store",
         headers: {
-          Authorization: authorization,
+          ...(demo ? {} : { Authorization: authorization }),
           ...(update ? { Accept: "text/event-stream" } : {}),
           "Content-Type": "application/json",
         },
@@ -203,6 +205,8 @@ export function StaffWorkspace() {
         "We cannot reach the store right now. Try again in a moment. If it continues, ask your manager for help.",
       );
     }
+    if (demo && response.status === 401) location.replace("/#expired");
+    if (demo && response.status === 429) throw new StaffRequestError("Too many demo requests. Try again shortly.", 429);
     if (response.ok && update) return await readChatReply<T>(response, update);
     if (!response.headers.get("Content-Type")?.includes("application/json"))
       throw new Error("The store is temporarily unavailable. Try again in a moment. If it continues, ask your manager for help.");
@@ -339,12 +343,10 @@ export function StaffWorkspace() {
       window.clearInterval(timer);
     };
   }, [auth, selected]);
-  async function login(event: React.FormEvent) {
-    event.preventDefault();
+  async function openWorkspace(authorization: string) {
     setError("");
     setBusy(true);
     try {
-      const authorization = "Basic " + btoa(username + ":" + password);
       const session = await request<{role?: "staff" | "approver"; store_id?: string}>("/api/session", undefined, authorization);
       const conversation = await request<{id: string}>("/api/conversations", {}, authorization);
       if (selected) {
@@ -375,6 +377,17 @@ export function StaffWorkspace() {
       setBusy(false);
     }
   }
+  function login(event: React.FormEvent) {
+    event.preventDefault();
+    void openWorkspace("Basic " + btoa(username + ":" + password));
+  }
+  useEffect(() => {
+    if (demo && !demoOpened.current) {
+      demoOpened.current = true;
+      void openWorkspace("sandbox");
+    }
+  }, [demo]);
+
   async function perform(action: () => Promise<unknown>) {
     setBusy(true);
     setError("");
@@ -475,15 +488,16 @@ export function StaffWorkspace() {
       if (await setAssistantContext(selected)) setChatOpen(true);
     } catch (failure) { setError((failure as Error).message); }
   }
-  async function investigateShipment(event: React.FormEvent) {
-    event.preventDefault();
+  async function investigateShipment(event?: React.FormEvent) {
+    event?.preventDefault();
     if (!active || investigationFlight.current) return;
     investigationFlight.current = true;
     const snapshot = active;
     try {
       await perform(async () => {
         await request("/api/cases/" + snapshot.id + "/shipment-investigation", {
-          report, request_id: crypto.randomUUID(), expected_generation: snapshot.generation,
+          report: report.trim() || "Staff requested a case check.",
+          request_id: crypto.randomUUID(), expected_generation: snapshot.generation,
         });
         setStaleEvidence(null);
       });
@@ -493,6 +507,10 @@ export function StaffWorkspace() {
   const evidenceNeedsRefresh = Boolean(staleEvidence && staleEvidence.caseId === active?.id && staleEvidence.generation === active?.generation) || (!historicalInvestigation && active?.shipment_investigation?.evidence_current === false);
   async function startInvestigation() {
     if (!active || busy || selectionFlight.current) return;
+    if (demo) {
+      await investigateShipment();
+      return;
+    }
     try {
       if (chatCase !== active.id) {
         selectionFlight.current = true;
@@ -555,6 +573,9 @@ export function StaffWorkspace() {
     );
     setConfirm(null);
   }
+  if (!auth && demo) return <main className="login">
+    {error ? <><p role="alert" className="error">{error}</p><button className="primary" onClick={() => void openWorkspace("sandbox")}>Try again</button></> : <p role="status">Opening your store…</p>}
+  </main>;
   if (!auth)
     return (
       <main className="login">
@@ -593,12 +614,15 @@ export function StaffWorkspace() {
         <p className="footnote">Fictional store</p>
       </main>
     );
+  const caseCustomer = orders.find(order => order.id === active?.request.order_id)?.customer_name;
+  const customer = Object.entries(demo?.customers ?? {}).find(([, name]) => name === caseCustomer)?.[0] ?? demo?.default_customer;
+  const customerView = customer ? "/customer?as=" + encodeURIComponent(customer) : "/customer";
   return (
     <>
       <header className="staff-operations-top" ref={topBar}>
         <a className="staff-brand" href="/staff">DecisionOps</a>
         <nav aria-label="Staff navigation">
-          <a href="/customer">Customer help</a>
+          {demo ? <a href={customerView} target="_blank" rel="noopener">Open customer view</a> : <a href="/customer">Customer help</a>}
           <button type="button" className="quiet" onClick={() => setOperationsOpen(true)}>Operations</button>
         </nav>
         <div className="staff-toolbar">
@@ -608,11 +632,14 @@ export function StaffWorkspace() {
           <details className="staff-user-menu"><summary><small>{role === "approver" ? "Approver" : "Staff"} · {store}</small>{store === "Maison Paris" && <span className="staff-demo-tag">Demo store</span>}</summary>
             {role === "approver" && <button type="button" onClick={() => setPolicyOpen(true)}>Approval policy</button>}
             {demoData?.can_reset && <button type="button" disabled={busy} onClick={() => void resetDemo()}>Reset demo data</button>}
-            <button type="button" onClick={() => {
+            {demo ? <button type="button" onClick={() => void perform(async () => {
+              await endDemo();
+              location.assign("/");
+            })}>End demo</button> : <button type="button" onClick={() => {
               setPolicyOpen(false); setReply(null); setReplyNotice(""); setBatchId(""); setBatchVisible(false); setReviewCases([]); setBatchEscalation(""); setDemoData(null); setAuth(""); setConversationId(""); setRole("staff");
               setActive(null); setSelected(""); setCases([]); setError(""); setConfirm(null);
               setChatOpen(false); setChatCase(null); setSearch("");
-            }}>Sign out</button>
+            }}>Sign out</button>}
           </details>
         </div>
       </header>
@@ -694,6 +721,7 @@ export function StaffWorkspace() {
             onReadCarrierNote={source_id => perform(() => request("/api/cases/" + active!.id + "/carrier-note-findings", {
               generation: active!.generation, source_id,
             }))}
+            publicDemo={Boolean(demo)}
             onReadVisual={(kind, format, encoded) => perform(() => request("/api/cases/" + active!.id + "/visual-evidence", {
               generation: active!.generation, kind, format, encoded,
             }))}

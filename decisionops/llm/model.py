@@ -309,6 +309,8 @@ class ChatModel:
             )
         if self.provider == "ollama":
             wire = {"format": schema, "stream": False}
+        elif self.provider == "bedrock":
+            wire = {}
         else:
             wire = {
                 "response_format": {
@@ -321,7 +323,7 @@ class ChatModel:
             self._chat(timeout=timeout, limit=JSON_RESPONSE_BYTES, max_tokens=max_tokens) as chat,
         ):
             reply = chat.invoke(messages, config=config, **wire)
-        raw = reply.content
+        raw = reply.text if self.provider == "bedrock" else reply.content
         if (
             not isinstance(raw, str)
             or len(raw.encode()) > JSON_CONTENT_BYTES
@@ -373,7 +375,11 @@ class ChatModel:
         )
 
     def extract_image_json(self, instruction, features, png, schema):
-        if self.provider != "ollama" or not isinstance(png, bytes) or len(png) > 2_000_000:
+        if (
+            self.provider not in {"ollama", "bedrock"}
+            or not isinstance(png, bytes)
+            or len(png) > 2_000_000
+        ):
             raise ValueError("Visual evidence requires a bounded PNG and local vision model")
         return self._request_json(
             instruction,
@@ -406,6 +412,8 @@ class ChatModel:
         metadata = message.response_metadata
         if self.provider == "ollama":
             return metadata.get("done") is True and metadata.get("done_reason") in (None, "stop")
+        if self.provider == "bedrock":
+            return metadata.get("stopReason") == "end_turn"
         return metadata.get("finish_reason") == "stop"
 
     def route(self, request, *, config: RunnableConfig | None = None, guidance=""):

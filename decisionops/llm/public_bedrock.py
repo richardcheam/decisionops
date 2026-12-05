@@ -1,0 +1,207 @@
+"""One guarded Bedrock transport shared by the public demo's model roles."""
+
+from contextlib import contextmanager
+from functools import lru_cache
+import json
+import os
+from pathlib import Path
+
+from decisionops.llm.model import ChatModel
+from decisionops.llm.public_budget import PublicModelBudget
+from decisionops.llm.spend import charge_nanos, model_catalog
+
+
+def public_demo():
+    return os.environ.get("COMMERCE_PUBLIC_DEMO") == "1"
+
+
+def public_models():
+    return public_demo() and os.environ.get("COMMERCE_PUBLIC_BEDROCK") == "1"
+
+
+@lru_cache(maxsize=1)
+def catalog():
+    return model_catalog(Path(__file__).resolve().parents[2] / "config/model_costs.toml")
+
+
+@lru_cache(maxsize=1)
+def control_engine():
+    from decisionops.store.database import database_engine
+
+    return database_engine(os.environ["COMMERCE_SANDBOX_DATABASE_URL"])
+
+
+@lru_cache(maxsize=1)
+def budget():
+    return PublicModelBudget(
+        control_engine(),
+        os.environ.get("COMMERCE_PUBLIC_DAILY_USD", "0.50"),
+        os.environ.get("COMMERCE_PUBLIC_MONTHLY_USD", "5"),
+    )
+
+
+@lru_cache(maxsize=8)
+def runtime_client(timeout):
+    import boto3
+    from botocore.config import Config
+
+    return boto3.Session(region_name=catalog()["region"]).client(
+        "bedrock-runtime",
+        config=Config(
+            connect_timeout=min(1, timeout),
+            read_timeout=timeout,
+            retries={"mode": "standard", "total_max_attempts": 1},
+        ),
+    )
+
+
+class MeteredClient:
+    """Expose only the two operations used by these adapters."""
+
+    def __init__(self, client, ledger, prices):
+        self.client = client
+        self.ledger = ledger
+        self.prices = prices
+
+    def _invoke(self, model, maximum_output, invoke, usage):
+        from botocore.exceptions import BotoCoreError, ClientError
+        from sqlalchemy.exc import SQLAlchemyError
+
+        maximum_input = self.prices["models"][model]["max_input_tokens"]
+        maximum = sum(charge_nanos(self.prices, model, maximum_input, maximum_output).values())
+        try:
+            reservation = self.ledger.reserve(maximum)
+        except SQLAlchemyError:
+            raise ValueError("Public model budget unavailable") from None
+        try:
+            result = invoke()
+        except ClientError as error:
+            if error.response.get("Error", {}).get("Code") in {
+                "AccessDeniedException",
+                "ResourceNotFoundException",
+                "ThrottlingException",
+                "ValidationException",
+            }:
+                try:
+                    self.ledger.settle(reservation, 0, available=False)
+                except SQLAlchemyError:
+                    pass
+            else:
+                self._unavailable(reservation)
+            raise ValueError("Bedrock unavailable") from None
+        except (BotoCoreError, OSError, ValueError):
+            self._unavailable(reservation)
+            raise ValueError("Bedrock unavailable") from None
+        try:
+            input_tokens, output_tokens = usage(result)
+            actual = sum(charge_nanos(self.prices, model, input_tokens, output_tokens).values())
+            self.ledger.settle(reservation, actual)
+        except (SQLAlchemyError, TypeError, KeyError, ValueError):
+            self._unavailable(reservation)
+            raise ValueError("Bedrock usage could not be verified") from None
+        return result
+
+    def _unavailable(self, reservation):
+        from sqlalchemy.exc import SQLAlchemyError
+
+        try:
+            self.ledger.unavailable(reservation)
+        except SQLAlchemyError:
+            pass
+
+    def converse(self, *, modelId, inferenceConfig, **request):
+        selection = self.prices["selection"]
+        if modelId not in {selection[k] for k in ("default_small", "large", "vision")}:
+            raise ValueError("Unapproved public model")
+        maximum = inferenceConfig["maxTokens"]
+        if type(maximum) is not int or not 1 <= maximum <= 512:
+            raise ValueError("Unbounded public output")
+        if set(request) - {"messages", "system", "additionalModelRequestFields"} or request.get(
+            "additionalModelRequestFields"
+        ):
+            raise ValueError("Unsupported public inference options")
+        return self._invoke(
+            modelId,
+            maximum,
+            lambda: self.client.converse(
+                modelId=modelId, inferenceConfig=inferenceConfig, **request
+            ),
+            lambda result: (result["usage"]["inputTokens"], result["usage"]["outputTokens"]),
+        )
+
+    def embed(self, query):
+        model = self.prices["selection"]["embedding"]
+
+        def invoke():
+            response = self.client.invoke_model(
+                modelId=model,
+                contentType="application/json",
+                accept="application/json",
+                body=json.dumps({"inputText": query, "dimensions": 1024, "normalize": True}),
+            )
+            with response["body"] as body:
+                data = body.read(65537)
+            if len(data) > 65536:
+                raise ValueError("Oversized embedding")
+            return json.loads(data)
+
+        return self._invoke(model, 0, invoke, lambda result: (result["inputTextTokenCount"], 0))[
+            "embedding"
+        ]
+
+
+class PublicBedrockModel(ChatModel):
+    provider = "bedrock"
+
+    def __init__(self, role="default_small", *, gateway=None):
+        self.model = catalog()["selection"][role]
+        self.temperature = 0
+        self.gateway = gateway
+
+    @contextmanager
+    def _chat(self, *, timeout, max_tokens, **_):
+        from botocore.exceptions import BotoCoreError
+        from langchain_aws import ChatBedrockConverse
+
+        try:
+            gateway = self.gateway or MeteredClient(
+                runtime_client(round(max(0.1, timeout), 1)), budget(), catalog()
+            )
+            yield ChatBedrockConverse(
+                client=gateway,
+                bedrock_client=gateway,
+                region_name=catalog()["region"],
+                model=self.model,
+                max_tokens=max_tokens,
+                temperature=self.temperature,
+                disable_streaming=True,
+                cache=False,
+            )
+        except (BotoCoreError, OSError, KeyError):
+            raise ValueError("Public Bedrock runtime unavailable") from None
+
+    def introduction(self, *, config=None):
+        with self._chat(timeout=4, max_tokens=24) as chat:
+            reply = chat.invoke(
+                [("human", "Write one brief, friendly shop greeting. Make no promises.")],
+                config=config,
+            )
+        if not self._finished(reply) or not 0 < len(reply.text) <= 240:
+            raise ValueError("Model greeting was incomplete")
+        yield reply.text
+
+
+class PublicBedrockEmbedder:
+    @property
+    def model_id(self):
+        return f"bedrock:{catalog()['selection']['embedding']}"
+
+    def embed_query(self, query):
+        if not public_models():
+            raise ValueError("Public Bedrock is disabled")
+        from botocore.exceptions import BotoCoreError
+
+        try:
+            return MeteredClient(runtime_client(3), budget(), catalog()).embed(query)
+        except (BotoCoreError, OSError, KeyError):
+            raise ValueError("Public Bedrock runtime unavailable") from None

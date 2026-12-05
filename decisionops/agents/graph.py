@@ -277,10 +277,19 @@ def run(engine, fence, adapters=None, cancel=None, after_node=None, node_delay=0
     if model_name:
         if adapters:
             raise ValueError("A local model investigation uses its saved model")
-        from decisionops.agents.contracts import ModelDirectedSpecialist
+        from decisionops.agents.contracts import MockSpecialist, ModelDirectedSpecialist
         from decisionops.llm.model import ChatModel
 
-        model = ChatModel.from_environment(model=model_name)
+        from decisionops.llm.public_bedrock import PublicBedrockModel, public_demo, public_models
+
+        public = public_demo()
+        model = (
+            (PublicBedrockModel() if public_models() else None)
+            if public
+            else ChatModel.from_environment(model=model_name)
+        )
+        if public and model is not None and model.model != model_name:
+            model = None
 
         def choose(request, **limits):
             config = model_trace_config(
@@ -288,12 +297,34 @@ def run(engine, fence, adapters=None, cancel=None, after_node=None, node_delay=0
                 tracer=tracer,
                 node=request["features"]["specialist"],
                 attempt=attempt,
-                model=f"ollama/{model_name}",
+                model=model_name if public else f"ollama/{model_name}",
             )
             return model.specialist(request, config=config, **limits)
 
-        adapter = ModelDirectedSpecialist(choose, enabled=True)
-        adapters = {"order": adapter, "shipment": adapter}
+        adapter = ModelDirectedSpecialist(choose, enabled=True) if model else MockSpecialist()
+        if public and model:
+
+            class PublicSpecialist:
+                decision_source = "model_directed_specialist"
+
+                def choose(self, request, cancel):
+                    try:
+                        return adapter.choose(request, cancel)
+                    except (ValueError, TimeoutError):
+                        observe(
+                            engine,
+                            initial["id"],
+                            tracer=tracer,
+                            event="fallback",
+                            attempt=attempt,
+                            reason="public_model_unavailable",
+                        )
+                        return MockSpecialist().choose(request, cancel)
+
+            public_adapter = PublicSpecialist()
+            adapters = {"order": public_adapter, "shipment": public_adapter}
+        else:
+            adapters = {"order": adapter, "shipment": adapter}
 
     with service.transaction(engine, readonly=True) as connection:
         job = jobs.get(connection, fence.job_id)

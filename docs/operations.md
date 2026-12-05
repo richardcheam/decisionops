@@ -1,9 +1,8 @@
 # DecisionOps AWS operations
 
-The prepared stack is a **private, rules-only preview of the fictional store**. Only
-the loopback web port is published. A public reviewer release still needs visitor
-isolation, model cost limits, measured monitoring, and a public ingress rehearsal.
-Bots and CI use the local rehearsal. The operator owns AWS resource changes and
+For the recruiter-facing HTTPS demo, use the [public demo owner runbook](public-demo.md).
+This guide covers the earlier private, rules-only preview and the common
+backup and migration procedures. The operator owns AWS resource changes and
 production promotion.
 
 ```mermaid
@@ -281,30 +280,12 @@ command, update both host release files and the GitHub secret under restricted
 permissions, and recreate the containers before checking readiness. Rotate
 SSH, GHCR and any future Langfuse credentials through their owning services.
 
-## Public launch, monitoring and scale (human-run after application work)
+## Public launch and monitoring
 
-Use a dedicated DNS A record pointing at the static IPv4. For a short-lived
-preview without a registered domain, resolve `<static-ip>.sslip.io` and check
-that it resolves to the same IP. The current Caddyfile uses loopback HTTP
-through the SSH tunnel. The public release needs a proper Caddy site configured
-for that hostname, persistent ACME data, public 80/443 bindings, and an HTTPS
-test with the designated origin. Keep the database and application services
-unpublished. [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
-
-Before exposure, verify the visitor sandbox and concurrency cap, rate limits,
-daily and monthly model budget, rules fallback and incident drill. Install an
-external uptime monitor against `/health`, configure Langfuse Cloud credentials
-and redaction, and verify that `/status` displays only measured uptime, latency,
-mode, model spend and the latest evaluation. Run the synthetic visitor load
-test and a browser journey against the final URL. Record the measured limits,
-end-to-end test result and backup drill in the milestone record.
-
-For an approved scale-up, take and verify a new logical backup and snapshot,
-build a larger Lightsail instance from that snapshot, validate the restored
-services privately, and move the static IP only after the new instance passes.
-Reconcile the replacement with Terraform state before subsequent plans. Both
-instances and unattached IPs can incur costs during the switch.
-[Lightsail scale-up procedure](https://docs.aws.amazon.com/lightsail/latest/userguide/how-to-create-instance-from-snapshot.html)
+Use the [public demo owner runbook](public-demo.md) for the Stockholm host,
+public HTTPS, public model caps and visitor isolation. Configure an existing
+uptime monitor to check the public `/health` URL and review `/status` for
+model mode and budget. Keep the public stack in its separate Terraform state.
 
 ## Monthly cost estimate
 
@@ -349,14 +330,8 @@ Destroy Terraform resources from the checkout with the original state. Check
 Lightsail for retained snapshots and unattached IPs, IAM for runtime access
 keys, and Billing for leftover charges. Keep only explicitly retained backups.
 
-## Acceptance still open
+## Private preview checks still open
 
-- Account approval, credentials, the actual Terraform plan and apply, and the
-  hosted deploy all require the operator. Local mock plans cover configuration
-  and policy shape.
-- Bedrock model selection in Paris, Converse/cascade integration, model-aware
-  readiness, spend controls and per-visitor isolation still gate a public rollout.
-- Nightly live evaluations, public status and external uptime checks, measured
-  load and outage drills, and the browser acceptance against the public URL are
-  pending. The local rollback and logical restore exercise covers the private
-  preview.
+The operator owns real account planning, Terraform apply and the hosted
+private deployment. Local mock plans cover configuration and policy shape.
+See the [public demo runbook](public-demo.md) for public URL acceptance.

@@ -1,0 +1,104 @@
+"""Provider calls use a metered client and can't be made outside its allowlist."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from decisionops.llm.public_bedrock import MeteredClient, PublicBedrockModel, catalog
+from decisionops.llm.spend import SpendLimit
+
+
+class Ledger:
+    def __init__(self):
+        self.reserved = []
+        self.settled = []
+
+    def reserve(self, maximum):
+        self.reserved.append(maximum)
+        return len(self.reserved)
+
+    def settle(self, reservation, actual):
+        self.settled.append((reservation, actual))
+
+
+def test_model_reuses_existing_typed_specialist_contract():
+    request = {
+        "binding": {"run_id": "test"},
+        "features": {
+            "specialist": "order",
+            "allowed_actions": [{"kind": "read", "tool": "payment"}],
+        },
+    }
+    ledger = Ledger()
+
+    def converse(**kwargs):
+        assert ledger.reserved
+        assert kwargs["modelId"] == catalog()["selection"]["default_small"]
+        return {
+            "output": {"message": {"role": "assistant", "content": [{"text": '{"index":0}'}]}},
+            "stopReason": "end_turn",
+            "usage": {"inputTokens": 100, "outputTokens": 10, "totalTokens": 110},
+            "metrics": {"latencyMs": 1},
+        }
+
+    model = PublicBedrockModel(
+        gateway=MeteredClient(SimpleNamespace(converse=converse), ledger, catalog())
+    )
+    assert model.specialist(request, timeout_ms=1000, cancel=None) == {
+        "run_id": "test",
+        "action": request["features"]["allowed_actions"][0],
+    }
+    assert ledger.settled == [(1, 5320)]
+
+
+def test_cap_and_disallowed_model_never_dispatch():
+    def exhausted(_):
+        raise SpendLimit("test cap")
+
+    def unexpected(**_):
+        pytest.fail("unmetered dispatch")
+
+    gateway = MeteredClient(
+        SimpleNamespace(converse=unexpected), SimpleNamespace(reserve=exhausted), catalog()
+    )
+    with pytest.raises(SpendLimit):
+        gateway.converse(
+            modelId=catalog()["selection"]["default_small"], inferenceConfig={"maxTokens": 48}
+        )
+    with pytest.raises(ValueError, match="Unapproved"):
+        gateway.converse(modelId="other", inferenceConfig={"maxTokens": 48})
+
+
+def test_provider_outage_retains_uncertain_reservation(monkeypatch):
+    from botocore.exceptions import ReadTimeoutError
+
+    ledger = Ledger()
+    failures = []
+    monkeypatch.setattr(ledger, "unavailable", failures.append, raising=False)
+
+    def outage(**_):
+        raise ReadTimeoutError(endpoint_url="https://synthetic.invalid")
+
+    gateway = MeteredClient(SimpleNamespace(converse=outage), ledger, catalog())
+    with pytest.raises(ValueError, match="Bedrock unavailable"):
+        gateway.converse(
+            modelId=catalog()["selection"]["default_small"], inferenceConfig={"maxTokens": 48}
+        )
+    assert len(ledger.reserved) == 1
+    assert ledger.settled == []
+    assert failures == [1]
+
+
+def test_titan_model_and_token_usage_are_metered():
+    from io import BytesIO
+
+    ledger = Ledger()
+
+    def embed(**kwargs):
+        assert ledger.reserved
+        assert kwargs["modelId"] == catalog()["selection"]["embedding"]
+        return {"body": BytesIO(b'{"embedding":[0.5],"inputTextTokenCount":50}')}
+
+    gateway = MeteredClient(SimpleNamespace(invoke_model=embed), ledger, catalog())
+    assert gateway.embed("What is the shop policy?") == [0.5]
+    assert ledger.settled == [(1, 1000)]

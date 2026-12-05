@@ -83,6 +83,7 @@ REASONS = {
     "established_blocker",
     "stale_evidence",
     "case_changed",
+    "public_model_unavailable",
     "other",
 }
 
@@ -421,7 +422,10 @@ _SENSITIVE_TEXT = re.compile(
 def mask_payload(*, data, **kwargs):
     if data is None:
         return None
-    if os.environ.get("LANGFUSE_REDACT_FREE_TEXT") == "1":
+    if (
+        os.environ.get("LANGFUSE_REDACT_FREE_TEXT") == "1"
+        or os.environ.get("COMMERCE_PUBLIC_DEMO") == "1"
+    ):
         return "[redacted]"
     if isinstance(data, dict):
         return {
@@ -448,6 +452,9 @@ def configured_tracer():
     public = os.environ.get("LANGFUSE_PUBLIC_KEY")
     secret = os.environ.get("LANGFUSE_SECRET_KEY")
     base_url = os.environ.get("LANGFUSE_BASE_URL") or os.environ.get("LANGFUSE_HOST", "")
+    public_demo = os.environ.get("COMMERCE_PUBLIC_DEMO") == "1"
+    if public_demo and base_url.rstrip("/") != "https://cloud.langfuse.com":
+        return SafeTracer()
     if not (
         public
         and secret
@@ -458,6 +465,12 @@ def configured_tracer():
         return SafeTracer()
     if _DEFAULT is None:
         try:
+            sample_rate = (
+                float(os.environ.get("LANGFUSE_SAMPLE_RATE", "0.1")) if public_demo else None
+            )
+            if "LANGFUSE_EVAL_SAMPLE_RATE" in os.environ:
+                evaluation_rate = float(os.environ["LANGFUSE_EVAL_SAMPLE_RATE"] or "0.1")
+                sample_rate = min(sample_rate, evaluation_rate) if public_demo else evaluation_rate
             from langfuse import Langfuse
 
             client = Langfuse(
@@ -466,9 +479,7 @@ def configured_tracer():
                 base_url=base_url,
                 timeout=5,
                 mask=mask_payload,
-                sample_rate=float(os.environ["LANGFUSE_EVAL_SAMPLE_RATE"] or "0.1")
-                if "LANGFUSE_EVAL_SAMPLE_RATE" in os.environ
-                else None,
+                sample_rate=sample_rate,
             )
             _DEFAULT = SafeTracer(enabled=True, sink=LangfuseSink(client))
         except Exception:
@@ -628,6 +639,19 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None, model=
                 for name in ("input_tokens", "output_tokens", "total_tokens")
                 if name in usage
             }
+            costs = {}
+            if os.environ.get("COMMERCE_PUBLIC_DEMO") == "1" and model:
+                from decisionops.llm.public_bedrock import catalog
+                from decisionops.llm.spend import charge_nanos
+
+                runtime_id = model.removeprefix("bedrock/")
+                if (
+                    runtime_id in catalog()["models"]
+                    and {"input_tokens", "output_tokens"} <= counters.keys()
+                ):
+                    costs["cost_nanos"] = charge_nanos(
+                        catalog(), runtime_id, counters["input_tokens"], counters["output_tokens"]
+                    )
             outputs = []
             for group in response.generations:
                 for generation in group:
@@ -654,6 +678,7 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None, model=
                 input=self.messages,
                 output=outputs,
                 **counters,
+                **costs,
             )
 
         def on_llm_error(self, error, **kwargs):

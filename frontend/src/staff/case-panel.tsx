@@ -91,7 +91,8 @@ type Props = {
   onClaim?: () => void;
   onUndoPolicyApproval?: () => void;
   onReadCarrierNote: (sourceId: string) => Promise<void>;
-  onReadVisual: (kind: "slip" | "damage", format: "png" | "pdf", encoded: string) => Promise<void>;
+  publicDemo?: boolean;
+  onReadVisual: (kind: "slip" | "damage", format: "png" | "pdf", encoded?: string) => Promise<void>;
   onEvidencePreview: (sourceId: string) => Promise<{encoded: string}>;
   onLoadResolutions: () => Promise<ResolutionRoster>;
   onSelectResolution: (generation: number, action: ResolutionAction, code?: OverrideCode, note?: string) => Promise<void>;
@@ -253,7 +254,7 @@ function CaseTimeline({ active, conflict, busy, onReadCarrierNote }: {
   </section>;
 }
 
-function VisualEvidence({active, busy, onReadVisual, onEvidencePreview}: Pick<Props, "busy" | "onReadVisual" | "onEvidencePreview"> & {active: Case}) {
+function VisualEvidence({active, busy, onReadVisual, onEvidencePreview, publicDemo}: Pick<Props, "busy" | "onReadVisual" | "onEvidencePreview" | "publicDemo"> & {active: Case}) {
   type Region = {left: number; top: number; right: number; bottom: number};
   const [preview, setPreview] = useState<{id: string; encoded: string}>();
   const [failure, setFailure] = useState("");
@@ -266,6 +267,12 @@ function VisualEvidence({active, busy, onReadVisual, onEvidencePreview}: Pick<Pr
       <form onSubmit={event => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
+        const kind = fields.get("kind") === "damage" ? "damage" : "slip";
+        if (publicDemo) {
+          setReading(true);
+          void onReadVisual(kind, "png").finally(() => setReading(false));
+          return;
+        }
         const file = fields.get("file");
         if (!(file instanceof File) || !file.size || file.size > 2000000) {
           setFailure("Choose a PNG or single-page PDF up to 2 MB.");
@@ -278,14 +285,15 @@ function VisualEvidence({active, busy, onReadVisual, onEvidencePreview}: Pick<Pr
         reader.onload = () => {
           const encoded = String(reader.result).split(",", 2)[1] ?? "";
           void onReadVisual(
-            fields.get("kind") === "damage" ? "damage" : "slip",
+            kind,
             file.name.toLowerCase().endsWith(".pdf") ? "pdf" : "png", encoded,
           ).finally(() => setReading(false));
         };
         reader.readAsDataURL(file);
       }}>
         <label>Evidence type <select name="kind"><option value="slip">Proof of delivery</option><option value="damage">Damage photo</option></select></label>
-        <label>Evidence file <input type="file" name="file" accept=".png,.pdf" required /></label>
+        {publicDemo ? <p>The demo uses a supplied fictional sample.</p> :
+          <label>Evidence file <input type="file" name="file" accept=".png,.pdf" required /></label>}
         <button type="submit" className="quiet" disabled={busy || reading}>{reading ? "Reading…" : "Read evidence"}</button>
       </form>
     </details>

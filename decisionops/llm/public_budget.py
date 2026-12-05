@@ -8,6 +8,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     MetaData,
+    String,
     Table,
     Uuid,
     case,
@@ -41,6 +42,8 @@ class PublicModelBudget:
             Column("reserved_nanos", BigInteger()),
             Column("charged_nanos", BigInteger()),
             Column("settled_at", DateTime(timezone=True)),
+            Column("provider_status", String(16)),
+            Column("checked_at", DateTime(timezone=True)),
             schema=control_schema,
         )
 
@@ -103,7 +106,7 @@ class PublicModelBudget:
             connection.execute(self.calls.insert().values(call_id=call_id, reserved_nanos=maximum))
         return call_id
 
-    def settle(self, call_id, actual):
+    def settle(self, call_id, actual, *, available=True):
         if type(actual) is not int or actual < 0:
             raise ValueError("Confirmed usage must be a nonnegative integer")
         columns = self.calls.c
@@ -120,15 +123,37 @@ class PublicModelBudget:
                 connection.execute(
                     self.calls.update()
                     .where(columns.call_id == call_id)
-                    .values(charged_nanos=actual, settled_at=func.clock_timestamp())
+                    .values(
+                        charged_nanos=actual,
+                        settled_at=func.clock_timestamp(),
+                        checked_at=func.clock_timestamp(),
+                        provider_status="available"
+                        if available and actual <= held
+                        else "unavailable",
+                    )
                 )
         if actual > held:
             raise SpendLimit("Reported usage exceeded the reserved upper bound")
 
+    def unavailable(self, call_id):
+        with self.engine.begin() as connection:
+            connection.execute(
+                self.calls.update()
+                .where(self.calls.c.call_id == call_id, self.calls.c.charged_nanos.is_(None))
+                .values(provider_status="unavailable", checked_at=func.clock_timestamp())
+            )
+
     def snapshot(self):
         with self.engine.connect() as connection:
             daily, monthly, exceeded = self._usage(connection)
+            provider = connection.scalar(
+                select(self.calls.c.provider_status)
+                .where(self.calls.c.checked_at.is_not(None))
+                .order_by(self.calls.c.checked_at.desc())
+                .limit(1)
+            )
         return {
+            "provider": provider or "unverified",
             "daily_used_nanos": int(daily),
             "daily_cap_nanos": self.daily,
             "monthly_used_nanos": int(monthly),

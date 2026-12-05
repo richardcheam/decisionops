@@ -51,3 +51,15 @@ class TestPublicModelBudget:
         assert not budget.snapshot()["available"]
         with pytest.raises(SpendLimit):
             budget.reserve(1)
+
+    def test_outage_and_recovery_persist_across_processes(self):
+        budget = PublicModelBudget(self.engine, control_schema=self.schema)
+        lost = budget.reserve(200)
+        budget.unavailable(lost)
+        reader = PublicModelBudget(self.engine, control_schema=self.schema)
+        assert reader.snapshot()["provider"] == "unavailable"
+        assert reader.snapshot()["daily_used_nanos"] == 200
+        other = budget.reserve(40)
+        budget.settle(other, 20)
+        assert reader.snapshot()["provider"] == "available"
+        assert reader.snapshot()["daily_used_nanos"] == 220

@@ -382,10 +382,11 @@ def rank_policy_passages(query, candidates, reranker, *, headers=False, cutoff=N
 
 def _titan_policy_search(connection, query, scope, settings):
     from decisionops.llm.policy_models import BedrockEmbedder, frozen_policy_selector
+    from decisionops.llm.public_bedrock import PublicBedrockEmbedder, public_demo, public_models
 
     if scope["limit"] <= 0:
         return []
-    if not settings.reranker_dir:
+    if not settings.reranker_dir or (public_demo() and not public_models()):
         return None
     edition = connection.execute(ACTIVE_VERSION, scope).mappings().one_or_none()
     if edition is None:
@@ -393,7 +394,11 @@ def _titan_policy_search(connection, query, scope, settings):
     if scope["policy_version"] is not None and scope["policy_version"] != edition["version"]:
         return []
     protocol, reranker = frozen_policy_selector(Path(settings.reranker_dir).expanduser())
-    embedder = BedrockEmbedder(protocol["region"], protocol["embedding"])
+    embedder = (
+        PublicBedrockEmbedder()
+        if public_demo()
+        else BedrockEmbedder(protocol["region"], protocol["embedding"])
+    )
     complete_index = connection.scalar(
         text(f"""
             SELECT count(*) > 0
@@ -436,6 +441,8 @@ def configured_search_policy(
     limit: int = 5,
 ) -> list[PolicyClause]:
     from decisionops.llm.policy_models import PolicyModelSettings
+    from decisionops.llm.public_bedrock import control_engine, public_demo, public_models
+    from sqlalchemy.exc import SQLAlchemyError
 
     options = SearchOptions.from_env()
     settings = PolicyModelSettings.from_env()
@@ -446,11 +453,23 @@ def configured_search_policy(
         policy_version=policy_version,
         limit=limit,
     )
-    mode = os.getenv("COMMERCE_POLICY_SEARCH_MODE", "titan")
+    mode = "titan" if public_demo() else os.getenv("COMMERCE_POLICY_SEARCH_MODE", "titan")
     if mode == "titan":
         try:
-            result = _titan_policy_search(connection, query, scope, settings)
-        except (ImportError, OSError, ValueError):
+            if public_demo():
+                result = None
+                if public_models() and settings.reranker_dir:
+                    from decisionops.domain.policy_binding import DEMO_POLICY
+
+                    if store_id == DEMO_POLICY["store_id"]:
+                        # Only this fixed fictional edition is shared among visitors.
+                        public_scope = dict(scope, policy_version=DEMO_POLICY["version"])
+                        if policy_version in (None, public_scope["policy_version"]):
+                            with control_engine().connect() as shared:
+                                result = _titan_policy_search(shared, query, public_scope, settings)
+            else:
+                result = _titan_policy_search(connection, query, scope, settings)
+        except (ImportError, KeyError, OSError, SQLAlchemyError, ValueError):
             result = None
         if result is not None:
             return result

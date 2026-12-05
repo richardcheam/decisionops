@@ -113,6 +113,12 @@ Open [Customer help](http://127.0.0.1:8133/customer) in one browser profile and
 
 Run `bash scripts/demo.sh stop` to stop the stack and retain the demo data.
 
+## Public demo release
+
+The public release path gives each visitor a fictional shop with customer and
+staff views. It includes a shared Bedrock budget and a rules-only fallback.
+[Public demo owner runbook](docs/public-demo.md) · [What’s new](docs/v1.0-rc.md)
+
 ## Read further
 
 - [Architecture and code map](docs/architecture.md)
