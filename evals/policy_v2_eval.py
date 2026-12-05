@@ -275,7 +275,8 @@ def eligible_questions(questions, method):
 
 
 def evaluate_item(connection, question, method, corpus, editions, embedder, reranker):
-    from decisionops.chat.staff_reads import policy_answer, rewrite_policy_query
+    from decisionops.chat.policy_answer import policy_answer
+    from decisionops.chat.staff_reads import rewrite_policy_query
     from decisionops.store.policy_search import SearchOptions, search_policy
 
     options = LADDER[method][1]

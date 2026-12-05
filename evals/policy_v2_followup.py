@@ -77,7 +77,7 @@ def ranking(row, arm, threshold=None):
 
 
 def statistics(rows, corpus, questions, arm, threshold=None):
-    from decisionops.chat.staff_reads import policy_answer
+    from decisionops.chat.policy_answer import policy_answer
 
     editions = active_editions(corpus)
     points = []
@@ -258,8 +258,7 @@ def render(root=ROOT):
         "in-sample results. Latencies cover local query embedding, scoped PostgreSQL "
         "retrieval and reranker scoring where used.\n\n"
         + table.getvalue()
-        + "\nThe held-out results above are frozen. Full-text search remains the "
-        "default pending independent quality and production-path latency evidence. "
+        + "\nThe held-out results above are frozen.\n"
         + production_latency(root)
     )
 

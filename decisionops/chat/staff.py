@@ -239,11 +239,11 @@ def message(
         and not is_help_request(text)
     ):
         from decisionops.chat.assistant import ask
+        from decisionops.chat.policy_answer import policy_answer
         from decisionops.chat.staff_reads import (
             StaffReads,
             TOOLS,
             is_policy_followup,
-            policy_answer,
             rewrite_policy_query,
         )
 

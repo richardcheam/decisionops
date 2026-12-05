@@ -496,3 +496,35 @@ Question groups use the same configurations as the full set. Rewriting applies t
 The shared follow-up rewrite changed 16/16 conversational queries. This experiment supplies the preceding policy turn and measures retrieval from that context. It does not measure whether the assistant detects a policy follow-up in live conversations.
 
 Replay the reported scores from [development observations](../results/m11-policy-retrieval-v2-dev.jsonl), the [frozen selection](../results/m11-policy-retrieval-v2-selection.json) and [held-out observations](../results/m11-policy-retrieval-v2-heldout.jsonl).
+
+### Policy reranking follow-up (added after the first held-out run)
+
+The original 45 development questions (40 answerable, five unsupported) are the only questions used below. Reranking uses the same up-to-30 hybrid candidates with or without a passage cutoff. The standalone refusal gate scores the top five dense results. It keeps the original order when the highest score meets the threshold and returns no citations otherwise. This also suppresses hits from recall when the system refuses. The original MiniLM passage cutoff is −3. The BGE passage cutoff and both refusal gates were selected on this development set by balancing exact citation and unsupported refusal rates. These are in-sample results. Latencies cover local query embedding, scoped PostgreSQL retrieval and reranker scoring where used.
+
+| Reranker | Arm | Threshold | Recall@5 | Exact citation | Unsupported refused | Scope/version errors | Local p95 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| — | Full-text (original dev run) | — | 65.0% | 20.0% | 0.0% | 0 | 3 ms |
+| BAAI/bge-reranker-v2-m3 | Dense ranking only | — | 95.0% | 15.0% | 20.0% | 0 | 307 ms |
+| BAAI/bge-reranker-v2-m3 | Hybrid ranking only | — | 90.0% | 12.5% | 0.0% | 0 | 294 ms |
+| BAAI/bge-reranker-v2-m3 | Rerank only | — | 92.5% | 12.5% | 0.0% | 0 | 11280 ms |
+| BAAI/bge-reranker-v2-m3 | Rerank + passage abstention | -1.0130620002746582 | 53.8% | 50.0% | 100.0% | 0 | 11280 ms |
+| BAAI/bge-reranker-v2-m3 | Dense ranking + refusal gate | -0.8774207234382629 | 50.0% | 12.5% | 100.0% | 0 | 1870 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Dense ranking only | — | 95.0% | 15.0% | 20.0% | 0 | 284 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Hybrid ranking only | — | 90.0% | 12.5% | 0.0% | 0 | 315 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Rerank only | — | 92.5% | 12.5% | 0.0% | 0 | 1576 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Rerank + passage abstention | -3.0 | 61.3% | 37.5% | 80.0% | 0 | 1576 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Dense ranking + refusal gate | 0.6789070963859558 | 42.5% | 7.5% | 100.0% | 0 | 521 ms |
+
+The held-out results above are frozen.
+
+#### Production embedding path (added after the first held-out run)
+
+From the laptop, 45 serial development queries used Titan Text Embeddings V2 in Stockholm, then searched a separate Titan-backed PostgreSQL index on loopback. The Bedrock client was warm from indexing. This timing excludes the staff assistant, browser, and a hosted app-to-database network hop.
+
+| Stage | p50 | p95 |
+| --- | ---: | ---: |
+| Bedrock embedding | 91.9 ms | 113.0 ms |
+| Scoped retrieval and ranking | 3.2 ms | 3.8 ms |
+| Combined | 95.1 ms | 116.1 ms |
+
+The unthresholded Titan ranking reached 90.0% recall@5, 7.5% exact citation and 0.0% correct unsupported refusal on dev. Full-text stays the default while correct refusal and citation quality lack independent evidence.

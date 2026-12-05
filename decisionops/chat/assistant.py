@@ -15,7 +15,8 @@ from decisionops.agents.observability import (
     traced_node,
     traced_work,
 )
-from decisionops.chat.staff_reads import TOOLS, policy_answer
+from decisionops.chat.policy_answer import policy_answer
+from decisionops.chat.staff_reads import TOOLS
 
 
 class Read(BaseModel):
