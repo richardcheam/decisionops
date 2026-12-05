@@ -9,7 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from decisionops.store.schema import HalfVector, metadata
 
-SUPPORTED_REVISION = "0024"
+SUPPORTED_REVISION = "0025"
 
 POLICY_INDEXES = {
     "commerce_policy_clauses_scope": "btree",

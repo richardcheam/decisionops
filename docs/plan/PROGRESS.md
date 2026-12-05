@@ -40,6 +40,7 @@
 | M12b private AWS preparation | DONE | roadmap/m12b-aws-preparation | Local private Compose, restore and both rollback failures verified. |
 | M12b AWS plan, apply and private preview | NEEDS HUMAN | roadmap/m12b-aws-preparation | Real account verification, resources and deployment are owner-run only. |
 | M12b public deployment acceptance | BLOCKED | roadmap/m12b-aws-preparation | Public sandbox isolation, provider/spend limits, monitoring and live checks are outside the prepared private preview. |
+| M12c public demo release candidate | IN PROGRESS | roadmap/m12c-public-demo | PostgreSQL model reservation ledger verified. Runtime wiring, visitor isolation, HTTPS packaging, and release gates pending. |
 | M13 Packaging for reviewers | DONE | roadmap/m13-portfolio | Generated dossier, timed workflow checks, and clean clone verified. |
 | M13 recording and final narrated rehearsal | NEEDS HUMAN | roadmap/m13-portfolio | Follow the shot list and replace the recording placeholder. |
 
@@ -1075,3 +1076,10 @@ Passes serially
   [shot list](../demo-script.md). Check the configured local vision or OCR
   provider on the fictional photo before recording that shot. Add the
   recording link to the README.
+
+### M12c public demo release candidate
+
+- Started from `origin/main` at `df4ff5fa8375b556b7b069262ebb7371bec9ace9` in `~/projects/decisionops-roadmap-m12c`. The original checkout was preserved.
+- Added revision `0025` and a shared PostgreSQL ledger for daily and monthly model budget reservations. Admission takes a transaction lock at READ COMMITTED. Unsettled reservations continue consuming capacity across UTC boundaries. Usage above its reservation closes future admission. The ledger still needs to be wired into every public model path.
+- Verified `python -m pytest -q tests/test_public_model_budget.py tests/test_commerce_api.py` against disposable PostgreSQL (11 passed). Ruff and `python3 scripts/audit_imports.py` passed. No provider calls or AWS changes.
+- The sandbox and packaging reviewers hit a runner usage limit before making changes. Next work is visitor isolation, metered Bedrock and fallback, public Compose and release, scoped IAM, status, owner runbook, and the full release checks. Keep deployment and Terraform apply owner-run.
