@@ -33,7 +33,7 @@
 | M11 Policy retrieval with citations | DONE | roadmap/m11-policy-retrieval | Versioned clauses, staff-only explanatory citations, both retrieval paths measured. |
 | M11 v2 Hybrid policy retrieval | DONE | roadmap/m11-hybrid-retrieval | Scope, exact policy binding, v1/v2 report and local verification completed. |
 | M11 dense promotion and reliable unsupported-answer refusal | BLOCKED | roadmap/m11-hybrid-retrieval | Frozen strict dense exceeded the held-out p95 budget and refused 4/16 unsupported questions. FTS remains the demo default. |
-| M11-scale Vector search at scale | TODO |  | Compare exact, pgvector and Qdrant using frozen public neighbours. |
+| M11-scale Vector search at scale | DONE | roadmap/m11-scale-vector-search | Both scales measured. Lint and 574 serial PostgreSQL tests passed. |
 | M7b Cascade judgement showcase | TODO |  | Freeze labels first and enforce the $3 combined cap. |
 | M9 Nova Micro miss audit | TODO |  | Audit the 21 saved development misses offline. |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
@@ -819,3 +819,30 @@ Passes serially
   scoped full-text. A genuine refusal remains empty. No AWS resources changed.
 - Scale passed 574 serial tests and was fast-forwarded to origin/main at
   `4c20c4a`. Integrate it before the follow-up release gate.
+
+### M11-scale
+
+- Verified the pinned SIFT1M SHA-256 from the public ANN-Benchmarks mirror.
+  Dataset stays under ignored `runs/m11scale/`. The 4k Docker smoke exercised
+  all four engines and NumPy reproduced all 24 exact cutoffs. The final protocol
+  measures 100k and 1M with 256 questions per filter, single engine at a time.
+- Resume with `sg docker -c "scripts/m11_scale.sh measured --resume"` under
+  tmux and read `runs/m11scale/run.log` for EXIT. The benchmark requires 28 GiB
+  free on startup and holds at least 20 GiB throughout. Do not start local
+  inference, long tests or another timed stage while these timings run.
+- Checkpoint: all 100k arms finished, and 1M started with the exact reference
+  scan. There is no final EXIT yet. The `m11scale-freeze` tmux session waits
+  for EXIT=0 before copying journals and generating the figure and tables.
+  Check `/tmp/m11scale-freeze.log`, then review the generated decision guide,
+  commit the frozen results, clean up the dedicated engine volumes, and
+  run the serial verification gate.
+- Measured run and freeze exited 0. Eight journals preserve the two sizes
+  and four arms. The generated guide uses qualifying settings at ≥95%
+  mean recall@10. Qdrant led on the 10% and 1% synthetic filters at both
+  sizes. pgvector led for unfiltered queries at both sizes. Retain the
+  in-database index for the product workload. See the architecture guide
+  for the limits of extrapolating from SIFT descriptors to policy text.
+- The full serial gate is queued after Titan query timing to keep other
+  workloads out of the latency measurement. Check `/tmp/m11scale-final.log`.
+
+- Candidate `6cd00a8` passed locked sync, Ruff, mypy, frontend build, report regeneration and 574 serial PostgreSQL tests. `/tmp/m11scale-final.log` records EXIT=0. The isolated benchmark engine containers and volumes were removed.
