@@ -6,12 +6,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils t
 FROM base AS dependencies
 RUN pip install --no-cache-dir uv==0.12.19
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --only-group commerce --only-group commerce-policy --no-python-downloads --python /usr/local/bin/python
+RUN uv sync --locked --only-group commerce --only-group commerce-policy --only-group commerce-bedrock --no-python-downloads --python /usr/local/bin/python
 FROM base
 COPY --from=dependencies /opt/commerce-venv /opt/commerce-venv
 COPY decisionops ./decisionops
 COPY data/commerce ./data/commerce
 COPY data/policies ./data/policies
+COPY config/model_costs.toml ./config/model_costs.toml
 COPY migrations ./migrations
 COPY alembic.ini .python-version ./
 RUN useradd --uid 10001 --create-home commerce

@@ -18,6 +18,22 @@ x-runtime: &runtime
   security_opt: [no-new-privileges:true]
   restart: unless-stopped
 
+x-public-environment: &public_environment
+  <<: *store
+  COMMERCE_SANDBOX_DATABASE_URL: postgresql+psycopg://decisionops:${POSTGRES_PASSWORD:?Set a hexadecimal database password}@database:5432/decisionops
+  COMMERCE_PUBLIC_DEMO: ${COMMERCE_PUBLIC_DEMO:-0}
+  COMMERCE_PUBLIC_BEDROCK: ${COMMERCE_PUBLIC_BEDROCK:-0}
+  COMMERCE_JUDGEMENT_ENABLED: ${COMMERCE_PUBLIC_DEMO:-0}
+  COMMERCE_PUBLIC_DAILY_USD: ${COMMERCE_PUBLIC_DAILY_USD:-0.50}
+  COMMERCE_PUBLIC_MONTHLY_USD: ${COMMERCE_PUBLIC_MONTHLY_USD:-5}
+  AWS_EC2_METADATA_DISABLED: ${AWS_EC2_METADATA_DISABLED:-true}
+  LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-}
+  LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+  LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+  LANGFUSE_SAMPLE_RATE: ${LANGFUSE_SAMPLE_RATE:-0.1}
+  LANGFUSE_EVAL_SAMPLE_RATE: ${LANGFUSE_SAMPLE_RATE:-0.1}
+  LANGFUSE_REDACT_FREE_TEXT: "1"
+
 x-worker-health: &worker_health
   test: [CMD, python, -c, "import os, time; raise SystemExit(not (time.time() - os.stat('/tmp/worker-heartbeat').st_mtime < 45))"]
   interval: 3s
@@ -44,35 +60,68 @@ services:
 
   migrate:
     <<: *runtime
-    command: [sh, -ec, "alembic upgrade head && python -B -m decisionops.store.portfolio_seed && python -B -m decisionops.agents.execution_worker setup"]
+    environment:
+      <<: *store
+      COMMERCE_PUBLIC_DEMO: ${COMMERCE_PUBLIC_DEMO:-0}
+    command:
+      - sh
+      - -ec
+      - |
+        alembic upgrade head
+        if [ "$$COMMERCE_PUBLIC_DEMO" = 0 ]; then
+          python -B -m decisionops.store.portfolio_seed
+          python -B -m decisionops.agents.execution_worker setup
+        fi
     restart: "no"
     profiles: [maintenance]
 
   api:
     <<: *runtime
+    networks: [default, app_egress]
+    volumes: [policy_models:/opt/decisionops-policy:ro]
     environment:
-      <<: *store
-      COMMERCE_ORIGINS: http://127.0.0.1:${DECISIONOPS_PREVIEW_PORT:-8180}
+      <<: *public_environment
+      COMMERCE_ORIGINS: ${DECISIONOPS_ORIGIN:-http://127.0.0.1:${DECISIONOPS_PREVIEW_PORT:-8180}}
       COMMERCE_SPLIT_HEALTH_PROBES: "1"
+      COMMERCE_POLICY_RERANKER_DIR: /opt/decisionops-policy
+      COMMERCE_SANDBOX_CLIENT_HEADER: ${COMMERCE_SANDBOX_CLIENT_HEADER:-}
       COMMERCE_STAFF_USERNAME: operator
-      COMMERCE_STAFF_PASSWORD: ${COMMERCE_STAFF_PASSWORD:?Set a strong operator password}
+      COMMERCE_STAFF_PASSWORD: ${COMMERCE_STAFF_PASSWORD:-}
       COMMERCE_STAFF_INVESTIGATION_MODE: rules
     command: [python, -B, -m, uvicorn, "decisionops.api.app:create_app", --factory, --host, "0.0.0.0", --port, "8000", --no-proxy-headers, --no-access-log]
 
   worker:
     <<: *runtime
+    profiles: [private]
     command: [python, -B, -m, decisionops.agents.execution_worker, run, --heartbeat-file, /tmp/worker-heartbeat]
     healthcheck: *worker_health
 
   staff-investigator:
     <<: *runtime
-    command: [python, -B, -m, decisionops.agents.investigation_worker, --heartbeat-file, /tmp/worker-heartbeat]
+    networks: [default, app_egress]
+    environment: *public_environment
+    command:
+      - sh
+      - -ec
+      - |
+        if [ "$$COMMERCE_PUBLIC_DEMO" = 1 ]; then
+          exec python -B -m decisionops.agents.sandbox_worker --heartbeat-file /tmp/worker-heartbeat
+        fi
+        exec python -B -m decisionops.agents.investigation_worker --heartbeat-file /tmp/worker-heartbeat
     healthcheck: *worker_health
 
   frontend:
     image: ${DECISIONOPS_WEB_IMAGE:?Set DECISIONOPS_WEB_IMAGE to the release image}
     networks: [default, ingress]
-    ports: ['127.0.0.1:${DECISIONOPS_PREVIEW_PORT:-8180}:8080']
+    environment:
+      DECISIONOPS_CADDY_SITE: ${DECISIONOPS_CADDY_SITE:-http://:8080}
+      DECISIONOPS_CADDY_TLS: ${DECISIONOPS_CADDY_TLS:-}
+      DECISIONOPS_CADDY_REDIRECT_SITE: ${DECISIONOPS_CADDY_REDIRECT_SITE:-http://localhost:8081}
+      DECISIONOPS_ORIGIN: ${DECISIONOPS_ORIGIN:-http://127.0.0.1:${DECISIONOPS_PREVIEW_PORT:-8180}}
+    ports:
+      - "${DECISIONOPS_BIND_ADDRESS:-127.0.0.1}:${DECISIONOPS_HTTP_PORT:-${DECISIONOPS_PREVIEW_PORT:-8180}}:8080"
+      - "${DECISIONOPS_BIND_ADDRESS:-127.0.0.1}:${DECISIONOPS_HTTPS_PORT:-0}:8443"
+    volumes: [caddy_data:/data, caddy_config:/config]
     logging: *bounded_logs
     mem_limit: 128m
     read_only: true
@@ -82,8 +131,16 @@ services:
 
 networks:
   ingress: {}
+  app_egress:
+    internal: ${DECISIONOPS_APP_EGRESS_INTERNAL:-true}
+    ipam:
+      config:
+        - subnet: ${DECISIONOPS_REHEARSAL_EGRESS_SUBNET:-}
   default:
     internal: true
 
 volumes:
   postgres:
+  caddy_data:
+  caddy_config:
+  policy_models:

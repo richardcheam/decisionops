@@ -1,9 +1,22 @@
 {
 	admin off
 	persist_config off
+	http_port 8080
+	https_port 8443
+	auto_https disable_redirects
+	skip_install_trust
+	servers {
+		protocols h1 h2
+	}
 }
 
-http://:8080 {
+{$DECISIONOPS_CADDY_REDIRECT_SITE:http://localhost:8081} {
+	redir {$DECISIONOPS_ORIGIN:http://127.0.0.1:8180}{uri} 308
+}
+
+{$DECISIONOPS_CADDY_SITE:http://:8080} {
+	{$DECISIONOPS_CADDY_TLS}
+
 	header {
 		-Server
 		X-Content-Type-Options nosniff
@@ -11,12 +24,13 @@ http://:8080 {
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 	}
 
-	@backend path /api/* /customer-api/* /health /ready
+	@backend path /api/* /customer-api/* /demo-api/* /health /ready /status /status.json
 	handle @backend {
 		request_body {
 			max_size 3MB
 		}
 		reverse_proxy api:8000 {
+			header_up X-DecisionOps-Client-IP {remote_host}
 			transport http {
 				dial_timeout 3s
 				response_header_timeout 60s

@@ -8,7 +8,7 @@ on:
       action:
         description: Operation to run from main
         type: choice
-        options: [verify, aws-plan, deploy-private-preview]
+        options: [verify, publish, aws-plan, deploy-private-preview]
         default: verify
       app_digest:
         description: App digest for private deployment (sha256 followed by 64 hex characters)
@@ -35,6 +35,11 @@ jobs:
       - run: terraform -chdir=infra/terraform validate
       - name: Plan against mock AWS providers
         run: terraform -chdir=infra/terraform test
+      - run: terraform -chdir=infra/terraform/public fmt -check -recursive
+      - run: terraform -chdir=infra/terraform/public init -backend=false -input=false -lockfile=readonly
+      - run: terraform -chdir=infra/terraform/public validate
+      - name: Verify the public deployment against mock AWS providers
+        run: terraform -chdir=infra/terraform/public test
       - name: Scan tracked source for credentials
         run: |
           mkdir -p "$RUNNER_TEMP/secret-scan"
@@ -46,9 +51,27 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
       - run: docker build -f docker/Dockerfile.app -t decisionops-rehearsal-app:local .
       - run: docker build -f deploy/production/Dockerfile.web -t decisionops-rehearsal-web:local .
       - run: bash deploy/production/rehearse.sh
+      - name: Rehearse the public demo with an exhausted budget
+        env:
+          DECISIONOPS_PUBLIC_REHEARSAL_HOOK: ${{ github.workspace }}/scripts/rehearse_public_demo.sh
+        run: bash deploy/production/rehearse.sh --public
+      - name: Rehearse the public demo with Bedrock unavailable
+        env:
+          DECISIONOPS_PUBLIC_REHEARSAL_HOOK: ${{ github.workspace }}/scripts/rehearse_public_demo.sh
+          DECISIONOPS_REHEARSAL_DAILY_USD: '0.50'
+        run: bash deploy/production/rehearse.sh --public
 
   aws-plan:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.action == 'aws-plan' && vars.AWS_PLAN_ROLE_ARN != ''
@@ -75,14 +98,15 @@ jobs:
         run: terraform -chdir=infra/terraform plan -input=false -refresh=false -no-color
 
   app-gate:
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.DECISIONOPS_PUBLISH_IMAGES == 'true') || (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy-private-preview'))
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.DECISIONOPS_PUBLISH_IMAGES == 'true') || (github.event_name == 'workflow_dispatch' && (inputs.action == 'publish' || inputs.action == 'deploy-private-preview')))
     uses: ./.github/workflows/commerce.yml
 
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DECISIONOPS_PUBLISH_IMAGES == 'true'
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.DECISIONOPS_PUBLISH_IMAGES == 'true') || (github.event_name == 'workflow_dispatch' && inputs.action == 'publish'))
     runs-on: ubuntu-24.04
     needs: [verify-infrastructure, rehearsal, app-gate]
     timeout-minutes: 30
+    concurrency: decisionops-publish-${{ github.sha }}
     permissions:
       contents: read
       packages: write
@@ -95,12 +119,26 @@ jobs:
           set -euo pipefail
           registry="ghcr.io/${GITHUB_REPOSITORY,,}"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker buildx build --push -f docker/Dockerfile.app -t "$registry/app:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/app.json" .
-          docker buildx build --push -f deploy/production/Dockerfile.web -t "$registry/web:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/web.json" .
+          source_label="org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          docker buildx build --push --platform linux/amd64 --label "$source_label" -f docker/Dockerfile.app -t "$registry/app:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/app.json" .
+          docker buildx build --push --platform linux/amd64 --label "$source_label" -f deploy/production/Dockerfile.web -t "$registry/web:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/web.json" .
+          printf 'Release commit: `%s`\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          docker logout ghcr.io
           for image in app web; do
             digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/$image.json")
-            printf '%s@%s\n' "$registry/$image" "$digest" >> "$GITHUB_STEP_SUMMARY"
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            printf -- '- `%s@%s`\n' "$registry/$image" "$digest" >> "$GITHUB_STEP_SUMMARY"
           done
+          # GHCR creates packages privately. The owner changes visibility in Package settings.
+          inaccessible=0
+          for image in app web; do
+            digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/$image.json")
+            if ! docker buildx imagetools inspect "$registry/$image@$digest" >/dev/null; then
+              echo "::error::Make GHCR package $registry/$image public in its Package settings, then rerun publish."
+              inaccessible=1
+            fi
+          done
+          exit "$inaccessible"
 
   verify-release-digests:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.action == 'deploy-private-preview'
