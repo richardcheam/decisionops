@@ -206,13 +206,16 @@ def create_app(
         )
 
     judgement_enabled = os.environ.get("COMMERCE_JUDGEMENT_ENABLED") == "1"
-    judgement_model = model if judgement_enabled and model and model.provider == "ollama" else None
-    judgement_large = None
+    judgement_model = judgement_large = None
     larger_model = os.environ.get("COMMERCE_JUDGEMENT_LARGE_MODEL")
-    if judgement_model and larger_model:
+    if judgement_enabled and model and model.provider == "ollama":
         from decisionops.llm.model import ChatModel
 
-        judgement_large = ChatModel.from_environment(provider="ollama", model=larger_model)
+        judgement_model = ChatModel.from_environment(
+            provider="ollama", model=model.model, temperature=0.35
+        )
+        if larger_model:
+            judgement_large = ChatModel.from_environment(provider="ollama", model=larger_model)
     insight_writer = write_insight if model else None
     session_mode = "local_llm" if model_name else "fictional_store_rules"
     password = password if password is not None else os.environ.get("COMMERCE_STAFF_PASSWORD", "")
