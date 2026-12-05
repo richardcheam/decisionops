@@ -1,8 +1,10 @@
 """Measure policy reranking on development questions after the first held-out run."""
 
 import argparse
+from contextlib import redirect_stdout
 from datetime import date
 from hashlib import sha256
+from io import StringIO
 import json
 from math import isfinite, nextafter, inf
 import os
@@ -171,6 +173,34 @@ def report(path):
                 f"{s['citation_correct']:.1%} | {s['refusal_correct']:.1%} | "
                 f"{s['scope_errors']} | {s['p95_ms']:.0f} ms |"
             )
+
+
+def render(root=ROOT):
+    records = root / FROZEN.relative_to(ROOT)
+    if not records.is_file():
+        return ""
+    table = StringIO()
+    with redirect_stdout(table):
+        report(records)
+    return (
+        "### Policy reranking follow-up (added after the first held-out run)\n\n"
+        "The original 45 development questions are the only questions used below. "
+        "Reranking uses the same up-to-30 hybrid candidates with or without a passage "
+        "cutoff. The standalone refusal gate scores the top five dense results. It "
+        "keeps the original order when the highest score meets the threshold and "
+        "returns no citations otherwise. This also suppresses hits from recall when "
+        "the system refuses. The original MiniLM passage cutoff is −3. The BGE "
+        "passage cutoff and both refusal gates were selected on this development set "
+        "by balancing exact citation and unsupported refusal rates. These are "
+        "in-sample results. Latencies cover local query embedding, scoped PostgreSQL "
+        "retrieval and reranker scoring where used.\n\n"
+        + table.getvalue()
+        + "\nThe held-out results above are frozen. Full-text search remains the "
+        "default pending independent quality and production-path latency evidence. "
+        "The Stockholm Titan V2 runtime probe returned AccessDeniedException for "
+        "bedrock:InvokeModel, so there is no hosted embedding latency result. "
+        "[Titan V2 regional availability](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-titan-text-embeddings-v2.html).\n"
+    )
 
 
 def main():
