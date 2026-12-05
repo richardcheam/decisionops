@@ -962,6 +962,8 @@ Passes serially
 
 - M9 audit candidate `4639f2a`. Serial gate: 592 passed in 667.78s (0:11:07).
 
+- The first exact M13 suite passed 591 tests and failed the legacy README launcher assertion. The fix checks the documented `make demo` command and a dry run through the same shell launcher. The last-failed check passed. The full retry will verify the updated candidate before publication.
+
 ### Owner checklist
 
 - [ ] **M6 human labels.** Label the 60 fictional drafts from the

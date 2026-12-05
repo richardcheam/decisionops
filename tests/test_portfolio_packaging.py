@@ -32,7 +32,16 @@ class PortfolioPackagingTests(unittest.TestCase):
         self.assertNotIn("env_file:", text)
         readme = (ROOT / "README.md").read_text()
         self.assertNotIn("../stage5-correction", readme)
-        self.assertIn("\nbash scripts/demo.sh\n", readme)
+        self.assertIn("\nmake demo\n", readme)
+        recipe = subprocess.run(
+            ["make", "--dry-run", "demo"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=3,
+        )
+        self.assertEqual(recipe.stdout.strip(), "bash scripts/demo.sh start")
         self.assertNotIn("bash scripts/demo.sh build", readme)
 
     def test_console_uses_database_service_without_credentials_in_command(self):
