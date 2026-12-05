@@ -48,6 +48,10 @@ def main():
             command.upgrade(config, "head")
         seed(engine)
         delivery_seed(engine)
+        from decisionops.store.policy_search import index_policy_clauses, load_policy_clauses
+
+        with engine.begin() as c:
+            index_policy_clauses(c, load_policy_clauses())
         setup_checkpoints(engine)
         # Existing foreign-store case proves authorization, not merely unknown-ID404.
         from decisionops.store import schema as db

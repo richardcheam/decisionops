@@ -38,3 +38,8 @@ be disambiguated in the regular staff workspace. A missing or out-of-store order
 returns no record.
 
 The transport is the official Python SDK's Streamable HTTP endpoint. [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk/tree/v1.30.0)
+
+`search_policy` reads clauses for the staff token's store. Pass a standalone
+question, optionally a language (`en` or `fr`) and a displayed order number.
+An exact order limits the search to that case's policy date and version. The
+tool returns clause IDs and source text, or an empty citation list.

@@ -1,0 +1,4 @@
+# Frozen from the v2 development selection before held-out retrieval.
+mode = "dense"
+min_dense_similarity = 0.50
+latency_budget_ms = 300

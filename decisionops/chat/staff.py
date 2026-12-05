@@ -229,14 +229,23 @@ def message(
         return previous["response"]
     store = conversation["store_id"]
     references, unknown_display_number = resolve_order_references(c, store, text)
+    policy_lookup = assistant is None and re.search(
+        r"\b(?:policy|policies|politique|conditions générales)\b", text, re.I
+    )
     if (
-        assistant is not None
+        (assistant is not None or policy_lookup)
         and not unknown_display_number
         and len(references) <= 1
         and not is_help_request(text)
     ):
         from decisionops.chat.assistant import ask
-        from decisionops.chat.staff_reads import StaffReads, TOOLS
+        from decisionops.chat.staff_reads import (
+            StaffReads,
+            TOOLS,
+            is_policy_followup,
+            policy_answer,
+            rewrite_policy_query,
+        )
 
         selected_case = conversation["selected_case_id"]
         # Never pass internal identifiers to the model. An explicit reference
@@ -250,6 +259,28 @@ def message(
                 )
             )
 
+        def read_policy(question):
+            if references and not order:
+                return {"citations": []}
+            return reads.search_policy(question, order=order)
+
+        if policy_lookup:
+            answer = policy_answer(read_policy(text))
+            answer.update(intent="assistant", selected_case_id=selected_case, policy_lookup=True)
+            return _save(c, conversation, request_id, text, answer)
+
+        previous_policy_question = None
+        if is_policy_followup(text):
+            previous_policy_question = c.scalar(
+                sa.select(db.conversation_messages.c.message)
+                .where(
+                    db.conversation_messages.c.conversation_id == conversation["id"],
+                    db.conversation_messages.c.response["policy_lookup"].astext == "true",
+                )
+                .order_by(db.conversation_messages.c.created_at.desc())
+                .limit(1)
+            )
+
         def dispatch(name, argument):
             if name not in TOOLS:
                 raise ValueError("Unknown assistant tool")
@@ -257,6 +288,8 @@ def message(
                 return getattr(reads, name)(argument or order)
             if name == "find_cases":
                 return reads.find_cases(argument or "")
+            if name == "search_policy":
+                return read_policy(rewrite_policy_query(text, previous_policy_question))
             return getattr(reads, name)()
 
         result = ask(
@@ -267,6 +300,7 @@ def message(
             model=model,
             case_id=selected_case,
             staff_id=conversation["actor"],
+            previous_policy_question=previous_policy_question,
         )
         if result is not None:
             result.update(intent="assistant", selected_case_id=selected_case)
