@@ -71,6 +71,26 @@ def invoke_statement(model):
     return {"Effect": "Allow", "Action": "bedrock:InvokeModel", "Resource": resources}
 
 
+def selected_panel(original, observed, model):
+    by_id = {row["case_id"]: row for row in observed}
+    if (
+        len(by_id) != len(observed)
+        or set(by_id) != {row["id"] for row in original if row["calls"]}
+        or any(row["model"] != model for row in observed)
+    ):
+        raise ValueError("Selected held-out panel is incomplete or used a different model")
+    return [
+        {
+            **row,
+            "calls": by_id[row["id"]]["calls"],
+            "catalogue_ms": by_id[row["id"]]["catalogue_ms"],
+        }
+        if row["calls"]
+        else row
+        for row in original
+    ]
+
+
 def render(root=ROOT):
     directory = root / "results"
     recovery = directory / "m7b-judgement-recovery.jsonl"
@@ -259,24 +279,7 @@ def render(root=ROOT):
             lines.append("")
         panel_file = directory / "m7b-bakeoff-heldout.jsonl"
         if panel_file.is_file():
-            observed = read(panel_file)
-            by_id = {row["case_id"]: row for row in observed}
-            if (
-                len(by_id) != len(observed)
-                or set(by_id) != {row["id"] for row in original if row["calls"]}
-                or any(row["model"] != contract["selected_model"] for row in observed)
-            ):
-                raise ValueError("Selected held-out panel is incomplete or used a different model")
-            panel = [
-                {
-                    **row,
-                    "calls": by_id[row["id"]]["calls"],
-                    "catalogue_ms": by_id[row["id"]]["catalogue_ms"],
-                }
-                if row["calls"]
-                else row
-                for row in original
-            ]
+            panel = selected_panel(original, read(panel_file), contract["selected_model"])
             lines.extend(
                 [
                     "### Models selected on dev after the first held-out run",
@@ -295,6 +298,8 @@ def render(root=ROOT):
                     "",
                     f"Final held-out vote counts: {votes['unanimous']}/120 unanimous, "
                     f"{votes['different']}/120 with three valid draws that differed, and "
-                    f"{votes['incomplete']}/120 incomplete.",
+                    f"{votes['incomplete']}/120 incomplete. "
+                    f"On {votes['unanimous_concrete_on_ambiguous']}/40 unresolvable cases, "
+                    "all three draws agreed on a concrete action instead of clarification.",
                 ]
     return "\n".join(lines) + "\n"

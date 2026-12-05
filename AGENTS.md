@@ -109,6 +109,7 @@ back-and-forth. These rules come from problems seen in earlier sessions.
 - Full Python suite: set `COMMERCE_TEST_DATABASE_URL` to an isolated test database, then `make test`
   (in tmux, serially; see the operating rules above).
 - Python lint, format, type checking and frontend build: `make lint`
+- Regenerate the portfolio results and CV line: `make report`.
 - Smoke the decision logic before running larger evaluation suites: `make eval`
 - Regenerate the architecture diagram: `.venv/bin/python scripts/export_workflow_diagram.py`.
 - Browser journeys: `.venv/bin/python -B scripts/commerce_customer_browser.py --compact` and

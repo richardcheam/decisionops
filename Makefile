@@ -1,4 +1,4 @@
-.PHONY: setup test test-unit lint demo demo-reset eval
+.PHONY: setup test test-unit lint demo demo-reset eval report
 
 setup:
 	uv sync --locked --group commerce --group commerce-api --group commerce-mcp --group dev
@@ -27,6 +27,10 @@ demo-reset:
 
 eval:
 	uv run --locked --group commerce python -m pytest -q -k 'workflow_registry or adaptive_evidence'
+
+report:
+	uv run --locked --all-groups python -m evals.report
+	uv run --locked --all-groups python scripts/cv_line.py
 
 .PHONY: infra-plan infra-apply infra-destroy
 TERRAFORM ?= terraform

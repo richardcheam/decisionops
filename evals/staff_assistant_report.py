@@ -6,6 +6,8 @@ from math import ceil
 from pathlib import Path
 from statistics import median
 
+from evals.staff_assistant_audit import render as render_miss_audit
+
 ROOT = Path(__file__).resolve().parents[1]
 BEDROCK_RESULTS = {
     "baseline": "m9-assistant-bedrock.jsonl",
@@ -162,6 +164,9 @@ def render(root=ROOT):
                 "[AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)",
             ]
         )
+    audit = render_miss_audit(root)
+    if audit:
+        lines.extend(["", audit])
     return "\n".join(lines)
 
 

@@ -499,6 +499,17 @@ A separate check counts returned customer draft fields on the draft requests. De
 
 Costs use returned token usage and the checked-in Stockholm catalog rates. The Nova Micro rate is an illustrative console rate. Wall time includes planning, reads and the response. The historical Ollama run did not record timing or token usage. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)
 
+### Nova Micro development miss audit
+
+Of 21 original misses, 19 were genuine task or contract errors and 2 were correct answers expressed differently. The retrospective scorer accepts the verified delivered count described as arrivals and the verified date described as the date of the loss update. It preserves the expected tool and leaves the original scores intact. This is a review of saved development outputs with zero new model calls. No held-out accuracy estimate is implied.
+
+| Scorer | Matches |
+|---|---:|
+| Original text markers | 29/50 |
+| Development wording equivalents | 31/50 |
+
+[Every reviewed miss](../results/m9-nova-miss-audit.jsonl) is available with its reason.
+
 ## Policy clause retrieval
 
 The same 24 hand-authored fictional policy questions were run through both retrieval backends. Hit@k counts whether the labelled clause appears among the first k results. Citation correctness requires the top result to carry the expected document, clause, source text and staff link. All cases remain in the denominator.

@@ -35,12 +35,13 @@
 | M11 Titan selector default | DONE | roadmap/m11-retrieval-followup | Frozen independent retest met all promotion criteria. Full-text is the fallback. |
 | M7b Cascade judgement showcase | DONE | roadmap/m7b-judgement-cascade | Comparison reported. Adoption gate failed under observed Nova throttling, so the roster stays opt-in. |
 | M11-scale Vector search at scale | DONE | roadmap/m11-scale-vector-search | Both scales measured. Lint and 574 serial PostgreSQL tests passed. |
-| M9 Nova Micro miss audit | TODO |  | Audit the 21 saved development misses offline. |
+| M9 Nova Micro miss audit | DONE | roadmap/m9-nova-score-audit | Offline audit rescored 29/50 to 31/50. |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
 | M12b private AWS preparation | DONE | roadmap/m12b-aws-preparation | Local private Compose, restore and both rollback failures verified. |
 | M12b AWS plan, apply and private preview | NEEDS HUMAN | roadmap/m12b-aws-preparation | Real account verification, resources and deployment are owner-run only. |
 | M12b public deployment acceptance | BLOCKED | roadmap/m12b-aws-preparation | Public sandbox isolation, provider/spend limits, monitoring and live checks are outside the prepared private preview. |
-| M13 Packaging for reviewers | TODO |  | Expanded portfolio and demo acceptance under v3. |
+| M13 Packaging for reviewers | DONE | roadmap/m13-portfolio | Generated dossier, timed workflow checks, and clean clone verified. |
+| M13 recording and final narrated rehearsal | NEEDS HUMAN | roadmap/m13-portfolio | Follow the shot list and replace the recording placeholder. |
 
 ## Log
 
@@ -933,6 +934,31 @@ Passes serially
   uses `bash /tmp/decisionops-roadmap-final-verify.sh m7b` in tmux, with
   `/tmp/m7b-final.log` recording EXIT.
 
+### M9 Nova Micro miss audit
+
+- Reviewed all 21 saved dev misses. Two answers earned credit under the
+  more precise wording scorer. Nineteen remain task or contract errors.
+  Original 29/50 and audited 31/50 are both in the regenerated report.
+  No model calls were made. Focused audit tests passed 2/2. Full serial
+  verification follows the M7b gate and is logged in `/tmp/m9-audit-final.log`.
+
+### M13 portfolio packaging
+
+- Prepared the v3.2 README, generated source-labelled comparisons, French
+  guide, architecture, technical write-up, timed shot list and CV line.
+  `python3 -m evals.report --check` and the portfolio relative-link check
+  passed. The live URL and recorded demo remain placeholders.
+- Fresh clone at `88a818d` ran `COMMERCE_DEMO_MODE=rules make demo`
+  with an isolated Compose project and loopback port 18191. Readiness in
+  79.8 s, both routes HTTP 200, project volume removed, EXIT=0 in
+  `/tmp/m13-demo-smoke.log`. Automated rehearsal (`/tmp/m13-rehearsal.log`,
+  EXIT=0): compact browser 26 passed and two profile skips, sweep browser
+  one passed, five API fixture checks passed. Both browser profiles asserted
+  one replacement and one reservation. The shot list records per-check
+  times and distinguishes the fixture paths from a live narrated run.
+- M13 full serial verification runs after M9 publication. The release
+  watcher logs `/tmp/m13-release.log` and `/tmp/m13-final.log`.
+
 - M7b candidate `83c4150`. Serial gate: 590 passed in 700.10s (0:11:40).
 
 ### M7b throttling and model-selection follow-up
@@ -1017,3 +1043,33 @@ Passes serially
   Log `/tmp/m7b-jury-heldout.log`, tmux `m7b-jury-heldout`.
   M13 already passed 592 serial tests and the exact-candidate fresh
   demo launch. Its release is on main at `eedfc3f`.
+
+- M9 audit candidate `4639f2a`. Serial gate: 592 passed in 667.78s (0:11:07).
+
+- The first exact M13 suite passed 591 tests and failed the legacy README launcher assertion. The fix checks the documented `make demo` command and a dry run through the same shell launcher. The last-failed check passed. The full retry will verify the updated candidate before publication.
+
+- A separate dry-run reproduced GNU Make's directory messages when nested under `make test`. Stopped the earlier retry (54 passes, EXIT=2 in `/tmp/m13-makelevel-interrupted.log`) to verify the corrected candidate. The packaging tests passed 7/7 with `MAKELEVEL=1`. The exact serial retry remains in `/tmp/m13-final.log`.
+
+- M13 candidate `2dea106e8b2c03a8bc0a065d5ae30b39edd8e952` passed locked sync, lint, report regeneration and the full serial suite (592 passed in 690.67s (0:11:30)). Fresh clone plus `make demo` in rules mode passed. See `/tmp/m13-final.log` and `/tmp/m13-candidate-demo.log` for EXIT=0.
+
+### Owner checklist
+
+- [ ] **M6 human labels.** Label the 60 fictional drafts from the
+  [local Langfuse guide](../development.md#label-the-m6-fictional-staff-drafts).
+- [ ] **M6b optional consent labels.** Follow the existing 18-row local CSV
+  instructions above. Leave the enforcement run deferred. The reporting
+  gate missed the 5% false-block criterion and there is no enforcing run proposed.
+- [ ] **M7b optional rubric review.** Spot-check 20 fictional cases in
+  [the held-out judgement set](../../data/commerce/judgement-v1/heldout.jsonl).
+  Compare the customer thread against the structured preference and the
+  written [label rubric](../evaluation.md#label-rubric). Record disagreements
+  separately from the frozen labels.
+- [ ] **M12b private AWS preview.** Run the
+  [operator deployment and acceptance steps](../operations.md#publish-and-deploy-the-private-preview-human-run)
+  only after confirming the plan, access and costs. Public exposure is
+  separately blocked by the open launch requirements. Add the live URL and
+  status link once verified.
+- [ ] **M13 recording.** Rehearse and record both windows using the
+  [shot list](../demo-script.md). Check the configured local vision or OCR
+  provider on the fictional photo before recording that shot. Add the
+  recording link to the README.
