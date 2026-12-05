@@ -445,6 +445,21 @@ The selection applies the prespecified priority to each unanimous cascade: fewer
 Run 1 among 120 multi-option held-out cases: 7 unanimous, 0 with three valid draws that differed, 113 incomplete.
 Run 2 among 120 multi-option held-out cases: 102 unanimous, 14 with three valid draws that differed, 4 incomplete.
 
+### Models selected on dev after the first held-out run
+
+The small-tier draws are new. The large-tier draw per case is the original successful Devstral response, shared across the paired comparisons.
+
+| Run | Arm | Exact | Correct handoffs | Escalated | Unsafe | Invalid/failed calls | Settled USD per million cases |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dev-selected models | Cascade 3/3 | 133/160 | 17/40 | 10.6% | 0 | 1 | $46.51 |
+| Dev-selected models | Human cascade 3/3 | 135/160 | 19/40 | 10.6% | 0 | 1 | $46.51 |
+| Dev-selected models | Large only | 154/160 | 34/40 | 0.0% | 0 | 0 | $123.56 |
+
+Cascade 3/3 was -13.1 percentage points against large only (paired 95% interval -18.9 to -8.1). Estimated provider cost per case changed by -62.4%. This comparison did not establish the prespecified accuracy and cost criteria.
+Human cascade 3/3 was -11.9 percentage points against large only (paired 95% interval -18.1 to -6.5). Estimated provider cost per case changed by -62.4%. This comparison did not establish the prespecified accuracy and cost criteria.
+
+Final held-out vote counts: 103/120 unanimous, 16/120 with three valid draws that differed, and 1/120 incomplete. On 21/40 unresolvable cases, all three draws agreed on a concrete action instead of clarification.
+
 ## Intent routing and clarification
 
 The existing typed router and the tuned router use the same local model. Three prompt variants competed on development messages only. The development fit estimates correctness for model/rule agreement bins with a monotonic constraint. Low confidence asks for clarification and cannot authorize a case action. ECE is the expected calibration error over admitted predictions using five fixed bins. The baseline uses predefined confidence estimates because its model emits an intent without a probability.
