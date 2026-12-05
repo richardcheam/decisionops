@@ -33,7 +33,7 @@
 | M11 Policy retrieval with citations | DONE | roadmap/m11-policy-retrieval | Versioned clauses, staff-only explanatory citations, both retrieval paths measured. |
 | M11 v2 Hybrid policy retrieval | DONE | roadmap/m11-hybrid-retrieval | Scope, exact policy binding, v1/v2 report and local verification completed. |
 | M11 Titan selector default | DONE | roadmap/m11-retrieval-followup | Frozen independent retest met all promotion criteria. Full-text is the fallback. |
-| M7b Cascade judgement showcase | IN PROGRESS | roadmap/m7b-judgement-cascade | Corpus, evaluation and product path prepared. Paid comparison follows the preceding timing gates. |
+| M7b Cascade judgement showcase | DONE | roadmap/m7b-judgement-cascade | Comparison reported. Adoption gate failed under observed Nova throttling, so the roster stays opt-in. |
 | M11-scale Vector search at scale | DONE | roadmap/m11-scale-vector-search | Both scales measured. Lint and 574 serial PostgreSQL tests passed. |
 | M9 Nova Micro miss audit | TODO |  | Audit the 21 saved development misses offline. |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
@@ -932,3 +932,5 @@ Passes serially
   Preserve the panel and keep the roster opt-in. The serial release gate
   uses `bash /tmp/decisionops-roadmap-final-verify.sh m7b` in tmux, with
   `/tmp/m7b-final.log` recording EXIT.
+
+- M7b candidate `83c4150`. Serial gate: 590 passed in 700.10s (0:11:40).
