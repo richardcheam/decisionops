@@ -70,6 +70,34 @@ def judgement_summaries(root):
     return output
 
 
+def titan_policy_summary(path, questions, corpus):
+    from decisionops.chat.policy_answer import policy_answer
+    from evals.policy_titan_retest import score as score_retest
+
+    rows = []
+    for line in path.read_text().splitlines():
+        row = json.loads(line)
+        citations = row["citations"]
+        rows.append(
+            {
+                **row,
+                "latency_ms": row["total_ms"],
+                "cost_usd": 0.0,
+                "refused": not citations,
+                "answer": policy_answer({"citations": citations})["text"],
+            }
+        )
+    exact, lenient, refusals, errors, p95 = score_retest(rows, questions, corpus)
+    answerable = sum(bool(question["grades"]) for question in questions)
+    unsupported = len(questions) - answerable
+    return (
+        f"Titan V2 and MiniLM scored {exact}/{answerable} exact citations, "
+        f"{lenient}/{answerable} lenient citations and {refusals}/{unsupported} correct "
+        f"refusals with {errors} scope or edition errors in the frozen retest. "
+        f"Live Stockholm embeddings plus local retrieval and reranking took {p95:.0f} ms at p95."
+    )
+
+
 def policy_summary(root):
     directory = root / "results"
     heldout = directory / "m11-policy-retrieval-v2-heldout.jsonl"
@@ -78,6 +106,9 @@ def policy_summary(root):
     from evals import policy_v2_eval as policy
 
     corpus, questions, fingerprint = policy.load_benchmark()
+    retest = directory / "m11-policy-titan-selector-heldout.jsonl"
+    if retest.is_file():
+        return titan_policy_summary(retest, questions["heldout"], corpus)
     selection_path = directory / "m11-policy-retrieval-v2-selection.json"
     selection = policy.load_selection(selection_path, fingerprint)
     expected = policy.select_configuration(
