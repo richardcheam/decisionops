@@ -35,7 +35,7 @@
 | M11 Titan selector default | DONE | roadmap/m11-retrieval-followup | Frozen independent retest met all promotion criteria. Full-text is the fallback. |
 | M7b Cascade judgement showcase | DONE | roadmap/m7b-judgement-cascade | Comparison reported. Adoption gate failed under observed Nova throttling, so the roster stays opt-in. |
 | M11-scale Vector search at scale | DONE | roadmap/m11-scale-vector-search | Both scales measured. Lint and 574 serial PostgreSQL tests passed. |
-| M9 Nova Micro miss audit | TODO |  | Audit the 21 saved development misses offline. |
+| M9 Nova Micro miss audit | DONE | roadmap/m9-nova-score-audit | Offline audit rescored 29/50 to 31/50. |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
 | M12b private AWS preparation | DONE | roadmap/m12b-aws-preparation | Local private Compose, restore and both rollback failures verified. |
 | M12b AWS plan, apply and private preview | NEEDS HUMAN | roadmap/m12b-aws-preparation | Real account verification, resources and deployment are owner-run only. |
@@ -941,3 +941,5 @@ Passes serially
   No model calls were made. Focused audit tests passed 2/2. Full serial
   verification follows the M7b gate and is logged in `/tmp/m9-audit-final.log`.
 - M7b candidate `83c4150`. Serial gate: 590 passed in 700.10s (0:11:40).
+
+- M9 audit candidate `4639f2a`. Serial gate: 592 passed in 667.78s (0:11:07).
