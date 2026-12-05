@@ -776,3 +776,9 @@ Passes serially
   The latter three will integrate and verify after their predecessors.
 
 - M11 v2 candidate `8ee662ebd56e54eb900e8a9369df02bc7539b3c3` passed locked sync, lint and the full serial PostgreSQL suite (570 tests in `/tmp/m11v2-retest.log`). The 13-case browser journey and fresh pgvector Compose launch passed (`/tmp/m11v2-browser.log`, `/tmp/m11v2-compose-check.log`). All logs record EXIT=0. The lexical v1 baseline and frozen held-out ablations remain in the generated report. Dense promotion stays blocked on latency and reliable refusal. AWS permissions are owner work.
+
+- Integrated published M11 v2 into the M7b branch and retained both seed
+  options and both report sections. The host Ollama relay now accepts the
+  configured secondary judgement model, with a 60-second residency.
+  Focused check: `.venv/bin/pytest -q tests/test_policy_embedding_relay.py`
+  passed 2/2. Resume at the Bedrock probe after M11-scale finishes and merges.
