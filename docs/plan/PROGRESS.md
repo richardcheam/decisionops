@@ -40,7 +40,8 @@
 | M12b private AWS preparation | DONE | roadmap/m12b-aws-preparation | Local private Compose, restore and both rollback failures verified. |
 | M12b AWS plan, apply and private preview | NEEDS HUMAN | roadmap/m12b-aws-preparation | Real account verification, resources and deployment are owner-run only. |
 | M12b public deployment acceptance | BLOCKED | roadmap/m12b-aws-preparation | Public sandbox isolation, provider/spend limits, monitoring and live checks are outside the prepared private preview. |
-| M13 Packaging for reviewers | TODO |  | Expanded portfolio and demo acceptance under v3. |
+| M13 Packaging for reviewers | DONE | roadmap/m13-portfolio | Generated dossier, timed workflow checks, and clean clone verified. |
+| M13 recording and final narrated rehearsal | NEEDS HUMAN | roadmap/m13-portfolio | Follow the shot list and replace the recording placeholder. |
 
 ## Log
 
@@ -965,6 +966,8 @@ Passes serially
 - The first exact M13 suite passed 591 tests and failed the legacy README launcher assertion. The fix checks the documented `make demo` command and a dry run through the same shell launcher. The last-failed check passed. The full retry will verify the updated candidate before publication.
 
 - A separate dry-run reproduced GNU Make's directory messages when nested under `make test`. Stopped the earlier retry (54 passes, EXIT=2 in `/tmp/m13-makelevel-interrupted.log`) to verify the corrected candidate. The packaging tests passed 7/7 with `MAKELEVEL=1`. The exact serial retry remains in `/tmp/m13-final.log`.
+
+- M13 candidate `2dea106e8b2c03a8bc0a065d5ae30b39edd8e952` passed locked sync, lint, report regeneration and the full serial suite (592 passed in 690.67s (0:11:30)). Fresh clone plus `make demo` in rules mode passed. See `/tmp/m13-final.log` and `/tmp/m13-candidate-demo.log` for EXIT=0.
 
 ### Owner checklist
 
