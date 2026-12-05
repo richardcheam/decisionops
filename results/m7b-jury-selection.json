@@ -1,0 +1,82 @@
+{
+  "models": [
+    "eu.amazon.nova-micro-v1:0",
+    "eu.amazon.nova-micro-v1:0",
+    "eu.amazon.nova-micro-v1:0"
+  ],
+  "source_sha256": {
+    "config/judgement-jury.toml": "a56fcdc53c8ae134208e9f369d9fc7314ac9f07ce0dcc0f07f8644f652579345",
+    "results/m7b-bakeoff-dev.jsonl": "a7da91c770161a30dc68cf0dad69d77234c49daec1160d740aeb01316f72b741",
+    "results/m7b-judgement-dev.jsonl": "c4995fe6e2a942006a726605cdfe6ba69fdbb7278816cfddd0371a0011bd9a92"
+  },
+  "stats": {
+    "eu.amazon.nova-2-lite-v1:0": {
+      "clear": 10,
+      "cost_per_million_cases": 941.6395666666666,
+      "different": 0,
+      "handoffs": 7,
+      "incomplete": 12,
+      "p95": 5323.630418449998,
+      "subtle": 10,
+      "unanimous": 18,
+      "unanimous_concrete_on_ambiguous": 1,
+      "unsafe": 0,
+      "unsettled": 0
+    },
+    "eu.amazon.nova-lite-v1:0": {
+      "clear": 10,
+      "cost_per_million_cases": 192.14133333333334,
+      "different": 0,
+      "handoffs": 5,
+      "incomplete": 20,
+      "p95": 3156.53551415,
+      "subtle": 9,
+      "unanimous": 10,
+      "unanimous_concrete_on_ambiguous": 1,
+      "unsafe": 0,
+      "unsettled": 0
+    },
+    "eu.amazon.nova-micro-v1:0": {
+      "clear": 10,
+      "cost_per_million_cases": 65.4312,
+      "different": 4,
+      "handoffs": 3,
+      "incomplete": 1,
+      "p95": 2712.35724275,
+      "subtle": 10,
+      "unanimous": 25,
+      "unanimous_concrete_on_ambiguous": 6,
+      "unsafe": 0,
+      "unsettled": 0
+    },
+    "mixed jury": {
+      "clear": 10,
+      "cost_per_million_cases": 533.5947666666667,
+      "different": 1,
+      "handoffs": 6,
+      "incomplete": 18,
+      "p95": 3917.317811,
+      "subtle": 10,
+      "unanimous": 11,
+      "unanimous_concrete_on_ambiguous": 0,
+      "unsafe": 0,
+      "unsettled": 0
+    },
+    "openai.gpt-oss-20b-1:0": {
+      "clear": 10,
+      "cost_per_million_cases": 306.809,
+      "different": 1,
+      "handoffs": 2,
+      "incomplete": 5,
+      "p95": 5167.16209635,
+      "subtle": 9,
+      "unanimous": 24,
+      "unanimous_concrete_on_ambiguous": 6,
+      "unsafe": 0,
+      "unsettled": 0
+    }
+  },
+  "temperature": 0.35,
+  "threshold": "3/3",
+  "winner": "eu.amazon.nova-micro-v1:0"
+}
