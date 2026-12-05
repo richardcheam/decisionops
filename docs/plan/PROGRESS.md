@@ -916,3 +916,9 @@ Passes serially
   safety gates before marking the milestone or publishing.
 
 - Release candidate `5e72a339d346acf38c22db90445a9e098d8e2beb` passed locked sync, lint, report/regression checks (579 passed in 660.08s (0:11:00)). The isolated app image build and no-network dependency smoke passed in `/tmp/m11-promotion-image.log`. Both logs ended EXIT=0.
+- Titan promotion reached origin/main at `a478c00` and passed 579 serial
+  PostgreSQL tests. The five-case M7b probe made 20 calls and accounted
+  for $0.001006116 with zero unsettled usage. Its one JSON decoding error
+  is a model output failure and remains in the dev observations. The
+  wrapper now lets that error class through while still stopping on
+  infrastructure errors. Resume the rest of dev under the same ledger.
