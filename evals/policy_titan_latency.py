@@ -3,7 +3,6 @@
 from argparse import ArgumentParser
 from datetime import date
 from hashlib import sha256
-from math import isfinite
 import json
 import os
 from pathlib import Path
@@ -18,6 +17,7 @@ from decisionops.store.policy_search import (
     SearchOptions,
     index_policy_clauses,
     load_policy_clauses,
+    rank_policy_passages,
     search_policy,
 )
 from evals.metrics import quantile
@@ -107,15 +107,10 @@ def run(output, retest_dir=None, *, index_only=False):
                 retrieval = (perf_counter() - start) * 1000
                 citations = []
                 if reranker and candidates:
-                    scores = reranker.score(
-                        question["query"], [clause.passage(False) for clause in candidates]
+                    ranked = rank_policy_passages(
+                        question["query"], candidates, reranker, cutoff=protocol["cutoff"]
                     )
-                    if len(scores) != len(candidates) or not all(isfinite(x) for x in scores):
-                        raise ValueError("Invalid selector response")
-                    ranked = sorted(zip(scores, candidates, strict=True), key=lambda pair: -pair[0])
-                    citations = [
-                        clause.citation() for score, clause in ranked if score >= protocol["cutoff"]
-                    ][: protocol["quote_cap"]]
+                    citations = [clause.citation() for clause in ranked[: protocol["quote_cap"]]]
                 elapsed = (perf_counter() - start) * 1000
                 print(
                     json.dumps(

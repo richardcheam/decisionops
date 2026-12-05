@@ -223,3 +223,44 @@ def test_auto_uses_the_frozen_dense_profile_for_a_matching_local_index(indexed, 
     dense = configured_search_policy(connection, "mots différents", **scope)
     assert [clause.clause_id for clause in dense] == ["fr-current"]
     assert configured_search_policy(connection, "parcel", **scope) == []
+
+
+def test_default_titan_selects_citations_and_preserves_a_genuine_refusal(indexed, monkeypatch):
+    from decisionops.llm import policy_models
+    from decisionops.store.policy_search import configured_search_policy, index_policy_clauses
+
+    class Selector:
+        def score(self, query, passages):
+            return [0.8 if query.startswith("mots") else 0.1] * len(passages)
+
+    from evals.policy_titan_retest import load_protocol
+
+    monkeypatch.delenv("COMMERCE_POLICY_SEARCH_MODE", raising=False)
+    monkeypatch.setenv("COMMERCE_POLICY_RERANKER_DIR", "/model")
+    monkeypatch.setattr(
+        policy_models, "frozen_policy_selector", lambda _: (load_protocol(), Selector())
+    )
+    monkeypatch.setattr(policy_models, "BedrockEmbedder", lambda *_: FakeEmbedder())
+    connection, _ = indexed
+    scope = dict(store_id="one", language="fr", as_of=date(2026, 8, 1))
+    assert [
+        clause.clause_id
+        for clause in configured_search_policy(connection, "mots différents", **scope)
+    ] == ["fr-current"]
+    # The selector has sufficient evidence to refuse despite a lexical match.
+    assert configured_search_policy(connection, "colis endommagés", **scope) == []
+
+    class Unavailable(FakeEmbedder):
+        def embed_query(self, query):
+            from botocore.exceptions import EndpointConnectionError
+
+            raise EndpointConnectionError(endpoint_url="https://bedrock.invalid")
+
+    monkeypatch.setattr(policy_models, "BedrockEmbedder", lambda *_: Unavailable())
+    assert [
+        clause.clause_id
+        for clause in configured_search_policy(connection, "colis endommagés", **scope)
+    ] == ["fr-current"]
+    indexed_clause = replace(indexed[1], clause_id="incomplete-clause")
+    index_policy_clauses(connection, [indexed_clause])
+    assert len(configured_search_policy(connection, "colis endommagés", **scope)) == 2

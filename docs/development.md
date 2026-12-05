@@ -269,7 +269,7 @@ The demo and CI use the pinned pgvector PostgreSQL image. Existing PostgreSQL
 16 deployments need the pgvector extension files available on the server
 before upgrading to migration 0024. The migration enables the extension. The
 demo indexes its frozen clauses during the normal seed. Full-text lookup works
-before any vector indexing and needs no credentials. The demo defaults to full-text
+before any vector indexing and needs no credentials. The default demo uses the full-text fallback
 search. The dense profile missed the 300 ms p95 budget on held-out questions,
 so it remains opt-in via `COMMERCE_POLICY_SEARCH_MODE=auto` with a local index.
 That uses the frozen dense threshold of 0.50 with a full-text fallback if
@@ -385,3 +385,36 @@ The same journal and its `.calls` ledger resume interrupted work. After a
 complete authorized run, copy the observations to
 `results/m11-policy-titan-selector-heldout.jsonl` and regenerate the report.
 The original held-out files are inputs and remain unchanged.
+
+### Product policy search
+
+The default `titan` mode uses Stockholm Titan Text Embeddings V2, at most
+five scoped dense candidates, and the pinned MiniLM selector from the
+independent retest. It falls back to PostgreSQL full-text when the active
+policy edition lacks a complete Titan index, the pinned selector is missing,
+or inference fails. A successful selector refusal returns no citations.
+Set `COMMERCE_POLICY_SEARCH_MODE=lexical` to always use full-text.
+
+The app image includes the `commerce-policy` dependency group. For a native
+checkout, install it with `uv sync --locked --group commerce --group commerce-policy`.
+Place the two pinned MiniLM files from the reranker comparison in a directory
+and point `COMMERCE_POLICY_RERANKER_DIR` to it. For containers, mount that
+directory read-only in the API container and set the variable to the
+container path. The runtime verifies both artifact hashes. Configure an
+approved workload identity with access to the Stockholm Titan runtime and
+allow outbound HTTPS to that endpoint before enabling this in a hosted API.
+The existing private-preview Compose rehearsal has internal networking and
+continues to exercise the fallback. No deployed environment was changed.
+
+To prepare Titan vectors in an isolated fictional demo database, use the
+demo seeder once with the approved credentials:
+
+```bash
+COMMERCE_POLICY_EMBEDDING_PROVIDER=bedrock \
+  uv run --locked --group commerce --group commerce-policy \
+  python -m decisionops.store.portfolio_seed --policy-embeddings
+```
+
+This seeds fictional data. Keep it separate from production store data. A
+store rollout should index the actual published policy edition via
+`index_policy_clauses` with `BedrockEmbedder`.

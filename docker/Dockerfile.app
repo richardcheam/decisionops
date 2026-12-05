@@ -6,7 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils t
 FROM base AS dependencies
 RUN pip install --no-cache-dir uv==0.12.19
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --only-group commerce --no-python-downloads --python /usr/local/bin/python
+RUN uv sync --locked --only-group commerce --only-group commerce-policy --no-python-downloads --python /usr/local/bin/python
 FROM base
 COPY --from=dependencies /opt/commerce-venv /opt/commerce-venv
 COPY decisionops ./decisionops

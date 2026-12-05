@@ -126,6 +126,8 @@ Policy chunks are whole clauses. PostgreSQL stores the text, edition and date
 alongside the case database. It can apply those filters in the same query on
 either side of hybrid search. GIN supports French and English full-text search.
 The pgvector HNSW indexes use half-precision vectors and cosine distance.
+The product prefers the frozen Titan V2 and MiniLM selector when the current edition is fully indexed and the model is available. Full-text preserves policy lookup when those prerequisites are unavailable. A verified refusal stays a refusal.
+
 The hybrid mode combines lexical and dense ranks with reciprocal rank fusion.
 Contextual headers, multilingual reranking and parent-section context are
 independently configurable. The staff rules and approval path do not read

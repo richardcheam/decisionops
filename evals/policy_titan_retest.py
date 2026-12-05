@@ -109,7 +109,7 @@ def render_retest(root=ROOT):
     decision = (
         "Keep full-text as the product default. Titan missed: " + ", ".join(missed) + "."
         if missed
-        else "Titan passed the registered promotion criteria."
+        else "Titan passed the registered promotion criteria. The product now prefers the frozen Titan and MiniLM path, with full-text fallback when the models or matching index are unavailable."
     )
     lines = [
         "\n#### Titan and MiniLM independent retest (selected on dev after the first held-out run)",

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from functools import lru_cache
+from hashlib import file_digest
 import json
 import os
 from pathlib import Path
@@ -159,6 +160,17 @@ class LocalReranker:
             None, {spec.name: fields[spec.name] for spec in session.get_inputs()}
         )
         return logits.reshape(-1).tolist()
+
+
+@lru_cache(maxsize=4)
+def frozen_policy_selector(directory: Path):
+    manifest = Path(__file__).resolve().parents[2] / "data/policies/v2/titan-retest.json"
+    contract = json.loads(manifest.read_text())
+    for name in (RERANKER_WEIGHTS, "tokenizer.json"):
+        with (directory / name).open("rb") as artifact:
+            if file_digest(artifact, "sha256").hexdigest() != contract["artifact_sha256"][name]:
+                raise ValueError("Policy selector weights do not match the measured release")
+    return contract, LocalReranker(directory, contract["reranker"])
 
 
 @dataclass(frozen=True)

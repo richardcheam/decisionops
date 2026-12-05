@@ -234,8 +234,7 @@ def production_latency(root):
         "",
         f"The unthresholded Titan ranking reached {quality['recall_at_5']:.1%} recall@5, "
         f"{quality['citation_correct']:.1%} exact citation and {quality['refusal_correct']:.1%} "
-        "correct unsupported refusal on dev. Full-text stays the default while correct refusal "
-        "and citation quality lack independent evidence.",
+        "correct unsupported refusal on dev. The independent retest below used a frozen MiniLM gate.",
         "",
     ]
     return "\n".join(lines)

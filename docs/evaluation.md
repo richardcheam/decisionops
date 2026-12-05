@@ -527,7 +527,7 @@ From the laptop, 45 serial development queries used Titan Text Embeddings V2 in 
 | Scoped retrieval and ranking | 3.2 ms | 3.8 ms |
 | Combined | 95.1 ms | 116.1 ms |
 
-The unthresholded Titan ranking reached 90.0% recall@5, 7.5% exact citation and 0.0% correct unsupported refusal on dev. Full-text stays the default while correct refusal and citation quality lack independent evidence.
+The unthresholded Titan ranking reached 90.0% recall@5, 7.5% exact citation and 0.0% correct unsupported refusal on dev. The independent retest below used a frozen MiniLM gate.
 
 #### Dense citation selector (added after the first held-out run)
 
@@ -546,4 +546,17 @@ Both cross-encoders score the first five dense hits. The selector ranks those hi
 
 Titan totals add each saved Stockholm embedding-plus-PostgreSQL timing to the CPU reranker time measured on the same question. The replay used two pinned CPU cores while serial tests ran on the same host. These estimates cover sequential retrieval latency with a local reranker. The hosted app and a hosted reranker remain unmeasured. The gate results are calibrated on the same dev questions used for scoring, including only five unsupported questions.
 
-Keep full-text as the product default. Titan with MiniLM is the candidate for an independent retest: its estimated p95 fits the 300 ms budget, but it gives exact citations for only 13 of 40 answerable dev questions. BGE gains five exact citations at a p95 above one second. The five successful refusals per gated variant are in-sample, so they cannot establish refusal reliability.
+The dev comparison nominated Titan with MiniLM for an independent retest. Its estimated p95 fits the 300 ms budget, and it gives exact citations for only 13 of 40 answerable dev questions. BGE gains five exact citations at a p95 above one second. The five successful refusals per gated variant are in-sample, so they cannot establish refusal reliability.
+
+#### Titan and MiniLM independent retest (selected on dev after the first held-out run)
+
+Under the two-quote cap, 0/128 answerable held-out questions and 0/40 answerable dev questions require more than two clauses. The held-out exact-citation ceiling is 128/128. Lenient credit requires at least one required clause and all citations verified and relevant. The previous held-out results and selections are unchanged.
+
+Titan ranked the top five with no cosine floor. MiniLM selected up to two after the frozen dev cutoff of 0.26195014. Time includes the live Stockholm embedding call, local PostgreSQL retrieval and local CPU reranking in a single request. It excludes the web app and a network hop to a hosted database.
+
+| Arm | Exact citations | Lenient citations | Correct refusals | Scope/version errors | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full-text, original records | 23/128 | 24/128 | 3/16 | 0 | 2.1 ms |
+| Titan + MiniLM, frozen cutoff | 42/128 | 48/128 | 16/16 | 0 | 261.5 ms |
+
+Titan passed the registered promotion criteria. The product now prefers the frozen Titan and MiniLM path, with full-text fallback when the models or matching index are unavailable.

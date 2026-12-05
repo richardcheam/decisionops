@@ -809,3 +809,13 @@ Passes serially
   Check `/tmp/m11-titan-retest.log` and the resumable journal
   `runs/m11-followup/titan-retest.jsonl`. Cohere Rerank 3.5 is outside this
   Stockholm run because AWS does not list Stockholm for that model.
+- Independent retest EXIT=0, 144 unique held-out observations. No answerable
+  question exceeded the two-quote cap (0/128 held-out, 0/40 dev). Full-text
+  scored 23/128 exact, 24/128 lenient and 3/16 refusals. Titan + MiniLM scored
+  42/128, 48/128, 16/16, zero scope/version errors and 261.5 ms retrieval
+  p95, meeting the predeclared promotion criteria. The product default
+  now uses the frozen configuration when the matching index and artifacts
+  are ready. Missing prerequisites and provider failures fall back to
+  scoped full-text. A genuine refusal remains empty. No AWS resources changed.
+- Scale passed 574 serial tests and was fast-forwarded to origin/main at
+  `4c20c4a`. Integrate it before the follow-up release gate.
