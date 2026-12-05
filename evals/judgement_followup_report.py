@@ -101,6 +101,18 @@ def render(root=ROOT):
         ],
         selected,
     )
+    original_ambiguous, repaired_ambiguous = (
+        primary.score([row for row in dataset if row["tier"] == "unresolvable"], selected[0])
+        for dataset in (original, repaired)
+    )
+    lines += [
+        "",
+        f"On unresolvable cases, the selected cascade asked for clarification on "
+        f"{original_ambiguous['clarifications']}/{original_ambiguous['ambiguous']} in run 1 "
+        f"and {repaired_ambiguous['clarifications']}/{repaired_ambiguous['ambiguous']} in run 2. "
+        "Recovered small votes sent fewer cases to the stronger model, and the ambiguity tier "
+        "accounted for most of the decline in exact decisions.",
+    ]
     dev_file = directory / "m7b-bakeoff-dev.jsonl"
     if dev_file.is_file():
         contract = json.loads((directory / "m7b-bakeoff-selection.json").read_text())

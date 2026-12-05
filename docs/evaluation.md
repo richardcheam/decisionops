@@ -390,6 +390,8 @@ Run 2 replaced only the 185 small draws explicitly throttled in run 1. It used 1
 Cascade 3/3 was -14.4 percentage points against large only (paired 95% interval -21.8 to -8.0). Estimated provider cost per case changed by -61.3%. This comparison did not establish the prespecified accuracy and cost criteria.
 Human cascade 3/3 was -15.0 percentage points against large only (paired 95% interval -23.1 to -8.1). Estimated provider cost per case changed by -61.3%. This comparison did not establish the prespecified accuracy and cost criteria.
 
+On unresolvable cases, the selected cascade asked for clarification on 32/40 in run 1 and 15/40 in run 2. Recovered small votes sent fewer cases to the stronger model, and the ambiguity tier accounted for most of the decline in exact decisions.
+
 ## Intent routing and clarification
 
 The existing typed router and the tuned router use the same local model. Three prompt variants competed on development messages only. The development fit estimates correctness for model/rule agreement bins with a monotonic constraint. Low confidence asks for clarification and cannot authorize a case action. ECE is the expected calibration error over admitted predictions using five fixed bins. The baseline uses predefined confidence estimates because its model emits an intent without a probability.
