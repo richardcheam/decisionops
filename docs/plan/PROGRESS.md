@@ -962,3 +962,13 @@ Passes serially
   and [AWS pricing](https://aws.amazon.com/bedrock/pricing/). The optional
   large-tier sweep is deferred and the original successful Devstral
   results remain the large comparison.
+- Bake-off projection at published rates is $0.3075 for up to 450 additional
+  development draws and $0.7510 for the 360 held-out draws at the highest
+  priced candidate. These are conservative token planning estimates,
+  excluding failed attempts. The original reservations remain in the
+  shared $3 hard-cap ledger. Reuse the validly dispatched Nova Micro dev
+  panel and the original Devstral draws. The asynchronous chain
+  `m7b-followup-chain` freezes recovery and checks the report before any
+  bake-off inference, then commits the dev selection before opening the
+  held-out run. Check `/tmp/m7b-followup-chain.log` for EXIT and the
+  `runs/m7b-followup/bakeoff/` journals.
