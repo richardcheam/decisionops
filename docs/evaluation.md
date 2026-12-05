@@ -528,3 +528,22 @@ From the laptop, 45 serial development queries used Titan Text Embeddings V2 in 
 | Combined | 95.1 ms | 116.1 ms |
 
 The unthresholded Titan ranking reached 90.0% recall@5, 7.5% exact citation and 0.0% correct unsupported refusal on dev. Full-text stays the default while correct refusal and citation quality lack independent evidence.
+
+#### Dense citation selector (added after the first held-out run)
+
+Both cross-encoders score the first five dense hits. The selector ranks those hits and cites up to two passages. With the gate enabled, it drops passages below the dev-selected cutoff and refuses if nothing passes. Each embedding and reranker pair has its own relevance cutoff. No Titan cosine cutoff was used. The Qwen candidate pool retains the original follow-up’s Qwen-only 0.40 cosine floor.
+
+| Embedding | Reranker | Arm | Cutoff | Exact citations | Correct refusals | Scope/version errors | p95 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen3 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select citations | — | 6/40 | 1/5 | 0 | 521 ms |
+| Qwen3 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select + refuse | 0.678907 | 13/40 | 5/5 | 0 | 521 ms |
+| Qwen3 | BAAI/bge-reranker-v2-m3 | Select citations | — | 6/40 | 1/5 | 0 | 1870 ms |
+| Qwen3 | BAAI/bge-reranker-v2-m3 | Select + refuse | -0.877421 | 18/40 | 5/5 | 0 | 1870 ms |
+| Titan V2 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select citations | — | 5/40 | 0/5 | 0 | 259 ms |
+| Titan V2 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select + refuse | 0.26195 | 13/40 | 5/5 | 0 | 259 ms |
+| Titan V2 | BAAI/bge-reranker-v2-m3 | Select citations | — | 5/40 | 0/5 | 0 | 1713 ms |
+| Titan V2 | BAAI/bge-reranker-v2-m3 | Select + refuse | -0.89616 | 18/40 | 5/5 | 0 | 1713 ms |
+
+Titan totals add each saved Stockholm embedding-plus-PostgreSQL timing to the CPU reranker time measured on the same question. The replay used two pinned CPU cores while serial tests ran on the same host. These estimates cover sequential retrieval latency with a local reranker. The hosted app and a hosted reranker remain unmeasured. The gate results are calibrated on the same dev questions used for scoring, including only five unsupported questions.
+
+Keep full-text as the product default. Titan with MiniLM is the candidate for an independent retest: its estimated p95 fits the 300 ms budget, but it gives exact citations for only 13 of 40 answerable dev questions. BGE gains five exact citations at a p95 above one second. The five successful refusals per gated variant are in-sample, so they cannot establish refusal reliability.

@@ -109,10 +109,17 @@ def render_selector(root):
         + [
             "",
             "Titan totals add each saved Stockholm embedding-plus-PostgreSQL timing to "
-            "the CPU reranker time measured on the same question. They estimate sequential "
+            "the CPU reranker time measured on the same question. The replay used two pinned "
+            "CPU cores while serial tests ran on the same host. These estimates cover sequential "
             "retrieval latency with a local reranker. The hosted app and a hosted reranker "
             "remain unmeasured. The gate results are calibrated on the same dev questions "
             "used for scoring, including only five unsupported questions.",
+            "",
+            "Keep full-text as the product default. Titan with MiniLM is the candidate for "
+            "an independent retest: its estimated p95 fits the 300 ms budget, but it gives "
+            "exact citations for only 13 of 40 answerable dev questions. BGE gains five "
+            "exact citations at a p95 above one second. The five successful refusals per "
+            "gated variant are in-sample, so they cannot establish refusal reliability.",
             "",
         ]
     )

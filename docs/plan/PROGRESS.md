@@ -789,3 +789,12 @@ Passes serially
   same MiniLM and BGE scorers used on Qwen. No additional Bedrock calls.
   The tmux session `m11-titan-selector` waits for serial verification to
   leave the laptop idle. Check `/tmp/m11-titan-selector.log` for EXIT.
+- Titan selector replay finished with EXIT=0 and 90 saved observations. The
+  recorded command used `taskset -c 4,5 uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 python -m evals.policy_dense_selector` with the paths above.
+  CPU replay was pinned while prior serial tests continued on the shared
+  host, so summed p95 is a component estimate. At separately selected cutoffs,
+  Titan + MiniLM was 13/40 exact citations, 5/5 refusals, estimated p95 259 ms.
+  Titan + BGE was 18/40, 5/5, and 1,713 ms. Qwen matched those citation/refusal
+  counts at 521 ms and 1,870 ms. Preserve full-text default. Titan + MiniLM
+  warrants independent validation before promotion. Original held-out
+  records remain byte-identical.
