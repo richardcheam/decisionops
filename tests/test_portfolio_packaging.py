@@ -34,7 +34,7 @@ class PortfolioPackagingTests(unittest.TestCase):
         self.assertNotIn("../stage5-correction", readme)
         self.assertIn("\nmake demo\n", readme)
         recipe = subprocess.run(
-            ["make", "--dry-run", "demo"],
+            ["make", "--no-print-directory", "--dry-run", "demo"],
             cwd=ROOT,
             capture_output=True,
             text=True,
