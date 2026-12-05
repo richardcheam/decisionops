@@ -940,3 +940,42 @@ Passes serially
   Original 29/50 and audited 31/50 are both in the regenerated report.
   No model calls were made. Focused audit tests passed 2/2. Full serial
   verification follows the M7b gate and is logged in `/tmp/m9-audit-final.log`.
+
+### M13 portfolio packaging
+
+- Prepared the v3.2 README, generated source-labelled comparisons, French
+  guide, architecture, technical write-up, timed shot list and CV line.
+  `python3 -m evals.report --check` and the portfolio relative-link check
+  passed. The live URL and recorded demo remain placeholders.
+- Fresh clone at `88a818d` ran `COMMERCE_DEMO_MODE=rules make demo`
+  with an isolated Compose project and loopback port 18191. Readiness in
+  79.8 s, both routes HTTP 200, project volume removed, EXIT=0 in
+  `/tmp/m13-demo-smoke.log`. Automated rehearsal (`/tmp/m13-rehearsal.log`,
+  EXIT=0): compact browser 26 passed and two profile skips, sweep browser
+  one passed, five API fixture checks passed. Both browser profiles asserted
+  one replacement and one reservation. The shot list records per-check
+  times and distinguishes the fixture paths from a live narrated run.
+- M13 full serial verification runs after M9 publication. The release
+  watcher logs `/tmp/m13-release.log` and `/tmp/m13-final.log`.
+
+### Owner checklist
+
+- [ ] **M6 human labels.** Label the 60 fictional drafts from the
+  [local Langfuse guide](../development.md#label-the-m6-fictional-staff-drafts).
+- [ ] **M6b optional consent labels.** Follow the existing 18-row local CSV
+  instructions above. Leave the enforcement run deferred. The reporting
+  gate missed the 5% false-block criterion and there is no enforcing run proposed.
+- [ ] **M7b optional rubric review.** Spot-check 20 fictional cases in
+  [the held-out judgement set](../../data/commerce/judgement-v1/heldout.jsonl).
+  Compare the customer thread against the structured preference and the
+  written [label rubric](../evaluation.md#label-rubric). Record disagreements
+  separately from the frozen labels.
+- [ ] **M12b private AWS preview.** Run the
+  [operator deployment and acceptance steps](../operations.md#publish-and-deploy-the-private-preview-human-run)
+  only after confirming the plan, access and costs. Public exposure is
+  separately blocked by the open launch requirements. Add the live URL and
+  status link once verified.
+- [ ] **M13 recording.** Rehearse and record both windows using the
+  [shot list](../demo-script.md). Check the configured local vision or OCR
+  provider on the fictional photo before recording that shot. Add the
+  recording link to the README.
