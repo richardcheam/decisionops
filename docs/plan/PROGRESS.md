@@ -713,3 +713,13 @@ Passes serially
   633 ms. This includes the live configuration/index check and is not
   a latency distribution. The embedding model was unloaded after that
   smoke. The research indexing CLI resumed all 352 saved embeddings.
+- Browser `EXIT=0` in `/tmp/m11v2-browser.log`: 13/13, one Lyon
+  replacement and reservation, zero paid calls. Fresh rules-mode Compose
+  reproduced readiness, pgvector 0.8.2, migration 0024 and 88 serving
+  clauses in `/tmp/m11v2-compose-check.log`. Its disposable project was
+  cleaned up. The full serial retest is the remaining promotion gate.
+- The durable tmux trigger `m11v2-promote-scale` waits for all three EXIT
+  codes before it can push main. It then queues the serial M11-scale run
+  with its own journal. Its log is `/tmp/m11v2-promote-scale.log`. Independent
+  preparation meanwhile is saved on the M7b, M9 audit and M13 branches.
+  The latter three will integrate and verify after their predecessors.
