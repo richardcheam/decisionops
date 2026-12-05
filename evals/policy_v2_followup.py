@@ -215,8 +215,8 @@ def render(root=ROOT):
         + table.getvalue()
         + "\nThe held-out results above are frozen. Full-text search remains the "
         "default pending independent quality and production-path latency evidence. "
-        "The Stockholm Titan V2 runtime probe returned AccessDeniedException for "
-        "bedrock:InvokeModel, so there is no hosted embedding latency result. "
+        "The production-path latency measurement uses Stockholm Titan V2 and disposable PostgreSQL. "
+        "See the production-path latency subsection when available. "
         "[Titan V2 regional availability](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-titan-text-embeddings-v2.html).\n"
     )
 
