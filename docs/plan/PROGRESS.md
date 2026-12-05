@@ -726,3 +726,26 @@ Passes serially
   The latter three will integrate and verify after their predecessors.
 
 - M11 v2 candidate `8ee662ebd56e54eb900e8a9369df02bc7539b3c3` passed locked sync, lint and the full serial PostgreSQL suite (570 tests in `/tmp/m11v2-retest.log`). The 13-case browser journey and fresh pgvector Compose launch passed (`/tmp/m11v2-browser.log`, `/tmp/m11v2-compose-check.log`). All logs record EXIT=0. The lexical v1 baseline and frozen held-out ablations remain in the generated report. Dense promotion stays blocked on latency and reliable refusal. AWS permissions are owner work.
+
+### M11 v2 follow-up
+
+- Added after the first held-out run. Compare on the original 45 dev questions
+  only. Held-out evidence, selection and tables remain frozen. Use original
+  full-text/dense fusion (up to 30 candidates), separate reranking from
+  per-passage abstention, and test a standalone refusal gate that scores the
+  top five dense results. The gate returns the same dense ranking or no answer.
+  Dev thresholds maximize the mean of exact-citation and unsupported-refusal
+  rates with deterministic tie breaking. These scores are in-sample.
+- Acquired the public ONNX BGE v2 M3 INT8 artifact at revision
+  `6f5ff65298512715a1e669753bc754d2bc8f367b` in the HDD cache. Runner and
+  output are separate from v2; focused ranking and citation checks passed.
+- Production-path latency is NEEDS HUMAN. The restricted application's
+  `InvokeModel` probe in `eu-north-1` returned `AccessDeniedException`.
+  Grant `bedrock:InvokeModel` on
+  `arn:aws:bedrock:eu-north-1::foundation-model/amazon.titan-embed-text-v2:0`
+  to the benchmark identity to enable it. Then build a separate Titan-backed
+  index and time embedding plus scoped PostgreSQL retrieval on dev. Local
+  CPU results do not set expectations for hosted network latency.
+- Keep full-text as the product default until the production-path latency
+  and independent citation/refusal evidence support changing it. The new
+  threshold is tuned on dev and cannot establish generalization.
