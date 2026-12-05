@@ -336,3 +336,16 @@ uv run --locked python -m evals.policy_v2_followup --report \
 Set `COMMERCE_TEST_DATABASE_URL` to the disposable database before indexing.
 The JSONL stores real score vectors and timings, with inputs hashed for resume.
 Keep the original held-out files unchanged.
+
+For the production-path latency comparison, use a separate disposable database
+with the restricted Bedrock identity authorized for Titan V2 in Stockholm.
+The runner creates matching index vectors and measures the 45 development
+queries. Keep the output and its sibling `.calls` ledger to resume an interrupted
+run. The ledger limits the total number of attempted requests to 760.
+
+```bash
+uv run --locked --all-groups python -m evals.policy_titan_latency \
+  --out runs/m11-followup/titan.jsonl
+uv run --locked --all-groups python -m evals.policy_titan_latency \
+  --report --out runs/m11-followup/titan.jsonl
+```

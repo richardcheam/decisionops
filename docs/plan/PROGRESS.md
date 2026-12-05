@@ -766,3 +766,18 @@ Passes serially
   imply a conservative upper estimate of $0.125 at the call cap.
   Command: `sg docker -c "bash /tmp/decisionops-titan-measure.sh"`.
   Check `/tmp/m11-titan.log` for EXIT and the JSONL under `runs/m11-followup/`.
+- Titan run completed with EXIT=0 (749 attempts, 704 index embeddings and
+  45 development queries). End-to-end dense retrieval p50/p95 was
+  95.1/116.1 ms, including Bedrock embedding p50/p95 of 91.9/113.0 ms.
+  The laptop called the Stockholm endpoint and searched disposable loopback
+  PostgreSQL. There was no deployment or AWS resource change. The earlier
+  IAM block is resolved. Unthresholded Titan was 90.0% Recall@5, 3/40
+  exact citations and 0/5 correct unsupported refusals. Keep full-text as
+  the default on quality grounds. The original held-out journal and
+  selection are unchanged.
+- Both local rerankers completed the 45 dev questions (90 records total).
+  Without a cutoff, each reached 92.5% Recall@5 from the matched 90.0%
+  hybrid baseline. Passage filtering traded recall for correct refusals.
+  Both dense refusal gates refused 5/5 unsupported questions on dev, but
+  exact citations were 3/40 (MiniLM) and 5/40 (BGE). Thresholds were selected
+  on those same questions. Do not treat them as independent evidence.
