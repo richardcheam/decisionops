@@ -348,6 +348,8 @@ The serial run used ollama:qwen3-embedding:0.6b and cross-encoder/mmarco-mMiniLM
 
 Development selected **Dense with stricter abstention** at 268.44 ms p95 against a 300 ms budget. The rule gates on the development p95 and zero store, language and version errors, then ranks by the mean of complete-answer and correct-refusal rates, with nDCG@10 and latency as tie-breakers. The configuration was frozen before held-out retrieval. On held-out questions, it took 346.68 ms at p95, produced 0 wrong-version citations and correctly refused 4/16 unsupported questions.
 
+The selected dense profile exceeded the held-out latency budget. The demo keeps its full-text default. Unsupported queries still receive unrelated clauses in some cases, so the dense profile is an opt-in aid for staff review.
+
 | Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | V1 lexical algorithm on v2 corpus | 144 | 73.8% [66.4%, 81.2%] | 0.679 [0.606, 0.753] | 0.700 [0.632, 0.772] | 38.7% [33.9%, 43.8%] | 12.5% [7.8%, 19.3%] | 0.0% [0.0%, 19.4%] | 0 / 0 | 0.44 [0.43, 0.49] | 0.56 [0.54, 0.58] | $0.000000 |

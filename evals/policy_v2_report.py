@@ -181,6 +181,15 @@ def render(results_path=RESULTS, *, dev_path=DEV_RESULTS, selection_path=SELECTI
                 "",
             ]
         )
+        if p95 > diagnostic["budget_ms"]:
+            lines.extend(
+                [
+                    "The selected dense profile exceeded the held-out latency budget. The demo keeps "
+                    "its full-text default. Unsupported queries still receive unrelated clauses in "
+                    "some cases, so the dense profile is an opt-in aid for staff review.",
+                    "",
+                ]
+            )
     else:
         lines += ["No measured development configuration met its latency and citation gates.", ""]
     lines.extend(

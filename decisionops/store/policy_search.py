@@ -106,7 +106,7 @@ class SearchOptions:
             value = os.getenv("COMMERCE_POLICY_" + name)
             return float(value) if value else None
 
-        mode = os.getenv("COMMERCE_POLICY_SEARCH_MODE", "auto")
+        mode = os.getenv("COMMERCE_POLICY_SEARCH_MODE", "lexical")
         return cls(
             mode="lexical" if mode == "auto" else mode,
             headers=os.getenv("COMMERCE_POLICY_HEADERS") == "1",
@@ -115,7 +115,7 @@ class SearchOptions:
             candidate_limit=int(os.getenv("COMMERCE_POLICY_CANDIDATES", "30")),
             min_dense_similarity=threshold("MIN_DENSE_SIMILARITY"),
             min_rerank_score=threshold("MIN_RERANK_SCORE"),
-            min_lexical_terms=int(os.getenv("COMMERCE_POLICY_MIN_LEXICAL_TERMS", "1")),
+            min_lexical_terms=int(os.getenv("COMMERCE_POLICY_MIN_LEXICAL_TERMS", "2")),
         )
 
 
@@ -397,7 +397,7 @@ def configured_search_policy(
         policy_version=policy_version,
         limit=limit,
     )
-    if os.getenv("COMMERCE_POLICY_SEARCH_MODE", "auto") == "auto":
+    if os.getenv("COMMERCE_POLICY_SEARCH_MODE", "lexical") == "auto":
         if settings.embedding_provider == "ollama":
             embedder = settings.embedder()
             indexed = connection.scalar(

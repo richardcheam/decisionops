@@ -691,3 +691,25 @@ Passes serially
   The AWS regional matrix lists the Titan Text Embeddings v2 model in
   Stockholm. Enable access or adjust IAM only as the account owner. M12b
   remains NEEDS HUMAN.
+
+- M11 v2 local evaluation completed with 352 indexed clauses, 365
+  development observations and 1,168 held-out observations. The first
+  dev wrapper failed at its final move because `m11_out` was unset.
+  The subsequent calibration resumed the saved records, wrote the
+  stricter candidate, and froze selection before the held-out runner
+  began. Held-out `EXIT=0` is in `/tmp/m11v2-heldout.log`. Strict dense
+  had 86.3% recall@5 and zero wrong-version citations, but 346.68 ms
+  retrieval p95 versus 300 ms and refused only 4/16 unsupported questions.
+  Retain the full-text default. Treat dense promotion and reliable
+  abstention as open. No AWS changes or paid calls.
+- First full serial gate ended `EXIT=1` in `/tmp/m11v2-final.log`.
+  It passed 569 tests and detected actual Alembic drift in the policy
+  indexes. Added matching generated-column/index metadata and halfvec
+  reflection. Eleven targeted PostgreSQL tests then passed, including
+  the migration comparison. Resume with `/tmp/m11v2-retest.log` and
+  `/tmp/m11v2-browser.log`. Browser tests exercise the real app.
+- A configured local dense lookup returned the expected v100 clause first
+  after the measured runs. One end-to-end search-function smoke took
+  633 ms. This includes the live configuration/index check and is not
+  a latency distribution. The embedding model was unloaded after that
+  smoke. The research indexing CLI resumed all 352 saved embeddings.

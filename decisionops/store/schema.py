@@ -1140,8 +1140,17 @@ carrier_claims = sa.Table(
 class HalfVector(sa.types.UserDefinedType):
     cache_ok = True
 
+    def __init__(self, dimensions=1024):
+        self.dimensions = dimensions
+
     def get_col_spec(self, **kw):
-        return "halfvec(1024)"
+        return f"halfvec({self.dimensions})"
+
+
+_POLICY_LANGUAGE_CONFIG = (
+    "CASE language WHEN 'fr' THEN 'pg_catalog.french'::regconfig "
+    "ELSE 'pg_catalog.english'::regconfig END"
+)
 
 
 policy_clauses = sa.Table(
@@ -1164,6 +1173,46 @@ policy_clauses = sa.Table(
     sa.Column("embedding_model", sa.String),
     sa.Column("embedding", HalfVector()),
     sa.Column("contextual_embedding", HalfVector()),
-    sa.Column("lexical", TSVECTOR, nullable=False),
-    sa.Column("contextual_lexical", TSVECTOR, nullable=False),
+    sa.Column(
+        "lexical",
+        TSVECTOR,
+        sa.Computed(
+            f"to_tsvector({_POLICY_LANGUAGE_CONFIG}, title || ' ' || text)", persisted=True
+        ),
+        nullable=False,
+    ),
+    sa.Column(
+        "contextual_lexical",
+        TSVECTOR,
+        sa.Computed(f"to_tsvector({_POLICY_LANGUAGE_CONFIG}, contextual_passage)", persisted=True),
+        nullable=False,
+    ),
+    sa.CheckConstraint("language IN ('en', 'fr')"),
+    sa.CheckConstraint("version > 0"),
+    sa.CheckConstraint("(parent_section IS NULL) = (parent_text IS NULL)"),
+    sa.CheckConstraint("(embedding_model IS NULL) = (embedding IS NULL)"),
+    sa.CheckConstraint("(embedding_model IS NULL) = (contextual_embedding IS NULL)"),
 )
+sa.Index(
+    "commerce_policy_clauses_scope",
+    policy_clauses.c.store_id,
+    policy_clauses.c.effective_from.desc(),
+    policy_clauses.c.version.desc(),
+    policy_clauses.c.language,
+    postgresql_where=policy_clauses.c.authoritative,
+)
+for name in ("lexical", "contextual_lexical"):
+    sa.Index(
+        f"commerce_policy_clauses_{name}_gin",
+        policy_clauses.c[name],
+        postgresql_using="gin",
+        postgresql_where=policy_clauses.c.authoritative,
+    )
+for name in ("embedding", "contextual_embedding"):
+    sa.Index(
+        f"commerce_policy_clauses_{name}_hnsw",
+        policy_clauses.c[name],
+        postgresql_using="hnsw",
+        postgresql_ops={name: "halfvec_cosine_ops"},
+        postgresql_where=policy_clauses.c.authoritative & policy_clauses.c[name].is_not(None),
+    )
