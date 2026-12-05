@@ -758,3 +758,11 @@ Passes serially
   `results/` filename and regenerate `docs/evaluation.md`.
   The original held-out journal SHA-256 is
   `40ac46abdebc23fd70dfc9f7d18c4b1a32fae94ef32406de25734f037e174abc`.
+- Owner confirmed the Stockholm Titan V2 runtime permission was granted.
+  The latency run uses 352 fictional clauses (two index views per clause)
+  and 45 dev queries, with a durable limit of 760 requests, no SDK retries,
+  no trace export and no AWS resource changes. The model's 8,192-token
+  maximum and AWS's published example rate of $0.02 per million input tokens
+  imply a conservative upper estimate of $0.125 at the call cap.
+  Command: `sg docker -c "bash /tmp/decisionops-titan-measure.sh"`.
+  Check `/tmp/m11-titan.log` for EXIT and the JSONL under `runs/m11-followup/`.
