@@ -112,7 +112,7 @@ Shadow mode recorded 99.4% agreement over 640 trials, with 4 would-be approvals 
 
 The held-out judgement comparison is pending frozen results.
 
-Pending frozen v2 held-out results.
+Dense with stricter abstention reached 86.3% recall@5, answered 25/128 supported questions completely and correctly refused 4/16 unsupported questions. It returned 0 wrong-edition and 0 wrong-scope citations across 144 held-out fictional queries. Retrieval and quote formatting took 347 ms at p95.
 
 Pending frozen vector-scale results.
 

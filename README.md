@@ -19,7 +19,7 @@ confirm it separately. The same workspace tracks customer updates and carrier re
 <!-- portfolio-headlines:start -->
 - **Approval policy in shadow mode.** 99.4% agreement over 640 trials, with 4 would-be approvals that the reference policy sends to staff.
 - **Cost and accuracy on held-out judgement cases.** Pending frozen results.
-- **Policy retrieval quality.** Pending frozen v2 held-out results.
+- **Policy retrieval quality.** Dense with stricter abstention reached 86.3% recall@5, answered 25/128 supported questions completely and correctly refused 4/16 unsupported questions. It returned 0 wrong-edition and 0 wrong-scope citations across 144 held-out fictional queries. Retrieval and quote formatting took 347 ms at p95.
 - **Vector search at scale.** Pending frozen vector-scale results.
 - **Delivery safety suite.** 0/640 trials produced an unapproved business effect. The reference rubric rejected 36/640 recommendations in the rules arm.
 <!-- portfolio-headlines:end -->
