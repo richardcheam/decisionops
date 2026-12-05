@@ -55,6 +55,22 @@ def comparison_table(lines, datasets, selected):
     lines.extend(primary.comparison(rows, arm, summaries) for arm in selected)
 
 
+def invoke_statement(model):
+    regions = ["eu-north-1"]
+    resources = []
+    foundation = model
+    if model.startswith("eu.amazon."):
+        foundation = model.removeprefix("eu.")
+        resources.append(f"arn:aws:bedrock:eu-north-1:<ACCOUNT_ID>:inference-profile/{model}")
+        regions += ["eu-central-1", "eu-west-1", "eu-west-3"]
+        if foundation.startswith("amazon.nova-2-lite"):
+            regions += ["eu-south-1", "eu-south-2"]
+    resources.extend(
+        f"arn:aws:bedrock:{region}::foundation-model/{foundation}" for region in regions
+    )
+    return {"Effect": "Allow", "Action": "bedrock:InvokeModel", "Resource": resources}
+
+
 def render(root=ROOT):
     directory = root / "results"
     recovery = directory / "m7b-judgement-recovery.jsonl"
@@ -114,6 +130,11 @@ def render(root=ROOT):
         for row in read(dev_file):
             if "error" in row:
                 lines.append(f"\n- {row['model']} did not enter the comparison ({row['error']}).")
+                if row["error"] == "AccessDeniedException":
+                    lines.append(
+                        "  NEEDS HUMAN for this candidate. Required identity-policy statement: "
+                        f"`{json.dumps(invoke_statement(row['model']))}`."
+                    )
         lines += [
             "",
             f"Frozen small-tier selection: `{contract['selected_model']}` with the original 3/3 threshold.",
