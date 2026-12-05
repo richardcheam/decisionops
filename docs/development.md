@@ -309,3 +309,30 @@ batches. The eval runner requires all frozen author and date variations to be
 available. M11's reported latency covers retrieval and quotation, including
 local query embeddings where applicable. It excludes the web request and
 staff assistant planning.
+
+### Repeat the development-only policy reranker comparison
+
+This comparison was added after the first held-out run. Use a disposable
+pgvector database and an installed local `qwen3-embedding:0.6b` model.
+Run with no competing CPU or inference jobs. The following retrieves public
+artifacts and runs local inference only.
+
+```bash
+export COMMERCE_POLICY_RERANKER_DIR="$PWD/runs/policy-minilm"
+hf download cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 \
+  tokenizer.json onnx/model_quint8_avx2.onnx \
+  --revision 1427fd652930e4ba29e8149678df786c240d8825 --local-dir "$COMMERCE_POLICY_RERANKER_DIR"
+hf download onnx-community/bge-reranker-v2-m3-ONNX \
+  tokenizer.json onnx/model_int8.onnx \
+  --revision 6f5ff65298512715a1e669753bc754d2bc8f367b --local-dir runs/policy-bge
+uv run --locked python -m evals.policy_v2_eval index
+uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 \
+  python -m evals.policy_v2_followup --resume \
+  --out runs/m11-followup/dev.jsonl --bge-dir runs/policy-bge
+uv run --locked python -m evals.policy_v2_followup --report \
+  --out runs/m11-followup/dev.jsonl
+```
+
+Set `COMMERCE_TEST_DATABASE_URL` to the disposable database before indexing.
+The JSONL stores real score vectors and timings, with inputs hashed for resume.
+Keep the original held-out files unchanged.
