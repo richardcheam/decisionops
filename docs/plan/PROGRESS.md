@@ -972,3 +972,14 @@ Passes serially
   bake-off inference, then commits the dev selection before opening the
   held-out run. Check `/tmp/m7b-followup-chain.log` for EXIT and the
   `runs/m7b-followup/bakeoff/` journals.
+- Recovery completed with EXIT=0. All 185 draws returned in one attempt each,
+  with 183 valid choices and two malformed JSON responses. Run 2 cut
+  escalation from 71.2% to 11.2% for the frozen cascade. Exact decisions
+  fell from 152/160 to 131/160, while Devstral stayed at 154/160. Settled
+  cost per million cases fell from $130.55 to $47.77 against $123.56 large
+  only. The paired accuracy interval missed the five-point noninferiority
+  margin, so run 2 also fails the promotion criterion. Freeze commit
+  `baad428`; the original held-out files are unchanged.
+- The six focused follow-up/benchmark tests passed and the bake-off
+  followed the recovery freeze. The shared ledger still includes the
+  original run's $0.9142 in unsettled reservations.
