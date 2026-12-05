@@ -268,7 +268,10 @@ def render(root=Path(__file__).resolve().parents[1]):
         return ""
     sizes = [100_000, 1_000_000]
     rows = collect(frozen, sizes, smoke=False)
-    return markdown(rows, sizes, smoke=False)
+    return (
+        markdown(rows, sizes, smoke=False).rstrip()
+        + "\n\n![Recall and latency by engine and filter](assets/m11-scale-recall-latency.svg)\n"
+    )
 
 
 def main() -> None:
