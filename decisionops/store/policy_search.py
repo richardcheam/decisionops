@@ -106,9 +106,9 @@ class SearchOptions:
             value = os.getenv("COMMERCE_POLICY_" + name)
             return float(value) if value else None
 
-        mode = os.getenv("COMMERCE_POLICY_SEARCH_MODE", "lexical")
+        mode = os.getenv("COMMERCE_POLICY_SEARCH_MODE", "titan")
         return cls(
-            mode="lexical" if mode == "auto" else mode,
+            mode="lexical" if mode in {"auto", "titan"} else mode,
             headers=os.getenv("COMMERCE_POLICY_HEADERS") == "1",
             rerank=os.getenv("COMMERCE_POLICY_RERANK") == "1",
             parent=os.getenv("COMMERCE_POLICY_PARENT") == "1",
@@ -361,19 +361,68 @@ def search_policy(
     if options.rerank and candidates:
         if reranker is None:
             raise ValueError("Policy reranking requires a configured cross-encoder")
-        scores = reranker.score(query, [clause.passage(options.headers) for clause in candidates])
-        if len(scores) != len(candidates) or not all(isfinite(score) for score in scores):
-            raise ValueError("Policy reranker returned invalid scores")
-        ranked = sorted(zip(scores, candidates, strict=True), key=lambda item: -item[0])
-        candidates = [
-            clause
-            for score, clause in ranked
-            if options.min_rerank_score is None or score >= options.min_rerank_score
-        ]
+        candidates = rank_policy_passages(
+            query, candidates, reranker, headers=options.headers, cutoff=options.min_rerank_score
+        )
     results = candidates[:limit]
     if options.parent:
         return results
     return [replace(clause, parent_section=None, parent_text=None) for clause in results]
+
+
+def rank_policy_passages(query, candidates, reranker, *, headers=False, cutoff=None):
+    if not candidates:
+        return []
+    scores = reranker.score(query, [clause.passage(headers) for clause in candidates])
+    if len(scores) != len(candidates) or not all(isfinite(score) for score in scores):
+        raise ValueError("Policy reranker returned invalid scores")
+    ranked = sorted(zip(scores, candidates, strict=True), key=lambda item: -item[0])
+    return [clause for score, clause in ranked if cutoff is None or score >= cutoff]
+
+
+def _titan_policy_search(connection, query, scope, settings):
+    from decisionops.llm.policy_models import BedrockEmbedder, frozen_policy_selector
+
+    if scope["limit"] <= 0:
+        return []
+    if not settings.reranker_dir:
+        return None
+    edition = connection.execute(ACTIVE_VERSION, scope).mappings().one_or_none()
+    if edition is None:
+        return []
+    if scope["policy_version"] is not None and scope["policy_version"] != edition["version"]:
+        return []
+    protocol, reranker = frozen_policy_selector(Path(settings.reranker_dir).expanduser())
+    embedder = BedrockEmbedder(protocol["region"], protocol["embedding"])
+    complete_index = connection.scalar(
+        text(f"""
+            SELECT count(*) > 0
+                AND bool_and(embedding_model IS NOT DISTINCT FROM :model AND embedding IS NOT NULL)
+            FROM {CLAUSE_TABLE} WHERE {SCOPE}
+        """),
+        {**scope, **edition, "model": embedder.model_id},
+    )
+    if not complete_index:
+        return None
+
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    try:
+        candidates = search_policy(
+            connection,
+            query,
+            **{**scope, "limit": protocol["candidates"]},
+            embedder=embedder,
+            options=SearchOptions(mode="dense"),
+        )
+    except (BotoCoreError, ClientError, OSError, ValueError):
+        return None
+    try:
+        ranked = rank_policy_passages(query, candidates, reranker, cutoff=protocol["cutoff"])
+    except Exception:
+        # Keep policy lookup available if the optional local model cannot score.
+        return None
+    return ranked[: min(scope["limit"], protocol["quote_cap"])]
 
 
 def configured_search_policy(
@@ -397,7 +446,16 @@ def configured_search_policy(
         policy_version=policy_version,
         limit=limit,
     )
-    if os.getenv("COMMERCE_POLICY_SEARCH_MODE", "lexical") == "auto":
+    mode = os.getenv("COMMERCE_POLICY_SEARCH_MODE", "titan")
+    if mode == "titan":
+        try:
+            result = _titan_policy_search(connection, query, scope, settings)
+        except (ImportError, OSError, ValueError):
+            result = None
+        if result is not None:
+            return result
+        return search_policy(connection, query, **scope, options=SearchOptions(min_lexical_terms=2))
+    if mode == "auto":
         if settings.embedding_provider == "ollama":
             embedder = settings.embedder()
             indexed = connection.scalar(

@@ -142,7 +142,10 @@ def reject_non_json_number(_):
 class ChatModel:
     """Extract structured data, select an allowlisted action or stream a greeting."""
 
-    def __init__(self, model, endpoint, *, provider="ollama"):
+    def __init__(self, model, endpoint, *, provider="ollama", temperature=0):
+        if type(temperature) not in (int, float) or not 0 <= temperature <= 1:
+            raise ValueError("Temperature must be between 0 and 1")
+        self.temperature = temperature
         if provider not in PROVIDER_ENDPOINTS:
             raise ValueError("Set COMMERCE_LLM_PROVIDER to ollama, openai or mistral")
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,127}", model):
@@ -192,13 +195,18 @@ class ChatModel:
             self._provider_model = ChatOpenAI
 
     @classmethod
-    def from_environment(cls, *, model=None, provider=None):
+    def from_environment(cls, *, model=None, provider=None, temperature=0):
         provider = provider or os.environ.get("COMMERCE_LLM_PROVIDER", "ollama")
         if provider not in PROVIDER_ENDPOINTS:
             raise ValueError("Set COMMERCE_LLM_PROVIDER to ollama, openai or mistral")
         endpoint_name, default_endpoint = PROVIDER_ENDPOINTS[provider]
         name = os.environ.get("COMMERCE_LLM_MODEL", "") if model is None else model
-        return cls(name, os.environ.get(endpoint_name, default_endpoint), provider=provider)
+        return cls(
+            name,
+            os.environ.get(endpoint_name, default_endpoint),
+            provider=provider,
+            temperature=temperature,
+        )
 
     @contextmanager
     def _chat(self, *, timeout, limit, max_tokens, deadline_seconds=None, record_bytes=None):
@@ -216,7 +224,7 @@ class ChatModel:
                     base_url=self.endpoint,
                     num_predict=max_tokens,
                     reasoning=False,
-                    temperature=0,
+                    temperature=self.temperature,
                     validate_model_on_init=False,
                     client_kwargs=http_options,
                     sync_client_kwargs={"transport": transport},
@@ -236,7 +244,7 @@ class ChatModel:
                         client=client,
                         max_tokens=max_tokens,
                         max_retries=0,
-                        temperature=0,
+                        temperature=self.temperature,
                         timeout=ceil(timeout),
                     )
                 else:
@@ -248,7 +256,7 @@ class ChatModel:
                         http_client=client,
                         max_tokens=max_tokens,
                         max_retries=0,
-                        temperature=0,
+                        temperature=self.temperature,
                         timeout=timeout,
                         use_responses_api=False,
                     )

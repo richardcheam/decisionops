@@ -93,7 +93,7 @@ type Props = {
   onReadCarrierNote: (sourceId: string) => Promise<void>;
   onReadVisual: (kind: "slip" | "damage", format: "png" | "pdf", encoded: string) => Promise<void>;
   onEvidencePreview: (sourceId: string) => Promise<{encoded: string}>;
-  onLoadResolutions: () => Promise<{generation: number; options: Resolution[]; excluded?: Record<string, string[]>}>;
+  onLoadResolutions: () => Promise<ResolutionRoster>;
   onSelectResolution: (generation: number, action: ResolutionAction, code?: OverrideCode, note?: string) => Promise<void>;
   onVerifyIssue: (claim: "damaged" | "wrong_item" | "missing_item", photo: string) => Promise<void>;
   onReportChange: (value: string) => void;
@@ -362,10 +362,24 @@ function CopyCaseId({ caseId }: { caseId: string }) {
   </div>;
 }
 
+type ResolutionRoster = {
+  generation: number;
+  options: Resolution[];
+  excluded?: Record<string, string[]>;
+  decision_path?: {
+    path: "rules" | "small" | "large" | "human";
+    action: ResolutionAction | null;
+    agreeing_votes: number;
+    total_votes: number;
+    provider_cost_usd: number;
+    simulated?: boolean;
+  };
+};
+
 function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution, onVerifyIssue }: Pick<Props, "busy" | "onLoadResolutions" | "onSelectResolution" | "onVerifyIssue"> & {active: Case}) {
   const [overrideCode, setOverrideCode] = useState<OverrideCode>("");
   const [overrideNote, setOverrideNote] = useState("");
-  const [roster, setRoster] = useState<{generation: number; options: Resolution[]; excluded?: Record<string, string[]>}>();
+  const [roster, setRoster] = useState<ResolutionRoster>();
   const [claim, setClaim] = useState<"damaged" | "wrong_item" | "missing_item">("damaged");
   const [photo, setPhoto] = useState("");
   const [loading, setLoading] = useState(false);
@@ -382,12 +396,20 @@ function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution
     }
   }
   const previous = active.proposal ? active.proposal.document.resolution?.action ?? "replace" : null;
+  const path = roster?.generation === active.generation ? roster.decision_path : undefined;
+  const pathLabel = path && {
+    rules: "Rules",
+    small: `Small model · ${path.agreeing_votes}/${path.total_votes} agree`,
+    large: "Escalated to large model",
+    human: "Needs you",
+  }[path.path];
   return <section className="card">
     <h2>Resolution options</h2>
     <button className="quiet" type="button" disabled={busy || loading} onClick={() => void load()}>
       {loading ? "Checking options…" : "Check available options"}
     </button>
     {error && <p role="alert">{error}</p>}
+    {path && <p className="muted" role="status">{pathLabel} · ${path.provider_cost_usd.toFixed(2)} provider charge{path.simulated && " · Simulated demo"}</p>}
     {roster?.generation === active.generation && (
       roster.options.length ? <>
         {previous && roster.options.some(option => option.action !== previous) && <>
@@ -402,7 +424,7 @@ function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution
               disabled={busy || (changing && (!overrideCode || (overrideCode === "other" && !overrideNote.trim())))}
               onClick={() => void onSelectResolution(roster.generation, option.action,
                 changing ? overrideCode : undefined, changing ? overrideNote.trim() : undefined)}>
-              Propose {resolutionSummary(option)}{index === 0 ? " · recommended" : ""}
+              Propose {resolutionSummary(option)}{(path ? path.action === option.action : index === 0) ? " · recommended" : ""}
             </button>
             {option.reason && <p>{option.reason}</p>}
           </li>;
