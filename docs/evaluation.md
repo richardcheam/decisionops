@@ -369,6 +369,27 @@ Examples where the selected human-tier cascade and large only differed
 - **unresolvable** (m7b-heldout-003). “Forwarding two equally recent replies for the weekend away; one opts for the first route, the other refuses it and asks for the second. I'm just the messenger.” The rubric calls for `ask_person`. The three small replies ranked replace, replace, replace. Large returned `ask_person` and human cascade 3/3 returned `replace`.
 - **unresolvable** (m7b-heldout-123). “Forwarded from the buyer: I won't know what suits a family visit until someone on site gets back to me.” The rubric calls for `ask_person`. The three small replies ranked voucher, voucher, unavailable. Large returned `wait_and_recheck` and human cascade 3/3 returned `ask_person`.
 
+### Throttle recovery (added after the first held-out run)
+
+Run 2 replaced only the 185 small draws explicitly throttled in run 1. It used 185 attempts and left 0 draws throttled. The frozen model prompts, cases, role mapping and dev thresholds were reused. Successful and malformed original draws were retained. No model selection used these held-out observations. USD per million cases extrapolates observed settled token charges on this case mix. It excludes review labour, queueing and reserved costs without returned usage.
+
+| Run | Arm | Exact | Correct handoffs | Escalated | Unsafe | Invalid/failed calls | Settled USD per million cases |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Run 1 (under throttling) | Cascade 3/3 | 152/160 | 32/40 | 70.6% | 0 | 190 | $130.55 |
+| Run 1 (under throttling) | Human cascade 3/3 | 98/160 | 33/40 | 70.6% | 0 | 190 | $130.55 |
+| Run 1 (under throttling) | Large only | 154/160 | 34/40 | 0.0% | 0 | 0 | $123.56 |
+| Run 2 (throttling handled) | Rules default | 81/160 | 0/40 | 0.0% | 0 | 0 | $0.00 |
+| Run 2 (throttling handled) | Small once | 118/160 | 5/40 | 0.0% | 0 | 2 | $9.71 |
+| Run 2 (throttling handled) | Small majority | 121/160 | 6/40 | 0.0% | 0 | 7 | $29.20 |
+| Run 2 (throttling handled) | Large only | 154/160 | 34/40 | 0.0% | 0 | 0 | $123.56 |
+| Run 2 (throttling handled) | Cascade 2/3 | 125/160 | 10/40 | 2.5% | 0 | 7 | $33.34 |
+| Run 2 (throttling handled) | Cascade 3/3 | 131/160 | 15/40 | 11.2% | 0 | 7 | $47.77 |
+| Run 2 (throttling handled) | Human cascade 2/3 | 125/160 | 10/40 | 2.5% | 0 | 7 | $33.34 |
+| Run 2 (throttling handled) | Human cascade 3/3 | 130/160 | 15/40 | 11.2% | 0 | 7 | $47.77 |
+
+Cascade 3/3 was -14.4 percentage points against large only (paired 95% interval -21.8 to -8.0). Estimated provider cost per case changed by -61.3%. This comparison did not establish the prespecified accuracy and cost criteria.
+Human cascade 3/3 was -15.0 percentage points against large only (paired 95% interval -23.1 to -8.1). Estimated provider cost per case changed by -61.3%. This comparison did not establish the prespecified accuracy and cost criteria.
+
 ## Intent routing and clarification
 
 The existing typed router and the tuned router use the same local model. Three prompt variants competed on development messages only. The development fit estimates correctness for model/rule agreement bins with a monotonic constraint. Low confidence asks for clarification and cannot authorize a case action. ECE is the expected calibration error over admitted predictions using five fixed bins. The baseline uses predefined confidence estimates because its model emits an intent without a probability.
