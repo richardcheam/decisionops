@@ -33,7 +33,7 @@
 | M11 Policy retrieval with citations | DONE | roadmap/m11-policy-retrieval | Versioned clauses, staff-only explanatory citations, both retrieval paths measured. |
 | M11 v2 Hybrid policy retrieval | DONE | roadmap/m11-hybrid-retrieval | Scope, exact policy binding, v1/v2 report and local verification completed. |
 | M11 dense promotion and reliable unsupported-answer refusal | BLOCKED | roadmap/m11-hybrid-retrieval | Frozen strict dense exceeded the held-out p95 budget and refused 4/16 unsupported questions. FTS remains the demo default. |
-| M11-scale Vector search at scale | TODO |  | Compare exact, pgvector and Qdrant using frozen public neighbours. |
+| M11-scale Vector search at scale | IN PROGRESS | roadmap/m11-scale-vector-search | SIFT1M loaded locally. Serial benchmark has a dedicated journal. |
 | M7b Cascade judgement showcase | TODO |  | Freeze labels first and enforce the $3 combined cap. |
 | M9 Nova Micro miss audit | TODO |  | Audit the 21 saved development misses offline. |
 | M11b Real platform connector (optional) | SKIPPED |  | Owner deferred this optional milestone. |
@@ -726,3 +726,14 @@ Passes serially
   The latter three will integrate and verify after their predecessors.
 
 - M11 v2 candidate `8ee662ebd56e54eb900e8a9369df02bc7539b3c3` passed locked sync, lint and the full serial PostgreSQL suite (570 tests in `/tmp/m11v2-retest.log`). The 13-case browser journey and fresh pgvector Compose launch passed (`/tmp/m11v2-browser.log`, `/tmp/m11v2-compose-check.log`). All logs record EXIT=0. The lexical v1 baseline and frozen held-out ablations remain in the generated report. Dense promotion stays blocked on latency and reliable refusal. AWS permissions are owner work.
+
+### M11-scale
+
+- Verified the pinned SIFT1M SHA-256 from the public ANN-Benchmarks mirror.
+  Dataset stays under ignored `runs/m11scale/`. The 4k Docker smoke exercised
+  all four engines and NumPy reproduced all 24 exact cutoffs. The final protocol
+  measures 100k and 1M with 256 questions per filter, single engine at a time.
+- Resume with `sg docker -c "scripts/m11_scale.sh measured --resume"` under
+  tmux and read `runs/m11scale/run.log` for EXIT. The benchmark requires 28 GiB
+  free on startup and holds at least 20 GiB throughout. Do not start local
+  inference, long tests or another timed stage while these timings run.
