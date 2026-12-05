@@ -39,6 +39,7 @@ def seed(engine, now=None, *, compact=False, connection=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--resolution-cases", action="store_true")
+    parser.add_argument("--judgement-demo", action="store_true")
     args = parser.parse_args()
     engine = database_engine()
     try:
@@ -48,6 +49,10 @@ if __name__ == "__main__":
                 from decisionops.store.resolution_seed import seed_resolution_cases
 
                 result["resolution_cases"] = seed_resolution_cases(connection)
+            if args.judgement_demo:
+                from decisionops.store.judgement_seed import seed_judgement_cases
+
+                result["judgement_cases"] = seed_judgement_cases(connection)
         print(json.dumps(result))
     finally:
         engine.dispose()

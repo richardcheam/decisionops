@@ -372,6 +372,7 @@ type ResolutionRoster = {
     agreeing_votes: number;
     total_votes: number;
     provider_cost_usd: number;
+    simulated?: boolean;
   };
 };
 
@@ -408,7 +409,7 @@ function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution
       {loading ? "Checking options…" : "Check available options"}
     </button>
     {error && <p role="alert">{error}</p>}
-    {path && <p className="muted" role="status">{pathLabel} · ${path.provider_cost_usd.toFixed(2)} provider charge</p>}
+    {path && <p className="muted" role="status">{pathLabel} · ${path.provider_cost_usd.toFixed(2)} provider charge{path.simulated && " · Simulated demo"}</p>}
     {roster?.generation === active.generation && (
       roster.options.length ? <>
         {previous && roster.options.some(option => option.action !== previous) && <>

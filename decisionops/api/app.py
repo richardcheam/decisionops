@@ -958,6 +958,15 @@ def create_app(
             assessment = read_assessment(connection, request, now)
             evidence = resolution_eligibility(connection, request, assessment, now, case_id=case_id)
             choices = permitted_resolutions(assessment, evidence)
+            demo_replay = None
+            if (
+                judgement_enabled
+                and demo_reset_enabled
+                and os.environ.get("COMMERCE_JUDGEMENT_DEMO") == "1"
+            ):
+                from decisionops.store.judgement_seed import read_demo_replay
+
+                demo_replay = read_demo_replay(connection, case_id)
             messages = []
             if judgement_enabled and len(choices["allowed"]) > 1:
                 messages = list(
@@ -1016,12 +1025,21 @@ def create_app(
                 input={"surface": "resolution options"},
             )
             with traced_node(tracer, trace_id, 1, "resolution_judgement") as observation:
-                recommendation = judged_recommendation(
-                    choices["allowed"],
-                    messages,
-                    inference(judgement_model),
-                    inference(judgement_large),
-                )
+                actions = [option["action"] for option in choices["allowed"]]
+                if demo_replay and set(demo_replay["options"]) == set(actions):
+                    from decisionops.domain.judgement_cascade import decision_path
+
+                    recommendation = decision_path(
+                        actions, demo_replay["votes"], demo_replay["large"]
+                    )
+                    recommendation["simulated"] = True
+                else:
+                    recommendation = judged_recommendation(
+                        choices["allowed"],
+                        messages,
+                        inference(judgement_model),
+                        inference(judgement_large),
+                    )
                 recommendation["provider_cost_usd"] = 0
                 observation.update(recommendation)
             tracer.emit(trace_id, "stop", attempt=1, output=recommendation)
