@@ -133,6 +133,8 @@ def plot(rows: list[dict], sizes: list[int], path: Path, *, smoke: bool) -> None
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, metadata={"Date": None} if path.suffix == ".svg" else {})
+    if path.suffix == ".svg":
+        path.write_text("\n".join(line.rstrip() for line in path.read_text().splitlines()) + "\n")
     plt.close(fig)
 
 
