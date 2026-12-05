@@ -781,3 +781,11 @@ Passes serially
   Both dense refusal gates refused 5/5 unsupported questions on dev, but
   exact citations were 3/40 (MiniLM) and 5/40 (BGE). Thresholds were selected
   on those same questions. Do not treat them as independent evidence.
+- Titan selector follow-up, after the first held-out run. Source inspection
+  verified that the 90% Recall@5 Titan run used no cosine floor. Its exact
+  citation and refusal metrics reflect the first-two quotation strategy and
+  absence of a relevance gate. Reuse its saved top five per query and compare
+  score-ranked selection and model-pair-specific refusal cutoffs with the
+  same MiniLM and BGE scorers used on Qwen. No additional Bedrock calls.
+  The tmux session `m11-titan-selector` waits for serial verification to
+  leave the laptop idle. Check `/tmp/m11-titan-selector.log` for EXIT.

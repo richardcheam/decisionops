@@ -71,8 +71,11 @@ def ranking(row, arm, threshold=None):
     if arm == "gate":
         dense = row["dense"]
         return dense["ids"] if max(dense["scores"], default=-inf) >= threshold else []
-    hybrid = row["hybrid"]
-    ranked = sorted(zip(hybrid["ids"], hybrid["scores"], strict=True), key=lambda pair: -pair[1])
+    pool = row["dense"] if arm == "dense_select" else row["hybrid"]
+    ranked = sorted(
+        zip(pool["ids"][: len(pool["scores"])], pool["scores"], strict=True),
+        key=lambda pair: -pair[1],
+    )
     return [cid for cid, score in ranked if threshold is None or score >= threshold][:10]
 
 
@@ -99,7 +102,7 @@ def statistics(rows, corpus, questions, arm, threshold=None):
             editions,
         )
         points.append(point)
-    latency_pool = "dense" if arm in {"dense", "gate"} else "hybrid"
+    latency_pool = "dense" if arm in {"dense", "gate", "dense_select"} else "hybrid"
     return {
         **{
             metric: mean(point[metric] for point in points if point[metric] is not None)
@@ -120,7 +123,7 @@ def statistics(rows, corpus, questions, arm, threshold=None):
 
 
 def select(rows, corpus, questions, arm):
-    pool = "dense" if arm == "gate" else "hybrid"
+    pool = "dense" if arm in {"gate", "dense_select"} else "hybrid"
     scores = sorted({score for row in rows for score in row[pool]["scores"]})
     candidates = [*scores, nextafter(scores[-1], inf)]
 
@@ -238,6 +241,12 @@ def production_latency(root):
     return "\n".join(lines)
 
 
+def _render_dense_selector(root):
+    from evals.policy_dense_selector import render_selector
+
+    return render_selector(root)
+
+
 def render(root=ROOT):
     records = root / FROZEN.relative_to(ROOT)
     if not records.is_file():
@@ -260,6 +269,7 @@ def render(root=ROOT):
         + table.getvalue()
         + "\nThe held-out results above are frozen.\n"
         + production_latency(root)
+        + _render_dense_selector(root)
     )
 
 

@@ -29,3 +29,10 @@ def test_followup_scores_a_verified_citation_and_an_abstention():
     assert stats["refusal_correct"] == 1
     assert stats["scope_errors"] == 0
     assert stats["p95_ms"] == 5
+
+
+def test_dense_selector_scores_only_the_prefix_and_can_refuse():
+    dense = {"ids": ["a", "b", "c"], "scores": [-2, 1]}
+    assert ranking({"dense": dense}, "dense_select") == ["b", "a"]
+    assert ranking({"dense": dense}, "dense_select", 0) == ["b"]
+    assert ranking({"dense": dense}, "dense_select", 2) == []

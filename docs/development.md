@@ -349,3 +349,18 @@ uv run --locked --all-groups python -m evals.policy_titan_latency \
 uv run --locked --all-groups python -m evals.policy_titan_latency \
   --report --out runs/m11-followup/titan.jsonl
 ```
+
+Compare citation selection and refusal on the saved Titan development
+candidates without calling Bedrock again. Use the same MiniLM and BGE
+artifacts as in the local comparison.
+
+```bash
+uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 \
+  python -m evals.policy_dense_selector \
+  --minilm-dir runs/policy-minilm --bge-dir runs/policy-bge \
+  --out runs/m11-followup/titan-selector.jsonl
+```
+
+The runner resumes from completed model/question pairs in the output.
+The report reads the frozen copy at
+`results/m11-policy-titan-selector-dev.jsonl`.
