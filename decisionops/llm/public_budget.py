@@ -3,22 +3,10 @@
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import (
-    BigInteger,
-    Column,
-    DateTime,
-    MetaData,
-    String,
-    Table,
-    Uuid,
-    case,
-    func,
-    or_,
-    select,
-    text,
-)
+from sqlalchemy import case, func, or_, select, text
 
 from decisionops.llm.spend import NANODOLLARS, SpendLimit
+from decisionops.store.schema import public_model_budget
 
 
 def _cap(value):
@@ -32,20 +20,12 @@ class PublicModelBudget:
     """Reserve a price upper bound before dispatch and reconcile confirmed usage."""
 
     def __init__(self, engine, daily_usd="0.50", monthly_usd="5", *, control_schema="public"):
-        self.engine = engine.execution_options(isolation_level="READ COMMITTED")
+        self.engine = engine.execution_options(
+            isolation_level="READ COMMITTED", schema_translate_map={None: control_schema}
+        )
         self.daily = _cap(daily_usd)
         self.monthly = _cap(monthly_usd)
-        self.calls = Table(
-            "commerce_public_model_budget",
-            MetaData(),
-            Column("call_id", Uuid(), primary_key=True),
-            Column("reserved_nanos", BigInteger()),
-            Column("charged_nanos", BigInteger()),
-            Column("settled_at", DateTime(timezone=True)),
-            Column("provider_status", String(16)),
-            Column("checked_at", DateTime(timezone=True)),
-            schema=control_schema,
-        )
+        self.calls = public_model_budget
 
     def _lock(self, connection):
         connection.execute(text("SELECT pg_advisory_xact_lock(1280194370, 25)"))

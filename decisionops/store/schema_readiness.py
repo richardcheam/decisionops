@@ -71,6 +71,7 @@ def expected_type(column):
     t = column.type
     for cls, name in (
         (sa.BigInteger, "int8"),
+        (sa.Uuid, "uuid"),
         (sa.Integer, "int4"),
         (sa.Boolean, "bool"),
         (sa.LargeBinary, "bytea"),

@@ -1216,3 +1216,18 @@ for name in ("embedding", "contextual_embedding"):
         postgresql_ops={name: "halfvec_cosine_ops"},
         postgresql_where=policy_clauses.c.authoritative & policy_clauses.c[name].is_not(None),
     )
+
+
+public_model_budget = sa.Table(
+    "commerce_public_model_budget",
+    metadata,
+    sa.Column("call_id", sa.Uuid(), primary_key=True),
+    sa.Column("reserved_nanos", sa.BigInteger(), nullable=False),
+    sa.Column("charged_nanos", sa.BigInteger()),
+    sa.Column("settled_at", sa.DateTime(timezone=True)),
+    sa.Column("provider_status", sa.String(16)),
+    sa.Column("checked_at", sa.DateTime(timezone=True)),
+    sa.CheckConstraint("reserved_nanos > 0 AND charged_nanos >= 0"),
+    sa.CheckConstraint("(charged_nanos IS NULL) = (settled_at IS NULL)"),
+    sa.Index("ix_commerce_public_model_budget_settled", "settled_at"),
+)
