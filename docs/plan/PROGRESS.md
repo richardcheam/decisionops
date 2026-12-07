@@ -44,7 +44,7 @@
 | M12c AWS apply and live acceptance | NEEDS HUMAN | v1.0-rc | Owner applies Terraform and releases from the [public demo runbook](../public-demo.md). |
 | M13 Packaging for reviewers | DONE | roadmap/m13-portfolio | Generated dossier, timed workflow checks, and clean clone verified. |
 | M13 recording and final narrated rehearsal | NEEDS HUMAN | roadmap/m13-portfolio | Follow the shot list and replace the recording placeholder. |
-| M14 local live demo | IN PROGRESS | roadmap/m14-live-demo | Live recording scenarios and model probes passed. Await serial release gate. |
+| M14 local live demo | DONE | v1.0-rc2 | Live recording scenarios, model probes, reset, Terraform plans and serial release gate passed. |
 
 ## Log
 
@@ -1108,3 +1108,6 @@ Passes serially
 - Frozen evidence is in `results/m14-live-recording.jsonl`, `results/m14-live-budget.json`, and `results/m14-free-plan-memory.tsv`. The latter has sample time (nanoseconds), Docker container identifier, resident bytes and cgroup high-water bytes. The budget includes indexing and diagnostics, with ambiguous requests still held. Log paths `runs/m14-live.log`, `runs/m14-retry.log`, and `runs/m14-reset.log`.
 - EU Langfuse CLI observation queries confirmed live Nova, Pixtral and Devstral generations. Lyon trace `5cd863f3a7f920daaee1a423452c48d0` and Saint-Denis trace `8cd2332c714239a8e87c1f247c91c1a2` show scoped specialist reads and live model spans. Lyon also shows deterministic fallback spans. Chromium opened the staff queue and confirmed Camille's replacement in the original conversation created by the API rehearsal.
 - Detached serial gate started on runtime SHA `a93643db86dc486c4218ca5c90300c0baa4dde90` after locked sync. Commands `make lint`, `python3 -m evals.report --check`, `git diff --check`, and `uv run --locked --all-groups pytest -p no:xdist -q`. See `runs/m14-serial.log`. Independent GPT-6.2 Sol Medium review passed the runtime delta after the budget fix.
+
+- Release gate on runtime `a93643d`: 612 passed in 970.62s (0:16:10), EXIT=0. `make lint`, evaluation report check and `git diff --check` passed. Release-only changes freeze evidence, document the walkthrough and reproduce the successful policy probe. CLI `make demo-reset` restored the fixture state, preserved the measured ledger and released the port (EXIT=0).
+- Published `v1.0-rc2` after the release gate. The host plan was validated and mock-tested only. AWS apply, public launch, and the optional owner recording remain human-run.
