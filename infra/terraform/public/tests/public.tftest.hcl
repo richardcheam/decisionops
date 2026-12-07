@@ -49,8 +49,26 @@ run "public_network_and_host" {
   }
 
   assert {
+    condition     = aws_instance.web.instance_type == "t3.small"
+    error_message = "Default to the Free Plan eligible x86 instance measured for the public demo."
+  }
+
+  assert {
     condition     = output.public_ip == "203.0.113.20" && output.public_hostname == "203.0.113.20.sslip.io" && output.public_url == "https://203.0.113.20.sslip.io"
     error_message = "The public URL must use the static address."
+  }
+}
+
+run "larger_free_plan_host" {
+  command = plan
+
+  variables {
+    instance_type = "c7i-flex.large"
+  }
+
+  assert {
+    condition     = aws_instance.web.instance_type == var.instance_type && length(aws_instance.web.credit_specification) == 0
+    error_message = "Allow the larger x86 host without T3 CPU credit settings."
   }
 }
 

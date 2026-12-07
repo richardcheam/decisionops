@@ -8,6 +8,18 @@ variable "ami_id" {
   }
 }
 
+variable "instance_type" {
+  description = "Stockholm x86 EC2 instance type for the public demo. The default is eligible for the AWS Free Plan."
+  type        = string
+  default     = "t3.small"
+  nullable    = false
+
+  validation {
+    condition     = contains(["t3.small", "t3.medium", "c7i-flex.large", "m7i-flex.large"], var.instance_type)
+    error_message = "Use t3.small, t3.medium, c7i-flex.large, or m7i-flex.large with the pinned AMD64 image."
+  }
+}
+
 variable "ssh_key_pair_name" {
   description = "Name of an EC2 SSH public key already imported in Stockholm."
   type        = string

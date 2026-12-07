@@ -68,7 +68,7 @@ resource "aws_vpc_security_group_egress_rule" "web" {
 
 resource "aws_instance" "web" {
   ami                         = var.ami_id
-  instance_type               = "t3.medium"
+  instance_type               = var.instance_type
   subnet_id                   = aws_subnet.web.id
   vpc_security_group_ids      = [aws_security_group.web.id]
   associate_public_ip_address = false
@@ -76,8 +76,12 @@ resource "aws_instance" "web" {
   iam_instance_profile        = aws_iam_instance_profile.runtime.name
   tags                        = { Name = local.name }
 
-  credit_specification {
-    cpu_credits = "standard"
+  dynamic "credit_specification" {
+    for_each = startswith(var.instance_type, "t3.") ? [1] : []
+
+    content {
+      cpu_credits = "standard"
+    }
   }
 
   metadata_options {

@@ -120,11 +120,29 @@ verify public ACME issuance or the account's Bedrock access.
 
 ## Estimate and teardown
 
-Allow roughly **$38/month** for a continuously running Stockholm t3.medium,
-30 GB of gp3 storage and one IPv4 address, plus up to $5/month in configured
-model usage. Outbound transfer, optional backups, tax and account-specific
-pricing are separate. [Stockholm compute](https://www.doit.com/compute/compute/aws/eu-north-1/t3.medium)
-[Storage](https://aws.amazon.com/ebs/pricing/) [IPv4](https://aws.amazon.com/vpc/pricing/)
+The default Stockholm host is `t3.small` with 2 GiB of RAM and standard CPU
+credits. In the local production Compose browser journey and admission burst,
+the four running service containers had a combined sampled peak of about
+527 MiB. The measurement used the M12c images with Bedrock calls capped at zero
+and excludes host overhead and the optional reranker. For more memory, set
+`instance_type = "c7i-flex.large"` for 4 GiB or `"m7i-flex.large"` for 8 GiB.
+Set `"t3.medium"` explicitly to preserve the previous instance size on an existing
+deployment. Review the plan before changing the size and schedule downtime
+for the EC2 stop and restart. [EC2 Free Tier](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html)
+[EC2 resizing](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-resize.html)
+
+The default EC2 type is eligible for the AWS Free Plan, which lasts up to six
+months or until the account uses its credits. Check the AMI's eligibility and
+your remaining credits before applying. If your account is limited to a single
+region, leave the optional Paris backup bucket unset. Use
+`COMMERCE_PUBLIC_BEDROCK=0` if your account cannot use the EU inference profiles.
+For a paid-account estimate, add Stockholm On-Demand instance hours, 30 GB-month
+of gp3, and one public IPv4 address. Allow separately for outbound transfer,
+optional backups, model usage and tax. The app defaults to a $5 monthly cap
+on configured model usage. [AWS Free Tier terms](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier.html)
+[Account regions](https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html)
+[EC2 pricing](https://aws.amazon.com/ec2/pricing/on-demand/) [Storage](https://aws.amazon.com/ebs/pricing/)
+[IPv4](https://aws.amazon.com/vpc/pricing/) [Bedrock](https://aws.amazon.com/bedrock/pricing/)
 
 To tear down, take a final backup if needed, empty the optional backup bucket
 if you intend to delete it, then review and run `terraform destroy` from

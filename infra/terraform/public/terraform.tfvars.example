@@ -3,6 +3,9 @@ ami_id            = "ami-0123456789abcdef0"
 ssh_key_pair_name = "decisionops-operator"
 ssh_ipv4_cidrs    = ["203.0.113.10/32"]
 
+# AWS Free Plan eligible x86 default. Use c7i-flex.large for 4 GiB.
+# instance_type = "t3.small"
+
 # Optional, use a unique name different from any Lightsail backup bucket.
 # backup_bucket_name = "decisionops-public-replace-with-unique-suffix"
 # Only set this if the AWS account needs a new account-wide budget.
