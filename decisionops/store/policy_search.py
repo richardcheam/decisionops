@@ -446,7 +446,12 @@ def configured_search_policy(
     limit: int = 5,
 ) -> list[PolicyClause]:
     from decisionops.llm.policy_models import PolicyModelSettings
-    from decisionops.llm.public_bedrock import control_engine, public_demo, public_models
+    from decisionops.llm.public_bedrock import (
+        control_engine,
+        local_bedrock,
+        public_demo,
+        public_models,
+    )
     from sqlalchemy.exc import SQLAlchemyError
 
     options = SearchOptions.from_env()
@@ -458,7 +463,11 @@ def configured_search_policy(
         policy_version=policy_version,
         limit=limit,
     )
-    mode = "titan" if public_demo() else os.getenv("COMMERCE_POLICY_SEARCH_MODE", "titan")
+    mode = (
+        "titan"
+        if public_demo() or local_bedrock()
+        else os.getenv("COMMERCE_POLICY_SEARCH_MODE", "titan")
+    )
     if mode == "titan":
         try:
             if public_demo():

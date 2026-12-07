@@ -151,7 +151,7 @@ services:
       interval: 2s
       timeout: 4s
       retries: 30
-    mem_limit: 256m
+    mem_limit: ${COMMERCE_DEMO_API_MEMORY:-256m}
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

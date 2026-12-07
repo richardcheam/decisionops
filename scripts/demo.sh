@@ -69,7 +69,7 @@ configure_bedrock() {
     while IFS='=' read -r key value || [[ -n "$key" ]]; do
       case "$key" in
         AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|AWS_REGION|\
-        LANGFUSE_BASE_URL|LANGFUSE_HOST|LANGFUSE_PUBLIC_KEY|LANGFUSE_SECRET_KEY)
+        LANGFUSE_BASE_URL|LANGFUSE_HOST|LANGFUSE_PUBLIC_KEY|LANGFUSE_SECRET_KEY|LANGFUSE_REDACT_FREE_TEXT)
           if [[ ! -v "$key" ]]; then
             value=${value%$'\r'}
             if [[ "$value" == \"*\" || "$value" == \'*\' ]]; then
@@ -88,6 +88,7 @@ configure_bedrock() {
   export COMMERCE_BEDROCK_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-}"
   export COMMERCE_BEDROCK_SESSION_TOKEN="${AWS_SESSION_TOKEN:-}"
   export COMMERCE_DEMO_NETWORK_INTERNAL=false
+  export COMMERCE_DEMO_API_MEMORY=640m
   if [[ -z "$COMMERCE_BEDROCK_ACCESS_KEY_ID" || -z "$COMMERCE_BEDROCK_SECRET_ACCESS_KEY" ]]; then
     stage "Bedrock credentials unavailable; rules and full-text fallback remain available"
   fi

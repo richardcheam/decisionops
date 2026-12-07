@@ -19,12 +19,14 @@ def _cap(value, maximum):
 class PublicModelBudget:
     """Reserve a price upper bound before dispatch and reconcile confirmed usage."""
 
-    def __init__(self, engine, daily_usd="0.50", monthly_usd="5", *, control_schema="public"):
+    def __init__(
+        self, engine, daily_usd="0.50", monthly_usd="5", *, control_schema="public", monthly_max=10
+    ):
         self.engine = engine.execution_options(
             isolation_level="READ COMMITTED", schema_translate_map={None: control_schema}
         )
         self.daily = _cap(daily_usd, 10)
-        self.monthly = _cap(monthly_usd, 31)
+        self.monthly = _cap(monthly_usd, monthly_max)
         self.calls = public_model_budget
 
     def _lock(self, connection):

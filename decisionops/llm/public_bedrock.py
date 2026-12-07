@@ -46,6 +46,7 @@ def budget():
         control_engine(),
         "1" if local_bedrock() else os.environ.get("COMMERCE_PUBLIC_DAILY_USD", "0.50"),
         "31" if local_bedrock() else os.environ.get("COMMERCE_PUBLIC_MONTHLY_USD", "5"),
+        monthly_max=31 if local_bedrock() else 10,
     )
 
 

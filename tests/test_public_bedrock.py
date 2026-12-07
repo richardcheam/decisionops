@@ -111,3 +111,28 @@ def test_local_demo_uses_the_production_catalog_without_enabling_public_auth(mon
     monkeypatch.setenv("COMMERCE_STAFF_INVESTIGATION_MODE", "bedrock")
     assert local_bedrock() and metered_bedrock() and not public_demo()
     assert PublicBedrockModel().model == catalog()["selection"]["default_small"]
+
+
+def test_local_policy_lookup_cannot_select_an_unmetered_embedder(monkeypatch):
+    from datetime import date
+
+    from decisionops.store import policy_search
+
+    monkeypatch.delenv("COMMERCE_PUBLIC_DEMO", raising=False)
+    monkeypatch.setenv("COMMERCE_STAFF_INVESTIGATION_MODE", "bedrock")
+    monkeypatch.setenv("COMMERCE_POLICY_SEARCH_MODE", "dense")
+    monkeypatch.setenv("COMMERCE_POLICY_EMBEDDING_PROVIDER", "bedrock")
+    ledger_route = []
+
+    def titan(*args):
+        ledger_route.append(args[1])
+        return []
+
+    monkeypatch.setattr(policy_search, "_titan_policy_search", titan)
+    assert (
+        policy_search.configured_search_policy(
+            None, "parcel loss", store_id="demo-store", language="en", as_of=date(2026, 12, 7)
+        )
+        == []
+    )
+    assert ledger_route == ["parcel loss"]
