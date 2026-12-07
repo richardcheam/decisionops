@@ -453,7 +453,8 @@ def configured_tracer():
     secret = os.environ.get("LANGFUSE_SECRET_KEY")
     base_url = os.environ.get("LANGFUSE_BASE_URL") or os.environ.get("LANGFUSE_HOST", "")
     public_demo = os.environ.get("COMMERCE_PUBLIC_DEMO") == "1"
-    if public_demo and base_url.rstrip("/") != "https://cloud.langfuse.com":
+    local_live = os.environ.get("COMMERCE_STAFF_INVESTIGATION_MODE") == "bedrock"
+    if (public_demo or local_live) and base_url.rstrip("/") != "https://cloud.langfuse.com":
         return SafeTracer()
     if not (
         public
@@ -468,7 +469,9 @@ def configured_tracer():
             sample_rate = (
                 float(os.environ.get("LANGFUSE_SAMPLE_RATE", "0.1")) if public_demo else None
             )
-            if "LANGFUSE_EVAL_SAMPLE_RATE" in os.environ:
+            if local_live:
+                sample_rate = 1.0
+            elif "LANGFUSE_EVAL_SAMPLE_RATE" in os.environ:
                 evaluation_rate = float(os.environ["LANGFUSE_EVAL_SAMPLE_RATE"] or "0.1")
                 sample_rate = min(sample_rate, evaluation_rate) if public_demo else evaluation_rate
             from langfuse import Langfuse
@@ -640,7 +643,10 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None, model=
                 if name in usage
             }
             costs = {}
-            if os.environ.get("COMMERCE_PUBLIC_DEMO") == "1" and model:
+            if model and (
+                os.environ.get("COMMERCE_PUBLIC_DEMO") == "1"
+                or os.environ.get("COMMERCE_STAFF_INVESTIGATION_MODE") == "bedrock"
+            ):
                 from decisionops.llm.public_bedrock import catalog
                 from decisionops.llm.spend import charge_nanos
 

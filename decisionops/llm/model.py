@@ -374,7 +374,7 @@ class ChatModel:
             config=config,
         )
 
-    def extract_image_json(self, instruction, features, png, schema):
+    def extract_image_json(self, instruction, features, png, schema, *, config=None):
         if (
             self.provider not in {"ollama", "bedrock"}
             or not isinstance(png, bytes)
@@ -388,7 +388,7 @@ class ChatModel:
             name="decisionops_visual_evidence",
             timeout=EXTRACTION_TIMEOUT_SECONDS,
             max_tokens=512,
-            config=None,
+            config=config,
             image=png,
         )
 

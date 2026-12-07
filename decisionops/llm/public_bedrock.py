@@ -19,6 +19,14 @@ def public_models():
     return public_demo() and os.environ.get("COMMERCE_PUBLIC_BEDROCK") == "1"
 
 
+def local_bedrock():
+    return not public_demo() and os.environ.get("COMMERCE_STAFF_INVESTIGATION_MODE") == "bedrock"
+
+
+def metered_bedrock():
+    return public_models() or local_bedrock()
+
+
 @lru_cache(maxsize=1)
 def catalog():
     return model_catalog(Path(__file__).resolve().parents[2] / "config/model_costs.toml")
@@ -28,15 +36,16 @@ def catalog():
 def control_engine():
     from decisionops.store.database import database_engine
 
-    return database_engine(os.environ["COMMERCE_SANDBOX_DATABASE_URL"])
+    key = "COMMERCE_DATABASE_URL" if local_bedrock() else "COMMERCE_SANDBOX_DATABASE_URL"
+    return database_engine(os.environ[key])
 
 
 @lru_cache(maxsize=1)
 def budget():
     return PublicModelBudget(
         control_engine(),
-        os.environ.get("COMMERCE_PUBLIC_DAILY_USD", "0.50"),
-        os.environ.get("COMMERCE_PUBLIC_MONTHLY_USD", "5"),
+        "1" if local_bedrock() else os.environ.get("COMMERCE_PUBLIC_DAILY_USD", "0.50"),
+        "31" if local_bedrock() else os.environ.get("COMMERCE_PUBLIC_MONTHLY_USD", "5"),
     )
 
 
@@ -180,6 +189,23 @@ class PublicBedrockModel(ChatModel):
         except (BotoCoreError, OSError, KeyError):
             raise ValueError("Public Bedrock runtime unavailable") from None
 
+    def _trace(self):
+        from uuid import uuid4
+
+        from decisionops.agents.observability import model_trace_config
+
+        return model_trace_config(uuid4().hex, model=self.model)
+
+    def extract_json(self, instruction, features, schema, *, config=None, **limits):
+        return super().extract_json(
+            instruction, features, schema, config=config or self._trace(), **limits
+        )
+
+    def extract_image_json(self, instruction, features, png, schema, *, config=None):
+        return super().extract_image_json(
+            instruction, features, png, schema, config=config or self._trace()
+        )
+
     def introduction(self, *, config=None):
         with self._chat(timeout=4, max_tokens=24) as chat:
             reply = chat.invoke(
@@ -197,7 +223,7 @@ class PublicBedrockEmbedder:
         return f"bedrock:{catalog()['selection']['embedding']}"
 
     def embed_query(self, query):
-        if not public_models():
+        if not metered_bedrock():
             raise ValueError("Public Bedrock is disabled")
         from botocore.exceptions import BotoCoreError
 

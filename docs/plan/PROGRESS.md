@@ -1094,3 +1094,8 @@ Passes serially
 - Serial gate: `make lint && python3 -m evals.report --check && git diff --check`, followed by `uv run --locked --all-groups pytest -p no:xdist -q` against disposable pgvector PostgreSQL. 605 passed, EXIT=0 in `runs/m12c-serial-metadata.log`.
 - Rehearsal gate: built `docker/Dockerfile.app` and `deploy/production/Dockerfile.web`, then ran `deploy/production/rehearse.sh --public` with `DECISIONOPS_PUBLIC_REHEARSAL_HOOK=scripts/rehearse_public_demo.sh` (absolute path) at the zero and $0.50 daily caps. Both Chromium journeys, trusted local Caddy TLS, scoped sessions, restore and web/worker rollback passed (EXIT=0 in `runs/m12c-public-metadata.log`). Visitor load: 7 admitted, 2 limited; 14 authenticated reads, p95 152 ms, no unexpected HTTP outcomes.
 - The release tag points at the verified candidate. The follow-up checkpoint changes this log only. AWS apply, GHCR owner visibility if needed, host release and hosted acceptance stay owner-run as documented in [the public demo runbook](../public-demo.md). No AWS resources changed. Production certificate issuance, IAM, live Bedrock/Pixtral, Titan setup and EU Langfuse export were not verified in the local rehearsal.
+
+### M14 local live demo
+
+- Started from `7ca9250` on `roadmap/m14-live-demo` in a separate worktree. The local demo reuses the production Bedrock model catalogue and PostgreSQL metering at $1 per UTC day. Demo reset clears business fixtures while retaining the budget ledger. Langfuse uses EU Cloud with full sampling only for the explicit local Bedrock mode.
+- Downloaded the pinned MiniLM tokenizer and ONNX files to the local HDD cache. `runs/m14-minilm.log` records EXIT=0. The product checks both hashes before using the selector.

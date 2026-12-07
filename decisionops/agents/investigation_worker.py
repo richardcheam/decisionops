@@ -543,6 +543,11 @@ def main():
     engine = database_engine()
     mode = os.environ.get("COMMERCE_STAFF_INVESTIGATION_MODE", "rules")
     model = os.environ.get("COMMERCE_LLM_MODEL") if mode == "llm" else None
+    if mode == "bedrock":
+        from decisionops.llm.public_bedrock import catalog
+
+        mode = "llm"
+        model = catalog()["selection"]["default_small"]
     store = os.environ.get("COMMERCE_STORE_ID", "demo-store")
     next_sweep_probe = 0.0
     stop = Event()

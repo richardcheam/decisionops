@@ -9,10 +9,10 @@ from decisionops.llm.spend import NANODOLLARS, SpendLimit
 from decisionops.store.schema import public_model_budget
 
 
-def _cap(value):
+def _cap(value, maximum):
     nanos = Decimal(str(value)) * NANODOLLARS
-    if not nanos.is_finite() or not 0 <= nanos <= 10 * NANODOLLARS or nanos % 1:
-        raise ValueError("Public cap must be between zero and $10 in whole nanodollars")
+    if not nanos.is_finite() or not 0 <= nanos <= maximum * NANODOLLARS or nanos % 1:
+        raise ValueError("Public cap must be between zero and its maximum in whole nanodollars")
     return int(nanos)
 
 
@@ -23,8 +23,8 @@ class PublicModelBudget:
         self.engine = engine.execution_options(
             isolation_level="READ COMMITTED", schema_translate_map={None: control_schema}
         )
-        self.daily = _cap(daily_usd)
-        self.monthly = _cap(monthly_usd)
+        self.daily = _cap(daily_usd, 10)
+        self.monthly = _cap(monthly_usd, 31)
         self.calls = public_model_budget
 
     def _lock(self, connection):

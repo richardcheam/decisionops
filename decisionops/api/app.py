@@ -142,15 +142,24 @@ def create_app(
     intake_extractor=None,
 ):
     from decisionops.agents.investigation_worker import MODES
-    from decisionops.llm.public_bedrock import PublicBedrockModel, public_demo, public_models
+    from decisionops.llm.public_bedrock import (
+        PublicBedrockModel,
+        local_bedrock,
+        public_demo,
+        public_models,
+    )
 
     public = public_demo()
+    local_live = local_bedrock()
+    bedrock = public_models() or local_live
     if public:
         staff_investigation_mode = "llm" if public_models() else "rules"
 
     staff_investigation_mode = staff_investigation_mode or os.environ.get(
         "COMMERCE_STAFF_INVESTIGATION_MODE", "rules"
     )
+    if local_live:
+        staff_investigation_mode = "llm"
     if staff_investigation_mode not in MODES:
         raise ValueError("Unknown staff investigation mode")
     model = None
@@ -166,7 +175,7 @@ def create_app(
         from decisionops.agents.observability import model_trace_config
         from decisionops.llm.model import ChatModel
 
-        model = PublicBedrockModel() if public else ChatModel.from_environment()
+        model = PublicBedrockModel() if bedrock else ChatModel.from_environment()
         model_name = model.model
 
         def route_with_metrics(request):
@@ -175,7 +184,7 @@ def create_app(
             role = request["role"]
             profile = routing_profile(model_name, role)
             config = model_trace_config(
-                uuid4().hex, model=model_name if public else f"ollama/{model_name}"
+                uuid4().hex, model=model_name if bedrock else f"ollama/{model_name}"
             )
             if profile is None:
                 return model.route(request, config=config)
@@ -192,7 +201,7 @@ def create_app(
                 )
             }
 
-        action_adapter = ModelActionAdapter(route_with_metrics, timeout_seconds=5, fallback=public)
+        action_adapter = ModelActionAdapter(route_with_metrics, timeout_seconds=5, fallback=bedrock)
     if action_adapter is not None:
         if conversation_router is not None or customer_router is not None:
             raise ValueError("Configure one action adapter")
@@ -215,7 +224,7 @@ def create_app(
     judgement_enabled = os.environ.get("COMMERCE_JUDGEMENT_ENABLED") == "1"
     judgement_model = judgement_large = None
     larger_model = os.environ.get("COMMERCE_JUDGEMENT_LARGE_MODEL")
-    if judgement_enabled and public and model:
+    if (judgement_enabled or local_live) and bedrock and model:
         judgement_model = model
         judgement_large = PublicBedrockModel("large")
     elif judgement_enabled and model and model.provider == "ollama":
@@ -885,7 +894,7 @@ def create_app(
         from decisionops.llm.model import ChatModel
 
         vision_name = os.environ.get("COMMERCE_LOCAL_VISION_MODEL")
-        if not public_models() and (public or not vision_name):
+        if not bedrock and (public or not vision_name):
             raise HTTPException(503, "No vision model is available to read an attachment")
         with transaction(readonly=True) as connection:
             authorize_case(connection, case_id)
@@ -915,7 +924,7 @@ def create_app(
                 png.write_bytes(preview)
                 vision = (
                     PublicBedrockModel("vision")
-                    if public
+                    if bedrock
                     else ChatModel.from_environment(model=vision_name, provider="ollama")
                 )
                 result = read_visual_evidence(
@@ -1291,7 +1300,7 @@ def create_app(
     app.include_router(router)
     from decisionops.api.customer import install as install_customer_api
 
-    if not public and model is not None and intake_extractor is None:
+    if not bedrock and model is not None and intake_extractor is None:
         from decisionops.chat.intake import extract_delivery_claim
 
         def intake_extractor(text):

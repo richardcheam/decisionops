@@ -382,7 +382,12 @@ def rank_policy_passages(query, candidates, reranker, *, headers=False, cutoff=N
 
 def _titan_policy_search(connection, query, scope, settings):
     from decisionops.llm.policy_models import BedrockEmbedder, frozen_policy_selector
-    from decisionops.llm.public_bedrock import PublicBedrockEmbedder, public_demo, public_models
+    from decisionops.llm.public_bedrock import (
+        PublicBedrockEmbedder,
+        local_bedrock,
+        public_demo,
+        public_models,
+    )
 
     if scope["limit"] <= 0:
         return []
@@ -396,7 +401,7 @@ def _titan_policy_search(connection, query, scope, settings):
     protocol, reranker = frozen_policy_selector(Path(settings.reranker_dir).expanduser())
     embedder = (
         PublicBedrockEmbedder()
-        if public_demo()
+        if public_demo() or local_bedrock()
         else BedrockEmbedder(protocol["region"], protocol["embedding"])
     )
     complete_index = connection.scalar(

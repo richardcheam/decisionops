@@ -27,7 +27,10 @@ def status(connection):
 
 def reset(connection, engine):
     _lock(connection, STORE_ID)
-    tables = sorted(db.metadata.tables.values(), key=lambda table: table.name)
+    tables = sorted(
+        (table for table in db.metadata.tables.values() if table is not db.public_model_budget),
+        key=lambda table: table.name,
+    )
     quote = connection.dialect.identifier_preparer.format_table
     names = ", ".join(map(quote, tables))
     connection.exec_driver_sql(f"LOCK TABLE {names} IN ACCESS EXCLUSIVE MODE")
@@ -50,3 +53,14 @@ def reset(connection, engine):
     connection.exec_driver_sql(f"TRUNCATE TABLE {names} RESTRICT")
     seed(engine, now, connection=connection)
     return {**status(connection), "clock": now}
+
+
+if __name__ == "__main__":
+    from decisionops.store.database import database_engine
+
+    engine = database_engine()
+    try:
+        with engine.begin() as connection:
+            reset(connection, engine)
+    finally:
+        engine.dispose()

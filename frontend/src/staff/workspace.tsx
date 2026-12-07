@@ -44,6 +44,7 @@ export function StaffWorkspace({ demo }: { demo?: DemoSession }) {
   const topBar = useRef<HTMLElement>(null);
   const staffMain = useRef<HTMLElement>(null);
   const [auth, setAuth] = useState("");
+  const [bedrock, setBedrock] = useState(false);
   const [role, setRole] = useState<"staff" | "approver">("staff");
   const [conversationId, setConversationId] = useState("");
   const [staleEvidence, setStaleEvidence] = useState<{caseId:string;generation:number} | null>(null);
@@ -347,7 +348,7 @@ export function StaffWorkspace({ demo }: { demo?: DemoSession }) {
     setError("");
     setBusy(true);
     try {
-      const session = await request<{role?: "staff" | "approver"; store_id?: string}>("/api/session", undefined, authorization);
+      const session = await request<{role?: "staff" | "approver"; store_id?: string; mode?: string}>("/api/session", undefined, authorization);
       const conversation = await request<{id: string}>("/api/conversations", {}, authorization);
       if (selected) {
         try {
@@ -359,6 +360,7 @@ export function StaffWorkspace({ demo }: { demo?: DemoSession }) {
           setError("That case link is no longer available. Choose a case from the queue.");
         }
       }
+      setBedrock(session.mode === "bedrock");
       setRole(session.role || "approver");
       setStore(session.store_id === "demo-store" ? "Maison Paris" : session.store_id || "Store unavailable");
       setConversationId(conversation.id);
@@ -507,7 +509,7 @@ export function StaffWorkspace({ demo }: { demo?: DemoSession }) {
   const evidenceNeedsRefresh = Boolean(staleEvidence && staleEvidence.caseId === active?.id && staleEvidence.generation === active?.generation) || (!historicalInvestigation && active?.shipment_investigation?.evidence_current === false);
   async function startInvestigation() {
     if (!active || busy || selectionFlight.current) return;
-    if (demo) {
+    if (demo || bedrock) {
       await investigateShipment();
       return;
     }

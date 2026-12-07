@@ -280,15 +280,21 @@ def run(engine, fence, adapters=None, cancel=None, after_node=None, node_delay=0
         from decisionops.agents.contracts import MockSpecialist, ModelDirectedSpecialist
         from decisionops.llm.model import ChatModel
 
-        from decisionops.llm.public_bedrock import PublicBedrockModel, public_demo, public_models
+        from decisionops.llm.public_bedrock import (
+            PublicBedrockModel,
+            local_bedrock,
+            metered_bedrock,
+            public_demo,
+        )
 
         public = public_demo()
+        metered = public or local_bedrock()
         model = (
-            (PublicBedrockModel() if public_models() else None)
-            if public
+            (PublicBedrockModel() if metered_bedrock() else None)
+            if metered
             else ChatModel.from_environment(model=model_name)
         )
-        if public and model is not None and model.model != model_name:
+        if metered and model is not None and model.model != model_name:
             model = None
 
         def choose(request, **limits):
@@ -297,12 +303,12 @@ def run(engine, fence, adapters=None, cancel=None, after_node=None, node_delay=0
                 tracer=tracer,
                 node=request["features"]["specialist"],
                 attempt=attempt,
-                model=model_name if public else f"ollama/{model_name}",
+                model=model_name if metered else f"ollama/{model_name}",
             )
             return model.specialist(request, config=config, **limits)
 
         adapter = ModelDirectedSpecialist(choose, enabled=True) if model else MockSpecialist()
-        if public and model:
+        if metered and model:
 
             class PublicSpecialist:
                 decision_source = "model_directed_specialist"

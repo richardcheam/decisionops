@@ -1,4 +1,4 @@
-.PHONY: setup test test-unit lint demo demo-reset eval report
+.PHONY: setup test test-unit lint demo demo-scenarios demo-reset eval report
 
 setup:
 	uv sync --locked --group commerce --group commerce-api --group commerce-mcp --group dev
@@ -21,6 +21,9 @@ lint:
 
 demo:
 	bash scripts/demo.sh start
+
+demo-scenarios:
+	bash scripts/demo.sh scenarios
 
 demo-reset:
 	COMMERCE_DEMO_PROJECT="$${COMMERCE_DEMO_PROJECT:-decisionops}" COMMERCE_DEMO_RESET="$${COMMERCE_DEMO_PROJECT:-decisionops}" bash scripts/demo.sh reset

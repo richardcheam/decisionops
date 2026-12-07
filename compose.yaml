@@ -7,6 +7,12 @@ x-local-model: &local_model
   COMMERCE_LLM_MODEL: ${COMMERCE_LLM_MODEL:-}
   COMMERCE_CALIBRATED_ROUTER_ROLES: ${COMMERCE_CALIBRATED_ROUTER_ROLES:-}
   COMMERCE_OLLAMA_URL: ${COMMERCE_OLLAMA_URL:-http://ollama:11434}
+x-bedrock-credentials: &bedrock_credentials
+  AWS_ACCESS_KEY_ID: ${COMMERCE_BEDROCK_ACCESS_KEY_ID:-}
+  AWS_SECRET_ACCESS_KEY: ${COMMERCE_BEDROCK_SECRET_ACCESS_KEY:-}
+  AWS_SESSION_TOKEN: ${COMMERCE_BEDROCK_SESSION_TOKEN:-}
+  AWS_REGION: eu-north-1
+  AWS_EC2_METADATA_DISABLED: "true"
 x-ollama-host: &ollama_host
   ollama-host: ${COMMERCE_OLLAMA_BRIDGE_ADDRESS:-127.0.0.1}
 x-langfuse-env: &langfuse_env
@@ -96,6 +102,7 @@ services:
     environment: &store
       COMMERCE_DATABASE_URL: postgresql+psycopg://database:12345@database:5432/database
       LANGSMITH_TRACING: 'false'
+      COMMERCE_DEMO_RECORDING: ${COMMERCE_DEMO_RECORDING:-0}
       LANGCHAIN_TRACING_V2: 'false'
     command: [sh, -c, "alembic upgrade head && python -B -m decisionops.store.portfolio_seed && python -B -m decisionops.agents.execution_worker setup"]
     depends_on:
@@ -107,12 +114,13 @@ services:
     image: decisionops-demo-api:local
     logging: *bounded_logs
     environment:
-      <<: [*store, *local_model, *langfuse_client]
+      <<: [*store, *local_model, *langfuse_client, *bedrock_credentials]
       COMMERCE_LOCAL_DEMO_PASSWORDS: "1"
       COMMERCE_ENABLE_DEMO_RESET: "1"
       COMMERCE_JUDGEMENT_DEMO: ${COMMERCE_JUDGEMENT_DEMO:-0}
       COMMERCE_JUDGEMENT_ENABLED: ${COMMERCE_JUDGEMENT_ENABLED:-0}
       COMMERCE_JUDGEMENT_LARGE_MODEL: ${COMMERCE_JUDGEMENT_LARGE_MODEL:-}
+      COMMERCE_POLICY_RERANKER_DIR: /opt/decisionops-policy
       COMMERCE_POLICY_SEARCH_MODE: ${COMMERCE_POLICY_SEARCH_MODE:-titan}
       COMMERCE_POLICY_EMBEDDING_PROVIDER: ${COMMERCE_POLICY_EMBEDDING_PROVIDER:-ollama}
       COMMERCE_POLICY_EMBEDDING_MODEL: ${COMMERCE_POLICY_EMBEDDING_MODEL:-}
@@ -134,6 +142,8 @@ services:
       COMMERCE_CUSTOMER_YANIS_PASSWORD: ${COMMERCE_CUSTOMER_YANIS_PASSWORD:-12345}
       COMMERCE_STAFF_INVESTIGATION_MODE: ${COMMERCE_DEMO_MODE:-rules}
       COMMERCE_ORIGINS: ${COMMERCE_DEMO_ORIGIN:-http://127.0.0.1:${COMMERCE_DEMO_PORT:-8133},http://localhost:${COMMERCE_DEMO_PORT:-8133}}
+    volumes:
+      - ${COMMERCE_POLICY_RERANKER_DIR:-./data/policies/v2}:/opt/decisionops-policy:ro
     depends_on:
       init: {condition: service_completed_successfully}
     healthcheck:
@@ -165,7 +175,7 @@ services:
     image: decisionops-demo-api:local
     logging: *bounded_logs
     environment:
-      <<: [*store, *local_model, *langfuse_client]
+      <<: [*store, *local_model, *langfuse_client, *bedrock_credentials]
       COMMERCE_STAFF_INVESTIGATION_MODE: ${COMMERCE_DEMO_MODE:-rules}
     # Bounded display pacing also makes the worker-restart boundary observable.
     command: [python, -B, -m, decisionops.agents.investigation_worker, --step-delay, '0.5']
@@ -267,7 +277,7 @@ services:
 networks:
   ingress: {}
   default:
-    internal: true
+    internal: ${COMMERCE_DEMO_NETWORK_INTERNAL:-true}
 volumes:
   database_data:
   trace_db:

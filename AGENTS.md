@@ -115,7 +115,7 @@ back-and-forth. These rules come from problems seen in earlier sessions.
 - Browser journeys: `.venv/bin/python -B scripts/commerce_customer_browser.py --compact` and
   `.venv/bin/python -B scripts/commerce_delivery_browser.py`.
 - Infrastructure: `make infra-plan`. Apply and destroy are operator-run only. See `docs/operations.md` for the local Compose release rehearsal.
-- Demo: `make demo`. Remove the selected local fictional database with `make demo-reset`.
+- Demo: `make demo`. Remove the selected local fictional database with `make demo-reset`. Use `COMMERCE_DEMO_MODE=bedrock make demo-scenarios` for the live recording setup.
 
 ## Invariants (never break these)
 

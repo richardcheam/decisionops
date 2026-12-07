@@ -1,22 +1,23 @@
 #!/usr/bin/env bash
-# One entry point for the local shop. Credentials and model calls stay local.
+# One entry point for the loopback-only fictional shop.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # Read only local demo settings. Treat values as text and keep shell overrides.
-if [[ -f .env ]]; then
+demo_env=${COMMERCE_DEMO_ENV:-.env}
+if [[ -f "$demo_env" ]]; then
   while IFS='=' read -r key value || [[ -n "$key" ]]; do
     case "$key" in
       COMMERCE_DEMO_PROJECT|COMMERCE_DEMO_PORT|COMMERCE_DEMO_MODE|COMMERCE_DEMO_PASSWORD|\
       COMMERCE_HELPER_PASSWORD|COMMERCE_CUSTOMER_CAMILLE_PASSWORD|COMMERCE_CUSTOMER_ALEX_PASSWORD|\
-      COMMERCE_LLM_MODEL|COMMERCE_OLLAMA_MODEL_DIR|COMMERCE_OLLAMA_IMAGE)
+      COMMERCE_LLM_MODEL|COMMERCE_OLLAMA_MODEL_DIR|COMMERCE_OLLAMA_IMAGE|COMMERCE_POLICY_RERANKER_DIR)
         if [[ ! -v "$key" ]]; then
           value=${value%$'\r'}
           export "$key=$value"
         fi
         ;;
     esac
-  done < .env
+  done < "$demo_env"
 fi
 
 command_name="${1:-start}"
@@ -62,6 +63,36 @@ start_service() {
   printf '    %s\n' "$label running"
 }
 
+configure_bedrock() {
+  local key value
+  if [[ -f "$demo_env" ]]; then
+    while IFS='=' read -r key value || [[ -n "$key" ]]; do
+      case "$key" in
+        AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|AWS_REGION|\
+        LANGFUSE_BASE_URL|LANGFUSE_HOST|LANGFUSE_PUBLIC_KEY|LANGFUSE_SECRET_KEY)
+          if [[ ! -v "$key" ]]; then
+            value=${value%$'\r'}
+            if [[ "$value" == \"*\" || "$value" == \'*\' ]]; then
+              value=${value:1:-1}
+            fi
+            export "$key=$value"
+          fi ;;
+      esac
+    done < "$demo_env"
+  fi
+  if [[ ${AWS_REGION:-eu-north-1} != eu-north-1 ]]; then
+    echo "Bedrock demo expects AWS_REGION=eu-north-1." >&2
+    return 2
+  fi
+  export COMMERCE_BEDROCK_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-}"
+  export COMMERCE_BEDROCK_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-}"
+  export COMMERCE_BEDROCK_SESSION_TOKEN="${AWS_SESSION_TOKEN:-}"
+  export COMMERCE_DEMO_NETWORK_INTERNAL=false
+  if [[ -z "$COMMERCE_BEDROCK_ACCESS_KEY_ID" || -z "$COMMERCE_BEDROCK_SECRET_ACCESS_KEY" ]]; then
+    stage "Bedrock credentials unavailable; rules and full-text fallback remain available"
+  fi
+}
+
 start_demo() {
   local demo_password="${COMMERCE_DEMO_PASSWORD:-12345}"
   if [[ "$demo_password" != 12345 ]] && ((${#demo_password}<16)); then
@@ -71,7 +102,8 @@ start_demo() {
   export COMMERCE_DEMO_MODE="${COMMERCE_DEMO_MODE:-llm}"
   case "$COMMERCE_DEMO_MODE" in
     rules|mock-specialists|llm) ;;
-    *) echo 'Use llm, rules, or mock-specialists' >&2; return 2 ;;
+    bedrock) configure_bedrock ;;
+    *) echo 'Use bedrock, llm, rules, or mock-specialists' >&2; return 2 ;;
   esac
 
   local model_backend=""
@@ -121,11 +153,19 @@ start_demo() {
     stage "Loading $COMMERCE_LLM_MODEL and waiting for Ollama"
     warm_model
     stage "Ollama model ready"
+  elif [[ "$COMMERCE_DEMO_MODE" == bedrock ]]; then
+    stage "Bedrock selected in Stockholm with a shared USD 1 daily cap"
   else
     stage "Ollama skipped ($COMMERCE_DEMO_MODE mode)"
   fi
   stage "Preparing the database and starting the API"
   "${app[@]}" up -d --no-build --wait --wait-timeout 100 api
+  if [[ "$COMMERCE_DEMO_MODE" == bedrock && -n ${COMMERCE_POLICY_RERANKER_DIR:-} ]]; then
+    stage "Preparing the shared fictional policy index"
+    if ! "${app[@]}" exec -T api python -B -m decisionops.store.public_policy; then
+      stage "Titan index unavailable; policy search will use full text"
+    fi
+  fi
   printf '    API ready · Customer assistant and Staff assistant available (%s)\n' "$COMMERCE_DEMO_MODE"
   start_service worker "Job worker" 60 --no-deps
   start_service staff-investigator "Investigation worker" 60 --no-deps
@@ -166,6 +206,7 @@ stop_demo() {
 
 case "$command_name" in
   start) start_demo ;;
+  scenarios) export COMMERCE_DEMO_RECORDING=1; start_demo ;;
   build) "${app[@]}" build --pull=false init frontend ;;
   health) health ;;
   db) "${app[@]}" exec database psql -U database -d database ;;
@@ -175,6 +216,16 @@ case "$command_name" in
       echo "Set COMMERCE_DEMO_RESET=$project to delete only that fictional database." >&2
       exit 2
     fi
-    stop_demo -v ;;
-  *) echo 'Usage: bash scripts/demo.sh [stop|db|health]' >&2; exit 2 ;;
+    stop_demo
+    if docker volume inspect "${project}_database_data" >/dev/null 2>&1; then
+      export COMMERCE_DEMO_RECORDING=1
+      "${app[@]}" up -d --wait --wait-timeout 60 database
+      if ! "${app[@]}" run --rm --no-deps init sh -ec \
+        'alembic upgrade head && python -B -m decisionops.store.demo_data'; then
+        "${app[@]}" stop database
+        exit 1
+      fi
+      "${app[@]}" stop database
+    fi ;;
+  *) echo 'Usage: bash scripts/demo.sh [scenarios|reset|stop|db|health]' >&2; exit 2 ;;
 esac
