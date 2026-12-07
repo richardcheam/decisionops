@@ -1,0 +1,11 @@
+{"status": "pass", "outcome": "verified_replacement", "scenario": "lyon", "elapsed_seconds": 11.796, "charged_nanos": 75658, "held_delta_nanos": 0, "successful_calls": 5}
+{"status": "pass", "outcome": "detected_before_contact", "scenario": "sweep", "elapsed_seconds": 7.125, "charged_nanos": 57418, "held_delta_nanos": 0, "successful_calls": 4}
+{"status": "fail", "error": "ValueError", "detail": "422 on /api/cases/CASE-738a93cc230947729e6552aa04844082/visual-evidence", "scenario": "conflict", "elapsed_seconds": 4.972, "charged_nanos": 4233454, "held_delta_nanos": 0, "successful_calls": 3}
+{"status": "pass", "outcome": "shadow_and_policy_confirmation", "compared": 2, "scenario": "shadow", "elapsed_seconds": 77.445, "charged_nanos": 182894, "held_delta_nanos": 0, "successful_calls": 12}
+{"status": "pass", "outcome": "verified_human_choice", "actions": 2, "scenario": "difficult", "elapsed_seconds": 6.11, "charged_nanos": 3634562, "held_delta_nanos": 0, "successful_calls": 4}
+{"status": "pass", "outcome": "fictional_claim_accepted", "scenario": "recovery", "elapsed_seconds": 0.317, "charged_nanos": 0, "held_delta_nanos": 0, "successful_calls": 0}
+{"status": "pass", "outcome": "needs_staff", "image_method": "vision", "note_output": true, "scenario": "conflict", "elapsed_seconds": 7.75, "charged_nanos": 4239454, "held_delta_nanos": 0, "successful_calls": 3}
+{"status": "fail", "error": "CalledProcessError", "detail": "Command '['docker', 'compose', '--env-file', '/dev/null', '-p', 'decisionops-m14-rehearsal', 'exec', '-T', 'api', 'python', '-']' returned non-zero exit status 137.", "scenario": "policy", "elapsed_seconds": 8.986, "charged_nanos": 62066, "held_delta_nanos": 0, "successful_calls": 5}
+{"status": "pass", "outcome": "metered_devstral_provider_probe", "scenario": "large", "elapsed_seconds": 7.653, "charged_nanos": 55200, "held_delta_nanos": 0, "successful_calls": 1}
+{"status": "fail", "error": "AssertionError", "detail": "['case_links', 'intent', 'selected_case_id', 'text']", "scenario": "policy", "elapsed_seconds": 1.085, "charged_nanos": 17328, "held_delta_nanos": 0, "successful_calls": 1}
+{"status": "pass", "outcome": "metered_titan_citation", "scenario": "policy", "elapsed_seconds": 15.023, "charged_nanos": 280, "held_delta_nanos": 0, "successful_calls": 1}

@@ -282,14 +282,20 @@ class Demo:
 
     def policy(self):
         before = self.stats()[2]
+        # The probe loads MiniLM in a second process under the API's memory cap.
+        # Release the API process's model cache before loading the test selector.
+        subprocess.run(self.compose + ["restart", "api"], cwd=ROOT, check=True)
         self._runtime_probe("""
 from datetime import date
+from decisionops.llm.policy_models import PolicyModelSettings
 from decisionops.llm.public_bedrock import control_engine
-from decisionops.store.policy_search import configured_search_policy
+from decisionops.store.policy_search import _titan_policy_search
 with control_engine().connect() as connection:
-    clauses = configured_search_policy(
-        connection, "What is the maximum replacement quantity for a confirmed loss?",
-        store_id="demo-store", language="en", as_of=date.today(),
+    clauses = _titan_policy_search(
+        connection,
+        "What is the store's maximum replacement quantity for a confirmed loss?",
+        dict(store_id="demo-store", language="en", as_of=date.today(), policy_version=None, limit=5),
+        PolicyModelSettings.from_env(),
     )
 assert clauses and all(clause.store_id == 'demo-store' for clause in clauses)
 """)

@@ -45,6 +45,21 @@ before any extra image tokens. A 1,000-token Titan embedding prices at $0.00002.
 The figures use the catalogue rates rather than assuming a fixed number of
 calls per shot. Deterministic writes add no model charge by themselves.
 
+## Measured rehearsal
+
+The isolated Compose run finished all six scenarios through the product API.
+The [recorded attempts](../results/m14-live-recording.jsonl) include failures
+and resumed steps. The [ledger snapshot](../results/m14-live-budget.json)
+shows $0.01691 in priced token usage, including setup and diagnostics, and
+$0.25907 still held for a request interrupted during debugging. Per-shot
+deltas include overlapping worker calls when noted in the checkpoint.
+
+The proof photo initially returned fenced JSON. The decoder now accepts that
+wrapper and still validates every finding. The Titan/MiniLM citation was
+verified through the app’s policy selector directly. The natural-language
+staff prompt in the rehearsal did not select that tool. Devstral was
+verified separately through the same metered adapter.
+
 ## 1. Lyon, report and replace
 
 - **Customer, Camille.** Open **My orders → FR-10501 → Report a problem** and
@@ -58,7 +73,7 @@ calls per shot. Deterministic writes add no model charge by themselves.
   the order items, stock and store policy. Application rules verify the exact
   approved proposal before the worker makes the replacement reservation.
 - **Show.** In Langfuse, open the matching lost-shipment investigation and its
-  Nova generations. Back in Camille’s **My cases**, show the replacement
+  Nova generations. The rehearsal’s Lyon trace is `5cd863f3a7f920daaee1a423452c48d0`. Back in Camille’s **My cases**, show the replacement
   created update. The shipment has yet to go out. Budget for the Nova calls.
 
 ## 2. Alex, catch a confirmed loss before the customer writes
@@ -100,7 +115,8 @@ docker compose --env-file /dev/null -p "$COMMERCE_DEMO_PROJECT" \
 - **Staff.** Open **Approval policy**, select **Shadow**, and save. Investigate
   `FR-10503` and `FR-10504`. Approve each exact proposal as the staff member,
   then open **Shadow results** to compare the rule’s recommendation with your
-  review. To show automatic confirmation, choose **On** using the eligible
+  review. Set an undo window before collecting the Shadow samples. Keep it unchanged
+  for On. To show automatic confirmation, choose **On** using the eligible
   shadow results or record the reason for an explicit fictional-demo override.
   Investigate the fresh `FR-10521` and show the undo window before confirmation.
   Return the policy to **Off** afterward.
