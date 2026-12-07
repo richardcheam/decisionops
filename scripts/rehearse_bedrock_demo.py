@@ -271,6 +271,49 @@ class Demo:
         self.approve(self.detail(proposal))
         return {"outcome": "verified_human_choice", "actions": len(options["options"])}
 
+    def _runtime_probe(self, program):
+        subprocess.run(
+            self.compose + ["exec", "-T", "api", "python", "-"],
+            input=program,
+            cwd=ROOT,
+            text=True,
+            check=True,
+        )
+
+    def policy(self):
+        before = self.stats()[2]
+        self._runtime_probe("""
+from datetime import date
+from decisionops.llm.public_bedrock import control_engine
+from decisionops.store.policy_search import configured_search_policy
+with control_engine().connect() as connection:
+    clauses = configured_search_policy(
+        connection, "What is the maximum replacement quantity for a confirmed loss?",
+        store_id="demo-store", language="en", as_of=date.today(),
+    )
+assert clauses and all(clause.store_id == 'demo-store' for clause in clauses)
+""")
+        assert self.stats()[2] == before + 1
+        return {"outcome": "metered_titan_citation"}
+
+    def large(self):
+        before = self.stats()[2]
+        self._runtime_probe("""
+from decisionops.llm.public_bedrock import PublicBedrockModel
+from decisionops.agents.observability import configured_tracer
+schema = {"type":"object", "properties":{"available":{"enum":["yes"]}}, "required":["available"]}
+result = PublicBedrockModel("large").extract_json(
+    "The fictional parcel is available. Reply with the required available field.", {}, schema,
+)
+assert result == {"available":"yes"}
+tracer = configured_tracer()
+if tracer.enabled:
+    tracer.flush(3)
+    tracer.sink.client.flush()
+""")
+        assert self.stats()[2] == before + 1
+        return {"outcome": "metered_devstral_provider_probe"}
+
     def recovery(self):
         case = self.case(10522)
         detail = self.detail(case)
@@ -295,7 +338,7 @@ def main():
     parser.add_argument(
         "--only",
         nargs="+",
-        choices=("lyon", "sweep", "conflict", "shadow", "difficult", "recovery"),
+        choices=("lyon", "sweep", "conflict", "shadow", "difficult", "recovery", "policy", "large"),
     )
     args = parser.parse_args()
     demo = Demo(args.port, args.project)
@@ -311,7 +354,16 @@ def main():
         }
     failures = 0
     with args.records.open("a") as out:
-        for name in args.only or ("lyon", "sweep", "conflict", "shadow", "difficult", "recovery"):
+        for name in args.only or (
+            "lyon",
+            "sweep",
+            "conflict",
+            "shadow",
+            "difficult",
+            "recovery",
+            "policy",
+            "large",
+        ):
             if name in completed:
                 continue
             before, started = demo.stats(), monotonic()
@@ -325,6 +377,7 @@ def main():
                 TimeoutError,
                 StopIteration,
                 httpx.HTTPError,
+                subprocess.CalledProcessError,
             ) as error:
                 failures += 1
                 row = {"status": "fail", "error": type(error).__name__, "detail": str(error)}

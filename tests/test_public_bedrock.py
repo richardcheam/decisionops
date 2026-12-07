@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 import pytest
+import json
 
 from decisionops.llm.public_bedrock import MeteredClient, PublicBedrockModel, catalog
 from decisionops.llm.spend import SpendLimit
@@ -21,7 +22,8 @@ class Ledger:
         self.settled.append((reservation, actual))
 
 
-def test_model_reuses_existing_typed_specialist_contract():
+@pytest.mark.parametrize("fenced", [False, True])
+def test_model_reuses_existing_typed_specialist_contract(fenced):
     request = {
         "binding": {"run_id": "test"},
         "features": {
@@ -34,8 +36,12 @@ def test_model_reuses_existing_typed_specialist_contract():
     def converse(**kwargs):
         assert ledger.reserved
         assert kwargs["modelId"] == catalog()["selection"]["default_small"]
+        raw = json.dumps({"index": 0})
+        if fenced:
+            fence = chr(96) * 3
+            raw = f"{fence}json\n{raw}\n{fence}"
         return {
-            "output": {"message": {"role": "assistant", "content": [{"text": '{"index":0}'}]}},
+            "output": {"message": {"role": "assistant", "content": [{"text": raw}]}},
             "stopReason": "end_turn",
             "usage": {"inputTokens": 100, "outputTokens": 10, "totalTokens": 110},
             "metrics": {"latencyMs": 1},

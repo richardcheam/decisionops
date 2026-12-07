@@ -333,6 +333,12 @@ class ChatModel:
             or not self._finished(reply)
         ):
             raise ValueError("Model returned incomplete or oversized JSON")
+        if self.provider == "bedrock":
+            fence = chr(96) * 3
+            raw = raw.strip()
+            prefix = fence + "json\n"
+            if raw.startswith(prefix) and raw.endswith(fence):
+                raw = raw[len(prefix) : -len(fence)].strip()
         try:
             result = json.loads(
                 raw, object_pairs_hook=unique_keys, parse_constant=reject_non_json_number
