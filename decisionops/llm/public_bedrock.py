@@ -231,3 +231,6 @@ class PublicBedrockEmbedder:
             return MeteredClient(runtime_client(3), budget(), catalog()).embed(query)
         except (BotoCoreError, OSError, KeyError):
             raise ValueError("Public Bedrock runtime unavailable") from None
+
+    def embed_documents(self, texts):
+        return [self.embed_query(text) for text in texts]

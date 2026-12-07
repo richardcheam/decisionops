@@ -221,10 +221,10 @@ def create_app(
             config=model_trace_config(uuid4().hex, model=f"{model.provider}/{model.model}"),
         )
 
-    judgement_enabled = os.environ.get("COMMERCE_JUDGEMENT_ENABLED") == "1"
+    judgement_enabled = local_live or os.environ.get("COMMERCE_JUDGEMENT_ENABLED") == "1"
     judgement_model = judgement_large = None
     larger_model = os.environ.get("COMMERCE_JUDGEMENT_LARGE_MODEL")
-    if (judgement_enabled or local_live) and bedrock and model:
+    if judgement_enabled and bedrock and model:
         judgement_model = model
         judgement_large = PublicBedrockModel("large")
     elif judgement_enabled and model and model.provider == "ollama":
@@ -238,7 +238,7 @@ def create_app(
     insight_writer = write_insight if model else None
     session_mode = (
         "bedrock"
-        if public and model_name
+        if bedrock and model_name
         else "local_llm"
         if model_name
         else "fictional_store_rules"

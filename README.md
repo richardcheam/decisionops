@@ -97,6 +97,7 @@ cases through evidence checks, exact approval and confirmation. Staff can file c
 with the fictional carrier and follow the recorded recoveries in Operations.
 
 ## Run locally
+[Live Bedrock walkthrough and clean recording setup](docs/demo-guide.md)
 
 Start Docker with Compose and local Ollama with `qwen35-local:2b` available, then run:
 

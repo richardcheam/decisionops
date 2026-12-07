@@ -22,6 +22,13 @@ def test_demo_reset_recreates_one_fresh_sweep(sweep, monkeypatch):  # noqa: F811
             "camille": {"password": "fictional-camille-checks", "customer_id": "camille"},
         },
     )
+    from decisionops.llm.public_budget import PublicModelBudget
+
+    with engine.connect() as connection:
+        schema = connection.exec_driver_sql("SELECT current_schema()").scalar_one()
+    budget = PublicModelBudget(engine, control_schema=schema)
+    reservation = budget.reserve(100)
+    budget.settle(reservation, 80)
     with TestClient(app) as client:
         status = client.get("/api/demo-data", auth=manager)
         assert status.status_code == 200 and status.json()["aging"]
@@ -31,6 +38,7 @@ def test_demo_reset_recreates_one_fresh_sweep(sweep, monkeypatch):  # noqa: F811
             response = client.post("/api/demo-data/reset", auth=manager, json={})
             assert response.status_code == 200, response.text
             assert not response.json()["aging"]
+            assert budget.snapshot()["daily_used_nanos"] == 80
             assert response.json()["clock"] == response.json()["seeded_at"]
             with engine.connect() as connection:
                 assert connection.scalar(sa.select(sa.func.count()).select_from(db.orders)) == 22

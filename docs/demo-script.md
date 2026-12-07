@@ -3,6 +3,8 @@
 **Run state** · Clean-checkout launch and automated rehearsal passed. The two-window recording is pending.
 
 ## Setup
+For the live Bedrock recording and automatically seeded orders, use the
+[owner demo guide](demo-guide.md). The rehearsal below records the earlier rules and local-model baseline.
 
 Use a fresh checkout and an isolated Docker Compose project with the fictional
 store. Start Docker with Compose and set up [local Ollama](LOCAL_MODEL.md).

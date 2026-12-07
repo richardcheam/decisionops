@@ -102,3 +102,12 @@ def test_titan_model_and_token_usage_are_metered():
     gateway = MeteredClient(SimpleNamespace(invoke_model=embed), ledger, catalog())
     assert gateway.embed("What is the shop policy?") == [0.5]
     assert ledger.settled == [(1, 1000)]
+
+
+def test_local_demo_uses_the_production_catalog_without_enabling_public_auth(monkeypatch):
+    from decisionops.llm.public_bedrock import local_bedrock, metered_bedrock, public_demo
+
+    monkeypatch.delenv("COMMERCE_PUBLIC_DEMO", raising=False)
+    monkeypatch.setenv("COMMERCE_STAFF_INVESTIGATION_MODE", "bedrock")
+    assert local_bedrock() and metered_bedrock() and not public_demo()
+    assert PublicBedrockModel().model == catalog()["selection"]["default_small"]
