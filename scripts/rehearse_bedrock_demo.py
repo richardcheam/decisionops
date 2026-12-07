@@ -276,7 +276,9 @@ class Demo:
         detail = self.detail(case)
         if detail["status"] == "awaiting_review":
             self.approve(detail)
-        assert self.call("/customer-api/cases/" + case["id"], customer="alex")["replacement_created"]
+        assert self.call("/customer-api/cases/" + case["id"], customer="alex")[
+            "replacement_created"
+        ]
         path = "/api/cases/" + case["id"] + "/carrier-claim"
         draft = self.call(path)["draft"]
         result = self.call(path, {"content_hash": draft["content_hash"]})
