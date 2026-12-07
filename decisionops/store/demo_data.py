@@ -9,6 +9,7 @@ from decisionops.store.delivery import _lock
 from decisionops.store import schema as db
 from decisionops.store.delivery_seed import COMPACT_ORDERS_BY_VERSION, STORE_ID, SWEEP_SEED_ID
 from decisionops.store.portfolio_seed import seed
+from decisionops.store.recording_seed import SEED_ID as RECORDING_SEED_ID
 
 RESETTABLE_SEEDS = (*COMPACT_ORDERS_BY_VERSION, SWEEP_SEED_ID)
 
@@ -35,7 +36,8 @@ def reset(connection, engine):
     names = ", ".join(map(quote, tables))
     connection.exec_driver_sql(f"LOCK TABLE {names} IN ACCESS EXCLUSIVE MODE")
     versions = set(connection.execute(sa.select(db.seed_versions.c.id)).scalars())
-    if not versions or versions.difference(RESETTABLE_SEEDS):
+    recording = versions == {SWEEP_SEED_ID, RECORDING_SEED_ID}
+    if not recording and (not versions or versions.difference(RESETTABLE_SEEDS)):
         raise ValueError("This database is not a dedicated delivery demo.")
     for table in tables:
         if (
@@ -51,7 +53,7 @@ def reset(connection, engine):
 
     now = clock(connection)
     connection.exec_driver_sql(f"TRUNCATE TABLE {names} RESTRICT")
-    seed(engine, now, connection=connection)
+    seed(engine, now, recording=recording, connection=connection)
     return {**status(connection), "clock": now}
 
 

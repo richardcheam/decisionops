@@ -2,19 +2,28 @@
 
 from contextlib import ExitStack
 import argparse
+from datetime import datetime
 import json
+import os
 
+from decisionops.store import recording_seed
 from decisionops.store.customer_seed import seed as seed_customers, seed_sweep_threads
 from decisionops.store.database import database_engine
+from decisionops.store.delivery import report
 from decisionops.store.delivery_seed import (
     COMPACT_ORDERS_BY_VERSION,
     COMPACT_SEED_ID,
     SWEEP_SEED_ID,
+    STORE_ID,
     seed as seed_deliveries,
 )
 
 
-def seed(engine, now=None, *, compact=False, connection=None, policy_embedder=None):
+def seed(
+    engine, now=None, *, compact=False, recording=False, connection=None, policy_embedder=None
+):
+    if recording and compact:
+        raise ValueError("The recording profile requires the sweep demo")
     with ExitStack() as context:
         c = connection
         if c is None:
@@ -24,6 +33,9 @@ def seed(engine, now=None, *, compact=False, connection=None, policy_embedder=No
             context.enter_context(c.begin())
         result = seed_deliveries(engine, now, compact=compact, sweep=not compact, connection=c)
         version = result["seed_version"]
+        already_recording = recording_seed.seeded(c) is not None
+        if recording and result["event"] != "seeded" and not already_recording:
+            raise ValueError("Use a fresh isolated database for the recording profile")
         seed_customers(
             engine,
             order_ids=COMPACT_ORDERS_BY_VERSION.get(version),
@@ -32,7 +44,20 @@ def seed(engine, now=None, *, compact=False, connection=None, policy_embedder=No
             connection=c,
         )
         if version == SWEEP_SEED_ID:
-            seed_sweep_threads(c)
+            seed_sweep_threads(
+                c,
+                skip_orders=(recording_seed.MANUAL_ORDER,)
+                if recording or already_recording
+                else (),
+            )
+        if recording and not already_recording:
+            seeded_at = datetime.fromisoformat(result["clock"])
+            recording_seed.seed_cases(c, seeded_at)
+            summary = report(c, STORE_ID, seeded_at)
+            for field in ("completed", "open", "overdue", "exceptions"):
+                result[field] = summary[field]
+        if recording or already_recording:
+            result["recording_seed_version"] = recording_seed.SEED_ID
         from decisionops.store.policy_search import index_policy_clauses, load_policy_clauses
 
         from decisionops.domain.policy_binding import DEMO_POLICY
@@ -59,6 +84,9 @@ if __name__ == "__main__":
         help="Index both policy vector variants with the configured provider",
     )
     args = parser.parse_args()
+    recording = os.environ.get("COMMERCE_DEMO_RECORDING") == "1"
+    if recording and (args.resolution_cases or args.judgement_demo):
+        parser.error("The recording profile already prepares its own resolution case")
     embedder = None
     if args.policy_embeddings:
         from decisionops.llm.policy_models import PolicyModelSettings
@@ -66,8 +94,13 @@ if __name__ == "__main__":
         embedder = PolicyModelSettings.from_env().embedder()
     engine = database_engine()
     try:
-        with engine.begin() as connection:
-            result = seed(engine, connection=connection, policy_embedder=embedder)
+        with (
+            engine.connect().execution_options(isolation_level="READ COMMITTED") as connection,
+            connection.begin(),
+        ):
+            result = seed(
+                engine, recording=recording, connection=connection, policy_embedder=embedder
+            )
             if args.resolution_cases:
                 from decisionops.store.resolution_seed import seed_resolution_cases
 

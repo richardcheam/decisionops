@@ -30,11 +30,67 @@ SWEEP_NAMES = {
 }
 
 
-def seed_sweep_threads(connection):
+def seed_thread(connection, case, customer, message, seeded_at):
+    if connection.execute(
+        sa.select(db.customer_reports.c.id)
+        .where(db.customer_reports.c.case_id == case["case_id"])
+        .limit(1)
+    ).first():
+        return
+    chat = identifier("CUSTOMER-CHAT")
+    report = identifier("CUSTOMER-REPORT")
+    connection.execute(
+        db.customer_conversations.insert().values(
+            id=chat,
+            customer_id=customer,
+            selected_order_id=case["order_id"],
+            selected_shipment_id=case["shipment_id"],
+            created_at=seeded_at,
+        )
+    )
+    connection.execute(
+        db.customer_reports.insert().values(
+            id=report,
+            store_id=STORE_ID,
+            order_id=case["order_id"],
+            customer_id=customer,
+            conversation_id=chat,
+            request_id=report,
+            case_id=case["case_id"],
+            shipment_id=case["shipment_id"],
+            message=message,
+            created_at=seeded_at,
+        )
+    )
+    connection.execute(
+        db.customer_messages.insert().values(
+            conversation_id=chat,
+            request_id=report,
+            message=message,
+            response={
+                "intent": "report_nonreceipt",
+                "text": "We received your request and will check your parcel.",
+                "case_id": case["case_id"],
+            },
+            created_at=seeded_at,
+        )
+    )
+    event(
+        connection,
+        case["case_id"],
+        "customer_report_received",
+        {"report_id": report, "message": message},
+        seeded_at,
+    )
+
+
+def seed_sweep_threads(connection, *, skip_orders=()):
     seeded_at = connection.scalar(
         sa.select(db.seed_versions.c.created_at).where(db.seed_versions.c.id == SWEEP_SEED_ID)
     )
     for order, mechanic, _, customer, _ in SWEEP_CASES:
+        if order in skip_orders:
+            continue
         case = (
             connection.execute(
                 sa.select(db.delivery_case_links).where(
@@ -45,62 +101,12 @@ def seed_sweep_threads(connection):
             .mappings()
             .one()
         )
-        if connection.execute(
-            sa.select(db.customer_reports.c.id)
-            .where(db.customer_reports.c.case_id == case["case_id"])
-            .limit(1)
-        ).first():
-            continue
-        chat = identifier("CUSTOMER-CHAT")
-        report = identifier("CUSTOMER-REPORT")
         message = (
             "Could you check when my parcel is due?"
             if mechanic == "FLIGHT"
             else "My parcel hasn’t arrived. Could you check what happened?"
         )
-        connection.execute(
-            db.customer_conversations.insert().values(
-                id=chat,
-                customer_id=customer,
-                selected_order_id=order,
-                selected_shipment_id=case["shipment_id"],
-                created_at=seeded_at,
-            )
-        )
-        connection.execute(
-            db.customer_reports.insert().values(
-                id=report,
-                store_id=STORE_ID,
-                order_id=order,
-                customer_id=customer,
-                conversation_id=chat,
-                request_id=report,
-                case_id=case["case_id"],
-                shipment_id=case["shipment_id"],
-                message=message,
-                created_at=seeded_at,
-            )
-        )
-        connection.execute(
-            db.customer_messages.insert().values(
-                conversation_id=chat,
-                request_id=report,
-                message=message,
-                response={
-                    "intent": "report_nonreceipt",
-                    "text": "We received your request and will check your parcel.",
-                    "case_id": case["case_id"],
-                },
-                created_at=seeded_at,
-            )
-        )
-        event(
-            connection,
-            case["case_id"],
-            "customer_report_received",
-            {"report_id": report, "message": message},
-            seeded_at,
-        )
+        seed_thread(connection, case, customer, message, seeded_at)
 
 
 def seed(engine, *, order_ids=None, distinct_conflict_owner=False, sweep=False, connection=None):

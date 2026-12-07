@@ -1,0 +1,192 @@
+"""Exercise the local recording setup with the normal case and sweep paths."""
+
+from datetime import timedelta
+import os
+from pathlib import Path
+import uuid
+
+import pytest
+import sqlalchemy as sa
+from alembic import command
+from alembic.config import Config
+from sqlalchemy.engine import make_url
+
+from decisionops.agents.graph import graph_schema
+from decisionops.domain.cases import clock, verify_resolution_claim
+from decisionops.domain.read_tools import AssessmentRequest, read_assessment
+from decisionops.domain.resolution_evidence import resolution_eligibility
+from decisionops.domain.resolution_policy import assess_options
+from decisionops.store import schema as db
+from decisionops.store.approval_settings import current
+from decisionops.store.carrier_claims import claim_view, file_claim
+from decisionops.store.carrier_findings import load_note
+from decisionops.store.database import database_engine
+from decisionops.store.delivery import queue, scan, timeline
+from decisionops.store.portfolio_seed import seed
+from decisionops.store.scheduled_sweep import run
+
+
+@pytest.fixture
+def migrated_engine():
+    url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Requires isolated PostgreSQL")
+    schema = "recording_seed_" + uuid.uuid4().hex
+    admin = database_engine(url)
+    engine = database_engine(
+        make_url(url).update_query_dict({"options": "-csearch_path=" + schema})
+    )
+    with admin.begin() as connection:
+        connection.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
+    try:
+        config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+        with engine.begin() as connection:
+            config.attributes["connection"] = connection
+            command.upgrade(config, "head")
+        yield engine
+    finally:
+        engine.dispose()
+        with admin.begin() as connection:
+            for name in (graph_schema(schema), schema):
+                connection.exec_driver_sql(f'DROP SCHEMA IF EXISTS "{name}" CASCADE')
+        admin.dispose()
+
+
+def test_recording_seed_preserves_clean_unreviewed_shots_on_restart(migrated_engine):
+    engine = migrated_engine
+    seed(engine, recording=True)
+    with engine.begin() as connection:
+        now = clock(connection)
+        cases = {row["order_id"]: row for row in scan(connection, "demo-store", now)}
+        lyon = cases["LOST-1"]["case_id"]
+        assert (
+            connection.scalar(
+                sa.select(db.customer_orders.c.customer_id).where(
+                    db.customer_orders.c.order_id == "LOST-1"
+                )
+            )
+            == "camille"
+        )
+        assert (
+            connection.scalar(
+                sa.select(db.customer_reports.c.id).where(db.customer_reports.c.case_id == lyon)
+            )
+            is None
+        )
+        assert current(connection, "demo-store")["mode"] == "off"
+        for order in ("LOST-3", "LOST-4", "REGULAR-9"):
+            request = connection.scalar(
+                sa.select(db.cases.c.request).where(db.cases.c.id == cases[order]["case_id"])
+            )
+            assessment = read_assessment(connection, AssessmentRequest(**request), now)
+            assert all(value is True for value in assessment["facts"].values())
+        conflict = cases["SWEEP-CONFLICT"]
+        assert conflict["carrier_status"] == "unknown"
+        records = timeline(connection, "demo-store", conflict["shipment_id"])
+        signed = next(row for row in records if "Signed by" in row["original"].get("note", ""))
+        assert "Signed by M. Renard" in load_note(connection, conflict["case_id"], signed["id"])
+        hard = cases["REGULAR-1"]["case_id"]
+        assert (
+            connection.scalar(
+                sa.select(db.verified_resolution_claims.c.case_id).where(
+                    db.verified_resolution_claims.c.case_id == hard
+                )
+            )
+            is None
+        )
+        verified = verify_resolution_claim(
+            connection, hard, "damaged", "fixture-reviewer", photo_reference="fictional-photo"
+        )
+    seed(engine, recording=True)
+    seed(engine)
+    with engine.connect() as connection:
+        assert {row["order_id"]: row["case_id"] for row in queue(connection, "demo-store")} == {
+            order: row["case_id"] for order, row in cases.items()
+        }
+        assert (
+            connection.scalar(
+                sa.select(db.customer_reports.c.id).where(db.customer_reports.c.case_id == lyon)
+            )
+            is None
+        )
+        stored = connection.scalar(sa.select(db.cases.c.generation).where(db.cases.c.id == hard))
+        assert stored == verified["generation"] == 1
+        request = AssessmentRequest(**verified["request"])
+        now = clock(connection)
+        assessment = read_assessment(connection, request, now)
+        eligibility = resolution_eligibility(connection, request, assessment, now, case_id=hard)
+        assert assess_options(
+            eligibility["claim_type"],
+            eligibility["facts"],
+            quantity=eligibility["quantity"],
+            item_value_minor=eligibility["item_value_minor"],
+            currency=eligibility["currency"],
+        )["allowed"] == [{"action": "replace"}, {"action": "refund", "amount_minor": 2900}]
+
+
+def test_armed_loss_is_detected_before_contact_and_has_a_filing_draft(migrated_engine):
+    from decisionops.store import recording_seed
+
+    engine = migrated_engine
+    seed(engine, recording=True)
+    with engine.begin() as connection:
+        now = clock(connection)
+        staged = timeline(connection, "demo-store", "PARCEL-REGULAR-10")
+        assert any(row["verified"] and row["status"] == "lost" for row in staged)
+        prime = run(connection, engine, "demo-store", "rules", now=now)
+        assert prime["cases"] == 0
+        assert "REGULAR-10" not in {row["order_id"] for row in queue(connection, "demo-store")}
+
+    armed_at = now + timedelta(minutes=1)
+    with engine.begin() as connection:
+        assert recording_seed.arm_loss(connection, now=armed_at)["event"] == "armed"
+        assert recording_seed.arm_loss(connection, now=armed_at)["event"] == "already_armed"
+        # Exercise the race with a normal worker scan before the scheduled sweep.
+        scan(connection, "demo-store", armed_at)
+    with engine.begin() as connection:
+        result = run(connection, engine, "demo-store", "rules", now=armed_at, force=True)
+        assert result["cases"] == result["notified"] == 1
+        case = connection.scalar(
+            sa.select(db.cases.c.id).where(db.cases.c.order_id == "REGULAR-10")
+        )
+        notification = connection.execute(
+            sa.select(
+                db.customer_notifications.c.customer_id, db.customer_notifications.c.body
+            ).where(
+                db.customer_notifications.c.case_id == case,
+                db.customer_notifications.c.title == "We noticed a parcel problem",
+            )
+        ).one()
+        assert notification.customer_id == "alex"
+        assert "#FR-10522" in notification.body
+        claim = claim_view(connection, "demo-store", case, armed_at)
+        assert claim["receipt"] is None
+        assert claim["draft"]["carrier_confirmed"] is True
+        filed = file_claim(
+            connection,
+            "demo-store",
+            case,
+            claim["draft"]["content_hash"],
+            "fixture-reviewer",
+            now=armed_at,
+        )
+        assert filed["receipt"]["recovered_minor"] == 2900
+
+
+def test_recording_profile_requires_a_clean_database(migrated_engine):
+    seed(migrated_engine)
+    with pytest.raises(ValueError, match="fresh"):
+        seed(migrated_engine, recording=True)
+
+
+def test_local_demo_reset_prepares_another_recording_take(migrated_engine):
+    from decisionops.store.demo_data import reset
+    from decisionops.store.recording_seed import arm_loss
+
+    engine = migrated_engine
+    seed(engine, recording=True)
+    with engine.begin() as connection:
+        assert arm_loss(connection)["event"] == "armed"
+        reset(connection, engine)
+        assert not any(row["order_id"] == "REGULAR-10" for row in scan(connection, "demo-store"))
+        assert arm_loss(connection)["event"] == "armed"
