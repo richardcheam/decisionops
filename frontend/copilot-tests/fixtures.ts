@@ -19,10 +19,11 @@ const evidence = { type: 'evidence', case_id: 'CASE-1', order: 'FR-10501', custo
 const proposal = { type: 'proposal', case_id: 'CASE-1', order: 'FR-10501', action: 'replace', items: { 'linen-shirt': 1 }, status: 'awaiting_review',
   generation: 1, proposal_id: 'PROP-1', content_hash: 'a'.repeat(64), approved_by: null, approved_at: null, operation_id: null,
   created: false, undo_due_at: null, can_approve: true };
-const activity = { case_id: 'CASE-1', order: 'FR-10501', state: 'finished', cost_recorded: false, steps: [
+// Fictional fixture values for layout only.
+const activity = { case_id: 'CASE-1', order: 'FR-10501', state: 'finished', cost_recorded: true, model_calls: 6, pending_calls: 0, cost_usd: '$0.0004', steps: [
   { who: 'Coordinator', what: 'opened the case', meta: 'rules', state: 'done' },
-  { who: 'Order specialist', what: '3 read-only tools', meta: 'Nova Micro · 0.9 s', state: 'done' },
-  { who: 'Shipment specialist', what: '2 read-only tools', meta: 'Nova Micro · 0.8 s', state: 'done' },
+  { who: 'Order specialist', what: '3 read-only tools', meta: 'Nova Micro · 0.9 s · $0.0002', state: 'done' },
+  { who: 'Shipment specialist', what: '2 read-only tools', meta: 'Nova Micro · 0.8 s · $0.0002', state: 'done' },
   { who: 'Join', what: '7 of 7 conditions met', meta: 'rules', state: 'done' },
   { who: 'Waiting for you', what: 'approve, then confirm', meta: null, state: 'waiting' },
 ] };

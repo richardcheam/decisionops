@@ -35,8 +35,9 @@ tools and shows the results as cards. Every change waits for a person: approve
 the exact proposal, then confirm it separately. Send and File buttons call the
 same endpoints as before. The agent cannot press them. The activity panel on
 the right shows each step of the current run, the model and the measured
-duration. Model cost per step is not recorded per case, so the panel says so.
-Use the trace for token costs.
+duration and the charged model cost. Costs come from the spend ledger: each
+metered Bedrock call records the run and specialist step that made it, never
+the prompt. Fixture and rules runs show "no model calls".
 
 Type each line, or press its suggestion chip:
 

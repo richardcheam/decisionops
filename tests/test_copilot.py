@@ -178,7 +178,7 @@ def test_investigation_needs_the_persons_command_then_shows_cards(copilot_app):
     drain(engine)
     view = api.get(f"/api/copilot/cases/{case_id}", headers=MANAGER).json()
     assert view["activity"]["state"] == "finished"
-    assert view["activity"]["cost_recorded"] is False
+    assert view["activity"]["model_calls"] == 0 and view["activity"]["cost_usd"] is None
     assert [step["who"] for step in view["activity"]["steps"]][:3] == [
         "Coordinator",
         "Order specialist",
@@ -393,3 +393,42 @@ def test_an_incomplete_investigation_offers_a_check_and_never_dead_ends(copilot_
         f"/api/copilot/cases/{case_id}/check-missing", json={"request_id": "r2"}, headers=STAFF
     )
     assert late.status_code == 409
+
+
+def test_activity_reports_charged_model_cost_per_step_from_the_ledger(copilot_app, monkeypatch):
+    import sqlalchemy as sa
+    from decisionops.agents.specialists import calls
+    from decisionops.llm.public_budget import PublicModelBudget
+    from decisionops.store import schema as db
+
+    engine, api = copilot_app
+    case_id = chat(api, MANAGER)("Investigate FR-10501")["cards"][0]["case_id"]
+    drain(engine)
+    with engine.connect() as c:
+        run_id = c.scalar(
+            sa.select(db.adaptive_runs.c.id).where(db.adaptive_runs.c.case_id == case_id)
+        )
+        order_call = calls(c, run_id, "order")[0]["id"]
+    from decisionops.chat import copilot
+
+    with engine.connect() as c:
+        schema = c.scalar(sa.text("SELECT current_schema()"))
+    monkeypatch.setattr(copilot, "LEDGER_SCHEMA", schema)
+    ledger = PublicModelBudget(engine, "1", "1", control_schema=schema)
+    model = "eu.amazon.nova-micro-v1:0"
+    settled = ledger.reserve(
+        10_000_000, attribution={"run_id": run_id, "step": order_call, "model": model}
+    )
+    ledger.settle(settled, 1_250_000)
+    ledger.reserve(10_000_000, attribution={"run_id": run_id, "step": order_call, "model": model})
+    activity = api.get(f"/api/copilot/cases/{case_id}", headers=MANAGER).json()["activity"]
+    assert activity["model_calls"] == 2 and activity["pending_calls"] == 1
+    assert activity["cost_usd"] == "$0.00125"
+    order = next(step for step in activity["steps"] if step["who"] == "Order specialist")
+    assert order["meta"].endswith("$0.00125")
+    try:
+        ledger.reserve(1, attribution={"run_id": run_id, "prompt": "no content allowed"})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("The ledger must refuse anything but a run, step and model")

@@ -1,6 +1,7 @@
 """One guarded Bedrock transport shared by the public demo's model roles."""
 
 from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 import json
 import os
@@ -65,6 +66,22 @@ def runtime_client(timeout):
     )
 
 
+ATTRIBUTION = ContextVar("model_spend_attribution", default=None)
+
+
+@contextmanager
+def attributed(run_id, step):
+    """Charge the metered calls made inside this block to one investigation step.
+
+    Set it in the thread that calls the model: context does not follow new threads.
+    """
+    token = ATTRIBUTION.set({"run_id": run_id, "step": step})
+    try:
+        yield
+    finally:
+        ATTRIBUTION.reset(token)
+
+
 class MeteredClient:
     """Expose only the two operations used by these adapters."""
 
@@ -80,7 +97,9 @@ class MeteredClient:
         maximum_input = self.prices["models"][model]["max_input_tokens"]
         maximum = sum(charge_nanos(self.prices, model, maximum_input, maximum_output).values())
         try:
-            reservation = self.ledger.reserve(maximum)
+            reservation = self.ledger.reserve(
+                maximum, attribution={**(ATTRIBUTION.get() or {}), "model": model}
+            )
         except SQLAlchemyError:
             raise ValueError("Public model budget unavailable") from None
         try:

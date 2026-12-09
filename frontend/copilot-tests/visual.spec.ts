@@ -76,8 +76,8 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       await expect(failure).not.toContainText(/Traceback|Exception|stack/i);
       await composer(page, false);
       await expect(failure).toHaveScreenshot(`error-${device}.png`);
-      await composer(page, true);
       await expect(page.getByRole('complementary', { name: 'Agent activity' })).toHaveScreenshot(`activity-${device}.png`);
+      await composer(page, true);
       await checkLayout(page);
       expect(console.filter(text => /Content Security Policy|Refused to load/i.test(text))).toEqual([]);
     });

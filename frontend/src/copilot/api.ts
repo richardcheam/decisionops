@@ -1,7 +1,8 @@
 import { readChatReply, type ChatUpdate } from "../chat-stream";
 
 export type Step = { who: string; what: string; meta: string | null; state: "done" | "running" | "waiting"; tools?: string[] };
-export type Activity = { case_id: string; order: string; state: "running" | "finished"; steps: Step[]; cost_recorded: boolean };
+export type Activity = { case_id: string; order: string; state: "running" | "finished"; steps: Step[]; cost_recorded: boolean;
+  model_calls?: number; pending_calls?: number; cost_usd?: string | null };
 
 export type AttentionCard = {
   type: "attention"; total: number; detected_before_contact: number;

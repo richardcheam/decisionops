@@ -1227,7 +1227,12 @@ public_model_budget = sa.Table(
     sa.Column("settled_at", sa.DateTime(timezone=True)),
     sa.Column("provider_status", sa.String(16)),
     sa.Column("checked_at", sa.DateTime(timezone=True)),
+    # Which investigation step made the call. No request content is stored.
+    sa.Column("run_id", sa.String(64)),
+    sa.Column("step", sa.String(64)),
+    sa.Column("model", sa.String(128)),
     sa.CheckConstraint("reserved_nanos > 0 AND charged_nanos >= 0"),
     sa.CheckConstraint("(charged_nanos IS NULL) = (settled_at IS NULL)"),
     sa.Index("ix_commerce_public_model_budget_settled", "settled_at"),
+    sa.Index("ix_commerce_public_model_budget_run", "run_id"),
 )

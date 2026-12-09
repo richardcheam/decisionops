@@ -186,7 +186,8 @@ export function Copilot({ demo }: { demo?: boolean }) {
               {activity?.steps.map((step, index) => <RunStep key={"case" + index} step={step} />)}
             </ul>
             {activity && <div className="cp-total"><span>Model cost for this case</span>
-              <b>{activity.cost_recorded ? "" : "not recorded per case"}</b></div>}
+              <b>{!activity.model_calls ? "no model calls"
+                : `${activity.cost_usd} · ${activity.model_calls} call${activity.model_calls === 1 ? "" : "s"}${activity.pending_calls ? ` (${activity.pending_calls} not settled)` : ""}`}</b></div>}
           </>}
         </div>
         <p className="cp-legend">Models read and propose. Only you, or the approval policy you enable, can act.</p>

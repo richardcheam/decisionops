@@ -55,10 +55,10 @@ class APITests(unittest.TestCase):
         self.assertEqual(result.status_code, 201, result.text)
         return result.json()
 
-    def test_health_accepts_current_0026_schema_without_migration(self):
+    def test_health_accepts_current_0027_schema_without_migration(self):
         with self.engine.connect() as c:
             self.assertEqual(
-                c.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one(), "0026"
+                c.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one(), "0027"
             )
         response = self.client.get("/health")
         self.assertEqual(response.status_code, 200, response.text)
@@ -74,7 +74,8 @@ class APITests(unittest.TestCase):
             ["0023"],
             ["0024"],
             ["0025"],
-            ["0027"],
+            ["0026"],
+            ["0028"],
             ["0008", "0009"],
         ):
             with self.subTest(versions=versions):
@@ -86,7 +87,7 @@ class APITests(unittest.TestCase):
                 self.assertEqual(response.status_code, 503, response.text)
         with self.engine.begin() as c:
             c.exec_driver_sql(
-                "DELETE FROM alembic_version; INSERT INTO alembic_version VALUES ('0026')"
+                "DELETE FROM alembic_version; INSERT INTO alembic_version VALUES ('0027')"
             )
 
     def test_health_rejects_missing_or_incompatible_required_schema(self):

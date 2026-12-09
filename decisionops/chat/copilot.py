@@ -336,16 +336,19 @@ def activity(c, case_id):
         "simulated_decisions": "simulated decisions",
     }.get(run["mode"], run["mode"])
     case = c.execute(sa.select(db.cases).where(db.cases.c.id == case_id)).mappings().one()
+    spend = _spend(c, case_id)
     steps = [{"who": "Coordinator", "what": "opened the case", "meta": "rules", "state": "done"}]
     for branch in run["specialists"]:
         rows = calls(c, run["id"], branch["name"])
         elapsed = sum(row["elapsed_ms"] or 0 for row in rows)
         tools = len(branch["tools"])
+        charged = [spend["steps"][r["id"]] for r in rows if r["id"] in spend["steps"]]
+        cost = f" · {_usd(sum(charged))}" if charged else ""
         steps.append(
             {
                 "who": branch["name"].capitalize() + " specialist",
                 "what": f"{tools} read-only tool{'s' if tools != 1 else ''}",
-                "meta": model + (f" · {elapsed / 1000:.1f} s" if elapsed else ""),
+                "meta": model + (f" · {elapsed / 1000:.1f} s" if elapsed else "") + cost,
                 "state": "done" if branch["state"] not in ("pending", "running") else "running",
                 "tools": [tool.replace("_", " ") for tool in branch["tools"]],
             }
@@ -406,8 +409,43 @@ def activity(c, case_id):
         "order": _short(_order(c, case_id)),
         "state": "running" if not done else "finished",
         "steps": steps,
-        # Per-step model cost is not recorded per case. Never estimate it here.
-        "cost_recorded": False,
+        # Charged amounts from the spend ledger only. Never estimated.
+        "cost_recorded": True,
+        "model_calls": spend["calls"],
+        "pending_calls": spend["pending"],
+        "cost_usd": _usd(spend["nanos"]) if spend["calls"] else None,
+    }
+
+
+# The spend ledger stays in one schema so its cap is shared by every app schema.
+LEDGER_SCHEMA = "public"
+
+
+def _usd(nanos):
+    return f"${nanos / 1_000_000_000:.6f}".rstrip("0").rstrip(".") if nanos else "$0"
+
+
+def _spend(c, case_id):
+    """Metered model calls the spend ledger attributes to this case's runs."""
+    empty = {"calls": 0, "pending": 0, "nanos": 0, "steps": {}}
+    # The ledger lives in the public schema, which an isolated test schema may lack.
+    name = f"{LEDGER_SCHEMA}.commerce_public_model_budget"
+    if c.scalar(sa.select(sa.func.to_regclass(name))) is None:
+        return empty
+    ledger = db.public_model_budget.to_metadata(sa.MetaData(), schema=LEDGER_SCHEMA)
+    runs = sa.select(db.adaptive_runs.c.id).where(db.adaptive_runs.c.case_id == case_id)
+    rows = c.execute(
+        sa.select(ledger.c.step, ledger.c.charged_nanos).where(ledger.c.run_id.in_(runs))
+    ).all()
+    steps = {}
+    for step, charged in rows:
+        if step and charged is not None:
+            steps[step] = steps.get(step, 0) + charged
+    return {
+        "calls": len(rows),
+        "pending": sum(charged is None for _, charged in rows),
+        "nanos": sum(charged or 0 for _, charged in rows),
+        "steps": steps,
     }
 
 
