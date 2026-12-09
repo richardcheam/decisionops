@@ -124,6 +124,8 @@ class SpecialistRequest:
         projection = {"observations": observations}
         if "requested_items" in self.projection:
             projection["requested_items"] = self.projection["requested_items"]
+        if "coverage" in self.projection:
+            projection["coverage"] = self.projection["coverage"]
         return _copy(
             dict(
                 specialist=self.specialist,

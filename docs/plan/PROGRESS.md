@@ -1125,3 +1125,8 @@ Passes serially
 - Part A gate: `make lint`, `python -m evals.report --check` and `git diff --check` passed. Full serial suite `uv run --locked --all-groups pytest -p no:xdist -q` against disposable pgvector PostgreSQL: 628 passed in 728.55 s, EXIT=0 (`runs/m15-serial.log`). Added a cross-store isolation test for the copilot endpoints afterwards (`tests/test_copilot.py`: 17 passed). `npm run test:copilot`: 5 passed. Copilot story runner: EXIT=0 on both seeds.
 - Not yet run, at the milestone gate: `make demo` (local model), `COMMERCE_DEMO_MODE=bedrock make demo-scenarios`, and the live Bedrock story run (spend cap $1, cost to be recorded). The 3-minute timing with live models is unmeasured. The customer site needed no bug fixes for this story. Resume: Part B, the shop and carrier ports as MCP servers with gated writes.
 
+
+### M15 live-story fixes (owner request after the live Bedrock test)
+
+- Live finding: the Lyon investigation stopped at 5/7. Nova Micro read `payment` and then chose "request review". `result_status` treated that choice as terminal, so `reserve` gave no further turn, and `join` skipped inventory because the order branch was incomplete.
+- Fix 1 (coverage loop): each specialist request now carries `coverage` (owned conditions, still unverified, and once a `reminder: still unverified: …`). An early review gets exactly one re-prompt. A second stop ends the branch for staff review as before. The model still picks every action; the server only states what is missing. Prompt updated. Tests: scripted lazy and stubborn specialists (`tests/test_commerce_specialists.py`), 34 specialist and contract tests passed.
