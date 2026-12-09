@@ -45,6 +45,7 @@
 | M13 Packaging for reviewers | DONE | roadmap/m13-portfolio | Generated dossier, timed workflow checks, and clean clone verified. |
 | M13 recording and final narrated rehearsal | NEEDS HUMAN | roadmap/m13-portfolio | Follow the shot list and replace the recording placeholder. |
 | M14 local live demo | DONE | v1.0-rc2 | Live recording scenarios, model probes, reset, Terraform plans and serial release gate passed. |
+| M15 Ops Copilot (Part A chat-first UI, Part B MCP platforms) | IN PROGRESS | roadmap/m15-copilot | Part A in progress. Spec: `docs/plan/M15_COPILOT.md`. |
 
 ## Log
 
@@ -1111,3 +1112,9 @@ Passes serially
 
 - Release gate on runtime `a93643d`: 612 passed in 970.62s (0:16:10), EXIT=0. `make lint`, evaluation report check and `git diff --check` passed. Release-only changes freeze evidence, document the walkthrough and reproduce the successful policy probe. CLI `make demo-reset` restored the fixture state, preserved the measured ledger and released the port (EXIT=0).
 - Published `v1.0-rc2` after the release gate. The host plan was validated and mock-tested only. AWS apply, public launch, and the optional owner recording remain human-run.
+
+### M15 Ops Copilot
+
+- Started from `main` at `5e43f24` on `roadmap/m15-copilot`. Disposable pgvector test database on port 55415. The running `decisionops-recording-*` stack is left untouched.
+- Decisions: the copilot model only chooses one tool and its argument. Card text is a fixed template filled from typed tool results. Approve, confirm, send and file are UI buttons on the existing endpoints. Per-step model cost is shown only where a record exists: specialist calls store duration but no cost, and the spend ledger has no case link. "Turn policy On" opens the store-wide policy panel, because the policy cannot be scoped to one batch. Approve and confirm are shown only to approver accounts.
+- Step 1: fixed the CSP font error. Vite inlined small `.woff2` subsets as `data:` URIs, which `default-src 'self'` blocks. Fonts now ship as files (`npm run build`: 0 `data:font` in the CSS). Resume: copilot backend tools.
