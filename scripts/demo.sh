@@ -179,7 +179,7 @@ start_demo() {
   "${app[@]}" up -d --no-build --no-deps --wait --wait-timeout 60 frontend
   health
   stage "DecisionOps ready"
-  printf 'Customer  %s/customer\nStaff     %s/staff\n' "$origin" "$origin"
+  printf 'Customer  %s/customer\nStaff     %s/copilot\n' "$origin" "$origin"
 }
 
 stop_demo() {

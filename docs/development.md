@@ -32,6 +32,23 @@ and the browser journey. If sign-in fails, compare the account configured in
 
 [Previous releases and experiments](https://github.com/richardcheam/decisionops/tree/archive/pre-cleanup)
 
+## Ops Copilot checks
+
+Staff home is `/copilot`. The frozen classic workspace is at `/staff/classic`.
+
+- Visual and layout checks with a mocked API (no backend, no paid calls):
+  `npm --prefix frontend run test:copilot`. Screenshots cover every card type,
+  the error card, the activity panel and the policy panel at 1440×900 and
+  390×844. The run fails if interactive elements overlap, if adjacent buttons
+  have no spacing, if a button is covered by another element, or if the page
+  logs a production Content-Security-Policy violation. Refresh the baselines
+  in `frontend/copilot-tests/screenshots/` with `--update-snapshots` only after
+  you have looked at the change.
+- The demo story against a seeded local stack with fixture specialists:
+  `.venv/bin/python -B scripts/commerce_copilot_browser.py` with a disposable
+  `COMMERCE_TEST_DATABASE_URL`. Add `--recording` for the `make demo-scenarios`
+  seed, or `--serve` to keep the stack open for manual inspection.
+
 ## Local Langfuse
 
 Tracing is optional. Start the local dashboard with

@@ -66,7 +66,13 @@ def main():
         (ROOT / "runs").mkdir(exist_ok=True)
         with open(ROOT / "runs/copilot-browser-server.log", "w") as output:
             child = subprocess.Popen(
-                [sys.executable, "-B", "scripts/commerce_delivery_local.py", "--port", str(args.port)],
+                [
+                    sys.executable,
+                    "-B",
+                    "scripts/commerce_delivery_local.py",
+                    "--port",
+                    str(args.port),
+                ],
                 cwd=ROOT,
                 env=env,
                 stdout=output,
@@ -84,7 +90,9 @@ def main():
                 raise RuntimeError("Copilot app readiness deadline")
             if args.serve:
                 print(
-                    json.dumps({"url": env["COMMERCE_WEB_URL"] + "/copilot", "username": "operator"}),
+                    json.dumps(
+                        {"url": env["COMMERCE_WEB_URL"] + "/copilot", "username": "operator"}
+                    ),
                     flush=True,
                 )
                 child.wait()
@@ -114,7 +122,9 @@ def main():
         with admin.begin() as c:
             for name in (graph_schema(schema), schema):
                 c.exec_driver_sql(
-                    "DROP SCHEMA IF EXISTS " + c.dialect.identifier_preparer.quote(name) + " CASCADE"
+                    "DROP SCHEMA IF EXISTS "
+                    + c.dialect.identifier_preparer.quote(name)
+                    + " CASCADE"
                 )
         admin.dispose()
 
