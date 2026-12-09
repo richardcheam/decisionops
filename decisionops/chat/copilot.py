@@ -740,7 +740,14 @@ def reply_drafts(c, store, case_ids):
         conflict = conflict_card(c, case_id)
         text, question = None, False
         if conflict and conflict["draft_question"]:
-            text, question = conflict["draft_question"], True
+            from decisionops.chat.conflict_questions import latest
+
+            # Link the customer's answer only when an investigation recorded the work-up.
+            reviewed = latest(c, case_id, "carrier_conflict_reviewed")
+            text, question = (
+                conflict["draft_question"],
+                bool(reviewed and reviewed.get("draft_question")),
+            )
         else:
             run = view(c, case_id)
             entry = {"case_id": case_id, **({"run_id": run["id"]} if run else {"pending": True})}

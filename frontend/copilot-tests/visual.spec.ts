@@ -1,0 +1,109 @@
+import { expect, test, type Page } from '@playwright/test';
+import { mockApi } from './fixtures';
+import { hiddenButtons, layoutProblems } from './layout';
+
+const VIEWPORTS = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } };
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+
+async function open(page: Page) {
+  const problems: string[] = [];
+  page.on('console', message => { if (message.type() === 'error') problems.push(message.text()); });
+  await mockApi(page);
+  // Serve the page under the production Content-Security-Policy.
+  await page.route(url => url.pathname === '/copilot', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': CSP } });
+  });
+  await page.goto('/copilot');
+  await page.getByLabel('Username').fill('operator');
+  await page.getByLabel('Password').fill('fictional');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('button', { name: /Approval policy/ })).toBeVisible();
+  return problems;
+}
+
+async function say(page: Page, text: string) {
+  await page.getByLabel('Message the agent').fill(text);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+}
+
+// Element screenshots of tall cards would otherwise include the fixed composer.
+// Set through the CSSOM: an injected <style> would itself break the CSP check.
+async function composer(page: Page, visible: boolean) {
+  await page.locator('.cp-composer').evaluate((el, show) => { (el as HTMLElement).style.visibility = show ? '' : 'hidden'; }, visible);
+}
+
+async function checkLayout(page: Page) {
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await hiddenButtons(page)).toEqual([]);
+}
+
+for (const [device, viewport] of Object.entries(VIEWPORTS)) {
+  test.describe(device, () => {
+    test.use({ viewport });
+
+    test(`every card type renders cleanly (${device})`, async ({ page }) => {
+      const console = await open(page);
+      await checkLayout(page);
+      const shots: [string, string, string][] = [
+        ['What needs my attention today?', 'Open exceptions', 'attention'],
+        ['Investigate FR-10501', 'Investigation FR-10501', 'investigation'],
+        ['Investigate FR-10501', 'Evidence FR-10501', 'evidence'],
+        ['Investigate FR-10501', 'Proposal FR-10501', 'proposal'],
+        ['Handle the simple lost-parcel cases', 'Batch', 'batch'],
+        ['Why is FR-10508 different?', 'Conflict FR-10508', 'conflict'],
+        ['Reply to the customers and file the carrier claim', 'Reply FR-10508', 'draft-reply'],
+        ['Reply to the customers and file the carrier claim', 'Carrier claim FR-10501', 'draft-claim'],
+        ['What does the policy say about lost parcels?', 'Store policy', 'policy-citation'],
+      ];
+      let previous = '';
+      for (const [message, region, name] of shots) {
+        if (message !== previous) await say(page, message);
+        previous = message;
+        const card = page.getByRole('region', { name: region, exact: true }).last();
+        await expect(card).toBeVisible();
+        await card.scrollIntoViewIfNeeded();
+        await composer(page, false);
+        await expect(card).toHaveScreenshot(`${name}-${device}.png`);
+        await composer(page, true);
+      }
+      await say(page, 'Break something');
+      const failure = page.getByRole('alert').filter({ hasText: 'Something went wrong' });
+      await expect(failure.getByRole('button', { name: 'Retry' })).toBeVisible();
+      await expect(failure).not.toContainText(/Traceback|Exception|stack/i);
+      await composer(page, false);
+      await expect(failure).toHaveScreenshot(`error-${device}.png`);
+      await composer(page, true);
+      await expect(page.getByRole('complementary', { name: 'Agent activity' })).toHaveScreenshot(`activity-${device}.png`);
+      await checkLayout(page);
+      expect(console.filter(text => /Content Security Policy|Refused to load/i.test(text))).toEqual([]);
+    });
+
+    test(`approval policy panel (${device})`, async ({ page }) => {
+      await open(page);
+      await page.getByRole('button', { name: /Approval policy/ }).click();
+      const dialog = page.getByRole('dialog', { name: 'Approval policy' });
+      await expect(dialog.getByRole('radio', { name: 'Shadow' })).toHaveAttribute('aria-checked', 'true');
+      await expect(dialog.getByLabel('Limit per case in euros')).toHaveValue('30');
+      await expect(dialog.getByRole('button', { name: 'Save' })).toBeInViewport();
+      await expect(dialog).toHaveScreenshot(`policy-panel-${device}.png`);
+      expect(await layoutProblems(page, 'dialog')).toEqual([]);
+      await dialog.getByRole('radio', { name: 'On' }).click();
+      await expect(dialog.getByText('The policy approves eligible cases')).toBeVisible();
+    });
+  });
+}
+
+test('the layout check fails on the old overlapping account menu', async ({ page }) => {
+  // Reproduces the classic bug: an absolutely positioned menu item covered "Approval policy",
+  // and two adjacent buttons had no spacing. Clicking by accessible name still passed there.
+  await page.setContent(`<div data-layout-group style="position:relative;width:240px">
+    <button style="position:absolute;top:0;left:0;width:200px">Approval policy</button>
+    <button style="position:absolute;top:4px;left:0;width:200px;background:#fff">Sign out</button>
+  </div>
+  <div data-layout-group style="margin-top:80px;display:flex;gap:0"><button>Save</button><button>Cancel</button></div>`);
+  const problems = await layoutProblems(page);
+  expect(problems).toContain('overlap: "Approval policy" and "Sign out"');
+  expect(problems.some(text => text.startsWith('no spacing'))).toBe(true);
+  expect(await hiddenButtons(page)).toContain('Approval policy');
+});

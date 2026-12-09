@@ -268,6 +268,17 @@ def test_conflict_and_drafts_stay_drafts(copilot_app):
     kinds = [(c["kind"], c["order"]) for c in drafts["cards"]]
     assert ("customer_reply", "FR-10508") in kinds
     assert all(c["can_send"] for c in drafts["cards"] if c["kind"] == "customer_reply")
+    question = next(c for c in drafts["cards"] if c["order"] == "FR-10508")
+    sent = api.post(
+        f"/api/cases/{question['case_id']}/customer-replies",
+        headers=STAFF,
+        json={
+            "message": question["text"],
+            "request_id": "copilot-reply-1",
+            "conflict_question": question["conflict_question"],
+        },
+    )
+    assert sent.status_code == 200, sent.text
     # No claim before a replacement exists.
     assert not [c for c in drafts["cards"] if c["kind"] == "carrier_claim"]
 
