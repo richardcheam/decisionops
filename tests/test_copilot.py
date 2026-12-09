@@ -262,11 +262,39 @@ def test_conflict_and_drafts_stay_drafts(copilot_app):
     assert {row["source"] for row in card["sources"]} >= {"Carrier scan"}
     assert card["verify"]
 
-    say("Investigate FR-10501")
+    case_id = say("Investigate FR-10501")["cards"][0]["case_id"]
     drain(engine)
     drafts = say("Reply to the customers and file the carrier claim")
     kinds = [(c["kind"], c["order"]) for c in drafts["cards"]]
     assert ("customer_reply", "FR-10508") in kinds
+    assert all(c["can_send"] for c in drafts["cards"] if c["kind"] == "customer_reply")
+    # No claim before a replacement exists.
+    assert not [c for c in drafts["cards"] if c["kind"] == "carrier_claim"]
+
+    from decisionops.agents.execution_worker import work_once as execute_once
+
+    proposal = api.get(f"/api/copilot/cases/{case_id}", headers=MANAGER).json()["cards"][-1]
+    approved = api.post(
+        f"/api/cases/{case_id}/review",
+        headers=MANAGER,
+        json={k: proposal[k] for k in ("generation", "proposal_id", "content_hash")}
+        | {"decision": "approve"},
+    ).json()
+    operation = (
+        approved.get("operation_id")
+        or api.get(f"/api/copilot/cases/{case_id}", headers=MANAGER).json()["cards"][-1][
+            "operation_id"
+        ]
+    )
+    assert (
+        api.post(
+            f"/api/cases/{case_id}/execute", headers=MANAGER, json={"operation_id": operation}
+        ).status_code
+        == 202
+    )
+    for _ in range(4):
+        execute_once(engine)
+    drafts = say("File the carrier claim for FR-10501")
     claim = [c for c in drafts["cards"] if c["kind"] == "carrier_claim"]
     assert claim and claim[0]["content_hash"] and not claim[0]["filed"]
     for text in (c["text"] for c in drafts["cards"]):

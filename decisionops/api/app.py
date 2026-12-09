@@ -1400,6 +1400,8 @@ def create_app(
 
         @app.get("/customer", include_in_schema=False)
         @app.get("/staff", include_in_schema=False)
+        @app.get("/copilot", include_in_schema=False)
+        @app.get("/staff/classic", include_in_schema=False)
         def role_entry():
             return FileResponse(Path(web_dist) / "index.html")
 

@@ -1,5 +1,7 @@
+export type ActivityStep = { who: string; what: string; meta: string | null; state: 'done' | 'running' | 'waiting' };
 export type ChatUpdate =
-  | { kind: 'progress' | 'text' | 'welcome'; text: string };
+  | { kind: 'progress' | 'text' | 'welcome'; text: string }
+  | { kind: 'activity'; step: ActivityStep };
 
 export async function readChatReply<T>(response: Response, update: (event: ChatUpdate) => void): Promise<T> {
   if (!response.headers.get('Content-Type')?.includes('text/event-stream')) return await response.json() as T;
@@ -29,6 +31,8 @@ export async function readChatReply<T>(response: Response, update: (event: ChatU
         }
         if ((kind === 'progress' || kind === 'text' || kind === 'welcome') && typeof data === 'string') {
           update({ kind, text: data });
+        } else if (kind === 'activity' && data && typeof data === 'object') {
+          update({ kind, step: data as ActivityStep });
         }
       }
     }

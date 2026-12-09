@@ -747,7 +747,8 @@ def reply_drafts(c, store, case_ids):
             text = batches._row(
                 c, store, entry, {**case, "display_number": _order(c, case_id)}, clock(c)
             )["draft"]
-        if not text:
+        if not text or not attached:
+            # Customers without a conversation already received the sweep's fixed notice.
             continue
         cards.append(
             {
@@ -770,6 +771,10 @@ def claim_drafts(c, store, case_ids):
 
     cards = []
     for case_id in case_ids:
+        # A claim follows a resolution: draft it only once the replacement exists.
+        status = c.scalar(sa.select(db.cases.c.status).where(db.cases.c.id == case_id))
+        if status != "executed":
+            continue
         view = claim_view(c, store, case_id)
         if not view["draft"]:
             continue
@@ -921,7 +926,7 @@ def _run_tool(ctx, name):
     return cards, (
         "Claim drafted from the verified carrier records. Nothing is filed until you press File."
         if cards
-        else "None of these cases has a verified loss or damage to claim."
+        else "No claim yet. A claim is drafted once a replacement has been created for a verified loss."
     )
 
 
