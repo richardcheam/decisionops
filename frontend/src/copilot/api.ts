@@ -28,12 +28,18 @@ export type ProposalCard = {
   generation: number; proposal_id: string; content_hash: string; approved_by: "you" | "approval policy" | null;
   approved_at: string | null; operation_id: string | null; created: boolean; undo_due_at: string | null; can_approve: boolean;
 };
-export type BatchRow = { case_id: string; order: string; note: string; by?: string; action?: string; state?: string };
+export type BatchRow = {
+  case_id: string; order: string; note: string; by?: "you" | "policy"; action?: string;
+  generation?: number; proposal_id?: string; content_hash?: string; forecast?: boolean;
+  operation_id?: string | null; undo_due_at?: string | null; creating?: boolean;
+  unverified?: string[]; changed?: string[];
+};
 export type BatchCard = {
   type: "batch"; batch_id: string | null; policy: { mode: "off" | "shadow" | "on"; version: number; limit_minor: number };
   agreement: { reviewed: number; agreed: number; unsafe: number };
   candidates: { case_id: string; order: string; status: string }[];
-  resolve: BatchRow[]; needs_you: BatchRow[]; in_progress: BatchRow[]; finished: boolean;
+  ready: BatchRow[]; approved: BatchRow[]; created: BatchRow[]; incomplete: BatchRow[];
+  needs_you: BatchRow[]; in_progress: BatchRow[]; finished: boolean;
 };
 export type ConflictCard = {
   type: "conflict"; case_id: string; order: string; sources: { source: string; says: string }[];

@@ -25,7 +25,7 @@ export function Copilot({ demo }: { demo?: boolean }) {
   const [working, setWorking] = useState(false);
   const [turnSteps, setTurnSteps] = useState<Step[]>([]);
   const [activity, setActivity] = useState<Activity | null>(null);
-  const [policyOpen, setPolicyOpen] = useState(false);
+  const [policyOpen, setPolicyOpen] = useState<false | { preset?: "off" | "shadow" | "on" }>(false);
   const [signInError, setSignInError] = useState("");
   const end = useRef<HTMLDivElement>(null);
 
@@ -142,7 +142,7 @@ export function Copilot({ demo }: { demo?: boolean }) {
   const chips = last?.suggestions.length ? last.suggestions : messages.length ? [] : START;
   const modeLabel = { off: "Off", shadow: "Shadow", on: "On" }[context.policy_mode];
   const cardProps = {
-    request, refresh, ask: (text: string) => void send(text), openPolicy: () => setPolicyOpen(true), role: context.role,
+    request, refresh, ask: (text: string) => void send(text), openPolicy: (preset?: "off" | "shadow" | "on") => setPolicyOpen({ preset }), role: context.role,
   };
 
   return <div className="cp" id="cp-root">
@@ -152,7 +152,7 @@ export function Copilot({ demo }: { demo?: boolean }) {
       <div className="cp-spacer" />
       <button className={"cp-pill cp-policy " + context.policy_mode} disabled={context.role !== "approver"}
         title={context.role === "approver" ? "Open the approval policy" : "An approver changes the approval policy"}
-        onClick={() => setPolicyOpen(true)}>Approval policy: <b>{modeLabel}</b></button>
+        onClick={() => setPolicyOpen({})}>Approval policy: <b>{modeLabel}</b></button>
       <a className="cp-link" href="/customer" target="_blank" rel="noreferrer">Customer view ↗</a>
       {context.trace_url && <a className="cp-link" href={context.trace_url} target="_blank" rel="noreferrer">Trace ↗</a>}
     </header>
@@ -205,7 +205,7 @@ export function Copilot({ demo }: { demo?: boolean }) {
       </form>
     </div></div>
 
-    {policyOpen && <PolicyPanel request={request} onClose={() => setPolicyOpen(false)}
+    {policyOpen && <PolicyPanel request={request} preset={policyOpen.preset} onClose={() => setPolicyOpen(false)}
       onSaved={mode => setContext({ ...context, policy_mode: mode })} />}
   </div>;
 }

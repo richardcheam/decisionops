@@ -480,6 +480,7 @@ def investigation_card(c, case_id):
     case = c.execute(
         sa.select(db.cases.c.status, db.cases.c.proposal_id).where(db.cases.c.id == case_id)
     ).one()
+    changed = _changed_since_approval(c, case_id) if act["state"] == "finished" else []
     return {
         "type": "investigation",
         "case_id": case_id,
@@ -489,10 +490,42 @@ def investigation_card(c, case_id):
         "conditions": len(facts),
         "steps": lines,
         "unverified": missing,
-        "can_check_missing": bool(missing)
-        and case.proposal_id is None
-        and case.status in INVESTIGABLE,
+        "changed_since_approval": changed,
+        # Re-checking helps when a model under-read, or when records changed after an
+        # approval. When the deterministic checks already left a gap, a person decides.
+        "can_check_missing": case.status in INVESTIGABLE
+        and (
+            bool(changed)
+            or (
+                bool(missing)
+                and run["mode"] != "rules"
+                and not any(value is False for value in facts.values())
+                and case.proposal_id is None
+            )
+        ),
     }
+
+
+def _changed_since_approval(c, case_id):
+    """Conditions whose records changed after approval, if no run has re-checked them since."""
+    events = db.case_events.c
+    started = c.scalar(
+        sa.select(sa.func.max(events.sequence)).where(
+            events.case_id == case_id, events.kind == "adaptive_started"
+        )
+    )
+    details = c.execute(
+        sa.select(events.details)
+        .where(
+            events.case_id == case_id,
+            events.kind == "approval_invalidated",
+            events.sequence > (started or 0),
+        )
+        .order_by(events.sequence.desc())
+        .limit(1)
+    ).scalar()
+    changed = ((details or {}).get("check") or {}).get("changed_requirements") or []
+    return [REQUIREMENT_LABELS.get(name, name) for name in changed]
 
 
 def check_missing(c, engine, store, case_id, request_id, actor):
@@ -752,49 +785,30 @@ def _simple_lost(row):
 
 
 def batch_card(c, store, *, batch_id=None, candidates=None, now=None):
-    """Batch progress plus what the approval policy does or would do for each proposal."""
+    """A guided batch: every case sits in exactly one group, and each group offers an action.
+
+    Groups come from each case's current state, so a case re-checked after the batch
+    moves on as soon as its new proposal exists.
+    """
     from decisionops.agents import batches
-    from decisionops.store.approval_automation import policy_disposition
     from decisionops.store.approval_settings import current, shadow_report
-    from decisionops.domain.investigations import load_proposal
 
     policy = current(c, store)
     stats = shadow_report(c, store)["statistics"]
     rows = batches.view(c, store, batch_id)["rows"] if batch_id else []
     as_of = clock(c, now)
-    resolve, needs, other = [], [], []
+    groups = {
+        name: []
+        for name in ("ready", "approved", "created", "incomplete", "needs_you", "in_progress")
+    }
     for row in rows:
-        case = (
-            c.execute(sa.select(db.cases).where(db.cases.c.id == row["case_id"])).mappings().one()
-        )
-        entry = {"case_id": row["case_id"], "order": _short(row["number"]), "note": row["note"]}
-        review = None
-        if case["approval_id"]:
-            review = c.scalar(
-                sa.select(db.reviews.c.actor).where(db.reviews.c.id == case["approval_id"])
-            )
-        if review and review.startswith("policy:"):
-            resolve.append({**entry, "by": "policy", "note": "Approved by the policy"})
-        elif (
-            row["state"] == "ready" and case["proposal_id"] and case["status"] == "awaiting_review"
-        ):
-            proposal = load_proposal(c, case["proposal_id"])
-            decision = policy_disposition(c, case, policy, proposal, as_of)
-            entry["action"] = (proposal["document"].get("resolution") or {}).get(
-                "action", "replace"
-            )
-            if decision["decision"] in ("would_approve", "approve"):
-                resolve.append(
-                    {**entry, "by": "forecast", "note": decision["reason"].replace("_", " ")}
-                )
-            else:
-                needs.append({**entry, "note": decision["reason"].replace("_", " ")})
-        elif row["state"] in ("queued", "running"):
-            other.append({**entry, "state": row["state"]})
-        elif row["state"] == "created":
-            resolve.append({**entry, "by": "staff", "note": "Replacement recorded"})
-        else:
-            needs.append(entry)
+        group, entry = _batch_row(c, policy, row, as_of)
+        groups[group].append(entry)
+    settling = (
+        groups["in_progress"]
+        or any(r["creating"] or r["undo_due_at"] for r in groups["approved"])
+        or (policy["mode"] == "on" and any(r["forecast"] for r in groups["ready"]))
+    )
     return {
         "type": "batch",
         "batch_id": batch_id,
@@ -805,11 +819,75 @@ def batch_card(c, store, *, batch_id=None, candidates=None, now=None):
         },
         "agreement": {k: stats[k] for k in ("reviewed", "agreed", "unsafe")},
         "candidates": candidates or [],
-        "resolve": resolve,
-        "needs_you": needs,
-        "in_progress": other,
-        "finished": bool(batch_id) and not other,
+        **groups,
+        "finished": bool(batch_id) and not settling,
     }
+
+
+def _batch_row(c, policy, row, as_of):
+    from decisionops.domain.investigations import load_proposal
+    from decisionops.store.approval_automation import policy_disposition
+
+    case_id = row["case_id"]
+    case = c.execute(sa.select(db.cases).where(db.cases.c.id == case_id)).mappings().one()
+    entry = {"case_id": case_id, "order": _short(row["number"]), "note": row["note"]}
+    running = c.scalar(
+        sa.select(sa.func.count())
+        .select_from(db.adaptive_runs)
+        .where(db.adaptive_runs.c.case_id == case_id, db.adaptive_runs.c.state == "active")
+    )
+    if running or row["state"] in ("queued", "running"):
+        return "in_progress", {**entry, "note": "Checking recorded delivery evidence."}
+    actor = case["approval_id"] and c.scalar(
+        sa.select(db.reviews.c.actor).where(db.reviews.c.id == case["approval_id"])
+    )
+    by = "policy" if actor and actor.startswith("policy:") else "you"
+    if case["status"] == "executed" or row["state"] == "created":
+        return "created", {**entry, "by": by if actor else "you", "note": "Replacement recorded"}
+    if case["status"] == "approved":
+        pending = c.execute(
+            sa.select(db.policy_confirmations.c.due_at).where(
+                db.policy_confirmations.c.review_id == case["approval_id"],
+                db.policy_confirmations.c.status == "pending",
+            )
+        ).scalar()
+        creating = c.scalar(
+            sa.select(sa.func.count())
+            .select_from(db.jobs)
+            .where(db.jobs.c.case_id == case_id, db.jobs.c.status.in_(("queued", "running")))
+        )
+        return "approved", {
+            **entry,
+            "by": by,
+            "operation_id": c.scalar(
+                sa.select(db.reviews.c.operation_id).where(db.reviews.c.id == case["approval_id"])
+            ),
+            "undo_due_at": pending.isoformat() if pending else None,
+            "creating": bool(creating),
+            "note": "Approved by the policy" if by == "policy" else "Approved by you",
+        }
+    if case["status"] == "awaiting_review" and case["proposal_id"]:
+        proposal = load_proposal(c, case["proposal_id"])
+        decision = policy_disposition(c, case, policy, proposal, as_of)
+        return "ready", {
+            **entry,
+            "action": (proposal["document"].get("resolution") or {}).get("action", "replace"),
+            "generation": case["generation"],
+            "proposal_id": proposal["id"],
+            "content_hash": proposal["content_hash"],
+            "forecast": decision["decision"] in ("would_approve", "approve"),
+            "note": decision["reason"].replace("_", " "),
+        }
+    investigation = investigation_card(c, case_id)
+    if investigation and investigation["can_check_missing"]:
+        return "incomplete", {
+            **entry,
+            "unverified": investigation["unverified"],
+            "changed": investigation["changed_since_approval"],
+        }
+    if investigation and investigation["unverified"]:
+        entry["note"] = "The records do not show: " + ", ".join(investigation["unverified"])
+    return "needs_you", entry
 
 
 # --- drafts --------------------------------------------------------------------

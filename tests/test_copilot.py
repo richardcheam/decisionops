@@ -247,10 +247,169 @@ def test_batch_reports_policy_forecast_and_what_needs_the_person(copilot_app):
     drain(engine, 24)
     board = api.get(f"/api/copilot/batches/{card['batch_id']}", headers=STAFF).json()
     assert board["finished"]
-    assert len(board["resolve"]) + len(board["needs_you"]) == 7
+    assert sum(len(board[g]) for g in GROUPS) == 7
     # Policy is Off, so nothing is forecast to resolve without the person.
-    assert board["resolve"] == []
+    assert board["ready"] and not any(row["forecast"] for row in board["ready"])
     assert writes(engine)["commerce_reviews"] == 0
+
+
+GROUPS = ("ready", "approved", "created", "incomplete", "needs_you", "in_progress")
+
+
+def board_of(api, batch_id, headers=MANAGER):
+    return api.get(f"/api/copilot/batches/{batch_id}", headers=headers).json()
+
+
+def start_batch(engine, api):
+    batch_id = chat(api, MANAGER)("Handle the simple lost-parcel cases")["cards"][0]["batch_id"]
+    drain(engine, 24)
+    return batch_id
+
+
+def test_batch_off_path_is_bulk_approval_then_a_separate_bulk_confirm(copilot_app):
+    from decisionops.agents.execution_worker import work_once as execute_once
+
+    engine, api = copilot_app
+    batch_id = start_batch(engine, api)
+    ready = board_of(api, batch_id)["ready"]
+    assert ready
+    # Approve all: each exact proposal, one by one, as the person.
+    for row in ready:
+        response = api.post(
+            f"/api/cases/{row['case_id']}/review",
+            headers=MANAGER,
+            json={k: row[k] for k in ("generation", "proposal_id", "content_hash")}
+            | {"decision": "approve"},
+        )
+        assert response.status_code == 200, response.text
+    board = board_of(api, batch_id)
+    assert len(board["approved"]) == len(ready) and board["finished"]
+    assert all(row["by"] == "you" and row["operation_id"] for row in board["approved"])
+    assert writes(engine)["commerce_replacement_orders"] == 0  # Approval never creates.
+    # Confirm all is a separate step.
+    for row in board["approved"]:
+        response = api.post(
+            f"/api/cases/{row['case_id']}/execute",
+            headers=MANAGER,
+            json={"operation_id": row["operation_id"]},
+        )
+        assert response.status_code == 202, response.text
+    assert board_of(api, batch_id)["finished"] is False  # Creating is in flight.
+    for _ in range(10 * len(ready)):
+        execute_once(engine)
+    board = board_of(api, batch_id)
+    # These cases replace the same item. Each creation changes the stock record, so a
+    # later approval is invalidated (it binds to exact evidence). The card never
+    # dead-ends: those cases offer a fresh check, then a fresh approval and confirm.
+    changed = [row for row in board["incomplete"] if row["changed"]]
+    assert board["created"] and board["finished"]
+    assert len(board["created"]) + len(changed) == len(ready)
+    assert all(row["changed"] == ["In stock"] for row in changed)
+    for row in changed:
+        response = api.post(
+            f"/api/copilot/cases/{row['case_id']}/check-missing",
+            json={"request_id": "again-" + row["case_id"]},
+            headers=MANAGER,
+        )
+        assert response.status_code == 202, response.text
+        drain(engine)
+        again = next(r for r in board_of(api, batch_id)["ready"] if r["case_id"] == row["case_id"])
+        approved = api.post(
+            f"/api/cases/{row['case_id']}/review",
+            headers=MANAGER,
+            json={k: again[k] for k in ("generation", "proposal_id", "content_hash")}
+            | {"decision": "approve"},
+        )
+        assert approved.status_code == 200, approved.text
+        operation = next(
+            r for r in board_of(api, batch_id)["approved"] if r["case_id"] == row["case_id"]
+        )["operation_id"]
+        api.post(
+            f"/api/cases/{row['case_id']}/execute",
+            headers=MANAGER,
+            json={"operation_id": operation},
+        )
+        for _ in range(10):
+            execute_once(engine)
+    board = board_of(api, batch_id)
+    assert len(board["created"]) == len(ready) and board["finished"]
+    assert writes(engine)["commerce_replacement_orders"] == len(ready)
+
+
+def test_batch_on_path_policy_approves_inside_its_undo_window(copilot_app):
+    from datetime import datetime, timedelta
+
+    from decisionops.agents.execution_worker import work_once as execute_once
+    from decisionops.store.approval_automation import advance
+
+    engine, api = copilot_app
+    current = api.get("/api/approval-policy", headers=MANAGER).json()["policy"]
+    saved = api.post(
+        "/api/approval-policy",
+        headers=MANAGER,
+        json={
+            "mode": "on",
+            "rules": {"actions": ["replace"], "limit_minor": 3000, "undo_minutes": 10},
+            "expected_version": current["version"],
+            "override_reason": "Test of the guided batch path",
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    batch_id = start_batch(engine, api)
+    board = board_of(api, batch_id)
+    eligible = [row for row in board["ready"] if row["forecast"]]
+    assert eligible and not board["finished"]  # The policy still has work to do.
+    for _ in range(4 * len(eligible)):
+        execute_once(engine)
+    board = board_of(api, batch_id)
+    by_policy = [row for row in board["approved"] if row["by"] == "policy"]
+    assert len(by_policy) == len(eligible)
+    assert all(row["undo_due_at"] for row in by_policy) and not board["finished"]
+    assert writes(engine)["commerce_replacement_orders"] == 0  # Undo window still open.
+    later = max(datetime.fromisoformat(row["undo_due_at"]) for row in by_policy)
+    for _ in range(len(by_policy)):
+        with engine.begin() as c:
+            advance(c, "demo-store", now=later + timedelta(seconds=1))
+    for _ in range(10 * len(by_policy)):
+        execute_once(engine)
+    board = board_of(api, batch_id)
+    created = {row["case_id"] for row in board["created"]}
+    changed = {row["case_id"] for row in board["incomplete"] if row["changed"]}
+    assert created and created | changed == {r["case_id"] for r in by_policy}
+    assert all(row["by"] == "policy" for row in board["created"])
+    # Whatever the policy declined stays with the person as a ready proposal.
+    assert all(not row["forecast"] for row in board["ready"])
+
+
+def test_batch_shows_incomplete_cases_and_moves_them_once_checked(copilot_app, monkeypatch):
+    from decisionops.agents.contracts import MockSpecialist
+
+    engine, api = copilot_app
+    original = MockSpecialist.choose
+
+    def lazy(self, request, cancel=None):
+        if request.specialist == "order":
+            return {"kind": "request_review", "reason": "unknown_evidence"}
+        return original(self, request, cancel)
+
+    monkeypatch.setattr(MockSpecialist, "choose", lazy)
+    batch_id = start_batch(engine, api)
+    board = board_of(api, batch_id)
+    assert board["incomplete"] and not board["ready"] and board["finished"]
+    assert "In stock" in board["incomplete"][0]["unverified"]
+    monkeypatch.setattr(MockSpecialist, "choose", original)
+    for row in board["incomplete"]:
+        response = api.post(
+            f"/api/copilot/cases/{row['case_id']}/check-missing",
+            json={"request_id": "batch-" + row["case_id"]},
+            headers=STAFF,
+        )
+        assert response.status_code == 202, response.text
+    assert board_of(api, batch_id)["finished"] is False
+    drain(engine, 24)
+    after = board_of(api, batch_id)
+    assert not after["incomplete"] and after["finished"]
+    assert len(after["ready"]) >= len(board["incomplete"]) - len(after["needs_you"])
 
 
 def test_conflict_and_drafts_stay_drafts(copilot_app):

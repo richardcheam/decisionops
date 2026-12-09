@@ -16,7 +16,7 @@ const MODES: { value: Mode; label: string; line: string }[] = [
 ];
 const ACTIONS = [{ value: "replace", label: "Replacement" }, { value: "refund", label: "Refund" }];
 
-export function PolicyPanel({ request, onClose, onSaved }: { request: Request; onClose: () => void; onSaved: (mode: Mode) => void }) {
+export function PolicyPanel({ request, preset, onClose, onSaved }: { request: Request; preset?: Mode; onClose: () => void; onSaved: (mode: Mode) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [dashboard, setDashboard] = useState<Dashboard>();
   const [mode, setMode] = useState<Mode>("off");
@@ -37,7 +37,8 @@ export function PolicyPanel({ request, onClose, onSaved }: { request: Request; o
     try {
       const current = await request<Dashboard>("/api/approval-policy");
       setDashboard(current);
-      setMode(current.policy.mode);
+      // A card may suggest a mode. The person still reviews the settings and saves.
+      setMode(preset ?? current.policy.mode);
       setActions(current.policy.rules.actions);
       setLimit(String(current.policy.rules.limit_minor / 100));
       setUndo(String(current.policy.rules.undo_minutes));

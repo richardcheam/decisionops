@@ -38,11 +38,34 @@ test('the demo story runs end to end in /copilot', async ({ page }) => {
   await confirm.click();
   await expect(proposal).toContainText('Replacement created', { timeout: 45_000 });
 
-  // 3. Handle the simple lost-parcel cases.
+  // 3. Handle the simple lost-parcel cases. The card is a guided path: follow its next
+  //    action until every proposal is created or explicitly left with a person.
   await send('Handle the simple lost-parcel cases');
   const batch = page.getByRole('region', { name: 'Batch' });
-  await expect(batch).toContainText('Needs you');
-  await expect(batch).not.toContainText('Checking', { timeout: 60_000 });
+  const done = batch.getByRole('button', { name: 'Draft customer replies and carrier claims' });
+  const steps: string[] = [];
+  for (let attempt = 0; attempt < 16 && !(await done.isVisible()); attempt++) {
+    await expect(batch).not.toContainText(/Checking \d|Creating \d|Approving…|Confirming…|Checking…|The policy is approving/, { timeout: 90_000 });
+    if (await done.isVisible()) break;
+    const next = [
+      batch.getByRole('button', { name: /^Confirm and create/ }),
+      batch.getByRole('button', { name: /^Approve (all \d+|FR-\d+)$/ }),
+      batch.getByRole('button', { name: 'Check the missing conditions' }),
+    ];
+    let clicked = false;
+    for (const button of next) {
+      if (await button.isVisible() && await button.isEnabled()) {
+        steps.push((await button.textContent()) ?? '');
+        await button.click();
+        clicked = true;
+        break;
+      }
+    }
+    if (!clicked) await page.waitForTimeout(1000);  // The policy may still be inside its undo window.
+  }
+  await expect(done).toBeVisible();
+  await expect(batch).toContainText('Created');
+  console.log(JSON.stringify({ batch_steps: steps }));
 
   // 4. Why is FR-10508 different?
   await send('Why is FR-10508 different?');

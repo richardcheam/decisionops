@@ -27,11 +27,22 @@ const activity = { case_id: 'CASE-1', order: 'FR-10501', state: 'finished', cost
   { who: 'Join', what: '7 of 7 conditions met', meta: 'rules', state: 'done' },
   { who: 'Waiting for you', what: 'approve, then confirm', meta: null, state: 'waiting' },
 ] };
-const batch = { type: 'batch', batch_id: 'BATCH-1', policy: { mode: 'shadow', version: 2, limit_minor: 3000 },
-  agreement: { reviewed: 18, agreed: 18, unsafe: 0 }, candidates: [], in_progress: [], finished: true,
-  resolve: [{ case_id: 'C3', order: 'FR-10503', note: 'all conditions met', action: 'replace', by: 'forecast' },
-    { case_id: 'C4', order: 'FR-10504', note: 'all conditions met', action: 'replace', by: 'forecast' }],
-  needs_you: [{ case_id: 'C9', order: 'FR-10509', note: 'value outside policy' }, { case_id: 'C7', order: 'FR-10507', note: 'Compensation has already been recorded.' }] };
+const ready = (n: number, forecast: boolean, note = 'within limits') => ({ case_id: `C${n}`, order: `FR-1050${n}`, note, action: 'replace',
+  generation: 1, proposal_id: `PROP-${n}`, content_hash: String(n).repeat(64), forecast });
+const policy = (mode: string) => ({ mode, version: 2, limit_minor: 3000 });
+const groups = { candidates: [], approved: [], created: [], incomplete: [], needs_you: [], in_progress: [], finished: true };
+const incompleteRow = { case_id: 'C9', order: 'FR-10509', note: 'The refund and replacement history needs checking.', unverified: ['No previous compensation'], changed: [] };
+const blocked = { case_id: 'C7', order: 'FR-10507', note: 'Compensation has already been recorded.' };
+const batch = { type: 'batch', batch_id: 'BATCH-SHADOW', policy: policy('shadow'), agreement: { reviewed: 18, agreed: 18, unsafe: 0 }, ...groups,
+  ready: [ready(1, true), ready(2, true), ready(3, true), ready(4, false, 'value outside policy')], needs_you: [blocked] };
+const batchOff = { type: 'batch', batch_id: 'BATCH-OFF', policy: policy('off'), agreement: { reviewed: 0, agreed: 0, unsafe: 0 }, ...groups,
+  ready: [ready(1, false), ready(2, false), ready(3, false), ready(4, false)], incomplete: [incompleteRow], needs_you: [blocked] };
+const batchOn = { type: 'batch', batch_id: 'BATCH-ON', policy: policy('on'), agreement: { reviewed: 18, agreed: 18, unsafe: 0 }, ...groups, finished: false,
+  ready: [ready(4, false, 'value outside policy')],
+  approved: [{ case_id: 'C2', order: 'FR-10502', note: 'Approved by the policy', by: 'policy', action: 'replace', operation_id: 'OP-2', undo_due_at: '2026-12-09T10:07:30Z', creating: false }],
+  created: [{ case_id: 'C1', order: 'FR-10501', note: 'Replacement recorded', by: 'policy' }],
+  incomplete: [{ case_id: 'C3', order: 'FR-10503', note: 'The delivery case needs staff review.', unverified: [], changed: ['In stock'] }], needs_you: [blocked] };
+const batches: Record<string, unknown> = { 'BATCH-SHADOW': batch, 'BATCH-OFF': batchOff, 'BATCH-ON': batchOn };
 const conflict = { type: 'conflict', case_id: 'CASE-8', order: 'FR-10508', unresolved: 'The sources disagree about whether the parcel arrived.',
   suggestion: 'Reconcile the carrier records before promising a replacement.', draft_question: 'Do you have a locker, pickup point or neighbour who might have accepted your parcel?',
   sources: [{ source: 'Carrier scan', says: 'delivered' }, { source: 'Carrier scan', says: 'lost' }, { source: 'Proof of delivery', says: 'Signed at the reception desk' }],
@@ -62,6 +73,8 @@ export const REPLIES: Record<string, unknown> = {
   'Investigate FR-10501': reply('Investigation started. The order and shipment specialists read the records in parallel.', [investigation, evidence, proposal]),
   'Handle the simple lost-parcel cases': reply('Checking 4 lost parcels. The approval policy is in Shadow, so it only recommends.', [batch],
     ['Reply to the customers and file the carrier claim']),
+  'Handle them with the policy Off': reply('Checked 7 lost parcels. The approval policy is Off, so every proposal needs you.', [batchOff]),
+  'Handle them with the policy On': reply('The approval policy is On. It approves what is within its limits and waits for the undo window.', [batchOn]),
   'Why is FR-10508 different?': reply('The records for FR-10508 disagree, so this case needs you.', [conflict], ['Reply to the customers']),
   'Reply to the customers and file the carrier claim': reply('1 reply drafted from fixed templates. Nothing is sent until you press Send.', drafts),
   'What does the policy say about lost parcels?': reply(null, [{ type: 'policy', citations: [citation] }]),
@@ -82,7 +95,7 @@ export async function mockApi(page: Page) {
     }
     if (path.startsWith('/api/copilot/cases/')) return json(route, { activity,
       cards: path.includes('CASE-2') ? [incomplete, unchecked] : [investigation, evidence, proposal] });
-    if (path.startsWith('/api/copilot/batches/')) return json(route, batch);
+    if (path.startsWith('/api/copilot/batches/')) return json(route, batches[path.split('/').pop()!]);
     if (path === '/api/approval-policy') return json(route, { policy: { version: 2, mode: 'shadow', rules: { actions: ['replace', 'refund'], limit_minor: 3000, undo_minutes: 10 } },
       shadow: { statistics: { reviewed: 18, agreed: 18, unsafe: 0 } } });
     return json(route, { detail: 'not mocked' }, 404);

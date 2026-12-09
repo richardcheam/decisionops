@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { productName } from "../customer-account-data";
 import {
   euros, shortDate, RequestError,
-  type AttentionCard, type BatchCard, type Card, type Citation, type ConflictCard, type DraftCard,
+  type AttentionCard, type BatchCard, type BatchRow, type Card, type Citation, type ConflictCard, type DraftCard,
   type EvidenceCard, type InvestigationCard, type PolicyCard, type ProposalCard, type Request,
 } from "./api";
 
@@ -10,7 +10,7 @@ type Props = {
   request: Request;
   ask: (text: string) => void;
   refresh: (caseId: string) => Promise<Card[]>;
-  openPolicy: () => void;
+  openPolicy: (preset?: "off" | "shadow" | "on") => void;
   role: "staff" | "approver";
 };
 
@@ -143,51 +143,178 @@ function Proposal({ card, request, refresh }: { card: ProposalCard } & Pick<Prop
   </section>;
 }
 
+const UNDO_REASONS: [string, string][] = [["wrong_evidence", "The evidence is wrong"], ["policy_too_lenient", "The policy was too lenient"],
+  ["customer_context", "Customer context"], ["other", "Other"]];
+
+function countdown(due: string, now: number) {
+  const left = Math.max(0, Math.round((Date.parse(due) - now) / 1000));
+  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+}
+
 function Batch({ card: initial, request, ask, openPolicy, role }: { card: BatchCard } & Omit<Props, "refresh">) {
   const [card, setCard] = useState(initial);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [checkId] = useState(() => crypto.randomUUID());
+  const [undoing, setUndoing] = useState<{ case_id: string; reason: string } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const approver = role === "approver";
+  const reload = () => card.batch_id
+    ? request<BatchCard>(`/api/copilot/batches/${card.batch_id}`).then(next => setCard({ ...next, candidates: card.candidates }))
+    : Promise.resolve();
   useEffect(() => {
     if (!card.batch_id || card.finished) return;
-    const timer = window.setTimeout(() => {
-      request<BatchCard>(`/api/copilot/batches/${card.batch_id}`).then(setCard).catch(() => {});
-    }, 1500);
+    const timer = window.setTimeout(() => void reload().catch(() => {}), 1500);
     return () => window.clearTimeout(timer);
   }, [card]);
+  const counting = card.batch_id && card.approved?.some(row => row.undo_due_at);
+  useEffect(() => {
+    if (!counting) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [counting]);
+
+  // Each case is its own request: approval binds to that exact proposal.
+  async function each(label: string, rows: BatchRow[], path: (row: BatchRow) => string, body: (row: BatchRow) => unknown) {
+    setBusy(label); setError("");
+    const failed: string[] = [];
+    for (const row of rows) {
+      try { await request(path(row), body(row)); }
+      catch (failure) { failed.push(`${row.order}: ${(failure as Error).message}`); }
+    }
+    await reload().catch(() => {});
+    if (failed.length) setError(failed.join(" "));
+    setBusy("");
+  }
+  const approveAll = (rows: BatchRow[]) => each("approve", rows, row => `/api/cases/${row.case_id}/review`,
+    row => ({ generation: row.generation, proposal_id: row.proposal_id, content_hash: row.content_hash, decision: "approve" }));
+  const confirmAll = (rows: BatchRow[]) => each("confirm", rows, row => `/api/cases/${row.case_id}/execute`, row => ({ operation_id: row.operation_id }));
+  const checkAll = (rows: BatchRow[]) => each("check", rows, row => `/api/copilot/cases/${row.case_id}/check-missing`,
+    row => ({ request_id: `${checkId}-${row.case_id}` }));
+
   const mode = card.policy.mode;
-  const resolveTitle = mode === "on" ? "Policy resolved" : mode === "shadow" ? "Policy would resolve" : "Policy is Off";
-  const count = card.batch_id ? card.resolve.length + card.needs_you.length + card.in_progress.length : card.candidates.length;
-  return <section className="cp-card" aria-label="Batch">
-    <h3>{count} lost parcels <Tag tone={mode === "on" ? "green" : mode === "shadow" ? "amber" : undefined}>policy {mode === "on" ? "On" : mode === "shadow" ? "in Shadow" : "Off"}</Tag></h3>
-    {!card.batch_id ? <>
+  if (!card.batch_id) {
+    return <section className="cp-card" aria-label="Batch">
+      <h3>{card.candidates.length} lost parcels <PolicyTag mode={mode} /></h3>
       <ul className="cp-list">{card.candidates.map(row => <li key={row.case_id}>{row.order} · {row.status.replace("_", " ")}</li>)}</ul>
       <div className="cp-actions">
-        <button className="cp-btn primary" disabled={busy} onClick={() => {
-          setBusy(true); setError("");
+        <button className="cp-btn primary" disabled={!!busy} onClick={() => {
+          setBusy("start"); setError("");
           request<{ batch_id: string }>("/api/cases/investigate-batch", { case_ids: card.candidates.map(row => row.case_id) })
             .then(started => request<BatchCard>(`/api/copilot/batches/${started.batch_id}`)).then(next => setCard({ ...next, candidates: card.candidates }))
-            .catch((failure: Error) => setError(failure.message)).finally(() => setBusy(false));
+            .catch((failure: Error) => setError(failure.message)).finally(() => setBusy(""));
         }}>Check these {card.candidates.length} cases</button>
         <span className="cp-hint">Checks only read records.</span>
       </div>
-    </> : <>
+      {error && <p className="cp-error" role="alert">{error}</p>}
+    </section>;
+  }
+
+  const total = card.ready.length + card.approved.length + card.created.length + card.incomplete.length + card.needs_you.length + card.in_progress.length;
+  const policyWill = mode === "on" ? card.ready.filter(row => row.forecast) : [];
+  const forYou = mode === "on" ? card.ready.filter(row => !row.forecast) : card.ready;
+  const mine = card.approved.filter(row => row.by === "you" && !row.creating);
+  const creating = card.approved.filter(row => row.creating);
+  const byPolicy = card.approved.filter(row => row.by === "policy" && !row.creating);
+  const done = card.finished && !forYou.length && !mine.length && !card.incomplete.length;
+  const action = (row: BatchRow) => row.action === "refund" ? "refund" : "replacement";
+  const agreement = card.agreement.reviewed
+    ? `So far the policy agreed with staff on ${card.agreement.agreed} of ${card.agreement.reviewed} reviewed cases${card.agreement.unsafe ? `, with ${card.agreement.unsafe} it would have got wrong` : ""}.`
+    : "The policy has no reviewed cases to compare with yet.";
+
+  return <section className="cp-card cp-batch-card" aria-label="Batch">
+    <h3>{total} lost parcels <PolicyTag mode={mode} /></h3>
+    {card.in_progress.length > 0 && <p className="cp-hint" role="status">Checking {card.in_progress.length} {card.in_progress.length === 1 ? "case" : "cases"}…</p>}
+
+    {forYou.length > 0 && (mode === "shadow" ? <>
       <div className="cp-batch">
-        <div className="cp-col"><h4>{resolveTitle} ({card.resolve.length})</h4>
-          {card.resolve.length ? <ul>{card.resolve.map(row => <li key={row.case_id}>{row.order} · {row.action ?? row.note}</li>)}</ul>
-            : <p className="cp-muted">{mode === "off" ? "Every proposal needs a person." : "None yet."}</p>}</div>
-        <div className="cp-col"><h4>Needs you ({card.needs_you.length})</h4>
-          {card.needs_you.length ? <ul>{card.needs_you.map(row => <li key={row.case_id}>{row.order} · {row.note}</li>)}</ul> : <p className="cp-muted">None.</p>}</div>
+        <div className="cp-col"><h4>Policy would resolve ({forYou.filter(r => r.forecast).length})</h4>
+          <Rows rows={forYou.filter(r => r.forecast)} text={row => `${row.order} · ${action(row)}`} empty="None." /></div>
+        <div className="cp-col"><h4>Policy would leave to you ({forYou.filter(r => !r.forecast).length})</h4>
+          <Rows rows={forYou.filter(r => !r.forecast)} text={row => `${row.order} · ${row.note}`} empty="None." /></div>
       </div>
-      {card.in_progress.length > 0 && <p className="cp-hint cp-after" role="status">Checking {card.in_progress.length} more…</p>}
-      {card.agreement.reviewed > 0 && <p className="cp-hint cp-after">So far the policy agreed with staff on {card.agreement.agreed} of {card.agreement.reviewed} reviewed cases.</p>}
-      <div className="cp-actions">
-        <button className="cp-btn" disabled={!card.needs_you.length && !card.resolve.length}
-          onClick={() => ask(`Investigate ${(card.needs_you[0] ?? card.resolve[0]).order}`)}>Review one by one</button>
-        {mode !== "on" && role === "approver" && <button className="cp-btn primary" onClick={openPolicy}>Turn policy On…</button>}
+      <p className="cp-hint cp-after">{agreement} In Shadow the policy only recommends. Every proposal still needs you.</p>
+    </> : <div className="cp-group-block">
+      <h4>{mode === "on" ? `Left with you (${forYou.length})` : `${forYou.length} ${forYou.length === 1 ? "proposal is" : "proposals are"} ready`}</h4>
+      <Rows rows={forYou} text={row => `${row.order} · ${action(row)}${mode === "on" ? " · " + row.note : ""}`} />
+    </div>)}
+    {forYou.length > 0 && <div className="cp-actions" data-layout-group="batch-ready">
+      <button className="cp-btn primary" disabled={!!busy || !approver} onClick={() => void approveAll(forYou)}>
+        {busy === "approve" ? "Approving…" : forYou.length === 1 ? `Approve ${forYou[0].order}` : `Approve all ${forYou.length}`}</button>
+      <button className="cp-btn" disabled={!!busy} onClick={() => ask(`Investigate ${forYou[0].order}`)}>Review one by one</button>
+      {approver && mode === "off" && <button className="cp-btn" onClick={() => openPolicy("shadow")}>Try the approval policy in Shadow</button>}
+      {approver && mode === "shadow" && <button className="cp-btn" onClick={() => openPolicy("on")}>Turn the policy On for these…</button>}
+    </div>}
+    {forYou.length > 0 && <p className="cp-hint">{approver ? "Approving binds to each exact proposal. Nothing is created until you confirm." : "Only an approver can approve. You can review each case."}</p>}
+
+    {policyWill.length > 0 && <div className="cp-group-block">
+      <h4>The policy is approving ({policyWill.length})</h4>
+      <Rows rows={policyWill} text={row => `${row.order} · ${action(row)} · within its limits`} />
+    </div>}
+
+    {byPolicy.length > 0 && <div className="cp-group-block">
+      <h4>Approved by the policy ({byPolicy.length})</h4>
+      <ul className="cp-rows">{byPolicy.map(row => <li key={row.case_id}>
+        <span>{row.order} · {action(row)}{row.undo_due_at ? ` · created in ${countdown(row.undo_due_at, now)} unless undone` : ""}</span>
+        {row.undo_due_at && (undoing?.case_id === row.case_id
+          ? <span className="cp-undo" data-layout-group={"undo-" + row.case_id}>
+            <select aria-label={"Why undo " + row.order} value={undoing.reason} onChange={event => setUndoing({ ...undoing, reason: event.target.value })}>
+              {UNDO_REASONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+            <button className="cp-btn small" disabled={!!busy} onClick={() => void each("undo", [row], r => `/api/cases/${r.case_id}/policy-undo`, () => ({ override_code: undoing.reason }))
+              .then(() => setUndoing(null))}>Undo</button>
+          </span>
+          : <button className="cp-btn small" onClick={() => setUndoing({ case_id: row.case_id, reason: UNDO_REASONS[0][0] })}>Undo…</button>)}
+      </li>)}</ul>
+    </div>}
+
+    {mine.length > 0 && <div className="cp-group-block">
+      <h4>Approved, waiting for your confirmation ({mine.length})</h4>
+      <Rows rows={mine} text={row => `${row.order} · ${action(row)}`} />
+      <div className="cp-actions" data-layout-group="batch-confirm">
+        <button className="cp-btn primary" disabled={!!busy || !approver} onClick={() => void confirmAll(mine)}>
+          {busy === "confirm" ? "Confirming…" : mine.length === 1 ? `Confirm and create ${mine[0].order}` : `Confirm and create all ${mine.length}`}</button>
+        <span className="cp-hint">A separate step from approval.</span>
       </div>
-    </>}
+    </div>}
+    {creating.length > 0 && <p className="cp-hint" role="status">Creating {creating.length}…</p>}
+
+    {card.incomplete.length > 0 && <div className="cp-group-block">
+      <h4>Investigation incomplete: {card.incomplete.length}</h4>
+      <Rows rows={card.incomplete} text={row => row.changed?.length
+        ? `${row.order} · records changed since approval: ${row.changed.join(", ")}`
+        : `${row.order} · not yet verified: ${(row.unverified ?? []).join(", ")}`} />
+      <div className="cp-actions" data-layout-group="batch-check">
+        <button className="cp-btn primary" disabled={!!busy} onClick={() => void checkAll(card.incomplete)}>
+          {busy === "check" ? "Checking…" : "Check the missing conditions"}</button>
+        <span className="cp-hint">Read-only checks without a model. A changed case needs a fresh approval.</span>
+      </div>
+    </div>}
+
+    {card.needs_you.length > 0 && <div className="cp-group-block">
+      <h4>Needs you ({card.needs_you.length})</h4>
+      <Rows rows={card.needs_you} text={row => `${row.order} · ${row.note}`} />
+      <div className="cp-actions"><button className="cp-btn" onClick={() => ask(`Investigate ${card.needs_you[0].order}`)}>Open {card.needs_you[0].order}</button></div>
+    </div>}
+
+    {card.created.length > 0 && <div className="cp-group-block">
+      <h4>Created ({card.created.length})</h4>
+      <Rows rows={card.created} text={row => `${row.order} · ${row.by === "policy" ? "by the policy" : "confirmed by you"}`} />
+    </div>}
+
+    {done && <div className="cp-actions">
+      <button className="cp-btn primary" onClick={() => ask("Reply to the customers and file the carrier claim")}>Draft customer replies and carrier claims</button>
+    </div>}
     {error && <p className="cp-error" role="alert">{error}</p>}
   </section>;
+}
+
+function PolicyTag({ mode }: { mode: "off" | "shadow" | "on" }) {
+  return <Tag tone={mode === "on" ? "green" : mode === "shadow" ? "amber" : undefined}>policy {mode === "on" ? "On" : mode === "shadow" ? "in Shadow" : "Off"}</Tag>;
+}
+
+function Rows({ rows, text, empty }: { rows: BatchRow[]; text: (row: BatchRow) => string; empty?: string }) {
+  return rows.length ? <ul className="cp-rows">{rows.map(row => <li key={row.case_id}><span>{text(row)}</span></li>)}</ul>
+    : <p className="cp-muted">{empty}</p>;
 }
 
 function Conflict({ card }: { card: ConflictCard }) {

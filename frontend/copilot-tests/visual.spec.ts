@@ -9,6 +9,8 @@ async function open(page: Page) {
   const problems: string[] = [];
   page.on('console', message => { if (message.type() === 'error') problems.push(message.text()); });
   await mockApi(page);
+  // A fixed clock keeps the undo countdown stable in screenshots.
+  await page.clock.setFixedTime(new Date('2026-12-09T10:00:00Z'));
   // Serve the page under the production Content-Security-Policy.
   await page.route(url => url.pathname === '/copilot', async route => {
     const response = await route.fetch();
@@ -29,8 +31,11 @@ async function say(page: Page, text: string) {
 
 // Element screenshots of tall cards would otherwise include the fixed composer.
 // Set through the CSSOM: an injected <style> would itself break the CSP check.
+// Hide the fixed composer and sticky header for element screenshots, so a tall card is never covered.
 async function composer(page: Page, visible: boolean) {
-  await page.locator('.cp-composer').evaluate((el, show) => { (el as HTMLElement).style.visibility = show ? '' : 'hidden'; }, visible);
+  for (const selector of ['.cp-composer', '#cp-root > header']) {
+    await page.locator(selector).evaluate((el, show) => { (el as HTMLElement).style.visibility = show ? '' : 'hidden'; }, visible);
+  }
 }
 
 async function checkLayout(page: Page) {
@@ -53,6 +58,8 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
         ['Investigate FR-10502', 'Investigation FR-10502', 'investigation-incomplete'],
         ['Investigate FR-10502', 'Evidence FR-10502', 'evidence-unchecked'],
         ['Handle the simple lost-parcel cases', 'Batch', 'batch'],
+        ['Handle them with the policy Off', 'Batch', 'batch-off'],
+        ['Handle them with the policy On', 'Batch', 'batch-on'],
         ['Why is FR-10508 different?', 'Conflict FR-10508', 'conflict'],
         ['Reply to the customers and file the carrier claim', 'Reply FR-10508', 'draft-reply'],
         ['Reply to the customers and file the carrier claim', 'Carrier claim FR-10501', 'draft-claim'],
