@@ -556,6 +556,77 @@ def create_app(
             )
         return reply()
 
+    @router.post("/conversations/{identity}/copilot", dependencies=[Depends(mutation)])
+    def copilot_message(
+        identity: str, body: ConversationMessage, request: Request, actor: str = Depends(staff)
+    ):
+        from decisionops.chat import copilot
+        from decisionops.chat.stream import CONTENT_TYPE, stream_reply
+
+        def reply(progress=None):
+            with transaction() as c:
+                conversation = conversation_owned(c, identity, actor)
+                if conversation["selected_case_id"]:
+                    authorize_case(c, conversation["selected_case_id"])
+                return copilot.message(
+                    c,
+                    engine,
+                    conversation,
+                    body.message,
+                    body.request_id,
+                    role=accounts[actor]["role"],
+                    mode=staff_investigation_mode,
+                    model_name=model_name,
+                    extract=model.extract_json if model else None,
+                    now=demo_clock() if demo_clock else None,
+                    progress=progress,
+                )
+
+        if CONTENT_TYPE in request.headers.get("accept", ""):
+            with transaction(True) as c:
+                conversation_owned(c, identity, actor, lock=False)
+            return stream_reply(reply, progress="Reading your request", live=True)
+        return reply()
+
+    @router.get("/copilot/context")
+    def copilot_context(actor: str = Depends(staff)):
+        from decisionops.store.approval_settings import current
+
+        with transaction(True) as c:
+            policy = current(c, store_id)
+        return {
+            "username": actor,
+            "role": accounts[actor]["role"],
+            "store_id": store_id,
+            "store_name": "Maison Paris" if store_id == "demo-store" else store_id,
+            "policy_mode": policy["mode"],
+            "trace_url": os.environ.get("COMMERCE_TRACE_URL") or None,
+        }
+
+    @router.get("/copilot/cases/{case_id}")
+    def copilot_case(case_id: str, actor: str = Depends(staff)):
+        from decisionops.chat import copilot
+
+        with transaction() as c:
+            authorize_case(c, case_id)
+            now = demo_clock() if demo_clock else None
+            return {
+                "activity": copilot.activity(c, case_id),
+                "cards": copilot.case_cards(c, store_id, case_id, accounts[actor]["role"], now=now),
+            }
+
+    @router.get("/copilot/batches/{batch_id}")
+    def copilot_batch(batch_id: str, actor: str = Depends(staff)):
+        from decisionops.chat import copilot
+
+        try:
+            with transaction() as c:
+                return copilot.batch_card(
+                    c, store_id, batch_id=batch_id, now=demo_clock() if demo_clock else None
+                )
+        except LookupError:
+            raise HTTPException(404, "Batch not found") from None
+
     @router.get("/intakes")
     def pending_intakes(after: Annotated[str | None, Query(max_length=128)] = None):
         table = db.customer_intakes

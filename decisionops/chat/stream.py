@@ -34,7 +34,8 @@ def _live_reply(reply):
     while True:
         kind, payload = updates.get()
         if kind == "progress":
-            yield _event(kind, payload)
+            # Structured activity steps are display-only, like progress text.
+            yield _event("activity" if isinstance(payload, dict) else kind, payload)
         elif kind == "error":
             raise payload
         else:

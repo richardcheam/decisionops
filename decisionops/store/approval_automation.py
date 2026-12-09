@@ -82,11 +82,10 @@ def cancel_approval(
     _cancel(connection, pending, actor, "staff_undo", now)
 
 
-def _record_observation(connection, case, store_id, policy, proposal, now):
+def policy_disposition(connection, case, policy, proposal, now):
+    """Read-only: what this policy version decides for the exact proposal now."""
     case_id = case["id"]
     request = AssessmentRequest(**case["request"])
-    lock_business(connection, request)
-    now = clock(connection, now)
     check = recheck(connection, proposal["id"], now)
     fresh = check["current_assessment"]
     evidence = resolution_eligibility(connection, request, fresh, now, case_id=case_id)
@@ -102,6 +101,14 @@ def _record_observation(connection, case, store_id, policy, proposal, now):
             conflict=evidence["facts"].get("evidence_conflict"),
             model_only=False,  # Every input above came from fresh deterministic database reads.
         )
+    return decision
+
+
+def _record_observation(connection, case, store_id, policy, proposal, now):
+    case_id = case["id"]
+    lock_business(connection, AssessmentRequest(**case["request"]))
+    now = clock(connection, now)
+    decision = policy_disposition(connection, case, policy, proposal, now)
     connection.execute(
         insert(db.approval_policy_observations)
         .values(
