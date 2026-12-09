@@ -48,6 +48,20 @@ Staff home is `/copilot`. The frozen classic workspace is at `/staff/classic`.
   `.venv/bin/python -B scripts/commerce_copilot_browser.py` with a disposable
   `COMMERCE_TEST_DATABASE_URL`. Add `--recording` for the `make demo-scenarios`
   seed, or `--serve` to keep the stack open for manual inspection.
+- **Release gate: the same story with live specialists.** Fixture specialists
+  always read everything, so they cannot catch a model that stops reading
+  early. Before tagging a release, run the story on Bedrock:
+  `COMMERCE_LIVE_BEDROCK=1 .venv/bin/python -B scripts/commerce_copilot_browser.py --live-bedrock`
+  with AWS credentials in the environment and a disposable
+  `COMMERCE_TEST_DATABASE_URL`. It costs well under a cent, and the database
+  spend ledger stops it at $1 a day. The gate fails unless every specialist
+  decision was answered by Bedrock: a fallback to fixtures would hide
+  under-reading. It prints the spend.
+- Specialist coverage on the demo seed:
+  `COMMERCE_LIVE_BEDROCK=1 .venv/bin/python -B scripts/measure_specialist_coverage.py --models <ids> --repeats 5 --cap-usd 1 --out runs/coverage`
+  runs every open exception against a deterministic baseline and writes one
+  JSON line per run (`--resume` continues). Frozen results are in
+  `results/live/specialist-coverage/`.
 
 ## Local Langfuse
 

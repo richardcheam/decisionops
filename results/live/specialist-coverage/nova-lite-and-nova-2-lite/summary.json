@@ -1,0 +1,35 @@
+{
+  "eu.amazon.nova-2-lite-v1:0": {
+    "condition_coverage": 0.9315,
+    "cost_per_run_usd": "0.000808",
+    "cost_usd": "0.048482632",
+    "decisions": 240,
+    "fallback_decisions": 0,
+    "mean_seconds": 2.3,
+    "missed_conditions": {
+      "stock_available": 25
+    },
+    "proposal_rate_where_baseline_proposes": 1.0,
+    "runs": 60,
+    "runs_needing_reminder": 0,
+    "runs_with_baseline_proposal": 20,
+    "specialist_condition_coverage": 1.0
+  },
+  "eu.amazon.nova-lite-v1:0": {
+    "condition_coverage": 0.9178,
+    "cost_per_run_usd": "0.000079",
+    "cost_usd": "0.00476905",
+    "decisions": 235,
+    "fallback_decisions": 0,
+    "mean_seconds": 1.9,
+    "missed_conditions": {
+      "paid": 5,
+      "stock_available": 25
+    },
+    "proposal_rate_where_baseline_proposes": 1.0,
+    "runs": 60,
+    "runs_needing_reminder": 0,
+    "runs_with_baseline_proposal": 20,
+    "specialist_condition_coverage": 0.975
+  }
+}

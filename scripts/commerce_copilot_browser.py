@@ -33,7 +33,14 @@ def main():
     parser.add_argument("--serve", action="store_true", help="keep serving until interrupted")
     parser.add_argument("--recording", action="store_true", help="add the recording cases")
     parser.add_argument("--skip-build", action="store_true")
+    parser.add_argument(
+        "--live-bedrock",
+        action="store_true",
+        help="run the specialists on Bedrock (costs money; needs COMMERCE_LIVE_BEDROCK=1)",
+    )
     args = parser.parse_args()
+    if args.live_bedrock and os.environ.get("COMMERCE_LIVE_BEDROCK") != "1":
+        parser.error("Live Bedrock costs money: set COMMERCE_LIVE_BEDROCK=1 to allow it")
     url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
     if not url:
         parser.error("Set isolated COMMERCE_TEST_DATABASE_URL")
@@ -44,8 +51,14 @@ def main():
     with admin.begin() as c:
         c.exec_driver_sql("CREATE SCHEMA " + schema)
     child = None
+    started_at = time.time()
     try:
         config = Config(str(ROOT / "alembic.ini"))
+        if args.live_bedrock:
+            # The spend ledger is in the public schema and holds the $1 daily local cap.
+            with admin.begin() as c:
+                config.attributes["connection"] = c
+                command.upgrade(config, "head")
         with engine.begin() as c:
             config.attributes["connection"] = c
             command.upgrade(config, "head")
@@ -72,6 +85,7 @@ def main():
                     "scripts/commerce_delivery_local.py",
                     "--port",
                     str(args.port),
+                    *(["--mode", "bedrock"] if args.live_bedrock else []),
                 ],
                 cwd=ROOT,
                 env=env,
@@ -102,14 +116,21 @@ def main():
                 cwd=ROOT / "frontend",
                 env=env,
                 check=True,
-                timeout=300,
+                timeout=600,
             )
             with engine.connect() as c:
                 created, claims = c.exec_driver_sql(
                     "SELECT (SELECT count(*) FROM commerce_operations),"
                     " (SELECT count(*) FROM commerce_carrier_claims)"
                 ).one()
-            print(json.dumps({"browser": "passed", "operations": created, "claims": claims}))
+            result = {"browser": "passed", "operations": created, "claims": claims}
+            if args.live_bedrock:
+                result.update(live_check(engine, started_at))
+            print(json.dumps(result))
+            if args.live_bedrock and (result["fallback_decisions"] or not result["model_answers"]):
+                raise SystemExit(
+                    "Live gate failed: specialist decisions did not all come from Bedrock"
+                )
     finally:
         if child:
             child.terminate()
@@ -127,6 +148,43 @@ def main():
                     + " CASCADE"
                 )
         admin.dispose()
+
+
+def live_check(engine, started_at):
+    """Every dispatched specialist decision must have a charged ledger row: no fallbacks."""
+    from datetime import datetime, timezone
+
+    import sqlalchemy as sa
+
+    from decisionops.store import schema as db
+
+    ledger = db.public_model_budget.to_metadata(sa.MetaData(), schema="public")
+    with engine.connect() as c:
+        dispatched = (
+            c.execute(
+                sa.select(db.specialist_calls.c.id).where(db.specialist_calls.c.dispatch_count > 0)
+            )
+            .scalars()
+            .all()
+        )
+        charged = set(
+            c.execute(
+                sa.select(ledger.c.step).where(
+                    ledger.c.step.in_(dispatched), ledger.c.charged_nanos.is_not(None)
+                )
+            ).scalars()
+        )
+        spent = c.scalar(
+            sa.select(sa.func.coalesce(sa.func.sum(ledger.c.charged_nanos), 0)).where(
+                ledger.c.settled_at >= datetime.fromtimestamp(started_at, timezone.utc)
+            )
+        )
+    return {
+        "specialist_decisions": len(dispatched),
+        "model_answers": len(charged),
+        "fallback_decisions": len(dispatched) - len(charged),
+        "spent_usd": f"{spent / 1_000_000_000:.6f}",
+    }
 
 
 if __name__ == "__main__":
