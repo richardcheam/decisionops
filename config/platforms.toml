@@ -1,0 +1,20 @@
+# Where DecisionOps reads shop and carrier data, and sends gated platform writes.
+#
+# transport = "in-process" calls the fictional adapters directly (tests, local demo).
+# transport = "mcp" calls the MCP servers below; start them with
+#   python -m decisionops.mcp.platforms shop     (and: carrier)
+# COMMERCE_PLATFORM_TRANSPORT=mcp switches every platform at once. Tokens are read from
+# the named environment variables, never from this file. To plug in another platform,
+# point `url` at its MCP server; it must offer the same tools (docs/architecture.md).
+
+[shop]
+name = "maison-paris-shop"
+transport = "in-process"
+url = "http://127.0.0.1:8171/mcp"
+token_env = "COMMERCE_PLATFORM_MCP_TOKEN"
+
+[carrier]
+name = "demo-carrier"
+transport = "in-process"
+url = "http://127.0.0.1:8172/mcp"
+token_env = "COMMERCE_PLATFORM_MCP_TOKEN"

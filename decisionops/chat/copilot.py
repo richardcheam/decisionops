@@ -568,35 +568,22 @@ def check_missing(c, engine, store, case_id, request_id, actor):
 
 def evidence_card(c, store, case_id):
     from decisionops.agents.investigation_worker import view
-    from decisionops.store.delivery import timeline
+    from decisionops.platforms import client as platforms
 
     case = c.execute(sa.select(db.cases).where(db.cases.c.id == case_id)).mappings().one()
-    order = (
-        c.execute(sa.select(db.orders).where(db.orders.c.id == case["order_id"])).mappings().one()
+    number = c.scalar(
+        sa.select(db.orders.c.display_number).where(db.orders.c.id == case["order_id"])
     )
-    lines = c.execute(
-        sa.select(
-            db.order_lines.c.variant_id,
-            db.order_lines.c.quantity,
-            db.order_lines.c.unit_price_minor,
-        ).where(
-            db.order_lines.c.order_id == case["order_id"],
-            db.order_lines.c.variant_id.in_(list(case["request"]["items"])),
-        )
-    ).mappings()
-    stock = dict(
-        c.execute(
-            sa.select(
-                db.inventory.c.variant_id, db.inventory.c.on_hand - db.inventory.c.reserved
-            ).where(
-                db.inventory.c.store_id == store,
-                db.inventory.c.variant_id.in_(list(case["request"]["items"])),
-            )
-        )
-        .tuples()
-        .all()
-    )
-    events = [row for row in timeline(c, store, case["request"]["shipment_id"]) if row["verified"]]
+    # Shop and carrier records come through the platform ports (in-process or MCP).
+    order = platforms.shop(c, store).get_order(number)
+    wanted = list(case["request"]["items"])
+    lines = [line for line in order["lines"] if line["variant_id"] in wanted]
+    stock = platforms.shop(c, store).get_stock(wanted)
+    events = [
+        row
+        for row in platforms.carrier(c, store).tracking_events(case["request"]["shipment_id"])
+        if row["verified"]
+    ]
     city = c.scalar(
         sa.select(db.delivery_parcels.c.city).where(
             db.delivery_parcels.c.shipment_id == case["request"]["shipment_id"]
@@ -612,8 +599,8 @@ def evidence_card(c, store, case_id):
     return {
         "type": "evidence",
         "case_id": case_id,
-        "order": _short(order["display_number"]),
-        "customer": _customer(c, store, case["order_id"]),
+        "order": _short(order["number"]),
+        "customer": order["customer"],
         "city": city,
         "currency": order["currency"],
         "items": [
@@ -629,7 +616,7 @@ def evidence_card(c, store, case_id):
         "carrier": (events and carrier_checked)
         and {
             "status": events[-1]["status"].replace("_", " "),
-            "at": events[-1]["event_at"].isoformat(),
+            "at": events[-1]["event_at"],
             "verified": True,
         },
         "carrier_checked": carrier_checked,

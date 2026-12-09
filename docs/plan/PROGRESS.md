@@ -1148,3 +1148,13 @@ Passes serially
   - The original 5/7 dead end did not recur: with the coverage list in the request no run needed the reminder.
   - Total live spend: about $0.056 (micro run $0.00216, comparison $0.0533, smoke and gate under $0.001).
 - Fix 5 (live gate before tagging): `commerce_copilot_browser.py --live-bedrock` (needs `COMMERCE_LIVE_BEDROCK=1`) runs the story with Bedrock specialists. It fails unless every dispatched decision has a charged ledger row. `commerce_delivery_local.py --mode bedrock` is gated the same way. First run: passed in 41 s, 28 of 28 decisions answered by Bedrock, $0.000603, batch path Approve all 3, Confirm all 3, Check missing. Documented in `docs/development.md`.
+- Gate after fixes 1–7: full serial suite `uv run --locked --all-groups pytest -p no:xdist -q`: 637 passed in 862.57 s, EXIT=0.
+- Part B (MCP platforms):
+  - Shop and carrier ports with the fictional adapters (`decisionops/platforms/fictional.py`).
+  - Two MCP servers, `maison-paris-shop` and `demo-carrier` (`decisionops/mcp/platforms.py`). Reads are annotated read-only and run in read-only transactions.
+  - Client and per-port transport in `config/platforms.toml`, using the existing `mcp` client; no new dependency. The Copilot's evidence card now reads through the ports.
+  - Write tools need an HMAC write token (`decisionops/platforms/tokens.py`). It is minted only when the database shows an approval of the exact proposal plus a separate confirmation (an execute job, or a policy confirmation past its undo window), or a person sending this exact text or claim. The server re-checks the database and then calls the existing `execute`, `send_staff_reply` or `file_claim`.
+  - Bug found by the tests: a bad signature was reported as "malformed" because `WriteRefused` is a `ValueError`. Fixed.
+  - `tests/test_platforms.py` (7 passed): tool lists and annotations; MCP reads equal in-process reads; refusals for no, forged, expired, other-store, changed-proposal, wrong-action and wrong-kind tokens; refusal on approval alone; one creation from a confirmed proposal, idempotent; message and claim tokens need a person and the exact content; the evidence card over MCP equals in-process; no model-facing module imports the minting functions.
+  - `docs/architecture.md` describes the ports, the token rules, and what a Shopify or WooCommerce adapter must map.
+  - Decision: the investigation's evidence tools and the execution worker still use the database in-process. Evidence binds to source versions and hashes, and the MCP write tools call the same `execute`. Recorded in the architecture doc.
