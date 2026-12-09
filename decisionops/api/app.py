@@ -113,6 +113,10 @@ class ConversationSelection(StrictBody):
     case_id: Annotated[str, Field(min_length=1, max_length=128)] | None
 
 
+class CopilotCheck(StrictBody):
+    request_id: Annotated[str, Field(min_length=1, max_length=96)]
+
+
 class ConversationMessage(StrictBody):
     message: Annotated[str, Field(min_length=1, max_length=2000)]
     request_id: Annotated[str, Field(min_length=1, max_length=128)]
@@ -614,6 +618,21 @@ def create_app(
                 "activity": copilot.activity(c, case_id),
                 "cards": copilot.case_cards(c, store_id, case_id, accounts[actor]["role"], now=now),
             }
+
+    @router.post(
+        "/copilot/cases/{case_id}/check-missing",
+        status_code=202,
+        dependencies=[Depends(mutation)],
+    )
+    def copilot_check_missing(case_id: str, body: CopilotCheck, actor: str = Depends(staff)):
+        from decisionops.chat import copilot
+
+        try:
+            with transaction() as c:
+                authorize_case(c, case_id, True)
+                return copilot.check_missing(c, engine, store_id, case_id, body.request_id, actor)
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from None
 
     @router.get("/copilot/batches/{batch_id}")
     def copilot_batch(batch_id: str, actor: str = Depends(staff)):

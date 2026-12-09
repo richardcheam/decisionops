@@ -47,7 +47,15 @@ const attention = { type: 'attention', total: 14, detected_before_contact: 3, gr
   { label: 'Lost', count: 6 }, { label: 'Late', count: 4 }, { label: 'Not received', count: 2 }, { label: 'Evidence conflict', count: 1 }, { label: 'Other', count: 1 }],
   oldest: { case_id: 'CASE-1', order: 'FR-10501', city: 'Lyon', opened_at: '2026-12-07T08:00:00+00:00' }, cases: [] };
 
+const incomplete = { ...investigation, case_id: 'CASE-2', order: 'FR-10502', met: 5, steps: [
+  { text: 'Order specialist read payment', state: 'done', parallel: true },
+  { text: 'Shipment specialist read fulfilment, carrier loss', state: 'done', parallel: true },
+], unverified: ['No previous compensation', 'In stock'], can_check_missing: true };
+const unchecked = { ...evidence, case_id: 'CASE-2', order: 'FR-10502', customer: 'Lucas Bernard', city: 'Nantes',
+  items: [{ variant: 'wool-scarf', quantity: 1, unit_price_minor: 4500, available: null }], stock_checked: false, carrier_checked: true,
+  facts: evidence.facts.map(fact => ({ ...fact, value: ['No previous compensation', 'In stock'].includes(fact.name) ? null : true })) };
 export const REPLIES: Record<string, unknown> = {
+  'Investigate FR-10502': reply('Investigation started. The order and shipment specialists read the records in parallel.', [incomplete, unchecked]),
   'What needs my attention today?': reply('14 delivery exceptions are open. 3 were detected before the customer contacted us.', [attention],
     ['Investigate FR-10501', 'Handle the simple lost-parcel cases', 'Why is FR-10508 different?']),
   'Investigate FR-10501': reply('Investigation started. The order and shipment specialists read the records in parallel.', [investigation, evidence, proposal]),
@@ -71,7 +79,8 @@ export async function mockApi(page: Page) {
       if (message === 'Break something') return json(route, { detail: 'unavailable' }, 503);
       return json(route, REPLIES[message] ?? reply('I can show what needs attention.', []));
     }
-    if (path.startsWith('/api/copilot/cases/')) return json(route, { activity, cards: [investigation, evidence, proposal] });
+    if (path.startsWith('/api/copilot/cases/')) return json(route, { activity,
+      cards: path.includes('CASE-2') ? [incomplete, unchecked] : [investigation, evidence, proposal] });
     if (path.startsWith('/api/copilot/batches/')) return json(route, batch);
     if (path === '/api/approval-policy') return json(route, { policy: { version: 2, mode: 'shadow', rules: { actions: ['replace', 'refund'], limit_minor: 3000, undo_minutes: 10 } },
       shadow: { statistics: { reviewed: 18, agreed: 18, unsafe: 0 } } });

@@ -50,6 +50,8 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
         ['Investigate FR-10501', 'Investigation FR-10501', 'investigation'],
         ['Investigate FR-10501', 'Evidence FR-10501', 'evidence'],
         ['Investigate FR-10501', 'Proposal FR-10501', 'proposal'],
+        ['Investigate FR-10502', 'Investigation FR-10502', 'investigation-incomplete'],
+        ['Investigate FR-10502', 'Evidence FR-10502', 'evidence-unchecked'],
         ['Handle the simple lost-parcel cases', 'Batch', 'batch'],
         ['Why is FR-10508 different?', 'Conflict FR-10508', 'conflict'],
         ['Reply to the customers and file the carrier claim', 'Reply FR-10508', 'draft-reply'],
@@ -62,7 +64,8 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
         previous = message;
         const card = page.getByRole('region', { name: region, exact: true }).last();
         await expect(card).toBeVisible();
-        await card.scrollIntoViewIfNeeded();
+        // Centre the card so the sticky header never covers its top in the screenshot.
+        await card.evaluate(element => element.scrollIntoView({ block: 'center' }));
         await composer(page, false);
         await expect(card).toHaveScreenshot(`${name}-${device}.png`);
         await composer(page, true);

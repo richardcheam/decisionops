@@ -346,3 +346,50 @@ def test_another_store_cannot_read_copilot_cards(copilot_app):
             headers=MANAGER,
         ).json()
         assert reply["cards"] == [] and "could not find" in reply["text"]
+
+
+def test_an_incomplete_investigation_offers_a_check_and_never_dead_ends(copilot_app, monkeypatch):
+    from decisionops.agents.contracts import MockSpecialist
+
+    engine, api = copilot_app
+    original = MockSpecialist.choose
+
+    def lazy(self, request, cancel=None):
+        # The order specialist stops without reading, like the live Nova Micro run.
+        if request.specialist == "order":
+            return {"kind": "request_review", "reason": "unknown_evidence"}
+        return original(self, request, cancel)
+
+    monkeypatch.setattr(MockSpecialist, "choose", lazy)
+    say = chat(api, MANAGER)
+    case_id = say("Investigate FR-10501")["cards"][0]["case_id"]
+    drain(engine)
+    cards = api.get(f"/api/copilot/cases/{case_id}", headers=MANAGER).json()["cards"]
+    investigation, evidence = cards[0], cards[1]
+    assert [card["type"] for card in cards] == ["investigation", "evidence"]
+    assert investigation["met"] < 7 and investigation["can_check_missing"] is True
+    assert {"Paid", "No previous compensation", "In stock"} <= set(investigation["unverified"])
+    # Fix 3: stock is unverified, so the record is not shown as known.
+    assert evidence["stock_checked"] is False
+    assert all(item["available"] is None for item in evidence["items"])
+
+    monkeypatch.setattr(MockSpecialist, "choose", original)
+    before = writes(engine)
+    started = api.post(
+        f"/api/copilot/cases/{case_id}/check-missing", json={"request_id": "r1"}, headers=STAFF
+    )
+    assert started.status_code == 202, started.text
+    again = api.post(
+        f"/api/copilot/cases/{case_id}/check-missing", json={"request_id": "r1"}, headers=STAFF
+    )
+    assert again.json().get("run_id") == started.json()["run_id"], again.text
+    drain(engine)
+    cards = api.get(f"/api/copilot/cases/{case_id}", headers=MANAGER).json()["cards"]
+    assert [card["type"] for card in cards] == ["investigation", "evidence", "proposal"]
+    assert cards[0]["met"] == 7 and cards[0]["unverified"] == []
+    assert cards[1]["stock_checked"] is True and cards[1]["items"][0]["available"] > 0
+    assert writes(engine) == before  # Checking only reads; the proposal awaits a person.
+    late = api.post(
+        f"/api/copilot/cases/{case_id}/check-missing", json={"request_id": "r2"}, headers=STAFF
+    )
+    assert late.status_code == 409

@@ -433,6 +433,15 @@ def investigation_card(c, case_id):
         lines.append(
             {"text": "Rules checked stock and store policy", "state": "done", "parallel": False}
         )
+    # Conditions the finished run could not verify. Checking them is a person's action.
+    missing = (
+        [REQUIREMENT_LABELS.get(name, name) for name, value in facts.items() if value is None]
+        if act["state"] == "finished"
+        else []
+    )
+    case = c.execute(
+        sa.select(db.cases.c.status, db.cases.c.proposal_id).where(db.cases.c.id == case_id)
+    ).one()
     return {
         "type": "investigation",
         "case_id": case_id,
@@ -441,7 +450,49 @@ def investigation_card(c, case_id):
         "met": sum(value is True for value in facts.values()),
         "conditions": len(facts),
         "steps": lines,
+        "unverified": missing,
+        "can_check_missing": bool(missing)
+        and case.proposal_id is None
+        and case.status in INVESTIGABLE,
     }
+
+
+def check_missing(c, engine, store, case_id, request_id, actor):
+    """A person asked to check what the last run left unverified.
+
+    A proposal binds to one run's evidence, so this starts a fresh deterministic run:
+    the server's fixed read order, read-only tools, no model. It re-confirms the
+    verified conditions and reads the missing ones, then joins as usual.
+    """
+    from decisionops.agents.investigation_worker import enqueue
+
+    case = authorized_case(c, case_id, store)
+    request = "COPILOT-CHECK-" + request_id
+    earlier = c.execute(
+        sa.select(db.case_events.c.details["run_id"].astext).where(
+            db.case_events.c.case_id == case_id,
+            db.case_events.c.kind == "staff_investigation_requested",
+            db.case_events.c.details["request_id"].astext == request,
+        )
+    ).scalar()
+    if earlier:  # A retried click returns the run it already started.
+        return {"run_id": earlier, "state": "requested"}
+    card = investigation_card(c, case_id)
+    if card is None or card["state"] == "not_started":
+        raise ValueError("This case has not been investigated yet")
+    if card["state"] == "finished" and not card["can_check_missing"]:
+        raise ValueError("Nothing is left to check for this case")
+    run = enqueue(
+        c,
+        engine,
+        case_id,
+        "Staff asked to check the conditions the last investigation left unverified.",
+        request,
+        case["generation"],
+        "rules",
+        actor=actor,
+    )
+    return {"run_id": run["id"], "state": run["state"]}
 
 
 def evidence_card(c, store, case_id):
@@ -483,6 +534,9 @@ def evidence_card(c, store, case_id):
     run = view(c, case_id, include_policy_citation=True)
     current = bool(run and not run.get("historical") and run["evidence_current"])
     facts = run["facts"] if current else {}
+    # A record is shown as known only once the condition it supports has been read.
+    stock_checked = facts.get("stock_available") is not None
+    carrier_checked = facts.get("loss_confirmed") is not None
     citation = (run or {}).get("policy_check")
     return {
         "type": "evidence",
@@ -496,16 +550,18 @@ def evidence_card(c, store, case_id):
                 "variant": row["variant_id"],
                 "quantity": case["request"]["items"][row["variant_id"]],
                 "unit_price_minor": row["unit_price_minor"],
-                "available": stock.get(row["variant_id"]),
+                "available": stock.get(row["variant_id"]) if stock_checked else None,
             }
             for row in lines
         ],
-        "carrier": events
+        "stock_checked": stock_checked,
+        "carrier": (events and carrier_checked)
         and {
             "status": events[-1]["status"].replace("_", " "),
             "at": events[-1]["event_at"].isoformat(),
             "verified": True,
         },
+        "carrier_checked": carrier_checked,
         "evidence_current": current,
         "facts": [
             {"name": REQUIREMENT_LABELS.get(name, name.replace("_", " ")), "value": value}

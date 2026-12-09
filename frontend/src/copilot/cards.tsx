@@ -42,6 +42,7 @@ function Attention({ card }: { card: AttentionCard }) {
 
 function Investigation({ card, request, refresh }: { card: InvestigationCard } & Pick<Props, "request" | "refresh">) {
   const [busy, setBusy] = useState(false);
+  const [checkId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState("");
   const tag = card.state === "finished"
     ? <Tag tone={card.met === card.conditions ? "green" : "amber"}>{card.met} / {card.conditions} conditions met</Tag>
@@ -59,6 +60,18 @@ function Investigation({ card, request, refresh }: { card: InvestigationCard } &
       }}>Start investigation</button>
       <span className="cp-hint">The agent only reads records. Nothing changes.</span>
     </div>}
+    {card.state === "finished" && (card.unverified ?? []).length > 0 && <>
+      <p className="cp-plain cp-unverified">Still unverified: {card.unverified!.join(", ")}. No proposal is made until every condition is checked.</p>
+      {card.can_check_missing && <div className="cp-actions">
+        <button className="cp-btn primary" disabled={busy} onClick={() => {
+          setBusy(true); setError("");
+          request(`/api/copilot/cases/${card.case_id}/check-missing`, { request_id: checkId })
+            .then(() => refresh(card.case_id))
+            .catch((failure: Error) => setError(failure.message)).finally(() => setBusy(false));
+        }}>Check the missing conditions</button>
+        <span className="cp-hint">Runs the read-only checks again without a model. Nothing changes.</span>
+      </div>}
+    </>}
     {error && <p className="cp-error" role="alert">{error}</p>}
   </section>;
 }
@@ -72,8 +85,10 @@ function Evidence({ card }: { card: EvidenceCard }) {
       {card.items.map(item => <FactRow key={item.variant} label="Item"
         value={`${itemName(item.variant)}${item.quantity > 1 ? " × " + item.quantity : ""} · ${euros(item.unit_price_minor, card.currency)}`} />)}
       {carrier && <><dt>Carrier</dt><dd>Marked {carrier.status} on {shortDate(carrier.at)} (verified carrier event)</dd></>}
-      {card.items.map(item => item.available !== null && <FactRow key={"stock-" + item.variant} label="Stock"
-        value={item.available > 0 ? `${item.available} available` : "Out of stock"} />)}
+      {card.carrier_checked === false && <FactRow label="Carrier" value="Not checked yet" />}
+      {card.items.map(item => item.available !== null
+        ? <FactRow key={"stock-" + item.variant} label="Stock" value={item.available > 0 ? `${item.available} available` : "Out of stock"} />
+        : card.stock_checked === false && <FactRow key={"stock-" + item.variant} label="Stock" value="Not checked yet" />)}
     </dl>
     {card.facts.length > 0 && <ul className="cp-conditions" aria-label="Conditions">
       {card.facts.map(fact => <li key={fact.name} className={fact.value === true ? "ok" : fact.value === false ? "no" : "unknown"}>

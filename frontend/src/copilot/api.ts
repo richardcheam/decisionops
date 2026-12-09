@@ -12,11 +12,13 @@ export type AttentionCard = {
 export type InvestigationCard = {
   type: "investigation"; case_id: string; order: string; state: "not_started" | "running" | "finished";
   met: number; conditions: number; steps: { text: string; state: string; parallel: boolean }[];
+  unverified?: string[]; can_check_missing?: boolean;
 };
 export type Citation = { clause_id: string; section: string; title: string; text: string; version: number | string; effective_from: string; document_title?: string };
 export type EvidenceCard = {
   type: "evidence"; case_id: string; order: string; customer: string | null; city: string | null; currency: string;
   items: { variant: string; quantity: number; unit_price_minor: number; available: number | null }[];
+  stock_checked?: boolean; carrier_checked?: boolean;
   carrier: { status: string; at: string; verified: boolean } | null | false | [];
   evidence_current: boolean; facts: { name: string; value: boolean | null }[]; citation: Citation | null;
 };
