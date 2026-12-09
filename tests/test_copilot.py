@@ -318,3 +318,31 @@ def test_context_reports_role_and_policy_mode(copilot_app):
     context = api.get("/api/copilot/context", headers=STAFF).json()
     assert context["role"] == "staff" and context["policy_mode"] == "off"
     assert context["store_name"] == "Maison Paris"
+
+
+def test_another_store_cannot_read_copilot_cards(copilot_app):
+    from fastapi.testclient import TestClient
+
+    from decisionops.api.app import create_app
+
+    engine, api = copilot_app
+    say = chat(api, STAFF)
+    case_id = say("Investigate FR-10501")["cards"][0]["case_id"]
+    batch_id = say("Handle the simple lost-parcel cases")["cards"][0]["batch_id"]
+    other = create_app(
+        engine,
+        username="copilot-manager",
+        password="fictional-manager-only",
+        store_id="separate-store",
+        staff_investigation_mode="mock-specialists",
+    )
+    with TestClient(other) as foreign:
+        assert foreign.get(f"/api/copilot/cases/{case_id}", headers=MANAGER).status_code == 404
+        assert foreign.get(f"/api/copilot/batches/{batch_id}", headers=MANAGER).status_code == 404
+        conversation = foreign.post("/api/conversations", json={}, headers=MANAGER).json()["id"]
+        reply = foreign.post(
+            f"/api/conversations/{conversation}/copilot",
+            json={"message": "Investigate FR-10501", "request_id": "foreign-1"},
+            headers=MANAGER,
+        ).json()
+        assert reply["cards"] == [] and "could not find" in reply["text"]
