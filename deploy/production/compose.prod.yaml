@@ -133,9 +133,6 @@ networks:
   ingress: {}
   app_egress:
     internal: ${DECISIONOPS_APP_EGRESS_INTERNAL:-true}
-    ipam:
-      config:
-        - subnet: ${DECISIONOPS_REHEARSAL_EGRESS_SUBNET:-}
   default:
     internal: true
 
