@@ -11,7 +11,7 @@ if [[ -f "$demo_env" ]]; then
       COMMERCE_DEMO_PROJECT|COMMERCE_DEMO_PORT|COMMERCE_DEMO_MODE|COMMERCE_DEMO_PASSWORD|\
       COMMERCE_HELPER_PASSWORD|COMMERCE_CUSTOMER_CAMILLE_PASSWORD|COMMERCE_CUSTOMER_ALEX_PASSWORD|\
       COMMERCE_LLM_MODEL|COMMERCE_OLLAMA_MODEL_DIR|COMMERCE_OLLAMA_IMAGE|COMMERCE_POLICY_RERANKER_DIR)
-        if [[ ! -v "$key" ]]; then
+        if [[ -z "${!key+x}" ]]; then
           value=${value%$'\r'}
           export "$key=$value"
         fi
@@ -70,7 +70,7 @@ configure_bedrock() {
       case "$key" in
         AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|AWS_REGION|\
         LANGFUSE_BASE_URL|LANGFUSE_HOST|LANGFUSE_PUBLIC_KEY|LANGFUSE_SECRET_KEY|LANGFUSE_REDACT_FREE_TEXT)
-          if [[ ! -v "$key" ]]; then
+          if [[ -z "${!key+x}" ]]; then
             value=${value%$'\r'}
             if [[ "$value" == \"*\" || "$value" == \'*\' ]]; then
               value=${value:1:-1}

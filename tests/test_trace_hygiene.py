@@ -77,6 +77,7 @@ def traced():
     with (
         patch.object(observability, "_session_scope", scope),
         patch.object(observability, "configured_tracer", lambda: tracer),
+        patch("decisionops.chat.assistant.configured_tracer", lambda: tracer),
     ):
         yield tracer, client
 
