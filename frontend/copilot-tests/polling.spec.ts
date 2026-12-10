@@ -20,6 +20,6 @@ test('a conflict while following a running investigation does not stop the polli
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByLabel('Message the agent').fill('Investigate FR-10501');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.getByRole('button', { name: /Confirm and create/ })).toBeVisible({ timeout: 15_000 });
-  expect(reads).toBeGreaterThanOrEqual(3);
+  // The chat reply already shows a proposal, so wait on the reads: the old loop stopped at the 409 (2 reads).
+  await expect.poll(() => reads, { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
 });

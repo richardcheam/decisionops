@@ -109,6 +109,17 @@ back-and-forth. These rules come from problems seen in earlier sessions.
 - Full Python suite: set `COMMERCE_TEST_DATABASE_URL` to an isolated test database, then `make test`
   (in tmux, serially; see the operating rules above).
 - Python lint, format, type checking and frontend build: `make lint`
+- New machine: `make setup`, then `npx --prefix frontend playwright install chromium`. On macOS, `.python-version`
+  may name a patch release your uv cannot fetch; export `UV_PYTHON=/opt/homebrew/bin/python3.12` (or another 3.12)
+  in every shell and tmux command instead of editing the pin. Scripts must run on macOS bash 3.2.
+- Copilot visual and layout checks (mocked API, no paid calls): `npm --prefix frontend run test:copilot`. The
+  screenshot baselines are Linux ones: refresh them only in the official image, never on macOS, with
+  `docker run --rm --ipc=host -v "$PWD/frontend":/src:ro -v /tmp/out:/out mcr.microsoft.com/playwright:v<version of @playwright/test>-noble`
+  (copy `frontend` to a scratch directory, `npm ci`, `vite build`, `playwright test --config playwright.copilot.config.ts --update-snapshots`).
+- Copilot demo story against a seeded stack: `.venv/bin/python -B scripts/commerce_copilot_browser.py` with a
+  disposable `COMMERCE_TEST_DATABASE_URL` (`--recording` for the demo seed). Release gate with live Bedrock:
+  `COMMERCE_LIVE_BEDROCK=1 .venv/bin/python -B scripts/commerce_copilot_browser.py --live-bedrock` (spend cap $1).
+  Check Langfuse afterwards with `scripts/verify_langfuse_traces.py <from-time> --expect-turns N`.
 - Regenerate the portfolio results and CV line: `make report`.
 - Smoke the decision logic before running larger evaluation suites: `make eval`
 - Regenerate the architecture diagram: `.venv/bin/python scripts/export_workflow_diagram.py`.
