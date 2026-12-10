@@ -57,7 +57,11 @@ export function Copilot({ demo }: { demo?: boolean }) {
         setActivity(view.activity);
         replaceCaseCards(caseId!, view.cards);
         if (view.activity?.state === "running" && Date.now() - started < 120_000) timer = window.setTimeout(poll, 1200);
-      } catch { /* keep the last good view */ }
+      } catch {
+        // A read can collide with the worker's write (409) or a brief outage. Keep the last good
+        // view and keep following the run, otherwise the card freezes at an early step.
+        if (!stopped && Date.now() - started < 120_000) timer = window.setTimeout(poll, 1200);
+      }
     }
     void poll();
     return () => { stopped = true; window.clearTimeout(timer); };
@@ -83,7 +87,7 @@ export function Copilot({ demo }: { demo?: boolean }) {
     setActivity(view.activity);
     replaceCaseCards(id, view.cards);
     if (view.activity?.state === "running") {
-      window.setTimeout(() => void refresh(id).catch(() => {}), 1200);
+      window.setTimeout(() => void refresh(id).catch(() => window.setTimeout(() => void refresh(id).catch(() => {}), 1200)), 1200);
     }
     return view.cards;
   }

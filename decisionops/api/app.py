@@ -372,9 +372,12 @@ def create_app(
         return response
 
     @contextmanager
-    def transaction(readonly=False):
+    def transaction(readonly=False, snapshot=False):
         with engine.connect() as connection:
-            if not readonly:
+            if snapshot:
+                # One consistent view for a multi-query read that races the worker's writes.
+                connection = connection.execution_options(isolation_level="REPEATABLE READ")
+            elif not readonly:
                 connection = connection.execution_options(isolation_level="READ COMMITTED")
             with connection.begin():
                 if readonly:
@@ -611,7 +614,7 @@ def create_app(
     def copilot_case(case_id: str, actor: str = Depends(staff)):
         from decisionops.chat import copilot
 
-        with transaction() as c:
+        with transaction(True, snapshot=True) as c:
             authorize_case(c, case_id)
             now = demo_clock() if demo_clock else None
             return {

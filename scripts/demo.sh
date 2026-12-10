@@ -73,7 +73,7 @@ configure_bedrock() {
           if [[ -z "${!key+x}" ]]; then
             value=${value%$'\r'}
             if [[ "$value" == \"*\" || "$value" == \'*\' ]]; then
-              value=${value:1:-1}
+              value=${value:1:${#value}-2}
             fi
             export "$key=$value"
           fi ;;

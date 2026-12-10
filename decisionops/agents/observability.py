@@ -4,6 +4,7 @@ Business code only queues allowlisted metadata; network I/O occurs in one daemon
 consumer with a bounded queue. A hung/failed exporter never blocks a case.
 """
 
+import atexit
 from collections import OrderedDict
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -453,6 +454,15 @@ def traced_work(event, **fields):
 _DEFAULT = None
 
 
+def _flush_at_exit(tracer, client):
+    """Deliver the last turns when the service stops; both queues are bounded and fail-open."""
+    try:
+        tracer.flush(3)
+        client.flush()
+    except Exception:
+        pass
+
+
 def allowed_endpoint(base_url, *, allow_custom=False):
     try:
         endpoint = urlsplit(base_url)
@@ -556,8 +566,10 @@ def configured_tracer():
                 timeout=5,
                 mask=mask_payload,
                 sample_rate=sample_rate,
+                flush_interval=1,  # a service stopped by its supervisor loses at most a second
             )
             _DEFAULT = SafeTracer(enabled=True, sink=LangfuseSink(client))
+            atexit.register(_flush_at_exit, _DEFAULT, client)
         except Exception:
             _DEFAULT = SafeTracer()
     return _DEFAULT

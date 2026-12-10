@@ -6,7 +6,7 @@ const citation = {
   document_title: 'Replacement and returns policy', version: 100, effective_from: '2024-01-01',
   text: 'Maison Paris may replace items from a paid, fully shipped order when current carrier evidence confirms that the parcel was lost. Stock must be available.',
 };
-const investigation = { type: 'investigation', case_id: 'CASE-1', order: 'FR-10501', state: 'finished', met: 7, conditions: 7, steps: [
+export const investigation = { type: 'investigation', case_id: 'CASE-1', order: 'FR-10501', state: 'finished', met: 7, conditions: 7, steps: [
   { text: 'Order specialist read compensation history, payment', state: 'done', parallel: true },
   { text: 'Shipment specialist read fulfilment, carrier loss', state: 'done', parallel: true },
   { text: 'Rules checked stock and store policy', state: 'done', parallel: false },
@@ -16,11 +16,11 @@ const evidence = { type: 'evidence', case_id: 'CASE-1', order: 'FR-10501', custo
   carrier: { status: 'lost', at: '2026-12-07T09:30:00+00:00', verified: true }, evidence_current: true,
   facts: ['Paid', 'Shipped', 'Loss confirmed by carrier', 'Quantities valid', 'No previous compensation', 'In stock', 'Store policy permits'].map(name => ({ name, value: true })),
   citation };
-const proposal = { type: 'proposal', case_id: 'CASE-1', order: 'FR-10501', action: 'replace', items: { 'linen-shirt': 1 }, status: 'awaiting_review',
+export const proposal = { type: 'proposal', case_id: 'CASE-1', order: 'FR-10501', action: 'replace', items: { 'linen-shirt': 1 }, status: 'awaiting_review',
   generation: 1, proposal_id: 'PROP-1', content_hash: 'a'.repeat(64), approved_by: null, approved_at: null, operation_id: null,
   created: false, undo_due_at: null, can_approve: true };
 // Fictional fixture values for layout only.
-const activity = { case_id: 'CASE-1', order: 'FR-10501', state: 'finished', cost_recorded: true, model_calls: 6, pending_calls: 0, cost_usd: '$0.0004', steps: [
+export const activity = { case_id: 'CASE-1', order: 'FR-10501', state: 'finished', cost_recorded: true, model_calls: 6, pending_calls: 0, cost_usd: '$0.0004', steps: [
   { who: 'Coordinator', what: 'opened the case', meta: 'rules', state: 'done' },
   { who: 'Order specialist', what: '3 read-only tools', meta: 'Nova Micro · 0.9 s · $0.0002', state: 'done' },
   { who: 'Shipment specialist', what: '2 read-only tools', meta: 'Nova Micro · 0.8 s · $0.0002', state: 'done' },
