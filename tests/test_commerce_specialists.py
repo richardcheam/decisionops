@@ -207,6 +207,67 @@ class SpecialistTests(unittest.TestCase):
             self.assertEqual(case["status"], "escalated")
             self.assertIsNone(case["proposal_id"])
 
+    def _order_branch(self, adapter):
+        from decisionops.agents import specialists as multi
+
+        run, fence = self.owned()
+        multi.support(self.engine, fence)
+        multi.branch(self.engine, fence, "order", adapter=adapter)
+        return run, fence
+
+    def test_early_review_gets_one_reminder_and_the_run_can_still_propose(self):
+        from decisionops.agents import specialists as multi
+
+        seen = []
+
+        class Lazy:
+            # Reads payment, stops early, then reads what the reminder names.
+            def choose(self, request, cancel):
+                features = request.features()
+                seen.append(features["observations"]["coverage"])
+                reads = [a.record() for a in request.allowed if a.kind == "read"]
+                if len(seen) == 2:
+                    return {"kind": "request_review", "reason": "unknown_evidence"}
+                wanted = "payment" if len(seen) == 1 else "compensation_history"
+                return next(a for a in reads if a["tool"] == wanted)
+
+        run, fence = self._order_branch(Lazy())
+        self.assertEqual(
+            seen[0],
+            {
+                "owned_conditions": ["paid", "no_previous_compensation"],
+                "still_unverified": ["paid", "no_previous_compensation"],
+            },
+        )
+        self.assertNotIn("reminder", seen[1])
+        self.assertEqual(seen[2]["reminder"], "still unverified: no_previous_compensation")
+        multi.branch(self.engine, fence, "shipment")
+        result = multi.join(self.engine, fence)
+        self.assertEqual(result["state"], "proposed")
+        self.assertTrue(all(v is True for v in self.saved(run)["assessment"]["facts"].values()))
+
+    def test_a_model_that_keeps_stopping_is_reminded_once_then_left_for_review(self):
+        from decisionops.agents import specialists as multi
+
+        asked = []
+
+        class Stubborn:
+            def choose(self, request, cancel):
+                asked.append(request.features()["observations"]["coverage"])
+                if not asked[1:]:
+                    return {"kind": "read", "tool": "payment"}
+                return {"kind": "request_review", "reason": "unknown_evidence"}
+
+        run, fence = self._order_branch(Stubborn())
+        self.assertEqual(len(asked), 3)
+        self.assertEqual([("reminder" in a) for a in asked], [False, False, True])
+        with self.engine.begin() as c:
+            self.assertEqual(
+                multi.result_status(c, multi.current(self.engine, fence), "order"), "review"
+            )
+        multi.branch(self.engine, fence, "shipment")
+        self.assertNotEqual(multi.join(self.engine, fence)["state"], "proposed")
+
     def test_execute_choice_is_rejected_without_business_execution(self):
         from decisionops.agents import specialists as multi
 

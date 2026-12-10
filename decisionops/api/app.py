@@ -113,6 +113,10 @@ class ConversationSelection(StrictBody):
     case_id: Annotated[str, Field(min_length=1, max_length=128)] | None
 
 
+class CopilotCheck(StrictBody):
+    request_id: Annotated[str, Field(min_length=1, max_length=96)]
+
+
 class ConversationMessage(StrictBody):
     message: Annotated[str, Field(min_length=1, max_length=2000)]
     request_id: Annotated[str, Field(min_length=1, max_length=128)]
@@ -170,9 +174,7 @@ def create_app(
             for adapter in (action_adapter, conversation_router, customer_router)
         ):
             raise ValueError("LLM mode uses the configured model")
-        from uuid import uuid4
-
-        from decisionops.agents.observability import model_trace_config
+        from decisionops.agents.observability import model_trace_config, traced_turn
         from decisionops.llm.model import ChatModel
 
         model = PublicBedrockModel() if bedrock else ChatModel.from_environment()
@@ -183,15 +185,18 @@ def create_app(
 
             role = request["role"]
             profile = routing_profile(model_name, role)
-            config = model_trace_config(
-                uuid4().hex, model=model_name if bedrock else f"ollama/{model_name}"
-            )
-            if profile is None:
-                return model.route(request, config=config)
-            try:
-                reply = model.route(request, config=config, guidance=VARIANTS[profile["variant"]])
-            except (ValueError, TypeError, TimeoutError):
-                return {"kind": "clarify"}
+            with traced_turn("Message routing"):
+                config = model_trace_config(
+                    node="worker", model=model_name if bedrock else f"ollama/{model_name}"
+                )
+                if profile is None:
+                    return model.route(request, config=config)
+                try:
+                    reply = model.route(
+                        request, config=config, guidance=VARIANTS[profile["variant"]]
+                    )
+                except (ValueError, TypeError, TimeoutError):
+                    return {"kind": "clarify"}
             return {
                 "kind": admit(
                     reply["kind"],
@@ -209,17 +214,16 @@ def create_app(
         customer_router = action_adapter.customer()
 
     def write_insight(instruction, features, schema):
-        from uuid import uuid4
+        from decisionops.agents.observability import model_trace_config, traced_turn
 
-        from decisionops.agents.observability import model_trace_config
-
-        return model.extract_json(
-            instruction,
-            features,
-            schema,
-            timeout=4.5,
-            config=model_trace_config(uuid4().hex, model=f"{model.provider}/{model.model}"),
-        )
+        with traced_turn("Case insight"):
+            return model.extract_json(
+                instruction,
+                features,
+                schema,
+                timeout=4.5,
+                config=model_trace_config(node="worker", model=f"{model.provider}/{model.model}"),
+            )
 
     judgement_enabled = local_live or os.environ.get("COMMERCE_JUDGEMENT_ENABLED") == "1"
     judgement_model = judgement_large = None
@@ -368,9 +372,12 @@ def create_app(
         return response
 
     @contextmanager
-    def transaction(readonly=False):
+    def transaction(readonly=False, snapshot=False):
         with engine.connect() as connection:
-            if not readonly:
+            if snapshot:
+                # One consistent view for a multi-query read that races the worker's writes.
+                connection = connection.execution_options(isolation_level="REPEATABLE READ")
+            elif not readonly:
                 connection = connection.execution_options(isolation_level="READ COMMITTED")
             with connection.begin():
                 if readonly:
@@ -555,6 +562,92 @@ def create_app(
                 reply, progress="Checking your delivery question", live=model is not None
             )
         return reply()
+
+    @router.post("/conversations/{identity}/copilot", dependencies=[Depends(mutation)])
+    def copilot_message(
+        identity: str, body: ConversationMessage, request: Request, actor: str = Depends(staff)
+    ):
+        from decisionops.chat import copilot
+        from decisionops.chat.stream import CONTENT_TYPE, stream_reply
+
+        def reply(progress=None):
+            with transaction() as c:
+                conversation = conversation_owned(c, identity, actor)
+                if conversation["selected_case_id"]:
+                    authorize_case(c, conversation["selected_case_id"])
+                return copilot.message(
+                    c,
+                    engine,
+                    conversation,
+                    body.message,
+                    body.request_id,
+                    role=accounts[actor]["role"],
+                    mode=staff_investigation_mode,
+                    model_name=model_name,
+                    extract=model.extract_json if model else None,
+                    now=demo_clock() if demo_clock else None,
+                    progress=progress,
+                )
+
+        if CONTENT_TYPE in request.headers.get("accept", ""):
+            with transaction(True) as c:
+                conversation_owned(c, identity, actor, lock=False)
+            return stream_reply(reply, progress="Reading your request", live=True)
+        return reply()
+
+    @router.get("/copilot/context")
+    def copilot_context(actor: str = Depends(staff)):
+        from decisionops.store.approval_settings import current
+
+        with transaction(True) as c:
+            policy = current(c, store_id)
+        return {
+            "username": actor,
+            "role": accounts[actor]["role"],
+            "store_id": store_id,
+            "store_name": "Maison Paris" if store_id == "demo-store" else store_id,
+            "policy_mode": policy["mode"],
+            "trace_url": os.environ.get("COMMERCE_TRACE_URL") or None,
+        }
+
+    @router.get("/copilot/cases/{case_id}")
+    def copilot_case(case_id: str, actor: str = Depends(staff)):
+        from decisionops.chat import copilot
+
+        with transaction(True, snapshot=True) as c:
+            authorize_case(c, case_id)
+            now = demo_clock() if demo_clock else None
+            return {
+                "activity": copilot.activity(c, case_id),
+                "cards": copilot.case_cards(c, store_id, case_id, accounts[actor]["role"], now=now),
+            }
+
+    @router.post(
+        "/copilot/cases/{case_id}/check-missing",
+        status_code=202,
+        dependencies=[Depends(mutation)],
+    )
+    def copilot_check_missing(case_id: str, body: CopilotCheck, actor: str = Depends(staff)):
+        from decisionops.chat import copilot
+
+        try:
+            with transaction() as c:
+                authorize_case(c, case_id, True)
+                return copilot.check_missing(c, engine, store_id, case_id, body.request_id, actor)
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from None
+
+    @router.get("/copilot/batches/{batch_id}")
+    def copilot_batch(batch_id: str, actor: str = Depends(staff)):
+        from decisionops.chat import copilot
+
+        try:
+            with transaction() as c:
+                return copilot.batch_card(
+                    c, store_id, batch_id=batch_id, now=demo_clock() if demo_clock else None
+                )
+        except LookupError:
+            raise HTTPException(404, "Batch not found") from None
 
     @router.get("/intakes")
     def pending_intakes(after: Annotated[str | None, Query(max_length=128)] = None):
@@ -1113,6 +1206,7 @@ def create_app(
                 attempt=1,
                 case_id=case_id,
                 staff_id=actor,
+                name="Resolution options",
                 input={"surface": "resolution options"},
             )
             with traced_node(tracer, trace_id, 1, "resolution_judgement") as observation:
@@ -1329,6 +1423,8 @@ def create_app(
 
         @app.get("/customer", include_in_schema=False)
         @app.get("/staff", include_in_schema=False)
+        @app.get("/copilot", include_in_schema=False)
+        @app.get("/staff/classic", include_in_schema=False)
         def role_entry():
             return FileResponse(Path(web_dist) / "index.html")
 

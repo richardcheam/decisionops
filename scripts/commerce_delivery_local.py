@@ -1,7 +1,8 @@
 """Run the same Commerce app and workers without Docker, using an isolated database.
 
-Setup first: migrate, delivery_seed, npm ci && npm run build. No paid adapters.
-The caller owns the database and explicitly supplies its URL and demo password.
+Setup first: migrate, delivery_seed, npm ci && npm run build. No paid adapters unless
+--mode bedrock, which also needs COMMERCE_LIVE_BEDROCK=1 and is held by the database
+spend ledger. The caller owns the database and explicitly supplies its URL and demo password.
 """
 
 import argparse
@@ -18,8 +19,12 @@ sys.path.insert(0, str(ROOT))
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8155)
-    parser.add_argument("--mode", choices=("mock-specialists", "llm"), default="mock-specialists")
+    parser.add_argument(
+        "--mode", choices=("mock-specialists", "llm", "bedrock"), default="mock-specialists"
+    )
     args = parser.parse_args()
+    if args.mode == "bedrock" and os.environ.get("COMMERCE_LIVE_BEDROCK") != "1":
+        parser.error("Live Bedrock costs money: set COMMERCE_LIVE_BEDROCK=1 to allow it")
     if not os.environ.get("COMMERCE_DATABASE_URL"):
         parser.error("Set an isolated COMMERCE_DATABASE_URL")
     if len(os.environ.get("COMMERCE_STAFF_PASSWORD", "")) < 16:

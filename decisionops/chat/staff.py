@@ -23,6 +23,16 @@ STAFF_HELP = (
 )
 
 
+def explicit_command(text):
+    """True only when the person's own words ask for work. Code decides, never a model."""
+    return bool(
+        re.match(
+            r"^(?:please |can you |could you )?(?:investigate|fix|check|handle)\b",
+            " ".join(text.casefold().split()),
+        )
+    )
+
+
 class BoundedRouter:
     """Optional transport gets bounded text and emits exactly one typed intent.
 
@@ -313,13 +323,7 @@ def message(
         intent = Intent("help")
     else:
         intent = (DemoRouter() if assistant is not None else router or DemoRouter()).choose(text)
-    if intent.kind == "investigate" and (
-        assistant is not None
-        or not re.match(
-            r"^(?:please |can you |could you )?(?:investigate|fix|check|handle)\b",
-            " ".join(text.casefold().split()),
-        )
-    ):
+    if intent.kind == "investigate" and (assistant is not None or not explicit_command(text)):
         intent = Intent("status")
     if not unknown_display_number and len(references) == 1:
         intent = Intent(intent.kind, references[0])

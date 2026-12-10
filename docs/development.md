@@ -32,6 +32,37 @@ and the browser journey. If sign-in fails, compare the account configured in
 
 [Previous releases and experiments](https://github.com/richardcheam/decisionops/tree/archive/pre-cleanup)
 
+## Ops Copilot checks
+
+Staff home is `/copilot`. The frozen classic workspace is at `/staff/classic`.
+
+- Visual and layout checks with a mocked API (no backend, no paid calls):
+  `npm --prefix frontend run test:copilot`. Screenshots cover every card type,
+  the error card, the activity panel and the policy panel at 1440×900 and
+  390×844. The run fails if interactive elements overlap, if adjacent buttons
+  have no spacing, if a button is covered by another element, or if the page
+  logs a production Content-Security-Policy violation. Refresh the baselines
+  in `frontend/copilot-tests/screenshots/` with `--update-snapshots` only after
+  you have looked at the change.
+- The demo story against a seeded local stack with fixture specialists:
+  `.venv/bin/python -B scripts/commerce_copilot_browser.py` with a disposable
+  `COMMERCE_TEST_DATABASE_URL`. Add `--recording` for the `make demo-scenarios`
+  seed, or `--serve` to keep the stack open for manual inspection.
+- **Release gate: the same story with live specialists.** Fixture specialists
+  always read everything, so they cannot catch a model that stops reading
+  early. Before tagging a release, run the story on Bedrock:
+  `COMMERCE_LIVE_BEDROCK=1 .venv/bin/python -B scripts/commerce_copilot_browser.py --live-bedrock`
+  with AWS credentials in the environment and a disposable
+  `COMMERCE_TEST_DATABASE_URL`. It costs well under a cent, and the database
+  spend ledger stops it at $1 a day. The gate fails unless every specialist
+  decision was answered by Bedrock: a fallback to fixtures would hide
+  under-reading. It prints the spend.
+- Specialist coverage on the demo seed:
+  `COMMERCE_LIVE_BEDROCK=1 .venv/bin/python -B scripts/measure_specialist_coverage.py --models <ids> --repeats 5 --cap-usd 1 --out runs/coverage`
+  runs every open exception against a deterministic baseline and writes one
+  JSON line per run (`--resume` continues). Frozen results are in
+  `results/live/specialist-coverage/`.
+
 ## Local Langfuse
 
 Tracing is optional. Start the local dashboard with

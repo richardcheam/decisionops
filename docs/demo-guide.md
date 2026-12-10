@@ -1,7 +1,7 @@
 # Record DecisionOps with live Bedrock models
 
 Use this guide with the fictional Maison Paris shop. Keep one window on
-[staff](http://127.0.0.1:8133/staff) and another browser profile on
+[staff](http://127.0.0.1:8133/copilot) and another browser profile on
 [customer](http://127.0.0.1:8133/customer). The default fictional staff username
 is `visitor`. The shots name the customer account to use. The default demo
 password is `12345`.
@@ -23,10 +23,54 @@ export COMMERCE_DEMO_MODE=bedrock
 make demo-scenarios
 ```
 
-With those settings, open `http://127.0.0.1:18146/staff` and
+With those settings, open `http://127.0.0.1:18146/copilot` and
 `http://127.0.0.1:18146/customer`. `make demo-reset` stops the demo and
 restores the original scenarios. Run `make demo-scenarios` again to start
 another take. `bash scripts/demo.sh stop` stops the stack and keeps its data.
+
+## The three-minute Copilot story
+
+Staff work happens in one chat at `/copilot`. The agent reads records with
+tools and shows the results as cards. Every change waits for a person: approve
+the exact proposal, then confirm it separately. Send and File buttons call the
+same endpoints as before. The agent cannot press them. The activity panel on
+the right shows each step of the current run, the model and the measured
+duration and the charged model cost. Costs come from the spend ledger: each
+metered Bedrock call records the run and specialist step that made it, never
+the prompt. Fixture and rules runs show "no model calls".
+
+Type each line, or press its suggestion chip:
+
+1. **“What needs my attention today?”** The attention card groups the open
+   exceptions and names the oldest case. Cases the scheduled sweep found before
+   a customer wrote are counted separately.
+2. **“Investigate FR-10501”.** The order and shipment specialists read in
+   parallel. The activity panel fills in live. The evidence card lists the
+   customer, item, verified carrier event, stock and the cited policy clause.
+   On the proposal card, press **Approve this exact proposal**, then
+   **Confirm and create replacement**. Nothing is created before the second
+   press.
+3. **“Handle the simple lost-parcel cases”.** These words are an explicit
+   command, so the checks start. Without the command, the card offers a
+   **Check** button instead. The batch card shows what the approval policy
+   would resolve (Shadow) or has resolved (On), next to what needs you. Open
+   the policy from the header badge to switch Off, Shadow or On, set the limit
+   in euros and the undo window in minutes.
+4. **“Why is FR-10508 different?”** The conflict card lists each source,
+   the model-read findings with their confidence, and what the person must
+   verify. The case stays with staff.
+5. **“Reply to the customers and file the carrier claim”.** Replies come from
+   fixed templates and appear only where a customer conversation exists. The
+   claim appears once a replacement has been created for a verified loss.
+   Press **Send reply** and **File claim** yourself.
+
+`scripts/commerce_copilot_browser.py` runs this story in Chromium against a
+freshly seeded local stack with fixture specialists, and checks that it
+creates exactly one replacement and one claim. Add `--recording` for the
+`make demo-scenarios` seed, or `--serve` to keep the stack open.
+
+The classic workspace is frozen at `/staff/classic` and is no longer linked.
+The scenarios below describe it.
 
 ### Reading Langfuse and costs
 
@@ -60,7 +104,9 @@ verified through the app’s policy selector directly. The natural-language
 staff prompt in the rehearsal did not select that tool. Devstral was
 verified separately through the same metered adapter.
 
-## 1. Lyon, report and replace
+## Classic workspace scenarios
+
+### 1. Lyon, report and replace
 
 - **Customer, Camille.** Open **My orders → FR-10501 → Report a problem** and
   submit the missing-parcel report. Keep its case reference visible.
@@ -76,7 +122,7 @@ verified separately through the same metered adapter.
   Nova generations. The rehearsal’s Lyon trace is `5cd863f3a7f920daaee1a423452c48d0`. Back in Camille’s **My cases**, show the replacement
   created update. The shipment has yet to go out. Budget for the Nova calls.
 
-## 2. Alex, catch a confirmed loss before the customer writes
+### 2. Alex, catch a confirmed loss before the customer writes
 
 Stage the carrier update immediately before the shot.
 
@@ -94,7 +140,7 @@ docker compose --env-file /dev/null -p "$COMMERCE_DEMO_PROJECT" \
   specialists choose evidence reads. In Langfuse, open the new case trace.
   The sweep and template themselves incur no model charge.
 
-## 3. Saint-Denis, check a conflicting delivery record
+### 3. Saint-Denis, check a conflicting delivery record
 
 - **Staff.** Open `FR-10508`. In **Timeline**, expand the events and choose
   **Read carrier note** on the supplied carrier record. In **Visual evidence**
@@ -110,7 +156,7 @@ docker compose --env-file /dev/null -p "$COMMERCE_DEMO_PROJECT" \
   around the recording timestamp, then the blocked investigation trace.
   Budget for Nova and potentially one Pixtral call on the proof.
 
-## 4. Compare the approval policy in Shadow mode
+### 4. Compare the approval policy in Shadow mode
 
 - **Staff.** Open **Approval policy**, select **Shadow**, and save. Investigate
   `FR-10503` and `FR-10504`. Approve each exact proposal as the staff member,
@@ -128,7 +174,7 @@ docker compose --env-file /dev/null -p "$COMMERCE_DEMO_PROJECT" \
   policy result and actor in the case and policy screens. Model cost is from
   the investigations, with no inference for approval itself.
 
-## 5. Choose between eligible resolutions
+### 5. Choose between eligible resolutions
 
 - **Customer, Camille.** Open `FR-10513`. The customer’s report says the
   parcel eventually arrived with a torn tote.
@@ -148,7 +194,7 @@ docker compose --env-file /dev/null -p "$COMMERCE_DEMO_PROJECT" \
   the scoped policy passages. If either is unavailable, PostgreSQL full-text
   search remains available. Open the citation to verify the wording.
 
-## 6. File a fictional carrier claim
+### 6. File a fictional carrier claim
 
 - **Staff.** Return to `FR-10522`, approve its replacement and confirm creation.
   In **Carrier claim**, review the draft and

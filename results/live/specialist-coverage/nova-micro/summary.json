@@ -1,0 +1,14 @@
+{
+  "eu.amazon.nova-micro-v1:0": {
+    "condition_coverage": 0.9288,
+    "cost_per_run_usd": "0.000036",
+    "cost_usd": "0.002155816",
+    "decisions": 239,
+    "fallback_decisions": 0,
+    "mean_seconds": 1.9,
+    "proposal_rate_where_baseline_proposes": 1.0,
+    "runs": 60,
+    "runs_needing_reminder": 0,
+    "runs_with_baseline_proposal": 20
+  }
+}

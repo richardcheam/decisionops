@@ -89,6 +89,23 @@ flowchart TD
 - **Earn automation in shadow mode.** Managers can compare proposed policy actions
   against human reviews before enabling bounded automation with an undo window.
 
+## How it works
+
+- **Chat first.** Staff work in the Ops Copilot at `/copilot`. A model reads the message and
+  picks one read-only tool; Python runs it and fills a fixed card from the typed result:
+  attention summary, investigation steps, evidence with its policy citation, proposal,
+  batch, conflict and drafts. Approve, confirm, send and file are buttons on the existing
+  endpoints, so no model output can act. The earlier staff workspace is kept, frozen, at
+  `/staff/classic`.
+- **Platforms through MCP.** Shop and carrier data sit behind two small ports served by the
+  `maison-paris-shop` and `demo-carrier` MCP servers. Reads go through an MCP client
+  configured in `config/platforms.toml`, so a real platform is a configuration change plus
+  an adapter ([how to add one](docs/architecture.md)). Write tools refuse any call that
+  lacks a server-verified token for an approved, separately confirmed exact proposal.
+- **Traces.** With Langfuse enabled, each Copilot turn and each investigation is one named
+  trace root and every model call nests under it. A Copilot conversation is one Langfuse
+  session, and a model call outside a turn is not traced rather than exported alone.
+
 ## Detect, resolve, recover
 
 The scheduled sweep opens cases for parcel exceptions and sends eligible customers a

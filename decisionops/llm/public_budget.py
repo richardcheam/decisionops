@@ -76,7 +76,12 @@ class PublicModelBudget:
             )
         ).one()
 
-    def reserve(self, maximum):
+    def reserve(self, maximum, *, attribution=None):
+        attribution = {k: v for k, v in (attribution or {}).items() if v is not None}
+        if set(attribution) - {"run_id", "step", "model"} or any(
+            not isinstance(v, str) or len(v) > 128 for v in attribution.values()
+        ):
+            raise ValueError("Attribution names only a run, a step and a model")
         if type(maximum) is not int or maximum <= 0:
             raise ValueError("A positive integer reservation is required")
         call_id = uuid4()
@@ -85,7 +90,9 @@ class PublicModelBudget:
             daily, monthly, exceeded = self._usage(connection)
             if exceeded or daily + maximum > self.daily or monthly + maximum > self.monthly:
                 raise SpendLimit("Public model budget unavailable")
-            connection.execute(self.calls.insert().values(call_id=call_id, reserved_nanos=maximum))
+            connection.execute(
+                self.calls.insert().values(call_id=call_id, reserved_nanos=maximum, **attribution)
+            )
         return call_id
 
     def settle(self, call_id, actual, *, available=True):

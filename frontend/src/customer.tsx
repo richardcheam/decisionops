@@ -367,7 +367,7 @@ export function CustomerPortal({ demo }: { demo?: DemoSession }) {
           if (sendFlight.current !== turn.id) return;
           if (event.kind === 'progress') setProgress(event.text);
           else if (event.kind === 'text') setPartial(text => text + event.text);
-          else welcome = event.text;
+          else if (event.kind === 'welcome') welcome = event.text;
         });
       if (login !== currentLogin.current) return;
       sent = true;

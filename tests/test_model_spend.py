@@ -48,8 +48,15 @@ def test_bedrock_reserves_before_dispatch_and_reports_exact_model_and_cost(tmp_p
     adapter = BedrockEvidenceModel(
         model, catalog, spend, "image-one", transport=Transport(), tracer=tracer
     )
-    assert adapter.extract_image_json("Read evidence", {}, b"sample-png", {}) == {"findings": []}
+    from decisionops.agents.observability import traced_turn
+
+    with traced_turn("Case insight", tracer=tracer):
+        assert adapter.extract_image_json("Read evidence", {}, b"sample-png", {}) == {
+            "findings": []
+        }
     assert tracer.flush()
+    # The call nests under the named turn: start, model start, model end, stop.
+    events = [event for event in events if event["event"] == "model"]
     assert [event["phase"] for event in events] == ["start", "end"]
     assert events[1]["model"] == model
     assert events[1]["cost_nanos"] == {"input": 20_000, "output": 30_000}

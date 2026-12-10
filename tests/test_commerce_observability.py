@@ -92,14 +92,18 @@ def test_langfuse_groups_sanitized_events_by_investigation():
     client = Mock()
     client.create_trace_id.return_value = "0" * 32
     tracer = SafeTracer(enabled=True, sink=LangfuseSink(client))
-    tracer.emit("synthetic-run", "tool", tool="payment", prompt="private", status="accepted")
+    tracer.emit("synthetic-run", "start", attempt=1)
+    tracer.emit(
+        "synthetic-run", "tool", attempt=1, tool="payment", prompt="private", status="accepted"
+    )
     assert tracer.flush()
-    client.create_trace_id.assert_called_once_with(seed="synthetic-run")
+    assert client.create_trace_id.call_args.kwargs == {"seed": "synthetic-run"}
     observation = client.start_observation.call_args.kwargs
     assert observation["as_type"] == "tool"
-    assert observation["trace_context"] == {"trace_id": "0" * 32}
+    root = client.start_observation.return_value
+    assert observation["trace_context"] == {"trace_id": "0" * 32, "parent_span_id": root.id}
     assert "prompt" not in observation["metadata"]
-    client.start_observation.return_value.end.assert_called_once()
+    assert client.start_observation.return_value.end.call_count == 2  # start marker, tool
 
 
 def test_model_trace_counts_usage_and_preserves_safe_output():
@@ -252,9 +256,11 @@ def test_generation_model_id_survives_free_text_masking(monkeypatch):
     monkeypatch.setenv("LANGFUSE_REDACT_FREE_TEXT", "1")
     client = Mock()
     trace = SafeTracer(enabled=True, sink=LangfuseSink(client))
+    trace.emit("fake-run", "start", attempt=1, name="Copilot turn")
     trace.emit(
         "fake-run",
         "model",
+        attempt=1,
         model="ollama/qwen3:0.6b",
         input="private prompt",
         output="private choice",

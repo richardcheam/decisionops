@@ -159,3 +159,72 @@ The benchmark compared the lowest observed p95 latency among approximate setting
 - **1% store.** Qdrant first led at 100,000 vectors, the smallest tested size.
 
 The synthetic filters, SIFT descriptor distribution, and forced PostgreSQL HNSW plans limit transfer to production. Recheck with the production filter distribution and include the PostgreSQL planner's exact filtered path before deciding to operate a second engine.
+
+## Platforms through MCP
+
+The agent does not depend on one shop or carrier. Shop and carrier data sit
+behind two small ports, and each port can be reached through an MCP server:
+
+| Port | Reads | Gated writes |
+|---|---|---|
+| shop (`maison-paris-shop`) | `get_order(order)`, `get_stock(variants)` | `create_replacement(write_token)`, `create_refund(write_token)`, `send_message(write_token, text)` |
+| carrier (`demo-carrier`) | `tracking_events(shipment_id)` | `file_claim(write_token)` |
+
+`decisionops/platforms/fictional.py` implements both ports over the fictional
+Maison Paris data. `decisionops/mcp/platforms.py` serves them as MCP servers
+(`python -m decisionops.mcp.platforms shop` or `carrier`, bearer token
+`COMMERCE_PLATFORM_MCP_TOKEN`). `config/platforms.toml` chooses, per port,
+whether DecisionOps calls the adapter in-process (tests and the local demo)
+or the MCP server at a URL. `COMMERCE_PLATFORM_TRANSPORT=mcp` switches both
+ports. The Copilot's evidence card reads order, customer, stock and carrier
+events through these ports.
+
+**Writes stay gated.** A write tool acts only with a write token. DecisionOps
+signs it (HMAC with `COMMERCE_PLATFORM_WRITE_SECRET`, valid for two minutes)
+only after its own database shows that the write was authorised:
+
+- create a replacement or refund: an approval of the exact proposal (case,
+  generation, proposal id and content hash, operation id), and a separate
+  confirmation of that operation. The confirmation is a person's execute
+  request, or an approval-policy confirmation whose undo window has ended;
+- send a message: an authenticated person sending this exact text;
+- file a claim: an authenticated person filing this exact claim draft.
+
+The server checks the signature, kind, store and expiry. It then re-checks
+the same facts in the database and calls the existing domain function.
+`execute` re-checks the evidence once more and is idempotent per operation.
+A call without a valid token is refused. So is a forged, expired or
+other-store token, a token whose proposal changed, or a token of the wrong
+kind (`tests/test_platforms.py`). No model-facing module can mint a token,
+and a test checks that.
+
+The read-only staff MCP server from M10 (`decisionops/mcp/server.py`) is
+unchanged.
+
+### Plugging in another platform
+
+A Shopify or WooCommerce integration is a new MCP server that offers the same
+six tools. Point `url` in `config/platforms.toml` at it. No real platform is
+integrated in this milestone. The adapter must map:
+
+- **Orders:** the displayed order number to the platform order. Return the
+  currency, the customer display name, and lines as variant id, quantity and
+  unit price in minor units.
+- **Stock:** available units per variant (on hand minus reserved).
+- **Tracking:** carrier events with status, time and whether the event came
+  from the carrier (verified), oldest first.
+- **Writes:** verify the DecisionOps write token before acting. A remote
+  platform cannot read the DecisionOps database. It must therefore call back
+  to DecisionOps to confirm the token's binding, or receive the write only
+  from DecisionOps' execution step, which re-checks the binding before
+  forwarding. Map `create_replacement` to a zero-price replacement order and
+  `create_refund` to a refund of the approved amount, both idempotent on the
+  operation id. Map `send_message` to the platform's customer messaging, with
+  the exact approved text.
+
+Decision for this milestone: the investigation's evidence tools still read
+the database directly. Each observation records a source version and a hash,
+and the approval binds to them, so moving those reads behind MCP needs the
+adapter to return stable record versions as well. The execution worker also
+still calls `execute` in-process. The MCP write tools call the same
+function, so both paths share one set of checks.

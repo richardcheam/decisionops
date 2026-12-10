@@ -74,8 +74,25 @@ def ready(history, tool, now):
         return False
 
 
-def result_status(c, run, specialist):
+EARLY_REVIEW = "specialist_requested_review"
+
+
+def unverified(history, specialist, now):
+    """Conditions this specialist owns whose read has not succeeded yet."""
+    from decisionops.agents.evidence import TOOLS
+
+    return [TOOLS[tool] for tool in OWNED[specialist] if not ready(history, tool, now)]
+
+
+def result_status(c, run, specialist, *, reminder=False):
     rows = calls(c, run["id"], specialist)
+    # A review request answered by the single coverage reminder is superseded by the
+    # next decision. With reminder=True the latest one is about to be answered.
+    rows = [
+        r
+        for index, r in enumerate(rows)
+        if not (r["error"] == EARLY_REVIEW and (index < len(rows) - 1 or reminder))
+    ]
     if any(r["state"] in ("dispatching", "uncertain") for r in rows):
         return "uncertain"
     if any(r["error"] or r["disposition"] == "discarded" for r in rows):
@@ -147,7 +164,7 @@ def support(engine, fence, tools=LOST_SHIPMENT.prerequisites, cancel=None):
     return current(engine, fence)
 
 
-def reserve(engine, fence, specialist, source="simulated_specialist"):
+def reserve(engine, fence, specialist, source="simulated_specialist", *, reminder=False):
     from decisionops.agents.contracts import SpecialistRequest
 
     if specialist not in OWNED:
@@ -161,7 +178,9 @@ def reserve(engine, fence, specialist, source="simulated_specialist"):
         rows = calls(c, run_id, specialist)
         if rows and (rows[-1]["state"] != "settled" or rows[-1]["disposition"] == "pending"):
             return rows[-1]  # Reuse reservation, never repeat an unknown dispatch.
-        status = result_status(c, run, specialist)
+        if reminder and sum(r["error"] == EARLY_REVIEW for r in rows) != 1:
+            return None  # Exactly one reminder per branch.
+        status = result_status(c, run, specialist, reminder=reminder)
         history, _, _, _, counts = service.snapshot(c, run)
         retryable = status == "unavailable" and any(
             obs.record()["status"] == "unavailable" and counts.get(tool, 0) < 2
@@ -198,6 +217,15 @@ def reserve(engine, fence, specialist, source="simulated_specialist"):
         projection = history.policy_view(now)
         visible = {"order_manifest", "replacement_policy", *OWNED[specialist]}
         projection["observations"] = [o for o in projection["observations"] if o["tool"] in visible]
+        # The server states what is still unverified. The model still chooses the action.
+        from decisionops.agents.evidence import TOOLS
+
+        missing = unverified(history, specialist, now)
+        projection["coverage"] = {
+            "owned_conditions": [TOOLS[tool] for tool in OWNED[specialist]],
+            "still_unverified": missing,
+            **({"reminder": "still unverified: " + ", ".join(missing)} if reminder else {}),
+        }
         request = SpecialistRequest(
             run_id,
             call_id,
@@ -609,6 +637,7 @@ def branch(engine, fence, specialist, adapter=None, until_binding=False, cancel=
     from decisionops.agents.contracts import MockSpecialist
 
     adapter = adapter or MockSpecialist()
+    reminder = False
     for _ in range(4):
         if stopped(cancel):
             break
@@ -623,7 +652,11 @@ def branch(engine, fence, specialist, adapter=None, until_binding=False, cancel=
                 break
         jobs.renew(engine, fence.job_id, fence.token)
         call = reserve(
-            engine, fence, specialist, getattr(adapter, "decision_source", "fixture_specialist")
+            engine,
+            fence,
+            specialist,
+            getattr(adapter, "decision_source", "fixture_specialist"),
+            reminder=reminder,
         )
         if call is None:
             break
@@ -632,6 +665,17 @@ def branch(engine, fence, specialist, adapter=None, until_binding=False, cancel=
         if call is None or call["state"] != "settled" or call["error"]:
             break
         read(engine, fence, call, cancel)
+        stopped_early = (call["decision"] or {}).get("kind") == "request_review"
+        if stopped_early:
+            with service.transaction(engine, readonly=True) as c:
+                run = current(engine, fence)
+                missing = unverified(service.snapshot(c, run)[0], specialist, clock(c))
+            if reminder or not missing:
+                break
+            # Re-prompt once with what is still unverified. The model may still stop.
+            reminder = True
+        else:
+            reminder = False
     return current(engine, fence)
 
 

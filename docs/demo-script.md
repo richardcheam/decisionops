@@ -15,7 +15,7 @@ COMMERCE_DEMO_PROJECT=decisionops-review COMMERCE_DEMO_PORT=18133 make demo
 curl --fail --silent --show-error http://127.0.0.1:18133/health
 ```
 
-Open `/staff` in the staff window and `/customer` in a separate browser profile.
+Open `/copilot` in the staff window and `/customer` in a separate browser profile.
 Sign in as the fictional staff account `visitor` and customer `camille` with demo
 password `12345`. Confirm that the staff account can open **Approval policy** and
 **Operations**. Start in Off mode. Close credential prompts before recording.
@@ -29,7 +29,20 @@ evidence provider or OCR can actually read the fixture. The default local text
 model by itself does not demonstrate image interpretation. Record the evidence
 provider and the fixture preparation alongside the rehearsal.
 
-## Shots
+## Copilot shots
+
+| Shot | Staff types in `/copilot` | Customer window |
+| --- | --- | --- |
+| Attention | “What needs my attention today?” Show the grouped exceptions and the oldest case. | — |
+| Investigate and resolve | “Investigate FR-10501”. Show the activity panel, the evidence and citation, then **Approve this exact proposal** and, separately, **Confirm and create replacement**. | As Camille, refresh **My cases** to show the replacement update. |
+| Batch with the policy | “Handle the simple lost-parcel cases”. Show what the policy would resolve in Shadow next to what needs you. Open the header badge to show Off, Shadow and On, the euro limit and the undo window. | — |
+| Conflict | “Why is FR-10508 different?” Show each source, the model-read findings with confidence, and what staff must verify. | As Yanis, show that no replacement was promised. |
+| Replies and claim | “Reply to the customers and file the carrier claim”. Press **Send reply** and **File claim**. | Show the reply in the customer’s case. |
+
+The automated check is `scripts/commerce_copilot_browser.py`. See the
+[demo guide](demo-guide.md#the-three-minute-copilot-story).
+
+## Classic shots (frozen workspace at `/staff/classic`)
 
 | Shot | Staff window | Customer window | Timed check |
 | --- | --- | --- | --- |

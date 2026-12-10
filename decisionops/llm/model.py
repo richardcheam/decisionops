@@ -483,8 +483,11 @@ class ChatModel:
         actions = features["allowed_actions"]
         choice = self._choose(
             "Select the index of one allowed action in allowed_actions, starting at zero. "
-            "Prefer an unread check when it can resolve a missing fact. Request review if the "
-            "available checks cannot resolve the uncertainty. Only the tools establish facts.",
+            "You own the conditions in observations.coverage.owned_conditions. Choose an "
+            "allowed check for every condition in still_unverified before requesting review. "
+            "Request review only when no allowed check can verify what remains, or when a "
+            "check failed. A reminder means you stopped while conditions were still "
+            "unverified. Only the tools establish facts.",
             features,
             "index",
             list(range(len(actions))),

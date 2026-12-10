@@ -1,0 +1,26 @@
+{
+  "window": [
+    "2026-12-10T19:57:21Z",
+    null
+  ],
+  "traces": 65,
+  "observations": 971,
+  "root_names": {
+    "Copilot turn": 25,
+    "DecisionOps investigation": 40
+  },
+  "copilot_turns": 25,
+  "sessions": 5,
+  "generation_names": {
+    "model: eu.amazon.nova-micro-v1:0": 164
+  },
+  "problems": {
+    "traces without exactly one root": 0,
+    "root names outside the allowlist": 0,
+    "root names starting 'model:'": 0,
+    "generations that are roots": 0,
+    "names empty or containing Unknown": 0,
+    "Copilot turns without a session id": 0,
+    "Copilot turns missing against the expected count": 0
+  }
+}

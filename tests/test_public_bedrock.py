@@ -14,8 +14,9 @@ class Ledger:
         self.reserved = []
         self.settled = []
 
-    def reserve(self, maximum):
+    def reserve(self, maximum, attribution=None):
         self.reserved.append(maximum)
+        self.attributions = [*getattr(self, "attributions", []), attribution]
         return len(self.reserved)
 
     def settle(self, reservation, actual):
@@ -58,7 +59,7 @@ def test_model_reuses_existing_typed_specialist_contract(fenced):
 
 
 def test_cap_and_disallowed_model_never_dispatch():
-    def exhausted(_):
+    def exhausted(_, attribution=None):
         raise SpendLimit("test cap")
 
     def unexpected(**_):
@@ -142,3 +143,18 @@ def test_local_policy_lookup_cannot_select_an_unmetered_embedder(monkeypatch):
         == []
     )
     assert ledger_route == ["parcel loss"]
+
+
+def test_attribution_names_the_step_and_never_crosses_threads():
+    from threading import Thread
+
+    from decisionops.llm.public_bedrock import ATTRIBUTION, attributed
+
+    seen = []
+    with attributed("ARUN-1", "SCALL-1"):
+        seen.append(ATTRIBUTION.get())
+        worker = Thread(target=lambda: seen.append(ATTRIBUTION.get()))
+        worker.start()
+        worker.join()
+    seen.append(ATTRIBUTION.get())
+    assert seen == [{"run_id": "ARUN-1", "step": "SCALL-1"}, None, None]

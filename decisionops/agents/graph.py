@@ -298,6 +298,13 @@ def run(engine, fence, adapters=None, cancel=None, after_node=None, node_delay=0
             model = None
 
         def choose(request, **limits):
+            from decisionops.llm.public_bedrock import attributed
+
+            binding = request["binding"]
+            with attributed(binding["run_id"], binding["call_id"]):
+                return _choose(request, **limits)
+
+        def _choose(request, **limits):
             config = model_trace_config(
                 initial["id"],
                 tracer=tracer,

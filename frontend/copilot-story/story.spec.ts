@@ -1,0 +1,87 @@
+import { expect, test } from '@playwright/test';
+import { hiddenButtons, layoutProblems } from '../copilot-tests/layout';
+
+const username = process.env.COMMERCE_STAFF_USERNAME || 'operator';
+const password = process.env.COMMERCE_STAFF_PASSWORD;
+if (!password) throw new Error('Set an explicit fictional COMMERCE_STAFF_PASSWORD');
+
+test('the demo story runs end to end in /copilot', async ({ page }) => {
+  const failures: string[] = [];
+  // /demo-api/session answers 404 outside demo mode by design: that is how the app detects it.
+  page.on('response', response => { if (response.status() >= 400 && new URL(response.url()).pathname !== '/demo-api/session') failures.push(`${response.status()} ${new URL(response.url()).pathname}`); });
+  page.on('console', message => { if (message.type() === 'error' && !/Failed to load resource/.test(message.text())) failures.push(message.text()); });
+  const started = Date.now();
+  await page.goto('/copilot');
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Password').fill(password!);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  const send = async (text: string) => {
+    await page.getByLabel('Message the agent').fill(text);
+    await page.keyboard.press('Enter');
+  };
+
+  // 1. What needs my attention today?
+  await page.getByRole('button', { name: 'What needs my attention today?' }).click();
+  await expect(page.getByRole('region', { name: 'Open exceptions' })).toContainText('Lost');
+
+  // 2. Investigate FR-10501, then approve and confirm as two separate actions.
+  await page.getByRole('button', { name: 'Investigate FR-10501' }).click();
+  const proposal = page.getByRole('region', { name: 'Proposal FR-10501' });
+  await expect(proposal).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByRole('region', { name: 'Evidence FR-10501' }).getByTestId('policy-citation')).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Agent activity' })).toContainText('Waiting for you');
+  const confirm = proposal.getByRole('button', { name: /Confirm and create/ });
+  await expect(confirm).toBeDisabled();
+  await proposal.getByRole('button', { name: 'Approve this exact proposal' }).click();
+  await expect(proposal).toContainText('Approved by you');
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(proposal).toContainText('Replacement created', { timeout: 45_000 });
+
+  // 3. Handle the simple lost-parcel cases. The card is a guided path: follow its next
+  //    action until every proposal is created or explicitly left with a person.
+  await send('Handle the simple lost-parcel cases');
+  const batch = page.getByRole('region', { name: 'Batch' });
+  const done = batch.getByRole('button', { name: 'Draft customer replies and carrier claims' });
+  const steps: string[] = [];
+  for (let attempt = 0; attempt < 16 && !(await done.isVisible()); attempt++) {
+    await expect(batch).not.toContainText(/Checking \d|Creating \d|Approving…|Confirming…|Checking…|The policy is approving/, { timeout: 90_000 });
+    if (await done.isVisible()) break;
+    const next = [
+      batch.getByRole('button', { name: /^Confirm and create/ }),
+      batch.getByRole('button', { name: /^Approve (all \d+|FR-\d+)$/ }),
+      batch.getByRole('button', { name: 'Check the missing conditions' }),
+    ];
+    let clicked = false;
+    for (const button of next) {
+      if (await button.isVisible() && await button.isEnabled()) {
+        steps.push((await button.textContent()) ?? '');
+        await button.click();
+        clicked = true;
+        break;
+      }
+    }
+    if (!clicked) await page.waitForTimeout(1000);  // The policy may still be inside its undo window.
+  }
+  await expect(done).toBeVisible();
+  await expect(batch).toContainText('Created');
+  console.log(JSON.stringify({ batch_steps: steps }));
+
+  // 4. Why is FR-10508 different?
+  await send('Why is FR-10508 different?');
+  await expect(page.getByRole('region', { name: 'Conflict FR-10508' })).toContainText('What you need to verify');
+
+  // 5. Reply to the customers and file the carrier claim.
+  await send('Reply to the customers and file the carrier claim');
+  const reply = page.getByRole('region', { name: 'Reply FR-10508' });
+  await reply.getByRole('button', { name: 'Send reply' }).click();
+  await expect(reply).toContainText('Sent');
+  const claim = page.getByRole('region', { name: 'Carrier claim FR-10501' });
+  await claim.getByRole('button', { name: 'File claim' }).click();
+  await expect(claim).toContainText('Filed with the fictional carrier');
+
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await hiddenButtons(page, 'main')).toEqual([]);
+  expect(failures).toEqual([]);
+  console.log(JSON.stringify({ story_seconds: Math.round((Date.now() - started) / 1000) }));
+});

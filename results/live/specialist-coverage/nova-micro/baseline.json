@@ -1,0 +1,135 @@
+{
+  "FR-10501": {
+    "proposal": true,
+    "verified": [
+      "loss_confirmed",
+      "no_previous_compensation",
+      "paid",
+      "policy_permits",
+      "quantities_valid",
+      "shipped",
+      "stock_available"
+    ]
+  },
+  "FR-10502": {
+    "proposal": true,
+    "verified": [
+      "loss_confirmed",
+      "no_previous_compensation",
+      "paid",
+      "policy_permits",
+      "quantities_valid",
+      "shipped",
+      "stock_available"
+    ]
+  },
+  "FR-10503": {
+    "proposal": true,
+    "verified": [
+      "loss_confirmed",
+      "no_previous_compensation",
+      "paid",
+      "policy_permits",
+      "quantities_valid",
+      "shipped",
+      "stock_available"
+    ]
+  },
+  "FR-10504": {
+    "proposal": true,
+    "verified": [
+      "loss_confirmed",
+      "no_previous_compensation",
+      "paid",
+      "policy_permits",
+      "quantities_valid",
+      "shipped",
+      "stock_available"
+    ]
+  },
+  "FR-10505": {
+    "proposal": false,
+    "verified": [
+      "no_previous_compensation",
+      "paid",
+      "policy_permits",
+      "quantities_valid",
+      "shipped",
+      "stock_available"
+    ]
+  },
+  "FR-10506": {
+    "proposal": false,
+    "verified": [
+      "no_previous_compensation",
+      "paid",
+      "policy_permits",
+      "quantities_valid",
+      "shipped",
+      "stock_available"
+    ]
+  },
+  "FR-10507": {
+    "proposal": false,
+    "verified": [
+      "loss_confirmed",
+      "no_previous_compensation",
+      "paid",
+      "policy_permits",
+      "quantities_valid",
+      "shipped"
+    ]
+  },
+  "FR-10508": {
+    "proposal": false,
+    "verified": [
+      "no_previous_compensation",
+      "paid",
+      "policy_permits",
+      "quantities_valid",
+      "shipped",
+      "stock_available"
+    ]
+  },
+  "FR-10509": {
+    "proposal": false,
+    "verified": [
+      "loss_confirmed",
+      "paid",
+      "policy_permits",
+      "quantities_valid",
+      "shipped",
+      "stock_available"
+    ]
+  },
+  "FR-10510": {
+    "proposal": false,
+    "verified": [
+      "paid",
+      "policy_permits",
+      "quantities_valid",
+      "shipped"
+    ]
+  },
+  "FR-10511": {
+    "proposal": false,
+    "verified": [
+      "no_previous_compensation",
+      "paid",
+      "policy_permits",
+      "quantities_valid",
+      "shipped",
+      "stock_available"
+    ]
+  },
+  "FR-10512": {
+    "proposal": false,
+    "verified": [
+      "loss_confirmed",
+      "paid",
+      "policy_permits",
+      "quantities_valid",
+      "shipped"
+    ]
+  }
+}
