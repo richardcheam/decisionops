@@ -102,6 +102,13 @@ back-and-forth. These rules come from problems seen in earlier sessions.
   Next: <what the next session starts with>
   ```
 
+## CI on main
+
+After every push to `main`, check GitHub Actions (`gh run list --branch main`, `gh pr checks`) and wait for the
+runs to finish. A milestone or release is not done, and must not be tagged or reported as done, while CI on `main`
+is red. Fix the cause (or, if a runner genuinely cannot run a job, make that workflow manual-only and document why
+in `docs/operations.md`), then confirm the new run is green.
+
 ## Commands
 
 - Setup: `make setup`

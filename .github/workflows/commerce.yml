@@ -63,3 +63,18 @@ jobs:
           export LITELLM_LOCAL_MODEL_COST_MAP=True
           "$checkout/.venv/bin/python" -m evals.tau2.run --phase smoke --out "$RUNNER_TEMP/tau2-smoke.jsonl"
           "$checkout/.venv/bin/python" -m evals.tau2.check_scaffold
+
+  copilot-visual:
+    # Screenshot baselines are Linux amd64 renders from this exact image. Keep its version equal
+    # to @playwright/test in frontend/package-lock.json.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check the image matches the locked Playwright version
+        run: test "$(node -p "require('./frontend/package-lock.json').packages['node_modules/@playwright/test'].version")" = "1.64.0"
+      - run: npm --prefix frontend ci
+      - name: Copilot visual and layout checks
+        run: npm --prefix frontend run test:copilot

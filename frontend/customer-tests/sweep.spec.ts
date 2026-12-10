@@ -5,7 +5,7 @@ test('the twelve-case sweep keeps creation separate from approval', async ({ bro
   test.setTimeout(150_000);
   const staff = await browser.newPage();
   try {
-    await staff.goto('/staff');
+    await staff.goto('/staff/classic');
     await staff.getByLabel('Username', { exact: true }).fill(process.env.COMMERCE_STAFF_USERNAME!);
     await staff.getByLabel('Password', { exact: true }).fill(process.env.COMMERCE_STAFF_PASSWORD!);
     await staff.getByRole('button', { name: 'Sign in', exact: true }).click();
