@@ -19,7 +19,7 @@ async function customerLogin(page: Page, user='camille', password=camillePasswor
   await expect(page.getByRole('region', { name: 'Your orders', exact: true })).toBeVisible();
 }
 async function staffLogin(page: Page) {
-  await page.goto('/staff');
+  await page.goto('/staff/classic');
   await page.getByLabel('Username', { exact: true }).fill(staffUsername);
   await page.getByLabel('Password', { exact: true }).fill(staffPassword);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -273,7 +273,7 @@ test('staff proxy outage offers a safe retry and clears the password', async ({ 
   await page.route('**/api/session', route => route.fulfill({
     status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>',
   }));
-  await page.goto('/staff');
+  await page.goto('/staff/classic');
   await page.getByLabel('Username', { exact: true }).fill(staffUsername);
   const password = page.getByLabel('Password', { exact: true });
   await password.fill('fictional-proxy-outage-only');
@@ -334,7 +334,7 @@ test('customer ownership and staff permissions hold, including split shipments i
 });
 
 test('missing selection and ambiguous references require a fresh parcel choice before reporting', async ({ page, request }) => {
-  await page.goto('/staff');
+  await page.goto('/staff/classic');
   await expect(page.getByRole('link', { name: 'Customer help', exact: true })).toHaveAttribute('href', '/customer');
   await customerLogin(page);
   const initial = await customerAsk(page, 'My parcel never arrived. Please report it missing.');

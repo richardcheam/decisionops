@@ -1,15 +1,15 @@
 .PHONY: setup test test-unit lint demo demo-scenarios demo-reset eval report
 
 setup:
-	uv sync --locked --group commerce --group commerce-api --group commerce-mcp --group dev
+	uv sync --locked --group commerce --group commerce-api --group commerce-bedrock --group commerce-policy --group commerce-mcp --group dev
 	npm --prefix frontend ci
 
 test:
 	@test -n "$$COMMERCE_TEST_DATABASE_URL" || { echo "Set COMMERCE_TEST_DATABASE_URL to a disposable PostgreSQL database."; exit 2; }
-	uv run --locked --group commerce --group commerce-api python -m pytest -q
+	uv run --locked --group commerce --group commerce-api --group commerce-bedrock --group commerce-policy python -m pytest -q
 
 test-unit:
-	env -u COMMERCE_TEST_DATABASE_URL uv run --locked --group commerce --group commerce-api python -m pytest -q
+	env -u COMMERCE_TEST_DATABASE_URL uv run --locked --group commerce --group commerce-api --group commerce-bedrock --group commerce-policy python -m pytest -q
 
 lint:
 	uv run --locked python scripts/audit_imports.py

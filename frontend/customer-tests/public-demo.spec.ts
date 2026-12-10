@@ -15,6 +15,8 @@ test('public visitor reports a parcel and sees its approved replacement', async 
     await staff.goto('/');
     await staff.getByRole('button', { name: 'Try demo', exact: true }).click();
     await staff.waitForURL('**/staff');
+    // The demo opens the Copilot; this journey drives the frozen classic workspace.
+    await staff.goto('/staff/classic');
     const queue = staff.getByRole('region', { name: 'Delivery cases' });
     await expect(queue).toContainText(order, { timeout: 30_000 });
 

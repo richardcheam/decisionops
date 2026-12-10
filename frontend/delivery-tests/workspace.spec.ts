@@ -6,7 +6,7 @@ const password = process.env.COMMERCE_STAFF_PASSWORD;
 if (!password) throw new Error('Set an explicit fictional COMMERCE_STAFF_PASSWORD');
 const headers = { Authorization: 'Basic ' + Buffer.from(username + ':' + password).toString('base64') };
 
-async function login(page: Page, path='/') {
+async function login(page: Page, path='/staff/classic') {
   await page.goto(path);
   await page.getByLabel('Username', { exact: true }).fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password!);
@@ -27,7 +27,7 @@ async function ask(page: Page, message: string) {
 }
 
 test('staff can sign in from a bookmark for a case that no longer exists', async ({ page }) => {
-  await page.goto('/staff#case=CASE-STALE-BOOKMARK');
+  await page.goto('/staff/classic#case=CASE-STALE-BOOKMARK');
   const usernameInput = page.getByLabel('Username', { exact: true });
   await expect(usernameInput).toHaveValue('');
   await usernameInput.fill(username);
@@ -41,7 +41,7 @@ test('staff can sign in from a bookmark for a case that no longer exists', async
 test('a policy denial opens its governing clause without offering approval', async ({ page }) => {
   const denied = process.env.COMMERCE_POLICY_DENIED_CASE_ID;
   if (!denied) throw new Error('Start the delivery browser runner to seed the denied case');
-  await login(page, '/staff#case=' + denied);
+  await login(page, '/staff/classic#case=' + denied);
   await expect(page.getByTestId('selected-case')).toHaveAttribute('data-case-id', denied);
   const conditions = page.getByRole('region', { name: 'Conditions' });
   await conditions.getByRole('link', { name: 'Policy §3.2 · Replacement quantity limit' }).click();
@@ -99,7 +99,7 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   const helperContext=await browser.newContext();
   try {
     const helper=await helperContext.newPage();
-    await helper.goto('/staff#case=' + lyon.case_id);
+    await helper.goto('/staff/classic#case=' + lyon.case_id);
     await helper.getByLabel('Username',{exact:true}).fill('staff');
     await helper.getByLabel('Password',{exact:true}).fill(process.env.COMMERCE_HELPER_PASSWORD!);
     await helper.getByRole('button',{name:'Sign in',exact:true}).click();
@@ -203,7 +203,7 @@ test('staff can read the workspace but cannot approve or execute or use another 
   const page = await context.newPage();
   const staffHeaders = {Authorization:'Basic '+Buffer.from('staff:'+helperPassword).toString('base64')};
   try {
-    await page.goto('/');
+    await page.goto('/staff/classic');
     await page.getByLabel('Username',{exact:true}).fill('staff');
     await page.getByLabel('Password',{exact:true}).fill(helperPassword);
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
@@ -230,7 +230,7 @@ test('staff can read the workspace but cannot approve or execute or use another 
 test('rules refresh preserves historical findings and a superseded dialog cannot approve', async ({ page, request }) => {
   const id=process.env.COMMERCE_STALE_CASE_ID;
   if (!id) throw new Error('Run commerce_delivery_browser.py for the persisted stale-evidence fixture');
-  await login(page,'/#case='+id);
+  await login(page,'/staff/classic#case='+id);
   const before=await (await request.get('/api/cases/'+id,{headers})).json();
   expect((await ask(page,"What's still missing?")).evidence_current).toBe(false);
   await expect(page.getByRole('button',{name:'Approve replacement',exact:true})).toBeDisabled();
@@ -295,7 +295,7 @@ for (const scenario of [
     } });
     expect(opened.status()).toBe(201);
     const { id } = await opened.json();
-    await login(page, '/staff#case=' + id);
+    await login(page, '/staff/classic#case=' + id);
     const selected = page.getByRole('region', { name: 'Selected case', exact: true });
     await selected.getByRole('button', { name: 'Investigate shipment', exact: true }).click();
     await expect(selected.getByRole('heading', { name: 'Can’t propose a fix yet' })).toBeVisible({ timeout: 30_000 });
@@ -337,7 +337,7 @@ test('staff cannot switch cases while an order check is pending', async ({ page 
 
 test('deliveries has one case list and a responsive keyboard-accessible assistant', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
-  await login(page, '/staff');
+  await login(page, '/staff/classic');
   const cases = page.getByRole('region', { name: 'Delivery cases' });
   const detail = page.getByRole('region', { name: 'Selected case' });
   const chat = page.getByTestId('staff-conversation');
@@ -434,7 +434,7 @@ test('the staff assistant shows progress and partial text in the shared chat', a
 
 test('queue and case keep a 24px gap as the available width changes', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 960 });
-  await login(page, '/staff');
+  await login(page, '/staff/classic');
   const grid = page.locator('.staff-case-grid');
   const snapshots = process.env.STAFF_SCREENSHOTS;
   const widths = [1600, 1440, 1360, 1350, 1100, 1081, 1080, 1000, 999, 900, 760, 673, 651, 650, 390, 380];
@@ -483,7 +483,7 @@ test('staff verifies a delivered item problem, then approves and confirms its re
   const cases = await (await request.get('/api/exceptions', { headers })).json();
   const delivered = cases.find((row: { order_id: string }) => row.order_id === 'NONRECEIPT');
   expect(delivered).toBeTruthy();
-  await login(page, '/staff#case=' + delivered.case_id);
+  await login(page, '/staff/classic#case=' + delivered.case_id);
   const panel = page.getByTestId('selected-case');
   await expect(panel).toHaveAttribute('data-case-id', delivered.case_id);
   await panel.getByText('Verify an item problem', { exact: true }).click();
