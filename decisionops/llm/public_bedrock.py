@@ -210,11 +210,9 @@ class PublicBedrockModel(ChatModel):
             raise ValueError("Public Bedrock runtime unavailable") from None
 
     def _trace(self):
-        from uuid import uuid4
-
         from decisionops.agents.observability import model_trace_config
 
-        return model_trace_config(uuid4().hex, model=self.model)
+        return model_trace_config(model=self.model)
 
     def extract_json(self, instruction, features, schema, *, config=None, **limits):
         return super().extract_json(

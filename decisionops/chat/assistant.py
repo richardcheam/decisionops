@@ -199,6 +199,7 @@ def ask(
         trace_id,
         "start",
         attempt=1,
+        name="Staff assistant turn",
         case_id=case_id,
         staff_id=staff_id,
         input={"surface": "staff assistant"},

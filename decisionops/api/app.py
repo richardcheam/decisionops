@@ -174,9 +174,7 @@ def create_app(
             for adapter in (action_adapter, conversation_router, customer_router)
         ):
             raise ValueError("LLM mode uses the configured model")
-        from uuid import uuid4
-
-        from decisionops.agents.observability import model_trace_config
+        from decisionops.agents.observability import model_trace_config, traced_turn
         from decisionops.llm.model import ChatModel
 
         model = PublicBedrockModel() if bedrock else ChatModel.from_environment()
@@ -187,15 +185,18 @@ def create_app(
 
             role = request["role"]
             profile = routing_profile(model_name, role)
-            config = model_trace_config(
-                uuid4().hex, model=model_name if bedrock else f"ollama/{model_name}"
-            )
-            if profile is None:
-                return model.route(request, config=config)
-            try:
-                reply = model.route(request, config=config, guidance=VARIANTS[profile["variant"]])
-            except (ValueError, TypeError, TimeoutError):
-                return {"kind": "clarify"}
+            with traced_turn("Message routing"):
+                config = model_trace_config(
+                    node="worker", model=model_name if bedrock else f"ollama/{model_name}"
+                )
+                if profile is None:
+                    return model.route(request, config=config)
+                try:
+                    reply = model.route(
+                        request, config=config, guidance=VARIANTS[profile["variant"]]
+                    )
+                except (ValueError, TypeError, TimeoutError):
+                    return {"kind": "clarify"}
             return {
                 "kind": admit(
                     reply["kind"],
@@ -213,17 +214,16 @@ def create_app(
         customer_router = action_adapter.customer()
 
     def write_insight(instruction, features, schema):
-        from uuid import uuid4
+        from decisionops.agents.observability import model_trace_config, traced_turn
 
-        from decisionops.agents.observability import model_trace_config
-
-        return model.extract_json(
-            instruction,
-            features,
-            schema,
-            timeout=4.5,
-            config=model_trace_config(uuid4().hex, model=f"{model.provider}/{model.model}"),
-        )
+        with traced_turn("Case insight"):
+            return model.extract_json(
+                instruction,
+                features,
+                schema,
+                timeout=4.5,
+                config=model_trace_config(node="worker", model=f"{model.provider}/{model.model}"),
+            )
 
     judgement_enabled = local_live or os.environ.get("COMMERCE_JUDGEMENT_ENABLED") == "1"
     judgement_model = judgement_large = None
@@ -1203,6 +1203,7 @@ def create_app(
                 attempt=1,
                 case_id=case_id,
                 staff_id=actor,
+                name="Resolution options",
                 input={"surface": "resolution options"},
             )
             with traced_node(tracer, trace_id, 1, "resolution_judgement") as observation:

@@ -7,11 +7,11 @@ explicit command (checked by code) or when they press a button. Approve, confirm
 send and file are UI buttons that call the existing endpoints directly.
 """
 
+from contextlib import nullcontext
 from datetime import datetime
 import re
 from time import monotonic
 from typing import Literal
-from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 import sqlalchemy as sa
@@ -123,42 +123,27 @@ def choose(text, extract=None, *, model=None, case_id=None, staff_id=None):
     started = monotonic()
     if extract is not None:
         from decisionops.agents.observability import (
-            configured_tracer,
+            current_turn,
             model_trace_config,
             traced_node,
         )
 
-        trace = configured_tracer()
-        trace_id = uuid4().hex
-        trace.emit(
-            trace_id,
-            "start",
-            attempt=1,
-            case_id=case_id,
-            staff_id=staff_id,
-            input={"surface": "ops copilot"},
-        )
-        outcome = "fallback"
+        turn = current_turn()  # the Copilot turn that owns this model call
         try:
-            with traced_node(trace, trace_id, 1, "copilot_choose"):
+            with traced_node(*turn, 1, "copilot_choose") if turn else nullcontext():
                 plan = Plan.model_validate(
                     extract(
                         CHOICE_PROMPT,
                         {"message": text},
                         Plan.model_json_schema(),
                         timeout=5,
-                        config=model_trace_config(
-                            trace_id, tracer=trace, node="copilot_choose", attempt=1, model=model
-                        ),
+                        config=model_trace_config(node="copilot_choose", model=model),
                     )
                 )
             names = list(dict.fromkeys(choice.tool for choice in plan.tools))
-            outcome = "chosen"
             return names, "model", round((monotonic() - started) * 1000)
         except Exception:
             pass
-        finally:
-            trace.emit(trace_id, "stop", attempt=1, output={"outcome": outcome})
     return route(text), "rules", round((monotonic() - started) * 1000)
 
 
@@ -1116,7 +1101,21 @@ def suggestions(cards):
     return list(dict.fromkeys(chips))[:3]
 
 
-def message(
+def message(c, engine, conversation, text, request_id, **options):
+    """One Copilot turn. It is the single named trace root for everything it asks a model."""
+    from decisionops.agents.observability import traced_turn
+
+    with traced_turn(
+        "Copilot turn",
+        session_id=conversation["id"],
+        case_id=conversation["selected_case_id"],
+        staff_id=conversation["actor"],
+        input={"surface": "ops copilot"},
+    ):
+        return _message(c, engine, conversation, text, request_id, **options)
+
+
+def _message(
     c,
     engine,
     conversation,

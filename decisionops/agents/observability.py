@@ -7,6 +7,8 @@ consumer with a bounded queue. A hung/failed exporter never blocks a case.
 from collections import OrderedDict
 from contextlib import contextmanager
 from contextvars import ContextVar
+from functools import lru_cache
+from pathlib import Path
 from uuid import uuid4
 from datetime import datetime, timezone
 import os
@@ -41,6 +43,14 @@ NODES = {
     "staff_assistant_plan",
     "staff_assistant_read",
     "staff_assistant_reply",
+}
+ROOT_NAMES = {
+    "DecisionOps investigation",
+    "Copilot turn",
+    "Staff assistant turn",
+    "Resolution options",
+    "Message routing",
+    "Case insight",
 }
 EVENTS = {"start", "resume", "node", "tool", "model", "retry", "fallback", "stop", "failure"}
 STATUSES = {
@@ -152,6 +162,11 @@ class SafeTracer:
         for key in ("span_id", "phase"):
             if key in fields:
                 record[key] = fields[key]
+        if fields.get("name") in ROOT_NAMES:
+            record["name"] = fields["name"]
+        session = fields.get("session_id")
+        if isinstance(session, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,200}", session):
+            record["session_id"] = session
         model = fields.get("model")
         if isinstance(model, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}", model):
             record["model"] = model
@@ -198,61 +213,75 @@ class LangfuseSink:
         self.client = client
         self.attempts = OrderedDict()
         self.live = OrderedDict()
+        self.sessions = OrderedDict()
+        self.orphans = 0
 
     def __call__(self, record):
         trace_id = self.client.create_trace_id(seed=record["investigation_id"])
-        context = {"trace_id": trace_id}
         event = record["event"]
         attempt = record.get("attempt")
-        if attempt is not None:
-            key = (trace_id, attempt)
-            if key not in self.attempts:
-                root = self.client.start_observation(
-                    trace_context=context,
-                    name="DecisionOps investigation",
-                    as_type="chain",
-                    metadata={
-                        key: record[key]
-                        for key in ("attempt", "case_id", "staff_id")
-                        if key in record
-                    },
-                )
-                if "input" in record:
-                    root.update(input=record["input"])
-                self.attempts[key] = (root, {}, set())
-                if len(self.attempts) > 256:
-                    _, (expired, _, _) = self.attempts.popitem(last=False)
-                    expired.end()
-            root, branches, seen = self.attempts[key]
-            if event == "stop" and "output" in record:
-                if ("finished", 0) not in seen:
-                    root.update(output=record["output"])
-                    root.end()
-                    seen.add(("finished", 0))
+        key = (trace_id, attempt)
+        # Only a named root may open a trace. Model and tool work, or anything
+        # without an attempt, that has no root yet is dropped, never exported alone.
+        if attempt is None or (key not in self.attempts and event in {"model", "tool"}):
+            self.orphans += 1
+            return
+        if "session_id" in record:
+            self.sessions[trace_id] = record["session_id"]
+            if len(self.sessions) > 256:
+                self.sessions.popitem(last=False)
+        with _session_scope(self.sessions.get(trace_id)):
+            self._export(record, trace_id, event, attempt, key)
+
+    def _export(self, record, trace_id, event, attempt, key):
+        context = {"trace_id": trace_id}
+        if key not in self.attempts:
+            root = self.client.start_observation(
+                trace_context=context,
+                name=record.get("name", "DecisionOps investigation"),
+                as_type="chain",
+                metadata={
+                    key: record[key]
+                    for key in ("attempt", "case_id", "staff_id", "session_id")
+                    if key in record
+                },
+            )
+            if "input" in record:
+                root.update(input=record["input"])
+            self.attempts[key] = (root, {}, set())
+            if len(self.attempts) > 256:
+                _, (expired, _, _) = self.attempts.popitem(last=False)
+                expired.end()
+        root, branches, seen = self.attempts[key]
+        if event == "stop" and "output" in record:
+            if ("finished", 0) not in seen:
+                root.update(output=record["output"])
+                root.end()
+                seen.add(("finished", 0))
+            return
+        root_id = root.id
+        self.attempts.move_to_end(key)
+        context = {**context, "parent_span_id": root_id}
+        if "sequence" in record:
+            step_key = (event, record["sequence"])
+            if step_key in seen:
                 return
-            root_id = root.id
-            self.attempts.move_to_end(key)
-            context = {**context, "parent_span_id": root_id}
-            if "sequence" in record:
-                step_key = (event, record["sequence"])
-                if step_key in seen:
-                    return
-                if len(seen) < 1024:
-                    seen.add(step_key)
-            node = record.get("node")
-            if node in {"order", "shipment"} and event in {"node", "tool", "model", "retry"}:
-                if node not in branches:
-                    branch = self.client.start_observation(
-                        trace_context=context,
-                        name=node.capitalize() + " specialist",
-                        as_type="agent",
-                        input=record.get("input"),
-                    )
-                    branches[node] = branch
-                context = {**context, "parent_span_id": branches[node].id}
-                if event == "node" and record.get("phase") == "end":
-                    branches[node].update(output=record.get("output"))
-                    branches[node].end()
+            if len(seen) < 1024:
+                seen.add(step_key)
+        node = record.get("node")
+        if node in {"order", "shipment"} and event in {"node", "tool", "model", "retry"}:
+            if node not in branches:
+                branch = self.client.start_observation(
+                    trace_context=context,
+                    name=node.capitalize() + " specialist",
+                    as_type="agent",
+                    input=record.get("input"),
+                )
+                branches[node] = branch
+            context = {**context, "parent_span_id": branches[node].id}
+            if event == "node" and record.get("phase") == "end":
+                branches[node].update(output=record.get("output"))
+                branches[node].end()
         span_type = {"tool": "tool", "model": "generation"}.get(event, "span")
         usage = {
             key: record[field]
@@ -284,9 +313,9 @@ class LangfuseSink:
                 observation.end()
             return
         names = {
-            "tool": "tool: " + record.get("tool", "unknown"),
+            "tool": "tool: " + record.get("tool", "other"),
             "node": "node: " + record.get("node", "worker"),
-            "model": "model: " + record.get("model", "unknown"),
+            "model": "model: " + record.get("model", "unspecified"),
         }
         payload.setdefault("input", {"event": event, "node": record.get("node")})
         if not span_id:
@@ -317,6 +346,50 @@ class LangfuseSink:
 
 
 _TRACE_NODE = ContextVar("trace_node", default=None)
+_TURN = ContextVar("trace_turn", default=None)
+
+
+@contextmanager
+def _session_scope(session_id):
+    if not session_id:
+        yield
+        return
+    from langfuse import propagate_attributes
+
+    with propagate_attributes(session_id=session_id):
+        yield
+
+
+@contextmanager
+def traced_turn(name, *, session_id=None, case_id=None, staff_id=None, input=None, tracer=None):
+    """Open the one named root for a model-assisted request; model calls nest under it."""
+    trace = tracer if tracer is not None else configured_tracer()
+    if not trace.enabled:
+        yield None
+        return
+    trace_id = uuid4().hex
+    trace.emit(
+        trace_id,
+        "start",
+        attempt=1,
+        name=name,
+        session_id=session_id,
+        case_id=case_id,
+        staff_id=staff_id,
+        **({"input": input} if input is not None else {}),
+    )
+    token = _TURN.set((trace, trace_id))
+    outcome = {"outcome": "failed"}
+    try:
+        yield trace_id
+        outcome = {"outcome": "done"}
+    finally:
+        _TURN.reset(token)
+        trace.emit(trace_id, "stop", attempt=1, output=outcome)
+
+
+def current_turn():
+    return _TURN.get()
 
 
 @contextmanager
@@ -593,11 +666,40 @@ def observe(engine, run_id, *, tracer=None, event="node", node="worker", attempt
     trace.defer(enrich)
 
 
-def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None, model=None):
-    """Report timing and counters from LangChain, with masked message content."""
+@lru_cache(maxsize=1)
+def _priced_models():
+    from decisionops.llm.spend import model_catalog
+
+    return frozenset(
+        model_catalog(Path(__file__).resolve().parents[2] / "config/model_costs.toml")["models"]
+    )
+
+
+def model_label(model):
+    """One name per model: the exact key in config/model_costs.toml, else ollama/<name>."""
+    if not isinstance(model, str) or not model.strip():
+        return "unspecified"
+    name = model.strip().removeprefix("bedrock/")
+    if name in _priced_models() or name.startswith("ollama/"):
+        return name
+    return "ollama/" + name.removeprefix("ollama/")
+
+
+def model_trace_config(trace_id=None, *, tracer=None, node=None, attempt=1, model=None):
+    """Report timing and counters from LangChain, with masked message content.
+
+    With no trace id the call joins the active turn, and with no active turn it is
+    not traced at all: a model call is never exported as a root of its own.
+    """
+    if trace_id is None:
+        turn = _TURN.get()
+        if turn is None:
+            return None
+        tracer, trace_id = turn
     trace = tracer if tracer is not None else configured_tracer()
     if not trace.enabled:
         return None
+    model = model_label(model)
 
     from langchain_core.callbacks import BaseCallbackHandler
 
@@ -621,7 +723,7 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None, model=
                 "model",
                 node=node,
                 attempt=attempt,
-                model=model or "unknown",
+                model=model,
                 span_id=self.span_id,
                 phase="start",
                 input=self.messages,
@@ -678,7 +780,7 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None, model=
                 status="success",
                 node=node,
                 attempt=attempt,
-                model=model or "unknown",
+                model=model,
                 **({"span_id": self.span_id, "phase": "end"} if self.span_id else {}),
                 latency_ms=round((time.monotonic() - self.started) * 1000),
                 input=self.messages,
@@ -695,7 +797,7 @@ def model_trace_config(trace_id, *, tracer=None, node=None, attempt=None, model=
                 output={"status": "failed", "reason_code": "worker_error"},
                 node=node,
                 attempt=attempt,
-                model=model or "unknown",
+                model=model,
                 **({"span_id": self.span_id, "phase": "end"} if self.span_id else {}),
                 latency_ms=round((time.monotonic() - self.started) * 1000),
             )

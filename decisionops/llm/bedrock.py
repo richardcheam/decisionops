@@ -10,6 +10,15 @@ from decisionops.llm.spend import charge_nanos
 
 
 class BedrockEvidenceModel:
+    def _emit(self, event, **fields):
+        # A model call is traced only inside a named turn, never as a root of its own.
+        from decisionops.agents.observability import current_turn
+
+        turn = current_turn()
+        if turn is not None:
+            _, trace_id = turn
+            self.tracer.emit(trace_id, event, attempt=1, **fields)
+
     def __init__(
         self,
         model,
@@ -89,8 +98,7 @@ class BedrockEvidenceModel:
         self.spend.reserve(self.call_id, maximum)
         started = time.monotonic()
         if self.tracer is not None:
-            self.tracer.emit(
-                self.call_id,
+            self._emit(
                 "model",
                 model=self.model,
                 span_id=self.call_id,
@@ -127,8 +135,7 @@ class BedrockEvidenceModel:
             return output
         finally:
             if self.tracer is not None:
-                self.tracer.emit(
-                    self.call_id,
+                self._emit(
                     "model",
                     model=self.model,
                     span_id=self.call_id,
