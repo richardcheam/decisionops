@@ -88,6 +88,11 @@ configure_bedrock() {
   export COMMERCE_BEDROCK_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-}"
   export COMMERCE_BEDROCK_SESSION_TOKEN="${AWS_SESSION_TOKEN:-}"
   export COMMERCE_DEMO_NETWORK_INTERNAL=false
+  # A network made earlier (for example by `reset`, which starts only the database) keeps its old
+  # "internal" setting and would block Bedrock. Remove it; volumes and data are kept.
+  if [[ "$(docker network inspect "${project}_default" -f '{{.Internal}}' 2>/dev/null || true)" == true ]]; then
+    "${app[@]}" down >/dev/null 2>&1 || true
+  fi
   export COMMERCE_DEMO_API_MEMORY=640m
   if [[ -z "$COMMERCE_BEDROCK_ACCESS_KEY_ID" || -z "$COMMERCE_BEDROCK_SECRET_ACCESS_KEY" ]]; then
     stage "Bedrock credentials unavailable; rules and full-text fallback remain available"
@@ -227,6 +232,7 @@ case "$command_name" in
         exit 1
       fi
       "${app[@]}" stop database
+      "${app[@]}" down >/dev/null 2>&1 || true
     fi ;;
   *) echo 'Usage: bash scripts/demo.sh [scenarios|reset|stop|db|health]' >&2; exit 2 ;;
 esac

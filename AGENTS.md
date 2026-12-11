@@ -127,6 +127,9 @@ in `docs/operations.md`), then confirm the new run is green.
   disposable `COMMERCE_TEST_DATABASE_URL` (`--recording` for the demo seed). Release gate with live Bedrock:
   `COMMERCE_LIVE_BEDROCK=1 .venv/bin/python -B scripts/commerce_copilot_browser.py --live-bedrock` (spend cap $1).
   Check Langfuse afterwards with `scripts/verify_langfuse_traces.py <from-time> --expect-turns N`.
+  The `--live-bedrock` gate first builds the app image fresh and checks it can read its runtime config
+  (`scripts/verify_image_runtime.py`, also a CI step). Every file the app reads from `config/` must be listed in
+  `decisionops/runtime_config.py` and copied by `docker/Dockerfile.app`; a test keeps these in step.
 - Regenerate the portfolio results and CV line: `make report`.
 - Smoke the decision logic before running larger evaluation suites: `make eval`
 - Regenerate the architecture diagram: `.venv/bin/python scripts/export_workflow_diagram.py`.

@@ -307,6 +307,10 @@ def create_app(
             if owned:
                 (registry.engine if registry else engine).dispose()
 
+    # Fail at startup, not on the first request, when a file the app reads is missing.
+    from decisionops import runtime_config
+
+    runtime_config.validate()
     app = FastAPI(
         title="DecisionOps Commerce",
         lifespan=lifespan,
@@ -427,8 +431,13 @@ def create_app(
 
     @app.get("/ready")
     def readiness():
+        from decisionops import runtime_config
         from decisionops.store.schema_readiness import validate_readiness, SchemaNotReady
 
+        try:
+            runtime_config.validate()
+        except runtime_config.RuntimeConfigError:
+            raise HTTPException(503, "Runtime configuration is missing or invalid") from None
         try:
             if registry is not None:
                 if not registry.ready():

@@ -313,8 +313,12 @@ for (const scenario of [
 test('staff cannot switch cases while an order check is pending', async ({ page }) => {
   await login(page);
   const queue = page.getByRole('region', { name: 'Delivery cases', exact: true });
-  await queue.getByRole('button', { name: /^#FR-10486/ }).click();
   const selection = page.getByTestId('selected-case');
+  // The workspace opens the first case on its own; a late answer for it must not overwrite the
+  // person's click, so wait until that initial selection has loaded before choosing another.
+  await expect(selection).toHaveAttribute('data-case-id', /CASE-/);
+  await expect(selection).not.toContainText('Loading case');
+  await queue.getByRole('button', { name: /^#FR-10486/ }).click();
   await expect(selection).toContainText('#FR-10486');
   let release!: () => void;
   let entered!: () => void;

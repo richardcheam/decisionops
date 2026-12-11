@@ -41,6 +41,12 @@ def main():
     args = parser.parse_args()
     if args.live_bedrock and os.environ.get("COMMERCE_LIVE_BEDROCK") != "1":
         parser.error("Live Bedrock costs money: set COMMERCE_LIVE_BEDROCK=1 to allow it")
+    if args.live_bedrock:
+        # The story runs the app from this checkout, where config/ always exists. A release gate
+        # must also prove the built image can read what it needs, so it builds the image fresh.
+        subprocess.run(
+            [sys.executable, "-B", "scripts/verify_image_runtime.py"], cwd=ROOT, check=True
+        )
     url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
     if not url:
         parser.error("Set isolated COMMERCE_TEST_DATABASE_URL")

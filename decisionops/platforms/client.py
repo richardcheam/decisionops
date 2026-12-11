@@ -12,7 +12,9 @@ from pathlib import Path
 
 from decisionops.platforms.tokens import WriteRefused
 
-CONFIG = Path(__file__).resolve().parents[2] / "config/platforms.toml"
+CONFIG = (
+    Path(__file__).resolve().parents[2] / "config/platforms.toml"
+)  # listed in decisionops/runtime_config.py
 
 
 @lru_cache(maxsize=1)
