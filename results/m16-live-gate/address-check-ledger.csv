@@ -1,0 +1,5 @@
+model,provider_status,calls,usd
+amazon.titan-embed-text-v2:0,available,176,0.000178
+eu.amazon.nova-micro-v1:0,available,38,0.000723
+eu.mistral.pixtral-large-2502-v1:0,available,4,0.023300
+(3 rows)
