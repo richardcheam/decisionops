@@ -56,9 +56,15 @@ Type each line, or press its suggestion chip:
    would resolve (Shadow) or has resolved (On), next to what needs you. Open
    the policy from the header badge to switch Off, Shadow or On, set the limit
    in euros and the undo window in minutes.
-4. **“Why is FR-10508 different?”** The conflict card lists each source,
-   the model-read findings with their confidence, and what the person must
-   verify. The case stays with staff.
+4. **“Why is FR-10508 different?”** The conflict card lists each source and
+   the findings **grouped by source**: the customer’s photo of the delivery
+   notice, the carrier’s proof-of-delivery photo and signature, and the
+   carrier’s recorded delivery location (a carrier record, not a model
+   reading). Model-read findings show their confidence; a photo not read yet is
+   marked “not read yet”. Any text found inside a photo appears as quoted
+   “Text in the photo”, never as an instruction. Staff never upload evidence.
+   Press **Ask the customer for a photo** to send one fixed message; the
+   customer then adds a photo to their own case. The case stays with staff.
 5. **“Reply to the customers and file the carrier claim”.** Replies come from
    fixed templates and appear only where a customer conversation exists. The
    claim appears once a replacement has been created for a verified loss.
@@ -118,6 +124,14 @@ verified separately through the same metered adapter.
   pick shipment and carrier reads. The coordinator joins those records with
   the order items, stock and store policy. Application rules verify the exact
   approved proposal before the worker makes the replacement reservation.
+- **Optional, Camille attaches a photo.** After the report is understood,
+  **Describe a delivery problem**, write what happened and continue. Under
+  **Add photos (optional, up to 3)** choose what the photo shows and attach a
+  JPEG, PNG or WebP (HEIC is refused with a message; location data is removed).
+  Submit the report. The worker reads the photo when the case opens; show it
+  in the Copilot or classic evidence list as a **Customer photo**, marked
+  model-read with a confidence, or “not read yet” when no vision model is set
+  up. Nothing in a photo can approve or create anything.
 - **Show.** In Langfuse, open the matching lost-shipment investigation and its
   Nova generations. The rehearsal’s Lyon trace is `5cd863f3a7f920daaee1a423452c48d0`. Back in Camille’s **My cases**, show the replacement
   created update. The shipment has yet to go out. Budget for the Nova calls.
@@ -143,18 +157,23 @@ docker compose --env-file /dev/null -p "$COMMERCE_DEMO_PROJECT" \
 ### 3. Saint-Denis, check a conflicting delivery record
 
 - **Staff.** Open `FR-10508`. In **Timeline**, expand the events and choose
-  **Read carrier note** on the supplied carrier record. In **Visual evidence**
-  select **Proof of delivery** and upload [the fictional proof](../data/commerce/evidence-v1/dev-slip-1.png).
-  Then choose **Investigate shipment**.
+  **Read carrier note** on the supplied carrier record. **Visual evidence**
+  lists the photos by source: the customer’s photo of the delivery notice
+  (the seed attaches it as Yanis’s) and the carrier’s proof of delivery with
+  its signature, which the worker fetches through the carrier port. Staff
+  cannot upload evidence; **Ask the customer for a photo** sends one fixed
+  message. Show **Show photo** on each, then choose **Investigate shipment**.
 - **Customer, Yanis.** Open the same order’s case. Show that the shop is
   checking the tracking and has not promised a replacement.
 - **What runs.** Nova interprets the signed dispatcher note. Tesseract reads
   the printed proof locally. Nova tries to match findings to the OCR lines.
-  If that leaves gaps, Pixtral reads the image. A model finding remains marked
-  as a model reading. The verified carrier events disagree, so the rules
-  keep the case for staff review. Open the carrier-note and visual generations
+  If that leaves gaps, Pixtral reads the image. The same worker reads the
+  customer’s photo of the notice (a **Photo reading** trace). A model finding
+  remains marked as a model reading, with its source. The verified carrier
+  events disagree, so the rules keep the case for staff review; neither photo
+  changes a decision. Open the carrier-note and photo-reading generations
   around the recording timestamp, then the blocked investigation trace.
-  Budget for Nova and potentially one Pixtral call on the proof.
+  Budget for Nova and up to three Pixtral reads (notice, proof, signature).
 
 ### 4. Compare the approval policy in Shadow mode
 
@@ -178,9 +197,10 @@ docker compose --env-file /dev/null -p "$COMMERCE_DEMO_PROJECT" \
 
 - **Customer, Camille.** Open `FR-10513`. The customer’s report says the
   parcel eventually arrived with a torn tote.
-- **Staff.** Upload [the fictional damage photo](../data/commerce/evidence-v1/dev-damage-0.png)
-  as **Damage photo**. Under **Resolution options → Verify an item problem**,
-  record **Damaged item** after inspecting the evidence. Select **Check
+- **Staff.** The seed gives Camille’s case her photo of the tear under
+  **Visual evidence → Customer photos**. Under **Resolution options → Verify
+  an item problem**, record **Damaged item** by choosing that photo from the
+  list (a typed reference is not accepted). Select **Check
   available options**, review the choices and propose the one you choose.
   Approve and confirm separately. Show the resulting customer update.
 - **What runs.** Pixtral reads the image. Store rules decide which choices are
