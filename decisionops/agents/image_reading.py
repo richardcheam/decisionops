@@ -121,6 +121,7 @@ def read_pending(engine, store_id, vision, *, text_model=None, limit=3, clock_fn
                 "visual_evidence_read",
                 {
                     "source_id": source_id,
+                    "image_id": row["id"],
                     "kind": row["kind"],
                     "source": row["source"],
                     "findings": result["findings"],

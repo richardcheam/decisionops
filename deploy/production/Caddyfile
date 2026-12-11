@@ -24,7 +24,7 @@
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 	}
 
-	@photos path_regexp photos ^/customer-api/conversations/[^/]+/intake/[^/]+/photos$
+	@photos path_regexp photos ^/customer-api/(conversations/[^/]+/intake/[^/]+|cases/[^/]+)/photos$
 	handle @photos {
 		request_body {
 			max_size 7MB

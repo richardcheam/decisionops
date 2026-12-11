@@ -724,10 +724,9 @@ export function StaffWorkspace({ demo }: { demo?: DemoSession }) {
               generation: active!.generation, source_id,
             }))}
             publicDemo={Boolean(demo)}
-            onReadVisual={(kind, format, encoded) => perform(() => request("/api/cases/" + active!.id + "/visual-evidence", {
-              generation: active!.generation, kind, format, encoded,
-            }))}
-            onEvidencePreview={source => request("/api/cases/" + active!.id + "/visual-evidence/" + encodeURIComponent(source))}
+            onListImages={() => request("/api/cases/" + active!.id + "/evidence-images")}
+            onImagePreview={image => request("/api/cases/" + active!.id + "/evidence-images/" + encodeURIComponent(image))}
+            onAskPhoto={async () => { await request("/api/cases/" + active!.id + "/ask-customer-photo", {}); }}
             onLoadResolutions={() => request("/api/cases/" + active!.id + "/resolution-options")}
             onSelectResolution={(generation, action, override_code, override_note) => perform(() =>
               request("/api/cases/" + active!.id + "/resolution-proposal", { generation, action, override_code, override_note }))}

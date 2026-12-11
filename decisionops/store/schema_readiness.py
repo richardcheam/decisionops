@@ -79,6 +79,7 @@ def expected_type(column):
         (sa.Date, "date"),
         (HalfVector, "halfvec"),
         (TSVECTOR, "tsvector"),
+        (sa.Float, "float8"),
         (sa.Numeric, "numeric"),
         (sa.String, "varchar"),
     ):

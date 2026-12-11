@@ -214,6 +214,7 @@ def case(c, customer, store, identity):
         text = "We received your report. Staff will check what happened."
         status = "received"
     from decisionops.chat.conflict_questions import pending_question
+    from decisionops.store.photo_requests import photo_requested
 
     question = pending_question(c, identity)
     return {
@@ -224,6 +225,7 @@ def case(c, customer, store, identity):
         "text": text,
         "replacement_created": created,
         **({"conflict_question": question} if question else {}),
+        **({"photo_requested": True} if photo_requested(c, store, identity) else {}),
         "shipped": False,
     }
 

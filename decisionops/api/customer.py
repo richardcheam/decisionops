@@ -112,6 +112,34 @@ def install(
     def case(case_id: str, identity: str = Depends(principal)):
         return run(lambda c: customer.case(c, identity, store_id, case_id), True)
 
+    class CasePhoto(StrictBody):
+        kind: Literal["damage", "wrong_item", "label"]
+        encoded: Annotated[str, Field(min_length=32, max_length=7_000_000)]
+
+    @api.post("/cases/{case_id}/photos", dependencies=[Depends(mutation)])
+    def add_case_photo(case_id: str, body: CasePhoto, identity: str = Depends(principal)):
+        import base64
+        import binascii
+
+        from decisionops.domain.evidence_images import ImageRejected
+        from decisionops.store import photo_requests
+
+        if public:
+            raise HTTPException(403, "Photo upload is turned off in the public demo")
+        try:
+            data = base64.b64decode(body.encoded, validate=True)
+        except (binascii.Error, ValueError):
+            raise HTTPException(422, "The photo could not be read") from None
+        try:
+            image = run(
+                lambda c: photo_requests.customer_add_photo(
+                    c, store_id, case_id, identity, body.kind, data
+                )
+            )
+        except ImageRejected as error:
+            raise HTTPException(422, str(error)) from None
+        return {"id": image, "kind": body.kind}
+
     class ConflictAnswer(StrictBody):
         answer: Annotated[str, Field(min_length=1, max_length=1000)]
 
