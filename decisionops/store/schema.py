@@ -260,6 +260,7 @@ evidence_images = sa.Table(
     sa.Column("height", sa.Integer, nullable=False),
     sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     sa.UniqueConstraint("store_id", "report_ref", "sha256", name="uq_evidence_image_once"),
+    sa.Index("ix_evidence_images_case", "case_id"),
 )
 verified_resolution_claims = sa.Table(
     "commerce_verified_resolution_claims",

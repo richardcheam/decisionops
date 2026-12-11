@@ -12,7 +12,10 @@ import sys
 ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
 CHECK = (
     "from decisionops import runtime_config as r; from decisionops.platforms.client import settings; "
-    "r.validate(); settings(); print('runtime config ok:', ', '.join(r.RUNTIME_CONFIG))"
+    "from decisionops.domain import evidence_images; "  # needs Pillow in the image
+    "r.validate(); settings(); evidence_images.sanitize(__import__('base64').b64decode("
+    "'/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k='"
+    ")); print('runtime config ok:', ', '.join(r.RUNTIME_CONFIG))"
 )
 
 
