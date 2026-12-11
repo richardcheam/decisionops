@@ -21,6 +21,7 @@ ROOTS = {
     "Resolution options",
     "Message routing",
     "Case insight",
+    "Photo reading",
 }
 
 

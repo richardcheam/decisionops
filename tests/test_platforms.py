@@ -5,6 +5,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import sqlalchemy as sa
 
 from test_copilot import MANAGER, chat, copilot_app, drain  # noqa: F401
 
@@ -105,7 +106,9 @@ def test_servers_offer_read_tools_and_token_gated_writes(platforms):
     }
     assert offered["get_order"].readOnlyHint and offered["get_stock"].readOnlyHint
     assert not offered["create_replacement"].readOnlyHint
-    assert set(tools(carrier)) == {"tracking_events", "file_claim"}
+    offered_carrier = tools(carrier)
+    assert set(offered_carrier) == {"tracking_events", "proof_of_delivery", "file_claim"}
+    assert offered_carrier["proof_of_delivery"].readOnlyHint
 
 
 def test_mcp_reads_match_the_in_process_adapter(platforms):
@@ -217,3 +220,111 @@ def test_no_model_facing_module_can_mint_a_write_token():
                 if isinstance(node, ast.ImportFrom) and node.module and "platforms" in node.module:
                     names = {alias.name for alias in node.names}
                     assert not names & minting, f"{path} imports {names & minting}"
+
+
+def _jpeg(color):
+    from io import BytesIO
+
+    from PIL import Image
+
+    out = BytesIO()
+    Image.new("RGB", (80, 60), color).save(out, "JPEG")
+    return out.getvalue()
+
+
+def _seed_proof(engine, shipment, **values):
+    import datetime as dt
+
+    with engine.begin() as c:
+        c.execute(
+            sa.text(
+                "INSERT INTO commerce_carrier_proofs (id, shipment_id, delivered_at, photo, signature,"
+                " latitude, longitude, location_label) VALUES (:id, :s, :d, :p, :g, :la, :lo, :lab)"
+            ),
+            {
+                "id": "POD-" + shipment,
+                "s": shipment,
+                "d": dt.datetime(2026, 11, 20, 14, 5, tzinfo=dt.timezone.utc),
+                "p": values.get("photo"),
+                "g": values.get("signature"),
+                "la": 45.76,
+                "lo": 4.83,
+                "lab": "Front door, 12 rue Fictive, Lyon",
+            },
+        )
+
+
+def test_proof_of_delivery_over_mcp_equals_in_process_and_imports_as_carrier_source(platforms):
+    import base64
+
+    from decisionops.agents import image_reading
+    from decisionops.platforms.fictional import DemoCarrier
+    from decisionops.store import schema as db
+
+    engine, _, _, carrier = platforms
+    with engine.connect() as c:
+        cases = c.execute(
+            sa.text(
+                "SELECT id, request->>'shipment_id' FROM commerce_cases WHERE request ? 'shipment_id'"
+            )
+        ).all()
+    case_id, shipment = next((a, b) for a, b in cases if b)
+    assert carrier.proof_of_delivery(shipment) is None
+    _seed_proof(engine, shipment, photo=_jpeg("tan"), signature=_jpeg("white"))
+    with engine.connect() as c:
+        local = DemoCarrier(c, STORE).proof_of_delivery(shipment)
+    assert carrier.proof_of_delivery(shipment) == local
+    assert local["location"]["label"].startswith("Front door")
+    assert base64.b64decode(local["photo"])[:3] == b"\xff\xd8\xff"
+
+    image_reading._no_proof.clear()
+    assert case_id in image_reading.import_carrier_proofs(
+        engine, STORE, carrier_factory=lambda connection, store: carrier, limit=50
+    )
+    again = image_reading.import_carrier_proofs(
+        engine, STORE, carrier_factory=lambda connection, store: carrier, limit=50
+    )
+    assert case_id not in again
+    with engine.connect() as c:
+        rows = c.execute(
+            sa.select(
+                db.evidence_images.c.source,
+                db.evidence_images.c.kind,
+                db.evidence_images.c.report_ref,
+            ).where(db.evidence_images.c.case_id == case_id)
+        ).all()
+    assert sorted((r[0], r[1]) for r in rows) == [
+        ("carrier", "proof_of_delivery"),
+        ("carrier", "signature"),
+    ]
+    assert {r[2] for r in rows} == {shipment}
+
+    class Vision:
+        model = "fake-vision"
+
+        def extract_image_json(self, instruction, features, image, schema):
+            return {
+                "findings": [
+                    {
+                        "field": "signature_present",
+                        "value": True,
+                        "confidence": 0.9,
+                        "region": {"left": 0.1, "top": 0.1, "right": 0.9, "bottom": 0.9},
+                    }
+                ]
+            }
+
+    image_reading._failed.clear()
+    assert len(image_reading.read_pending(engine, STORE, Vision(), limit=50)) >= 2
+    from decisionops.chat.copilot import _findings
+
+    with engine.connect() as c:
+        shown = _findings(c, case_id)
+    assert {f["source"] for f in shown} >= {
+        "Carrier photo (proof of delivery)",
+        "Carrier photo (signature)",
+        "Carrier proof of delivery",
+    }
+    assert any(
+        f["label"] == "carrier record" and f["value"].startswith("Front door") for f in shown
+    )

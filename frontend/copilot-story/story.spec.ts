@@ -69,7 +69,16 @@ test('the demo story runs end to end in /copilot', async ({ page }) => {
 
   // 4. Why is FR-10508 different?
   await send('Why is FR-10508 different?');
-  await expect(page.getByRole('region', { name: 'Conflict FR-10508' })).toContainText('What you need to verify');
+  const conflict = page.getByRole('region', { name: 'Conflict FR-10508' });
+  await expect(conflict).toContainText('What you need to verify');
+  // The customer's photo and the carrier's proof of delivery, each under its own source.
+  await expect(conflict.getByLabel('Customer photo (parcel label)')).toBeVisible({ timeout: 90_000 });
+  await expect(conflict.getByLabel('Carrier photo (proof of delivery)')).toBeVisible({ timeout: 90_000 });
+  await expect(conflict.getByLabel('Carrier proof of delivery', { exact: true })).toContainText('carrier record');
+  // Staff do not upload evidence: the only photo action is to ask the customer, one press.
+  expect(await conflict.getByRole('button').allTextContents()).toEqual(['Ask the customer for a photo']);
+  await conflict.getByRole('button', { name: 'Ask the customer for a photo' }).click();
+  await expect(conflict.getByRole('button', { name: 'Photo requested' })).toBeDisabled();
 
   // 5. Reply to the customers and file the carrier claim.
   await send('Reply to the customers and file the carrier claim');

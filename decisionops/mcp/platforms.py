@@ -105,6 +105,11 @@ def create_carrier_app(engine=None, *, store=None, token=None):
         """Read verified carrier tracking events for a shipment, oldest first."""
         return {"events": read("tracking_events", shipment_id)}
 
+    @server.tool(annotations=READ, structured_output=True)
+    def proof_of_delivery(shipment_id: Identifier) -> dict[str, Any]:
+        """Read the carrier's proof of delivery: photo, signature and location (or none)."""
+        return {"proof": read("proof_of_delivery", shipment_id)}
+
     @server.tool(annotations=WRITE, structured_output=True)
     def file_claim(write_token: WriteToken) -> dict[str, Any]:
         """File the claim draft a person approved. Needs a DecisionOps write token."""

@@ -225,6 +225,8 @@ case "$command_name" in
     stop_demo
     if docker volume inspect "${project}_database_data" >/dev/null 2>&1; then
       export COMMERCE_DEMO_RECORDING=1
+      # Reseed with the current code: an older built image would migrate and seed an older schema.
+      "${app[@]}" build --pull=false init
       "${app[@]}" up -d --wait --wait-timeout 60 database
       if ! "${app[@]}" run --rm --no-deps init sh -ec \
         'alembic upgrade head && python -B -m decisionops.store.demo_data'; then

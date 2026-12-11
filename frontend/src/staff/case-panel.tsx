@@ -92,8 +92,9 @@ type Props = {
   onUndoPolicyApproval?: () => void;
   onReadCarrierNote: (sourceId: string) => Promise<void>;
   publicDemo?: boolean;
-  onReadVisual: (kind: "slip" | "damage", format: "png" | "pdf", encoded?: string) => Promise<void>;
-  onEvidencePreview: (sourceId: string) => Promise<{encoded: string}>;
+  onListImages: () => Promise<{images: EvidenceImage[]}>;
+  onImagePreview: (imageId: string) => Promise<{encoded: string; media_type: string}>;
+  onAskPhoto: () => Promise<void>;
   onLoadResolutions: () => Promise<ResolutionRoster>;
   onSelectResolution: (generation: number, action: ResolutionAction, code?: OverrideCode, note?: string) => Promise<void>;
   onVerifyIssue: (claim: "damaged" | "wrong_item" | "missing_item", photo: string) => Promise<void>;
@@ -254,75 +255,63 @@ function CaseTimeline({ active, conflict, busy, onReadCarrierNote }: {
   </section>;
 }
 
-function VisualEvidence({active, busy, onReadVisual, onEvidencePreview, publicDemo}: Pick<Props, "busy" | "onReadVisual" | "onEvidencePreview" | "publicDemo"> & {active: Case}) {
+export type EvidenceImage = {id: string; source: "customer_photo" | "carrier"; kind: string; read: boolean; created_at: string};
+const sourceTitles: Record<string, string> = {customer_photo: "Customer photos", carrier: "Carrier photos"};
+const kindTitles: Record<string, string> = {damage: "Damage", wrong_item: "Wrong item", label: "Parcel label", proof_of_delivery: "Proof of delivery", signature: "Signature"};
+
+function VisualEvidence({active, busy, onListImages, onImagePreview, onAskPhoto}: Pick<Props, "busy" | "onListImages" | "onImagePreview" | "onAskPhoto"> & {active: Case}) {
   type Region = {left: number; top: number; right: number; bottom: number};
-  const [preview, setPreview] = useState<{id: string; encoded: string}>();
+  const [images, setImages] = useState<EvidenceImage[]>([]);
+  const [preview, setPreview] = useState<{id: string; encoded: string; media_type: string}>();
   const [failure, setFailure] = useState("");
-  const [reading, setReading] = useState(false);
+  const [asked, setAsked] = useState(false);
   const records = (active.events ?? []).filter(event => event.kind === "visual_evidence_read");
+  const reads = (active.events ?? []).length;
+  useEffect(() => {
+    let current = true;
+    void onListImages().then(result => { if (current) setImages(result.images); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [active.id, reads]);
+  const groups = (["customer_photo", "carrier"] as const).map(source => ({source, items: images.filter(image => image.source === source)}));
   return <section className="card">
     <h2>Visual evidence</h2>
-    <details>
-      <summary>Read a proof of delivery or damage photo</summary>
-      <form onSubmit={event => {
-        event.preventDefault();
-        const fields = new FormData(event.currentTarget);
-        const kind = fields.get("kind") === "damage" ? "damage" : "slip";
-        if (publicDemo) {
-          setReading(true);
-          void onReadVisual(kind, "png").finally(() => setReading(false));
-          return;
-        }
-        const file = fields.get("file");
-        if (!(file instanceof File) || !file.size || file.size > 2000000) {
-          setFailure("Choose a PNG or single-page PDF up to 2 MB.");
-          return;
-        }
-        setFailure("");
-        setReading(true);
-        const reader = new FileReader();
-        reader.onerror = () => { setFailure("Could not read the file."); setReading(false); };
-        reader.onload = () => {
-          const encoded = String(reader.result).split(",", 2)[1] ?? "";
-          void onReadVisual(
-            kind,
-            file.name.toLowerCase().endsWith(".pdf") ? "pdf" : "png", encoded,
-          ).finally(() => setReading(false));
-        };
-        reader.readAsDataURL(file);
-      }}>
-        <label>Evidence type <select name="kind"><option value="slip">Proof of delivery</option><option value="damage">Damage photo</option></select></label>
-        {publicDemo ? <p>The demo uses a supplied fictional sample.</p> :
-          <label>Evidence file <input type="file" name="file" accept=".png,.pdf" required /></label>}
-        <button type="submit" className="quiet" disabled={busy || reading}>{reading ? "Reading…" : "Read evidence"}</button>
-      </form>
-    </details>
+    <p className="muted">Photos come from the customer and the carrier. Staff do not upload evidence.</p>
+    {groups.map(({source, items}) => <div key={source} aria-label={sourceTitles[source]}>
+      <h3>{sourceTitles[source]}</h3>
+      {!items.length && <p className="muted">{source === "carrier" ? "No proof of delivery from the carrier yet." : "No customer photos yet."}</p>}
+      {items.map(image => {
+        const record = records.find(event => event.details.image_id === image.id);
+        const findings = Array.isArray(record?.details.findings) ? record!.details.findings as {
+          field: string; value: string | boolean; region?: Region; needs_staff_review: boolean;
+        }[] : [];
+        return <article key={image.id}>
+          <h4>{kindTitles[image.kind] ?? image.kind}</h4>
+          {image.read ? <>
+            <p>Model-read findings</p>
+            <ul>{findings.map(finding => <li key={finding.field}>
+              {finding.field.replaceAll("_", " ")} · {String(finding.value)}
+              {finding.needs_staff_review && " · needs staff verification"}
+            </li>)}</ul>
+          </> : <p>Not read yet. Please look at the photo yourself.</p>}
+          <button type="button" className="quiet" onClick={() => {
+            setFailure("");
+            void onImagePreview(image.id).then(result => setPreview({id: image.id, ...result})).catch(error => setFailure(String(error.message)));
+          }}>Show photo</button>
+          {preview?.id === image.id && <figure className="staff-evidence-highlight">
+            <img src={"data:" + preview.media_type + ";base64," + preview.encoded} alt={(kindTitles[image.kind] ?? image.kind) + " photo"} />
+            <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-label="Highlighted findings">
+              {findings.filter(finding => finding.region).map(({field, region}) => <rect key={field} x={region!.left} y={region!.top}
+                width={region!.right - region!.left} height={region!.bottom - region!.top}><title>{field.replaceAll("_", " ")}</title></rect>)}
+            </svg>
+          </figure>}
+        </article>;
+      })}
+    </div>)}
+    <button type="button" className="quiet" disabled={busy || asked} onClick={() => {
+      setFailure("");
+      void onAskPhoto().then(() => setAsked(true)).catch(error => setFailure(String(error.message)));
+    }}>{asked ? "Photo requested" : "Ask the customer for a photo"}</button>
     {failure && <p role="alert">{failure}</p>}
-    {records.map(event => {
-      const id = String(event.details.source_id);
-      const findings = Array.isArray(event.details.findings) ? event.details.findings as {
-        field: string; value: string | boolean; region: Region; needs_staff_review: boolean;
-      }[] : [];
-      return <article key={id}>
-        <h3>{event.details.kind === "damage" ? "Damage photo" : "Proof of delivery"}</h3>
-        <p>Model-read findings</p>
-        <ul>{findings.map(finding => <li key={finding.field}>
-          {finding.field.replaceAll("_", " ")} · {String(finding.value)}
-          {finding.needs_staff_review && " · needs staff verification"}
-        </li>)}</ul>
-        <button type="button" className="quiet" onClick={() => {
-          setFailure("");
-          void onEvidencePreview(id).then(image => setPreview({ id, ...image })).catch(error => setFailure(String(error.message)));
-        }}>Show highlighted evidence</button>
-        {preview?.id === id && <figure className="staff-evidence-highlight">
-          <img src={"data:image/png;base64," + preview.encoded} alt="Case evidence" />
-          <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-label="Highlighted findings">
-            {findings.map(({field, region}) => <rect key={field} x={region.left} y={region.top}
-              width={region.right - region.left} height={region.bottom - region.top}><title>{field.replaceAll("_", " ")}</title></rect>)}
-          </svg>
-        </figure>}
-      </article>;
-    })}
   </section>;
 }
 
@@ -384,12 +373,18 @@ type ResolutionRoster = {
   };
 };
 
-function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution, onVerifyIssue }: Pick<Props, "busy" | "onLoadResolutions" | "onSelectResolution" | "onVerifyIssue"> & {active: Case}) {
+function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution, onVerifyIssue, onListImages }: Pick<Props, "busy" | "onLoadResolutions" | "onSelectResolution" | "onVerifyIssue" | "onListImages"> & {active: Case}) {
+  const [damagePhotos, setDamagePhotos] = useState<EvidenceImage[]>([]);
   const [overrideCode, setOverrideCode] = useState<OverrideCode>("");
   const [overrideNote, setOverrideNote] = useState("");
   const [roster, setRoster] = useState<ResolutionRoster>();
   const [claim, setClaim] = useState<"damaged" | "wrong_item" | "missing_item">("damaged");
   const [photo, setPhoto] = useState("");
+  useEffect(() => {
+    let current = true;
+    void onListImages().then(result => { if (current) setDamagePhotos(result.images.filter(image => image.kind === "damage")); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [active.id, active.generation]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   async function load() {
@@ -456,7 +451,10 @@ function ResolutionChoices({ active, busy, onLoadResolutions, onSelectResolution
           <option value="wrong_item">Wrong item</option>
           <option value="missing_item">Missing item</option>
         </select></label>
-        {claim === "damaged" && <label>Photo reference <input required maxLength={128} value={photo} onChange={event => setPhoto(event.target.value)} /></label>}
+        {claim === "damaged" && (damagePhotos.length ? <label>Damage photo <select required value={photo} onChange={event => setPhoto(event.target.value)}>
+          <option value="">Choose a photo</option>
+          {damagePhotos.map(image => <option key={image.id} value={image.id}>{sourceTitles[image.source].replace(/s$/, "")} · {new Date(image.created_at).toLocaleString("en-GB")}</option>)}
+        </select></label> : <p className="muted">No damage photo from the customer or the carrier yet. Ask the customer for one.</p>)}
         <button className="quiet" type="submit" disabled={busy || (claim === "damaged" && !photo.trim())}>Record verified issue</button>
       </form>
     </details>

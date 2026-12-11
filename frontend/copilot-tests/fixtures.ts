@@ -46,8 +46,10 @@ const batches: Record<string, unknown> = { 'BATCH-SHADOW': batch, 'BATCH-OFF': b
 const conflict = { type: 'conflict', case_id: 'CASE-8', order: 'FR-10508', unresolved: 'The sources disagree about whether the parcel arrived.',
   suggestion: 'Reconcile the carrier records before promising a replacement.', draft_question: 'Do you have a locker, pickup point or neighbour who might have accepted your parcel?',
   sources: [{ source: 'Carrier scan', says: 'delivered' }, { source: 'Carrier scan', says: 'lost' }, { source: 'Proof of delivery', says: 'Signed at the reception desk' }],
-  findings: [{ source: 'Carrier note', field: 'Delivered to', value: 'reception desk', confidence: 0.91, needs_staff_review: false, label: 'model-read' },
-    { source: 'Proof of delivery photo', field: 'Signature present', value: true, confidence: 0.58, needs_staff_review: true, label: 'model-read' }],
+  findings: [{ source: 'Carrier note', field: 'Delivered to', value: 'reception desk', confidence: 0.91, needs_staff_review: false, label: 'model-read', quote: null },
+    { source: 'Customer photo (parcel label)', field: 'Address matches', value: false, confidence: 0.88, needs_staff_review: false, label: 'model-read', quote: null },
+    { source: 'Carrier photo (proof of delivery)', field: 'Signature present', value: true, confidence: 0.58, needs_staff_review: true, label: 'model-read', quote: null },
+    { source: 'Carrier proof of delivery', field: 'Delivery location', value: 'Reception desk, Saint-Denis', confidence: null, needs_staff_review: false, label: 'carrier record', quote: null }],
   verify: ['Which record is right about whether the parcel arrived', 'Model-read findings below the confidence threshold'] };
 const drafts = [
   { type: 'draft', kind: 'customer_reply', case_id: 'CASE-8', order: 'FR-10508', customer: 'Yanis', text: conflict.draft_question, conflict_question: true, can_send: true },
@@ -95,6 +97,7 @@ export async function mockApi(page: Page) {
     }
     if (path.startsWith('/api/copilot/cases/')) return json(route, { activity,
       cards: path.includes('CASE-2') ? [incomplete, unchecked] : [investigation, evidence, proposal] });
+    if (path === '/api/cases/CASE-8/ask-customer-photo') return json(route, { status: 'sent' });
     if (path.startsWith('/api/copilot/batches/')) return json(route, batches[path.split('/').pop()!]);
     if (path === '/api/approval-policy') return json(route, { policy: { version: 2, mode: 'shadow', rules: { actions: ['replace', 'refund'], limit_minor: 3000, undo_minutes: 10 } },
       shadow: { statistics: { reviewed: 18, agreed: 18, unsafe: 0 } } });

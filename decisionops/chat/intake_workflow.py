@@ -259,6 +259,9 @@ def advance(
                     {"intake_id": intake_id},
                     now,
                 )
+            from decisionops.agents.image_reading import link_to_case
+
+            link_to_case(connection, store, intake_id, case_id)
             state.update(phase="filed", case_id=case_id)
     response = public({"id": intake_id, "state": state})
     state[operation] = {"request_id": request_id, "message": answer, "response": response}

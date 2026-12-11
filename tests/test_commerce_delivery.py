@@ -571,13 +571,15 @@ class DeliveryTests(unittest.TestCase):
                 ["Nobody accepted it."],
             )
 
-    def test_visual_findings_and_preview_stay_with_the_owned_case(self):
-        import base64
-        from unittest.mock import patch
+    def test_staff_cannot_upload_evidence_and_images_stay_with_the_owned_case(self):
+        from datetime import datetime, timezone
+        from io import BytesIO
 
         from fastapi.testclient import TestClient
+        from PIL import Image
 
         from decisionops.api.app import create_app
+        from decisionops.domain import evidence_images
         from decisionops.domain.cases import open_case
         from decisionops.domain.read_tools import AssessmentRequest
 
@@ -587,58 +589,83 @@ class DeliveryTests(unittest.TestCase):
             other = open_case(
                 c, AssessmentRequest("OVERDUE", "PARCEL-OVERDUE", {"canvas-tote": 1}), NOW
             )
-
-        region = {"left": 0.1, "top": 0.2, "right": 0.7, "bottom": 0.9}
-
-        class Vision:
-            model = "fictional-vision"
-
-            def extract_image_json(self, *_):
-                return {
-                    "findings": [
-                        {
-                            "field": "damage_visible",
-                            "value": True,
-                            "confidence": 0.4,
-                            "region": region,
-                        }
-                    ]
-                }
-
-        image = (ROOT / "data/commerce/evidence-v1/dev-damage-0.png").read_bytes()
-        encoded = base64.b64encode(image).decode("ascii")
-        staff = ("staff", "fictional-test-password")
-        with (
-            patch.dict(os.environ, {"COMMERCE_LOCAL_VISION_MODEL": "fictional-vision"}),
-            patch("decisionops.llm.model.ChatModel.from_environment", return_value=Vision()),
-            TestClient(create_app(self.engine, username=staff[0], password=staff[1])) as client,
-        ):
-            base = "/api/cases/" + case["id"]
-            body = {
-                "kind": "damage",
-                "format": "png",
-                "encoded": encoded,
-                "generation": case["generation"],
-            }
-            self.assertEqual(client.post(base + "/visual-evidence", json=body).status_code, 401)
-            result = client.post(base + "/visual-evidence", auth=staff, json=body)
-            self.assertEqual(result.status_code, 200, result.text)
-            result = result.json()
-            self.assertEqual(result["findings"][0]["region"], region)
-            self.assertTrue(result["findings"][0]["needs_staff_review"])
-            detail = client.get(base, auth=staff).json()
-            self.assertIsNone(detail["proposal"])
-            source = result["source_id"]
-            self.assertEqual(
-                client.get(base + "/visual-evidence/" + source, auth=staff).json(),
-                {"encoded": encoded},
+            out = BytesIO()
+            Image.new("RGB", (40, 30), "red").save(out, "JPEG")
+            image = evidence_images.add_image(
+                c,
+                "demo-store",
+                "draft",
+                "customer_photo",
+                "damage",
+                out.getvalue(),
+                customer_id="camille",
+                case_id=case["id"],
+                now=datetime(2026, 12, 1, tzinfo=timezone.utc),
             )
+        staff = ("staff", "fictional-test-password")
+        with TestClient(create_app(self.engine, username=staff[0], password=staff[1])) as client:
+            base = "/api/cases/" + case["id"]
+            body = {"kind": "damage", "format": "png", "encoded": "A" * 64, "generation": 0}
+            # Staff upload is gone: nothing accepts a POST on this path any more.
+            self.assertIn(
+                client.post(base + "/visual-evidence", auth=staff, json=body).status_code,
+                (404, 405),
+            )
+            self.assertEqual(client.get(base + "/evidence-images").status_code, 401)
+            listed = client.get(base + "/evidence-images", auth=staff).json()["images"]
+            self.assertEqual(
+                [(i["id"], i["source"], i["kind"], i["read"]) for i in listed],
+                [(image, "customer_photo", "damage", False)],
+            )
+            shown = client.get(base + "/evidence-images/" + image, auth=staff).json()
+            self.assertEqual(shown["media_type"], "image/jpeg")
             self.assertEqual(
                 client.get(
-                    "/api/cases/" + other["id"] + "/visual-evidence/" + source, auth=staff
+                    "/api/cases/" + other["id"] + "/evidence-images/" + image, auth=staff
                 ).status_code,
                 404,
             )
+            self.assertEqual(
+                client.get("/api/cases/" + other["id"] + "/evidence-images", auth=staff).json()[
+                    "images"
+                ],
+                [],
+            )
+            # A typed reference is not evidence: only a damage photo on this case is accepted.
+            verify = base + "/resolution-verification"
+            generation = client.get(base, auth=staff).json()["generation"]
+            for reference in ("fictional-damage-photo-1", "IMG-unknown"):
+                refused = client.post(
+                    verify,
+                    auth=staff,
+                    json={
+                        "generation": generation,
+                        "claim_type": "damaged",
+                        "photo_reference": reference,
+                    },
+                )
+                self.assertEqual(refused.status_code, 422, refused.text)
+            other_generation = client.get("/api/cases/" + other["id"], auth=staff).json()[
+                "generation"
+            ]
+            self.assertEqual(
+                client.post(
+                    "/api/cases/" + other["id"] + "/resolution-verification",
+                    auth=staff,
+                    json={
+                        "generation": other_generation,
+                        "claim_type": "damaged",
+                        "photo_reference": image,
+                    },
+                ).status_code,
+                422,
+            )
+            accepted = client.post(
+                verify,
+                auth=staff,
+                json={"generation": generation, "claim_type": "damaged", "photo_reference": image},
+            )
+            self.assertEqual(accepted.status_code, 200, accepted.text)
 
     def test_portfolio_seed_has_three_cases_and_keeps_existing_fixture_profile(self):
         from decisionops.store.delivery import queue

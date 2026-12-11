@@ -979,100 +979,62 @@ def create_app(
                 connection, case_id, body.generation, body.source_id, note, findings, actor
             )
 
-    class VisualEvidenceRead(StrictBody):
-        kind: Literal["slip", "damage"]
-        format: Literal["png", "pdf"]
-        encoded: Annotated[str, Field(min_length=32, max_length=2_666_668)] | None = None
-        generation: Annotated[int, Field(ge=0)]
-
-    @router.post("/cases/{case_id}/visual-evidence", dependencies=[Depends(mutation)])
-    def extract_case_image(case_id: str, body: VisualEvidenceRead, actor: str = Depends(staff)):
-        import base64
-        from pathlib import Path
-        from tempfile import TemporaryDirectory
-
-        from decisionops.domain.cases import clock, event
-        from decisionops.domain.visual_evidence import load_visual, read_visual_evidence
-        from decisionops.llm.model import ChatModel
-
-        vision_name = os.environ.get("COMMERCE_LOCAL_VISION_MODEL")
-        if not bedrock and (public or not vision_name):
-            raise HTTPException(503, "No vision model is available to read an attachment")
+    @router.get("/cases/{case_id}/evidence-images")
+    def case_evidence_images(case_id: str, actor: str = Depends(staff)):
         with transaction(readonly=True) as connection:
             authorize_case(connection, case_id)
-            case = show_case(connection, case_id)
-            if case["generation"] != body.generation:
-                raise HTTPException(409, "Case changed. Reload before reading evidence.")
-        source_id = identifier("VISUAL")
-        try:
-            if public:
-                if body.encoded is not None or body.format != "png":
-                    raise HTTPException(422, "Use a supplied fictional sample in the public demo.")
-                sample = (
-                    Path(__file__).resolve().parents[2]
-                    / "data/commerce/evidence-v1"
-                    / f"dev-{body.kind}-0.png"
+            table = db.evidence_images
+            rows = connection.execute(
+                sa.select(
+                    table.c.id,
+                    table.c.source,
+                    table.c.kind,
+                    table.c.created_at,
+                    db.visual_evidence.c.id.label("read_id"),
                 )
-                content = sample.read_bytes()
-            else:
-                if body.encoded is None:
-                    raise HTTPException(422, "Choose an attachment first.")
-                content = base64.b64decode(body.encoded, validate=True)
-            with TemporaryDirectory(prefix="decisionops-image-") as directory:
-                upload = Path(directory) / ("evidence." + body.format)
-                upload.write_bytes(content)
-                preview, _, _ = load_visual(upload)
-                png = Path(directory) / "preview.png"
-                png.write_bytes(preview)
-                vision = (
-                    PublicBedrockModel("vision")
-                    if bedrock
-                    else ChatModel.from_environment(model=vision_name, provider="ollama")
-                )
-                result = read_visual_evidence(
-                    png,
-                    body.kind,
-                    source_id=source_id,
-                    threshold=0.8,
-                    vision=vision,
-                    text_model=model
-                    if model is not None and model.provider in {"ollama", "bedrock"}
-                    else None,
-                    context={"ordered_items": case["request"]["items"]},
-                )
-        except (ValueError, TimeoutError):
-            raise HTTPException(
-                422, "Could not read this evidence as a PNG or single-page PDF"
-            ) from None
+                .outerjoin(db.visual_evidence, db.visual_evidence.c.image_id == table.c.id)
+                .where(table.c.store_id == store_id, table.c.case_id == case_id)
+                .order_by(table.c.created_at, table.c.id)
+            ).mappings()
+            return {
+                "images": [
+                    {
+                        "id": row["id"],
+                        "source": row["source"],
+                        "kind": row["kind"],
+                        "read": row["read_id"] is not None,
+                        "created_at": row["created_at"].isoformat(),
+                    }
+                    for row in rows
+                ]
+            }
+
+    @router.get("/cases/{case_id}/evidence-images/{image_id}")
+    def case_evidence_image(case_id: str, image_id: str, actor: str = Depends(staff)):
+        import base64
+
+        from decisionops.domain import evidence_images
+
+        with transaction(readonly=True) as connection:
+            authorize_case(connection, case_id)
+            image = evidence_images.read_image(connection, store_id, image_id)
+            if image is None or image["case_id"] != case_id:
+                raise HTTPException(404, "Case image not found")
+            return {
+                "encoded": base64.b64encode(bytes(image["content"])).decode("ascii"),
+                "media_type": image["media_type"],
+            }
+
+    @router.post("/cases/{case_id}/ask-customer-photo", dependencies=[Depends(mutation)])
+    def ask_customer_photo(case_id: str, actor: str = Depends(staff)):
+        from decisionops.store import photo_requests
+
         with transaction() as connection:
             authorize_case(connection, case_id, True)
-            if lock_case(connection, case_id)["generation"] != body.generation:
-                raise HTTPException(409, "Case changed. Reload before reading evidence.")
-            now = clock(connection)
-            connection.execute(
-                db.visual_evidence.insert().values(
-                    id=source_id,
-                    case_id=case_id,
-                    generation=body.generation,
-                    actor=actor,
-                    kind=body.kind,
-                    preview=preview,
-                    result=result,
-                    created_at=now,
-                )
-            )
-            event(
-                connection,
-                case_id,
-                "visual_evidence_read",
-                {
-                    "source_id": source_id,
-                    "kind": body.kind,
-                    "findings": result["findings"],
-                },
-                now,
-            )
-        return {"source_id": source_id, **result}
+            try:
+                return photo_requests.request_photo(connection, store_id, case_id, actor)
+            except LookupError:
+                raise HTTPException(404, "No customer conversation is attached") from None
 
     @router.get("/cases/{case_id}/visual-evidence/{source_id}")
     def case_evidence_preview(case_id: str, source_id: str, actor: str = Depends(staff)):
@@ -1263,6 +1225,19 @@ def create_app(
             case = lock_case(connection, case_id)
             if case["generation"] != body.generation:
                 raise HTTPException(409, "Case changed. Reload before verifying.")
+            if body.photo_reference is not None:
+                from decisionops.domain.evidence_images import read_image
+
+                image = read_image(connection, store_id, body.photo_reference)
+                if (
+                    image is None
+                    or image["case_id"] != case_id
+                    or image["kind"] != "damage"
+                    or image["source"] not in {"customer_photo", "carrier"}
+                ):
+                    raise HTTPException(
+                        422, "Choose a damage photo from the customer or the carrier on this case"
+                    )
             return verify_resolution_claim(
                 connection, case_id, body.claim_type, actor, photo_reference=body.photo_reference
             )

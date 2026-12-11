@@ -91,6 +91,9 @@ class CarrierClient(MCPPlatform):
     def tracking_events(self, shipment_id):
         return self.call("tracking_events", shipment_id=shipment_id)["events"]
 
+    def proof_of_delivery(self, shipment_id):
+        return self.call("proof_of_delivery", shipment_id=shipment_id)["proof"]
+
     def file_claim(self, token):
         return self.call("file_claim", write_token=token)
 

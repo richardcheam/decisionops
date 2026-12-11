@@ -56,6 +56,13 @@ def seed(
             summary = report(c, STORE_ID, seeded_at)
             for field in ("completed", "open", "overdue", "exceptions"):
                 result[field] = summary[field]
+        if version == SWEEP_SEED_ID and not (recording or already_recording):
+            from decisionops.domain.cases import clock as database_clock
+
+            recording_seed.seed_photos(
+                c,
+                datetime.fromisoformat(result["clock"]) if "clock" in result else database_clock(c),
+            )
         if recording or already_recording:
             result["recording_seed_version"] = recording_seed.SEED_ID
         from decisionops.store.policy_search import index_policy_clauses, load_policy_clauses

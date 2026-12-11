@@ -95,7 +95,68 @@ def seed_cases(connection, now):
         "I can show a photo of the tear.",
         now,
     )
+    seed_photos(connection, now, cases)
     connection.execute(db.seed_versions.insert().values(id=SEED_ID, created_at=now))
+
+
+def _owner(connection, order):
+    return connection.scalar(
+        sa.select(db.customer_orders.c.customer_id).where(db.customer_orders.c.order_id == order)
+    )
+
+
+def seed_photos(connection, now, cases=None):
+    """FR-10508: the customer's photo of a notice against the carrier's proof of delivery.
+
+    Photos enter through the same checks as real uploads; the carrier proof sits behind the
+    carrier port, which the worker reads. Camille's torn tote (the damaged-item case) has her
+    photo when that case exists. Safe to call twice.
+    """
+    from decisionops.domain import evidence_images as images
+    from decisionops.store import demo_images
+
+    if connection.scalar(sa.select(sa.func.count()).select_from(db.evidence_images)):
+        return
+    if cases is None:
+        cases = {row["order_id"]: row for row in scan(connection, STORE_ID, now)}
+    conflict = cases.get("SWEEP-CONFLICT")
+    if conflict:
+        images.add_image(
+            connection,
+            STORE_ID,
+            f"seed:{conflict['case_id']}",
+            "customer_photo",
+            "label",
+            demo_images.parcel_label_photo(),
+            customer_id=_owner(connection, "SWEEP-CONFLICT"),
+            case_id=conflict["case_id"],
+            now=now,
+        )
+        connection.execute(
+            db.carrier_proofs.insert().values(
+                id="POD-" + conflict["shipment_id"],
+                shipment_id=conflict["shipment_id"],
+                delivered_at=now - timedelta(days=1),
+                photo=demo_images.doorstep_proof_photo(),
+                signature=demo_images.signature_image(),
+                latitude=48.9362,
+                longitude=2.3574,
+                location_label="Reception desk, 17 rue des Bleuets, Saint-Denis (fictional)",
+            )
+        )
+    hard = cases.get(HARD_ORDER)
+    if hard:
+        images.add_image(
+            connection,
+            STORE_ID,
+            f"seed:{hard['case_id']}",
+            "customer_photo",
+            "damage",
+            demo_images.torn_tote_photo(),
+            customer_id=_owner(connection, HARD_ORDER),
+            case_id=hard["case_id"],
+            now=now,
+        )
 
 
 def arm_loss(connection, *, now=None):

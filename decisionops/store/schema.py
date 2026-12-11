@@ -235,8 +235,32 @@ visual_evidence = sa.Table(
     sa.Column("preview", sa.LargeBinary, nullable=False),
     sa.Column("result", JSONB, nullable=False),
     sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-    sa.CheckConstraint("kind IN ('slip', 'damage')"),
+    sa.Column("source", sa.String(32)),
+    sa.Column("image_id", sa.String, sa.ForeignKey("commerce_evidence_images.id")),
+    sa.UniqueConstraint("image_id", name="uq_visual_evidence_image"),
+    sa.CheckConstraint(
+        "kind IN ('slip', 'damage', 'wrong_item', 'label', 'proof_of_delivery', 'signature')"
+    ),
     sa.CheckConstraint("octet_length(preview) BETWEEN 24 AND 2000000"),
+)
+evidence_images = sa.Table(
+    "commerce_evidence_images",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("report_ref", sa.String(128), nullable=False),
+    sa.Column("customer_id", sa.String(128)),
+    sa.Column("case_id", sa.String, sa.ForeignKey("commerce_cases.id")),
+    sa.Column("source", sa.String(32), nullable=False),
+    sa.Column("kind", sa.String(32), nullable=False),
+    sa.Column("sha256", sa.String(64), nullable=False),
+    sa.Column("content", sa.LargeBinary, nullable=False),
+    sa.Column("media_type", sa.String(32), nullable=False),
+    sa.Column("width", sa.Integer, nullable=False),
+    sa.Column("height", sa.Integer, nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.UniqueConstraint("store_id", "report_ref", "sha256", name="uq_evidence_image_once"),
+    sa.Index("ix_evidence_images_case", "case_id"),
 )
 verified_resolution_claims = sa.Table(
     "commerce_verified_resolution_claims",
@@ -772,6 +796,24 @@ delivery_parcels = sa.Table(
     sa.CheckConstraint("promised_at >= dispatched_at"),
 )
 sa.Index("ix_delivery_store_promise", delivery_parcels.c.store_id, delivery_parcels.c.promised_at)
+carrier_proofs = sa.Table(
+    "commerce_carrier_proofs",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column(
+        "shipment_id",
+        sa.String,
+        sa.ForeignKey("commerce_delivery_parcels.shipment_id"),
+        nullable=False,
+        unique=True,
+    ),
+    sa.Column("delivered_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("photo", sa.LargeBinary),
+    sa.Column("signature", sa.LargeBinary),
+    sa.Column("latitude", sa.Float),
+    sa.Column("longitude", sa.Float),
+    sa.Column("location_label", sa.String(160)),
+)
 carrier_events = sa.Table(
     "commerce_carrier_events",
     metadata,

@@ -9,7 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from decisionops.store.schema import HalfVector, metadata
 
-SUPPORTED_REVISION = "0027"
+SUPPORTED_REVISION = "0030"
 
 POLICY_INDEXES = {
     "commerce_policy_clauses_scope": "btree",
@@ -79,6 +79,7 @@ def expected_type(column):
         (sa.Date, "date"),
         (HalfVector, "halfvec"),
         (TSVECTOR, "tsvector"),
+        (sa.Float, "float8"),
         (sa.Numeric, "numeric"),
         (sa.String, "varchar"),
     ):

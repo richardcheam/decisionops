@@ -102,6 +102,14 @@ flowchart TD
   configured in `config/platforms.toml`, so a real platform is a configuration change plus
   an adapter ([how to add one](docs/architecture.md)). Write tools refuse any call that
   lacks a server-verified token for an approved, separately confirmed exact proposal.
+- **Photos come from the customer and the carrier, never from staff.** A customer attaches up to
+  three photos when reporting a problem; the server checks the file type from its first bytes,
+  decodes and re-encodes it (no EXIF, GPS or other metadata survives) and stores it per store.
+  The carrier's proof of delivery (photo, signature, location) arrives through the carrier port.
+  A worker reads each photo and stores labelled model-read findings with a confidence and the
+  photo's source; nothing in a photo can approve, create, send or change a decision, and text
+  found inside it is shown as a quote. Staff can only press "Ask the customer for a photo",
+  which sends one fixed message.
 - **Traces.** With Langfuse enabled, each Copilot turn and each investigation is one named
   trace root and every model call nests under it. A Copilot conversation is one Langfuse
   session, and a model call outside a turn is not traced rather than exported alone.

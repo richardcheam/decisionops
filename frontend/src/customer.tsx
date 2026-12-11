@@ -16,7 +16,7 @@ const resolutionStatusLabels: Record<string, string> = {
   voucher_issued: "Voucher issued",
   recheck_scheduled: "Follow-up check scheduled",
 };
-type CaseUpdate = { case_id: string; order_id: string; shipment_id: string; status: string; text: string; conflict_question?: string; replacement_created: boolean; shipped: boolean };
+type CaseUpdate = { case_id: string; order_id: string; shipment_id: string; status: string; text: string; conflict_question?: string; photo_requested?: boolean; replacement_created: boolean; shipped: boolean };
 type CustomerConversation = {
   id: string;
   selected_order_id: string | null;
@@ -76,13 +76,37 @@ export function CustomerPortal({ demo }: { demo?: DemoSession }) {
   const [intakeBusy, setIntakeBusy] = useState(false);
   const [intakeError, setIntakeError] = useState('');
   const intakeRetry = useRef<{key: string; id: string} | null>(null);
+  const [photos, setPhotos] = useState<{id: string; kind: string; name: string}[]>([]);
+  const [photoKind, setPhotoKind] = useState('damage');
+  const [photoBusy, setPhotoBusy] = useState(false);
+  async function attachPhoto(file: File | undefined) {
+    if (!file || !auth || !conversation || !intake || photoBusy) return;
+    if (file.size > 5_000_000) { setIntakeError('The photo is larger than 5 MB.'); return; }
+    const login = currentLogin.current;
+    setPhotoBusy(true); setIntakeError('');
+    try {
+      const encoded = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+        reader.onerror = () => reject(new Error('The photo could not be read.'));
+        reader.readAsDataURL(file);
+      });
+      const saved = await request<{id: string; kind: string}>(
+        '/conversations/' + encodeURIComponent(conversation.id) + '/intake/' + encodeURIComponent(intake.id) + '/photos',
+        auth, { kind: photoKind, encoded }, 30_000,
+      );
+      if (currentLogin.current === login) setPhotos(current => current.some(p => p.id === saved.id) ? current : [...current, { ...saved, name: file.name }]);
+    } catch (failure) {
+      if (currentLogin.current === login) setIntakeError((failure as Error).message);
+    } finally { if (currentLogin.current === login) setPhotoBusy(false); }
+  }
   function intakeKey(order: CustomerOrder) {
     return 'decisionops-intake:' + conversation?.id + ':' + order.id;
   }
   async function openIntake(order: CustomerOrder) {
     if (!auth || !conversation || intakeBusy) return;
     setIntakeOrder(intakeOrder === order.id ? null : order.id);
-    setIntake(null); setIntakeText(''); setIntakeError('');
+    setIntake(null); setIntakeText(''); setIntakeError(''); setPhotos([]);
     if (intakeOrder === order.id) return;
     const key = intakeKey(order);
     const saved = sessionStorage.getItem(key);
@@ -179,10 +203,32 @@ export function CustomerPortal({ demo }: { demo?: DemoSession }) {
             throw new CustomerRequestError('This address is not enabled for the demo. Use the demo address in the setup instructions.', response.status);
           }
         }
+        if (response.status === 422) {
+          const body = await response.json().catch(() => null);
+          if (typeof body?.detail === 'string') throw new CustomerRequestError(body.detail, 422);
+        }
         throw new CustomerRequestError('We could not finish that request. Please try again.', response.status);
       }
       return update ? await readChatReply<T>(response, update) : await response.json() as T;
     } finally { window.clearTimeout(timer); }
+  }
+
+  async function addCasePhoto(caseId: string, file: File | undefined, kind: string) {
+    if (!file || !auth || busy) return;
+    if (file.size > 5_000_000) { setError('The photo is larger than 5 MB.'); return; }
+    setBusy(true); setError('');
+    try {
+      const encoded = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+        reader.onerror = () => reject(new Error('The photo could not be read.'));
+        reader.readAsDataURL(file);
+      });
+      await request('/cases/' + encodeURIComponent(caseId) + '/photos', auth, { kind, encoded }, 30_000);
+      setConversation(previous => previous && {
+        ...previous, cases: previous.cases.map(item => item.case_id === caseId ? { ...item, photo_requested: false } : item),
+      });
+    } catch (failure) { setError((failure as Error).message); } finally { setBusy(false); }
   }
 
   async function answerConflict(event: React.FormEvent<HTMLFormElement>, caseId: string) {
@@ -603,6 +649,17 @@ export function CustomerPortal({ demo }: { demo?: DemoSession }) {
                 {({not_received: 'Parcel not received', damaged: 'Damaged item', wrong_item: 'Wrong item',
                   missing_item: 'Missing item', very_late: 'Very late parcel'} as Record<string, string>)[intake.claim_type ?? ''] || 'Delivery problem'}
               </p>}
+              {intake?.phase === 'confirm' && <fieldset className="photo-attach">
+                <legend>Add photos (optional, up to 3)</legend>
+                <label>What the photo shows <select value={photoKind} onChange={event => setPhotoKind(event.target.value)}>
+                  <option value="damage">Damage</option><option value="wrong_item">Wrong item</option><option value="label">Parcel label</option>
+                </select></label>
+                <label>Photo <input type="file" accept="image/jpeg,image/png,image/webp" data-testid="report-photo"
+                  disabled={photoBusy || photos.length >= 3}
+                  onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void attachPhoto(file); }} /></label>
+                {photos.length > 0 && <ul aria-label="Attached photos">{photos.map(photo => <li key={photo.id}>{photo.name} · {photo.kind.replace('_', ' ')}</li>)}</ul>}
+                <p className="muted">Photos are checked automatically and shown to the shop team. Location data is removed.</p>
+              </fieldset>}
               {intake?.phase === 'filed' && <p role="status">Report received · {intake.case_id}</p>}
               {intake?.phase.startsWith('staff_read') && <p role="status">The shop team needs to read your report.</p>}
               {intake?.phase === 'ignore' && <p role="status">We couldn’t identify a delivery problem in that message.</p>}
@@ -620,6 +677,15 @@ export function CustomerPortal({ demo }: { demo?: DemoSession }) {
               <div><h3>Missing parcel</h3><p>Case {update.case_id} · Order {orderNumber(update.order_id)}</p></div>
               <span className="account-badge" data-case-tone={resolutionStatusLabels[update.status] ? "ok" : "warning"}>{resolutionStatusLabels[update.status] ?? (update.status === 'received' ? 'Received' : 'In review')}</span>
               <p><strong>Latest update</strong> · {update.text}</p>
+              {update.photo_requested && <fieldset className="photo-attach">
+                <legend>The shop asked for a photo</legend>
+                <label>What the photo shows <select name="case-photo-kind" defaultValue="damage" id={'kind-' + update.case_id}>
+                  <option value="damage">Damage</option><option value="wrong_item">Wrong item</option><option value="label">Parcel label</option>
+                </select></label>
+                <label>Add a photo <input type="file" accept="image/jpeg,image/png,image/webp" data-testid="case-photo" disabled={busy}
+                  onChange={event => { const file = event.target.files?.[0]; const kind = (document.getElementById('kind-' + update.case_id) as HTMLSelectElement).value; event.target.value = ''; void addCasePhoto(update.case_id, file, kind); }} /></label>
+                <p className="muted">Location data is removed from photos.</p>
+              </fieldset>}
               {update.conflict_question && <form onSubmit={event => void answerConflict(event, update.case_id)}>
                 <label>{update.conflict_question}<textarea name="answer" required maxLength={1000} rows={2} /></label>
                 <button type="submit" disabled={busy}>Send answer</button>

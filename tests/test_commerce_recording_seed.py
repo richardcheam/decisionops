@@ -190,3 +190,81 @@ def test_local_demo_reset_prepares_another_recording_take(migrated_engine):
         reset(connection, engine)
         assert not any(row["order_id"] == "REGULAR-10" for row in scan(connection, "demo-store"))
         assert arm_loss(connection)["event"] == "armed"
+
+
+def test_fr_10508_is_a_customer_photo_against_the_carriers_proof_of_delivery(migrated_engine):
+    from decisionops.agents import image_reading
+    from decisionops.chat.copilot import conflict_card
+
+    engine = migrated_engine
+    seed(engine, recording=True)
+    with engine.connect() as connection:
+        cases = {row["order_id"]: row for row in scan(connection, "demo-store", clock(connection))}
+        case_id = cases["SWEEP-CONFLICT"]["case_id"]
+        stored = connection.execute(
+            sa.select(db.evidence_images.c.source, db.evidence_images.c.kind).where(
+                db.evidence_images.c.case_id == case_id
+            )
+        ).all()
+        assert stored == [("customer_photo", "label")]  # the carrier's proof arrives via the port
+        damage = connection.execute(
+            sa.select(db.evidence_images.c.source, db.evidence_images.c.kind).where(
+                db.evidence_images.c.case_id == cases["REGULAR-1"]["case_id"]
+            )
+        ).all()
+        assert damage == [("customer_photo", "damage")]
+        before = connection.execute(
+            sa.select(db.cases.c.status, db.cases.c.generation).where(db.cases.c.id == case_id)
+        ).one()
+
+    image_reading._no_proof.clear()
+    assert image_reading.import_carrier_proofs(engine, "demo-store", limit=50) == [case_id]
+
+    class Vision:
+        model = "fake-vision"
+
+        def extract_image_json(self, instruction, features, image, schema):
+            fields = [
+                f["properties"]["field"]["const"]
+                for f in schema["properties"]["findings"]["items"]["oneOf"]
+            ]
+            # The label photo shows the customer's own address; the carrier's proof shows a
+            # door at another address.
+            proof = "delivered_date" in fields
+            value = {"address_match": not proof, "delivered_date": "2026-04-04"}
+            return {
+                "findings": [
+                    {
+                        "field": field,
+                        "value": value.get(field, True),
+                        "confidence": 0.9,
+                        "region": {"left": 0.1, "top": 0.1, "right": 0.9, "bottom": 0.9},
+                    }
+                    for field in fields
+                ]
+            }
+
+    image_reading._failed.clear()
+    assert len(image_reading.read_pending(engine, "demo-store", Vision(), limit=50)) >= 3
+    with engine.connect() as connection:
+        card = conflict_card(connection, case_id)
+        after = connection.execute(
+            sa.select(db.cases.c.status, db.cases.c.generation).where(db.cases.c.id == case_id)
+        ).one()
+    assert after == before
+    sources = {finding["source"] for finding in card["findings"]}
+    assert {
+        "Customer photo (parcel label)",
+        "Carrier photo (proof of delivery)",
+        "Carrier photo (signature)",
+        "Carrier proof of delivery",
+    } <= sources
+    customer_address = next(
+        f for f in card["findings"] if f["source"] == "Customer photo (parcel label)"
+    )
+    carrier_address = next(
+        f
+        for f in card["findings"]
+        if f["source"] == "Carrier photo (proof of delivery)" and f["field"] == "Address matches"
+    )
+    assert customer_address["value"] is True and carrier_address["value"] is False

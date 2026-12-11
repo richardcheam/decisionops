@@ -1,7 +1,6 @@
 """Exercise the recording scenarios against the running, isolated local Compose demo."""
 
 import argparse
-import base64
 import json
 from pathlib import Path
 import subprocess
@@ -11,7 +10,6 @@ from uuid import uuid4
 import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
-PHOTOS = ROOT / "data/commerce/evidence-v1"
 DEFAULT_PASSWORD = "12345"
 
 
@@ -187,16 +185,6 @@ class Demo:
                 "generation": row["generation"],
             },
         )
-        photo = PHOTOS / "dev-slip-1.png"
-        result = self.call(
-            path + "/visual-evidence",
-            {
-                "format": "png",
-                "kind": "slip",
-                "encoded": base64.b64encode(photo.read_bytes()).decode(),
-                "generation": self.detail(case)["generation"],
-            },
-        )
         self.investigate(case)
         row = self.wait(case, {"needs_review", "blocked", "needs_manager_review", "review"})
         assert row["proposal"] is None
@@ -204,7 +192,6 @@ class Demo:
         assert not public["replacement_created"]
         return {
             "outcome": "needs_staff",
-            "image_method": result["method"],
             "note_output": bool(note_result),
         }
 
@@ -240,16 +227,14 @@ class Demo:
     def difficult(self):
         case = self.case(10513, create=True)
         path = "/api/cases/" + case["id"]
-        photo = PHOTOS / "dev-damage-0.png"
-        vision = self.call(
-            path + "/visual-evidence",
-            {
-                "format": "png",
-                "kind": "damage",
-                "encoded": base64.b64encode(photo.read_bytes()).decode(),
-                "generation": self.detail(case)["generation"],
-            },
-        )
+        # Staff never upload evidence: use a damage photo the customer or the carrier supplied.
+        photos = [
+            image
+            for image in self.call(path + "/evidence-images")["images"]
+            if image["kind"] == "damage"
+        ]
+        assert photos, "The recording seed needs a customer damage photo for this case"
+        vision = {"source_id": photos[0]["id"]}
         self.call(
             path + "/resolution-verification",
             {

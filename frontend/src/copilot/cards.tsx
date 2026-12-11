@@ -317,24 +317,44 @@ function Rows({ rows, text, empty }: { rows: BatchRow[]; text: (row: BatchRow) =
     : <p className="cp-muted">{empty}</p>;
 }
 
-function Conflict({ card }: { card: ConflictCard }) {
+function Conflict({ card, request }: { card: ConflictCard } & Pick<Props, "request">) {
+  const [asked, setAsked] = useState<"idle" | "busy" | "done">("idle");
+  const [error, setError] = useState("");
+  const sources = Array.from(new Set(card.findings.map(f => f.source)));
+  async function askForPhoto() {
+    setAsked("busy"); setError("");
+    try { await request(`/api/cases/${card.case_id}/ask-customer-photo`, {}); setAsked("done"); }
+    catch (failure) { setError((failure as Error).message); setAsked("idle"); }
+  }
   return <section className="cp-card cp-conflict" aria-label={"Conflict " + card.order}>
     <h3>Why {card.order} is different <Tag tone="red">records disagree</Tag></h3>
     <p className="cp-plain">{card.unresolved}</p>
     <dl className="cp-facts">{card.sources.map(row => <FactRow key={row.source + row.says} label={row.source} value={row.says} />)}</dl>
     {card.findings.length > 0 && <>
-      <h4>Model-read findings</h4>
-      <ul className="cp-findings">{card.findings.map(f => <li key={f.source + f.field}>
-        <span>{f.source}: {f.field} · <b>{String(f.value)}</b></span>
-        <span className="cp-chips-inline">
-          <Tag tone="blue">model-read · {Math.round(f.confidence * 100)}%</Tag>
-          {f.needs_staff_review && <Tag tone="red">check this</Tag>}
-        </span>
-      </li>)}</ul>
+      <h4>Findings by source</h4>
+      {sources.map(source => <div key={source} className="cp-source-group" aria-label={source}>
+        <h5>{source}</h5>
+        <ul className="cp-findings">{card.findings.filter(f => f.source === source).map((f, index) => <li key={f.field + index}>
+          <span>{f.field} · <b>{String(f.value)}</b></span>
+          <span className="cp-chips-inline">
+            {f.label === "model-read" && f.confidence !== null && <Tag tone="blue">model-read · {Math.round(f.confidence * 100)}%</Tag>}
+            {f.label === "carrier record" && <Tag tone="green">carrier record</Tag>}
+            {f.label === "unread" && <Tag tone="amber">not read yet</Tag>}
+            {f.needs_staff_review && <Tag tone="red">check this</Tag>}
+          </span>
+          {f.quote && <q className="cp-photo-text" aria-label="Text in the photo">{f.quote}</q>}
+        </li>)}</ul>
+      </div>)}
     </>}
     <h4>What you need to verify</h4>
     <ul className="cp-checklist">{card.verify.map(item => <li key={item}>{item}</li>)}</ul>
     <p className="cp-hint cp-after">{card.suggestion}</p>
+    <div className="cp-actions">
+      <button className="cp-btn" disabled={asked !== "idle"} onClick={() => void askForPhoto()}>
+        {asked === "done" ? "Photo requested" : asked === "busy" ? "Asking…" : "Ask the customer for a photo"}</button>
+      <span className="cp-hint">Sends one fixed message. The customer adds the photo to their own case.</span>
+    </div>
+    {error && <p className="cp-error" role="alert">{error}</p>}
   </section>;
 }
 
@@ -382,7 +402,7 @@ export function CardView({ card, ...props }: { card: Card } & Props) {
     case "evidence": return <Evidence card={card} />;
     case "proposal": return <Proposal card={card} request={props.request} refresh={props.refresh} />;
     case "batch": return <Batch card={card} {...props} />;
-    case "conflict": return <Conflict card={card} />;
+    case "conflict": return <Conflict card={card} request={props.request} />;
     case "draft": return <Draft card={card} request={props.request} />;
     case "policy": return <Policy card={card} />;
   }

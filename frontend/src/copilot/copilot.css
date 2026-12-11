@@ -105,6 +105,9 @@
 
 .cp-findings { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .cp-findings li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cp-photo-text { flex-basis: 100%; font-size: 13px; opacity: 0.75; overflow-wrap: anywhere; }
+.cp-photo-text::before { content: "Text in the photo: "; font-style: normal; }
+.cp-source-group h5 { margin: 8px 0 4px; font-size: 13px; }
 :is(#cp-root, #cp-dialog) .cp-chips-inline { display: inline-flex; gap: 6px; }
 .cp-checklist { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .cp-checklist li::before { content: "☐"; color: var(--cp-muted); margin-right: 8px; }

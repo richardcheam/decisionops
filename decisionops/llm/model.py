@@ -301,7 +301,9 @@ class ChatModel:
                     {
                         "type": "image_url",
                         "image_url": {
-                            "url": "data:image/png;base64,"
+                            "url": "data:"
+                            + ("image/jpeg" if image[:3] == b"\xff\xd8\xff" else "image/png")
+                            + ";base64,"
                             + base64.b64encode(image).decode("ascii"),
                         },
                     },

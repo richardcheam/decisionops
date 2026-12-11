@@ -44,7 +44,7 @@ export type BatchCard = {
 export type ConflictCard = {
   type: "conflict"; case_id: string; order: string; sources: { source: string; says: string }[];
   unresolved: string; suggestion: string; verify: string[]; draft_question: string | null;
-  findings: { source: string; field: string; value: string | boolean; confidence: number; needs_staff_review: boolean; label: string }[];
+  findings: { source: string; field: string; value: string | boolean; confidence: number | null; needs_staff_review: boolean; label: string; quote?: string | null }[];
 };
 export type DraftCard = {
   type: "draft"; kind: "customer_reply" | "carrier_claim"; case_id: string; order: string; text: string;
