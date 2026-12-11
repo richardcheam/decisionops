@@ -21,6 +21,7 @@ commerce = [
     "langfuse>=4,<5",
     "langsmith>=0.14,<1",
     "numpy>=2.5,<3",
+    "pillow>=11,<13",
 ]
 
 dev = [

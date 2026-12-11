@@ -1202,4 +1202,7 @@ Passes serially
 ### M16 and M15b (owner requests of 2026-12-11)
 
 - Plan with parts and acceptance checks: `docs/plan/M16_M15B_PLAN.md`. Order: M16-1 to M16-6, then M15b-1 to M15b-6. The M15b request was sent twice; it is one scope.
-- Resume point: M16-1 (safe image ingestion), branch `roadmap/m16-1-ingestion`.
+- M16-1 DONE on `roadmap/m16-1-ingestion` (no user-visible change): migration 0028 (`commerce_evidence_images`, widened visual-evidence kinds), `decisionops/domain/evidence_images.py`, `tests/test_evidence_images.py` (15 tests: GPS/EXIF/XMP removed, polyglot, wrong magic, oversize, decompression bomb, 4th photo, idempotent repeat, store and customer scoping, kinds per source). Schema revision is now 0028. Pillow added to the `commerce` group, which the image and `make setup` already install.
+- Decisions M16-1: file type from magic bytes only; JPEG, PNG and WebP accepted; HEIC refused with "share as JPEG" (no safe decoder in the image); stored as a baseline JPEG, at most 1600 px, at most 25 MP decoded, 5 MB upload, 2 MB stored; trailing bytes after the image end are refused; the table is not immutable (retention and erase in M15b-5 must delete from it), unlike `commerce_visual_evidence`.
+- To do in M16-2 (when the upload route exists): cap the request body at Caddy in the production compose.
+- Resume point: M16-2 (customer "Report a problem" with photos and automatic reading), branch `roadmap/m16-2-customer-photos`.

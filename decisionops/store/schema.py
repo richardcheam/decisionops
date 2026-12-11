@@ -235,8 +235,28 @@ visual_evidence = sa.Table(
     sa.Column("preview", sa.LargeBinary, nullable=False),
     sa.Column("result", JSONB, nullable=False),
     sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-    sa.CheckConstraint("kind IN ('slip', 'damage')"),
+    sa.CheckConstraint(
+        "kind IN ('slip', 'damage', 'wrong_item', 'label', 'proof_of_delivery', 'signature')"
+    ),
     sa.CheckConstraint("octet_length(preview) BETWEEN 24 AND 2000000"),
+)
+evidence_images = sa.Table(
+    "commerce_evidence_images",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("report_ref", sa.String(128), nullable=False),
+    sa.Column("customer_id", sa.String(128)),
+    sa.Column("case_id", sa.String, sa.ForeignKey("commerce_cases.id")),
+    sa.Column("source", sa.String(32), nullable=False),
+    sa.Column("kind", sa.String(32), nullable=False),
+    sa.Column("sha256", sa.String(64), nullable=False),
+    sa.Column("content", sa.LargeBinary, nullable=False),
+    sa.Column("media_type", sa.String(32), nullable=False),
+    sa.Column("width", sa.Integer, nullable=False),
+    sa.Column("height", sa.Integer, nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.UniqueConstraint("store_id", "report_ref", "sha256", name="uq_evidence_image_once"),
 )
 verified_resolution_claims = sa.Table(
     "commerce_verified_resolution_claims",
