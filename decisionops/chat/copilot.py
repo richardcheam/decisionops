@@ -748,6 +748,7 @@ def _findings(c, case_id):
             "value": f.get("value"),
             "confidence": f.get("confidence"),
             "needs_staff_review": bool(f.get("needs_staff_review")),
+            "quote": f.get("quote") if isinstance(f.get("quote"), str) else None,
             "label": f.get("label") or ("unread" if f.get("field") == "photo" else "model-read"),
         }
         for f in findings

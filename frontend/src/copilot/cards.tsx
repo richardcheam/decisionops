@@ -342,6 +342,7 @@ function Conflict({ card, request }: { card: ConflictCard } & Pick<Props, "reque
             {f.label === "unread" && <Tag tone="amber">not read yet</Tag>}
             {f.needs_staff_review && <Tag tone="red">check this</Tag>}
           </span>
+          {f.quote && <q className="cp-photo-text" aria-label="Text in the photo">{f.quote}</q>}
         </li>)}</ul>
       </div>)}
     </>}

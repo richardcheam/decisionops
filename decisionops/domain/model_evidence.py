@@ -1,5 +1,6 @@
 """Validate explicitly sourced model findings before storing them as evidence."""
 
+import re
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -43,6 +44,9 @@ class ModelFinding(BaseModel):
         boolean_fields = {"signature_present", "address_match", "damage_visible", "item_match"}
         if (self.field in boolean_fields) != isinstance(self.value, bool):
             raise ValueError("Finding value does not match the field type")
+        if self.field == "delivered_date" and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", self.value):
+            # A date field carries a date, never free text that could read like an instruction.
+            raise ValueError("A delivery date must be written YYYY-MM-DD")
         return self
 
 
