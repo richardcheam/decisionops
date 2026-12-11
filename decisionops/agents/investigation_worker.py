@@ -586,7 +586,9 @@ def main():
                 if reader is not None:
                     from decisionops.agents.image_reading import read_pending
 
-                    read_pending(engine, store, reader[0], text_model=reader[1])
+                    read_pending(
+                        engine, store, reader[0], text_model=reader[1], limit=1, min_interval=20
+                    )
                 result = work_once(engine, stop, args.step_delay)
                 if args.heartbeat_file:
                     args.heartbeat_file.touch()
