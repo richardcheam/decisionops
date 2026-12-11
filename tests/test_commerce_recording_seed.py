@@ -231,7 +231,14 @@ def test_fr_10508_is_a_customer_photo_against_the_carriers_proof_of_delivery(mig
             # The label photo shows the customer's own address; the carrier's proof shows a
             # door at another address.
             proof = "delivered_date" in fields
-            value = {"address_match": not proof, "delivered_date": "2026-04-04"}
+            # Only a transcription: the model is not told the order's address.
+            assert features == {}
+            value = {
+                "address_text": "17 rue des Bleuets, Saint-Denis"
+                if proof
+                else "9 Rue des Lilas, 93200 Saint-Denis",
+                "delivered_date": "2026-04-04",
+            }
             return {
                 "findings": [
                     {
@@ -259,12 +266,24 @@ def test_fr_10508_is_a_customer_photo_against_the_carriers_proof_of_delivery(mig
         "Carrier photo (signature)",
         "Carrier proof of delivery",
     } <= sources
-    customer_address = next(
-        f for f in card["findings"] if f["source"] == "Customer photo (parcel label)"
-    )
-    carrier_address = next(
-        f
+
+    def code_check(source):
+        return next(
+            f
+            for f in card["findings"]
+            if f["source"] == source and f["field"] == "Address against the order"
+        )
+
+    customer_check = code_check("Customer photo (parcel label)")
+    carrier_check = code_check("Carrier photo (proof of delivery)")
+    assert customer_check["label"] == carrier_check["label"] == "code-verified"
+    assert customer_check["value"] == "same as the order address"
+    assert carrier_check["value"].startswith("different from the order address")
+    assert carrier_check["needs_staff_review"] and not customer_check["needs_staff_review"]
+    assert "An address in a photo differs from the order address" in card["verify"]
+    transcribed = {
+        f["source"]: f["value"]
         for f in card["findings"]
-        if f["source"] == "Carrier photo (proof of delivery)" and f["field"] == "Address matches"
-    )
-    assert customer_address["value"] is True and carrier_address["value"] is False
+        if f["field"] == "Address read from the photo"
+    }
+    assert transcribed["Carrier photo (proof of delivery)"] == "17 rue des Bleuets, Saint-Denis"

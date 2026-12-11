@@ -1,0 +1,6 @@
+source,kind,method,transcription
+customer_photo,label,vision,address_text=9 rue des Lilas, Saint-Denis@0.95
+customer_photo,damage,vision,damage_visible=true@0.95; item_text=Canvas tote - torn seam (demo photo)@0.99
+carrier,proof_of_delivery,vision,address_text=17 rue des Bleuets, Saint-Denis@0.95; delivered_date=2026-04-04@0.95; signature_present=false@0.99
+carrier,signature,vision,signature_present=true@0.95
+(4 rows)

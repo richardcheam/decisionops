@@ -37,6 +37,8 @@ test('findings are grouped by source and the carrier record is not shown as mode
   await expect(card.getByLabel('Carrier proof of delivery', { exact: true })).toContainText('carrier record');
   await expect(card.getByLabel('Carrier proof of delivery', { exact: true })).not.toContainText('model-read');
   await expect(card.getByLabel('Customer photo (parcel label)')).toContainText('model-read · 88%');
+  await expect(card.getByLabel('Carrier photo (proof of delivery)')).toContainText('different from the order address (9 rue des Lilas)');
+  await expect(card.getByLabel('Carrier photo (proof of delivery)')).toContainText('code-verified');
 });
 
 test('Ask the customer for a photo is one explicit press and says when it was sent', async ({ page }) => {

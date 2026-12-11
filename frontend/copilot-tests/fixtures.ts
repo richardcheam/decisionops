@@ -47,10 +47,13 @@ const conflict = { type: 'conflict', case_id: 'CASE-8', order: 'FR-10508', unres
   suggestion: 'Reconcile the carrier records before promising a replacement.', draft_question: 'Do you have a locker, pickup point or neighbour who might have accepted your parcel?',
   sources: [{ source: 'Carrier scan', says: 'delivered' }, { source: 'Carrier scan', says: 'lost' }, { source: 'Proof of delivery', says: 'Signed at the reception desk' }],
   findings: [{ source: 'Carrier note', field: 'Delivered to', value: 'reception desk', confidence: 0.91, needs_staff_review: false, label: 'model-read', quote: null },
-    { source: 'Customer photo (parcel label)', field: 'Address matches', value: false, confidence: 0.88, needs_staff_review: false, label: 'model-read', quote: null },
+    { source: 'Customer photo (parcel label)', field: 'Address read from the photo', value: '9 rue des Lilas, Saint-Denis', confidence: 0.88, needs_staff_review: false, label: 'model-read', quote: null },
+    { source: 'Customer photo (parcel label)', field: 'Address against the order', value: 'same as the order address', confidence: null, needs_staff_review: false, label: 'code-verified', quote: null },
+    { source: 'Carrier photo (proof of delivery)', field: 'Address read from the photo', value: '17 rue des Bleuets, Saint-Denis', confidence: 0.9, needs_staff_review: false, label: 'model-read', quote: null },
+    { source: 'Carrier photo (proof of delivery)', field: 'Address against the order', value: 'different from the order address (9 rue des Lilas)', confidence: null, needs_staff_review: true, label: 'code-verified', quote: null },
     { source: 'Carrier photo (proof of delivery)', field: 'Signature present', value: true, confidence: 0.58, needs_staff_review: true, label: 'model-read', quote: null },
     { source: 'Carrier proof of delivery', field: 'Delivery location', value: 'Reception desk, Saint-Denis', confidence: null, needs_staff_review: false, label: 'carrier record', quote: null }],
-  verify: ['Which record is right about whether the parcel arrived', 'Model-read findings below the confidence threshold'] };
+  verify: ['Which record is right about whether the parcel arrived', 'An address in a photo differs from the order address', 'Model-read findings below the confidence threshold'] };
 const drafts = [
   { type: 'draft', kind: 'customer_reply', case_id: 'CASE-8', order: 'FR-10508', customer: 'Yanis', text: conflict.draft_question, conflict_question: true, can_send: true },
   { type: 'draft', kind: 'carrier_claim', case_id: 'CASE-1', order: 'FR-10501', text: 'The carrier confirmed the parcel was lost.', amount_minor: 5900, currency: 'EUR', content_hash: 'b'.repeat(64), filed: false },

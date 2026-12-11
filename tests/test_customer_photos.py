@@ -222,6 +222,29 @@ def test_reads_are_paced_and_a_throttled_model_is_asked_again_later(sweep):  # n
     from decisionops.agents import image_reading
 
     engine, _ = sweep
+    from datetime import datetime, timezone
+
+    import sqlalchemy as sa
+
+    from decisionops.domain import evidence_images
+    from decisionops.store import schema as db
+
+    # Our own unread photo, so the test does not depend on what other tests have read.
+    with engine.begin() as c:
+        case_id = c.scalar(sa.select(db.cases.c.id).order_by(db.cases.c.id).limit(1))
+        out = BytesIO()
+        Image.new("RGB", (64, 48), (30, 60, 90)).save(out, "JPEG")
+        evidence_images.add_image(
+            c,
+            "demo-store",
+            "paced:own",
+            "customer_photo",
+            "damage",
+            out.getvalue(),
+            customer_id="camille",
+            case_id=case_id,
+            now=datetime.now(timezone.utc),
+        )
     image_reading._failed.clear()
     image_reading._last_call[0] = -1e9
     now = [10_000.0]

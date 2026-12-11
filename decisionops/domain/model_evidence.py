@@ -30,9 +30,9 @@ class ModelFinding(BaseModel):
         "location_type",
         "problem_stated",
         "delivered_date",
-        "address_match",
+        "address_text",
         "damage_visible",
-        "item_match",
+        "item_text",
     ]
     value: Annotated[str, Field(min_length=1, max_length=240)] | bool
     confidence: Annotated[float, Field(ge=0, le=1)]
@@ -41,7 +41,7 @@ class ModelFinding(BaseModel):
 
     @model_validator(mode="after")
     def field_type(self):
-        boolean_fields = {"signature_present", "address_match", "damage_visible", "item_match"}
+        boolean_fields = {"signature_present", "damage_visible"}
         if (self.field in boolean_fields) != isinstance(self.value, bool):
             raise ValueError("Finding value does not match the field type")
         if self.field == "delivered_date" and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", self.value):

@@ -40,3 +40,4 @@ frontend/node_modules
 # Created by the hf CLI, not by this project.
 .agents/
 skills-lock.json
+*.pem

@@ -339,8 +339,9 @@ function Conflict({ card, request }: { card: ConflictCard } & Pick<Props, "reque
           <span className="cp-chips-inline">
             {f.label === "model-read" && f.confidence !== null && <Tag tone="blue">model-read · {Math.round(f.confidence * 100)}%</Tag>}
             {f.label === "carrier record" && <Tag tone="green">carrier record</Tag>}
+            {f.label === "code-verified" && <Tag tone={f.needs_staff_review ? "red" : "green"}>code-verified</Tag>}
             {f.label === "unread" && <Tag tone="amber">not read yet</Tag>}
-            {f.needs_staff_review && <Tag tone="red">check this</Tag>}
+            {f.needs_staff_review && f.label !== "code-verified" && <Tag tone="red">check this</Tag>}
           </span>
           {f.quote && <q className="cp-photo-text" aria-label="Text in the photo">{f.quote}</q>}
         </li>)}</ul>

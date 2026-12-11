@@ -81,6 +81,7 @@ def main():
             COMMERCE_WEB_URL=f"http://127.0.0.1:{args.port}",
             LANGSMITH_TRACING="false",
             LANGCHAIN_TRACING_V2="false",
+            COMMERCE_STORY_PHOTO_READS="1" if args.live_bedrock else "",
         )
         (ROOT / "runs").mkdir(exist_ok=True)
         with open(ROOT / "runs/copilot-browser-server.log", "w") as output:

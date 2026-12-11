@@ -75,6 +75,13 @@ test('the demo story runs end to end in /copilot', async ({ page }) => {
   await expect(conflict.getByLabel('Customer photo (parcel label)')).toBeVisible({ timeout: 90_000 });
   await expect(conflict.getByLabel('Carrier photo (proof of delivery)')).toBeVisible({ timeout: 90_000 });
   await expect(conflict.getByLabel('Carrier proof of delivery', { exact: true })).toContainText('carrier record');
+  // The model only transcribes the address; code compares it with the order and flags the carrier's photo.
+  // Needs a vision model, so only in a live run (COMMERCE_STORY_PHOTO_READS=1).
+  if (process.env.COMMERCE_STORY_PHOTO_READS === '1') {
+    await expect(conflict.getByLabel('Carrier photo (proof of delivery)')).toContainText('different from the order address', { timeout: 120_000 });
+    await expect(conflict.getByLabel('Carrier photo (proof of delivery)')).toContainText('code-verified');
+    await expect(conflict.getByLabel('Customer photo (parcel label)')).toContainText('same as the order address', { timeout: 120_000 });
+  }
   // Staff do not upload evidence: the only photo action is to ask the customer, one press.
   expect(await conflict.getByRole('button').allTextContents()).toEqual(['Ask the customer for a photo']);
   await conflict.getByRole('button', { name: 'Ask the customer for a photo' }).click();

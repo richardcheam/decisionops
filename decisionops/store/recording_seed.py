@@ -21,6 +21,9 @@ AUTO_PARCEL = "PARCEL-REGULAR-9"
 HARD_ORDER = "REGULAR-1"
 HARD_PARCEL = f"PARCEL-{HARD_ORDER}"
 CONFLICT_PARCEL = "PARCEL-SWEEP-CONFLICT"
+# The customer's own address. Their notice photo shows it; the carrier's proof shows a door at
+# another number, which the code, not a model, flags.
+CONFLICT_ADDRESS = "9 rue des Lilas"
 ARMED_EVENT = "recording-sweep-armed"
 SIGNED_NOTE = (
     "Fictional carrier dispatch note. Signed by M. Renard at the reception desk "
@@ -131,6 +134,11 @@ def seed_photos(connection, now, cases=None):
             customer_id=_owner(connection, "SWEEP-CONFLICT"),
             case_id=conflict["case_id"],
             now=now,
+        )
+        connection.execute(
+            db.delivery_parcels.update()
+            .where(db.delivery_parcels.c.shipment_id == conflict["shipment_id"])
+            .values(delivery_address=CONFLICT_ADDRESS)
         )
         connection.execute(
             db.carrier_proofs.insert().values(
