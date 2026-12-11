@@ -90,7 +90,10 @@ class BedrockEvidenceModel:
                 {
                     "type": "image_url",
                     "image_url": {
-                        "url": "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+                        "url": "data:"
+                        + ("image/jpeg" if png[:3] == b"\xff\xd8\xff" else "image/png")
+                        + ";base64,"
+                        + base64.b64encode(png).decode("ascii")
                     },
                 }
             )

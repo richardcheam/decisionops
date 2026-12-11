@@ -532,6 +532,25 @@ def work_once(engine, stop=None, step_delay=0, tracer=None):
     return run_decisions(engine, owned, drive)
 
 
+def photo_reader(mode):
+    """The vision and text models for reading photos, or None when no vision model is set up."""
+    if os.environ.get("COMMERCE_STAFF_INVESTIGATION_MODE") == "bedrock":
+        from decisionops.llm.public_bedrock import PublicBedrockModel
+
+        return PublicBedrockModel("vision"), PublicBedrockModel()
+    name = os.environ.get("COMMERCE_LOCAL_VISION_MODEL")
+    if mode == "llm" and name:
+        from decisionops.llm.model import ChatModel
+
+        return (
+            ChatModel.from_environment(model=name, provider="ollama"),
+            ChatModel.from_environment(
+                model=os.environ.get("COMMERCE_LLM_MODEL"), provider="ollama"
+            ),
+        )
+    return None
+
+
 def main():
     from decisionops.store.database import database_engine
     from decisionops.store.scheduled_sweep import run as scheduled_sweep
@@ -549,6 +568,7 @@ def main():
         mode = "llm"
         model = catalog()["selection"]["default_small"]
     store = os.environ.get("COMMERCE_STORE_ID", "demo-store")
+    reader = photo_reader(mode)
     next_sweep_probe = 0.0
     stop = Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -560,6 +580,10 @@ def main():
                     with service.transaction(engine) as connection:
                         scheduled_sweep(connection, engine, store, mode, model)
                     next_sweep_probe = time.monotonic() + 15
+                if reader is not None:
+                    from decisionops.agents.image_reading import read_pending
+
+                    read_pending(engine, store, reader[0], text_model=reader[1])
                 result = work_once(engine, stop, args.step_delay)
                 if args.heartbeat_file:
                     args.heartbeat_file.touch()

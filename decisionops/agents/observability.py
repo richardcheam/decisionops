@@ -52,6 +52,7 @@ ROOT_NAMES = {
     "Resolution options",
     "Message routing",
     "Case insight",
+    "Photo reading",
 }
 EVENTS = {"start", "resume", "node", "tool", "model", "retry", "fallback", "stop", "failure"}
 STATUSES = {

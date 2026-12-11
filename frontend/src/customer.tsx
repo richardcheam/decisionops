@@ -76,13 +76,37 @@ export function CustomerPortal({ demo }: { demo?: DemoSession }) {
   const [intakeBusy, setIntakeBusy] = useState(false);
   const [intakeError, setIntakeError] = useState('');
   const intakeRetry = useRef<{key: string; id: string} | null>(null);
+  const [photos, setPhotos] = useState<{id: string; kind: string; name: string}[]>([]);
+  const [photoKind, setPhotoKind] = useState('damage');
+  const [photoBusy, setPhotoBusy] = useState(false);
+  async function attachPhoto(file: File | undefined) {
+    if (!file || !auth || !conversation || !intake || photoBusy) return;
+    if (file.size > 5_000_000) { setIntakeError('The photo is larger than 5 MB.'); return; }
+    const login = currentLogin.current;
+    setPhotoBusy(true); setIntakeError('');
+    try {
+      const encoded = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+        reader.onerror = () => reject(new Error('The photo could not be read.'));
+        reader.readAsDataURL(file);
+      });
+      const saved = await request<{id: string; kind: string}>(
+        '/conversations/' + encodeURIComponent(conversation.id) + '/intake/' + encodeURIComponent(intake.id) + '/photos',
+        auth, { kind: photoKind, encoded }, 30_000,
+      );
+      if (currentLogin.current === login) setPhotos(current => current.some(p => p.id === saved.id) ? current : [...current, { ...saved, name: file.name }]);
+    } catch (failure) {
+      if (currentLogin.current === login) setIntakeError((failure as Error).message);
+    } finally { if (currentLogin.current === login) setPhotoBusy(false); }
+  }
   function intakeKey(order: CustomerOrder) {
     return 'decisionops-intake:' + conversation?.id + ':' + order.id;
   }
   async function openIntake(order: CustomerOrder) {
     if (!auth || !conversation || intakeBusy) return;
     setIntakeOrder(intakeOrder === order.id ? null : order.id);
-    setIntake(null); setIntakeText(''); setIntakeError('');
+    setIntake(null); setIntakeText(''); setIntakeError(''); setPhotos([]);
     if (intakeOrder === order.id) return;
     const key = intakeKey(order);
     const saved = sessionStorage.getItem(key);
@@ -178,6 +202,10 @@ export function CustomerPortal({ demo }: { demo?: DemoSession }) {
           if (body?.detail === 'Origin is not permitted') {
             throw new CustomerRequestError('This address is not enabled for the demo. Use the demo address in the setup instructions.', response.status);
           }
+        }
+        if (response.status === 422) {
+          const body = await response.json().catch(() => null);
+          if (typeof body?.detail === 'string') throw new CustomerRequestError(body.detail, 422);
         }
         throw new CustomerRequestError('We could not finish that request. Please try again.', response.status);
       }
@@ -603,6 +631,17 @@ export function CustomerPortal({ demo }: { demo?: DemoSession }) {
                 {({not_received: 'Parcel not received', damaged: 'Damaged item', wrong_item: 'Wrong item',
                   missing_item: 'Missing item', very_late: 'Very late parcel'} as Record<string, string>)[intake.claim_type ?? ''] || 'Delivery problem'}
               </p>}
+              {intake?.phase === 'confirm' && <fieldset className="photo-attach">
+                <legend>Add photos (optional, up to 3)</legend>
+                <label>What the photo shows <select value={photoKind} onChange={event => setPhotoKind(event.target.value)}>
+                  <option value="damage">Damage</option><option value="wrong_item">Wrong item</option><option value="label">Parcel label</option>
+                </select></label>
+                <label>Photo <input type="file" accept="image/jpeg,image/png,image/webp" data-testid="report-photo"
+                  disabled={photoBusy || photos.length >= 3}
+                  onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void attachPhoto(file); }} /></label>
+                {photos.length > 0 && <ul aria-label="Attached photos">{photos.map(photo => <li key={photo.id}>{photo.name} · {photo.kind.replace('_', ' ')}</li>)}</ul>}
+                <p className="muted">Photos are checked automatically and shown to the shop team. Location data is removed.</p>
+              </fieldset>}
               {intake?.phase === 'filed' && <p role="status">Report received · {intake.case_id}</p>}
               {intake?.phase.startsWith('staff_read') && <p role="status">The shop team needs to read your report.</p>}
               {intake?.phase === 'ignore' && <p role="status">We couldn’t identify a delivery problem in that message.</p>}

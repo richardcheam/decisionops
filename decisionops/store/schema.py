@@ -235,6 +235,9 @@ visual_evidence = sa.Table(
     sa.Column("preview", sa.LargeBinary, nullable=False),
     sa.Column("result", JSONB, nullable=False),
     sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("source", sa.String(32)),
+    sa.Column("image_id", sa.String, sa.ForeignKey("commerce_evidence_images.id")),
+    sa.UniqueConstraint("image_id", name="uq_visual_evidence_image"),
     sa.CheckConstraint(
         "kind IN ('slip', 'damage', 'wrong_item', 'label', 'proof_of_delivery', 'signature')"
     ),

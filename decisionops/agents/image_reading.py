@@ -1,0 +1,132 @@
+"""Read customer and carrier images once the case exists.
+
+A reading is a read, not an action: it stores model-read findings (with a confidence and the
+image's source) and a case event. It never approves, creates, escalates or messages anyone, and
+it never changes the case state. Without a vision model nothing is stored and the photo stays
+"unread" for a person to look at.
+"""
+
+import time
+
+import sqlalchemy as sa
+
+from decisionops.domain.cases import clock, event, identifier, lock_case
+from decisionops.domain.visual_evidence import read_visual_bytes
+from decisionops.store import schema as db
+
+ACTOR = "system:photo-reader"
+THRESHOLD = 0.8
+RETRY_AFTER_SECONDS = 300
+_failed = {}
+
+
+def pending(connection, store_id, limit=3):
+    images, read = db.evidence_images, db.visual_evidence
+    return (
+        connection.execute(
+            sa.select(
+                images.c.id,
+                images.c.case_id,
+                images.c.source,
+                images.c.kind,
+                images.c.content,
+                images.c.width,
+                images.c.height,
+            )
+            .outerjoin(read, read.c.image_id == images.c.id)
+            .where(
+                images.c.store_id == store_id,
+                images.c.case_id.is_not(None),
+                read.c.id.is_(None),
+            )
+            .order_by(images.c.created_at)
+            .limit(limit + len(_failed))
+        )
+        .mappings()
+        .all()
+    )
+
+
+def link_to_case(connection, store_id, report_ref, case_id):
+    """Attach the photos of one intake to the case it opened. Only unattached images move."""
+    images = db.evidence_images
+    return connection.execute(
+        images.update()
+        .where(
+            images.c.store_id == store_id,
+            images.c.report_ref == report_ref,
+            images.c.case_id.is_(None),
+        )
+        .values(case_id=case_id)
+    ).rowcount
+
+
+def read_pending(engine, store_id, vision, *, text_model=None, limit=3, clock_fn=time.monotonic):
+    """Read up to `limit` unread images. Returns the ids that were stored."""
+    from decisionops.agents.observability import traced_turn
+
+    with engine.connect() as connection:
+        todo = [
+            row
+            for row in pending(connection, store_id, limit)
+            if clock_fn() - _failed.get(row["id"], -RETRY_AFTER_SECONDS) >= RETRY_AFTER_SECONDS
+        ][:limit]
+    stored = []
+    for row in todo:
+        with engine.connect() as connection:
+            request = connection.scalar(
+                sa.select(db.cases.c.request).where(db.cases.c.id == row["case_id"])
+            )
+        try:
+            with traced_turn("Photo reading", case_id=row["case_id"]):
+                result = read_visual_bytes(
+                    bytes(row["content"]),
+                    row["width"],
+                    row["height"],
+                    row["kind"],
+                    source_id=row["id"],
+                    threshold=THRESHOLD,
+                    vision=vision,
+                    text_model=text_model,
+                    context={"ordered_items": (request or {}).get("items", {})},
+                )
+        except (ValueError, TimeoutError, OSError):
+            _failed[row["id"]] = clock_fn()
+            continue
+        with engine.begin() as connection:
+            if connection.scalar(
+                sa.select(db.visual_evidence.c.id).where(db.visual_evidence.c.image_id == row["id"])
+            ):
+                continue
+            case = lock_case(connection, row["case_id"])
+            now = clock(connection)
+            source_id = identifier("VISUAL")
+            connection.execute(
+                db.visual_evidence.insert().values(
+                    id=source_id,
+                    case_id=row["case_id"],
+                    generation=case["generation"],
+                    actor=ACTOR,
+                    kind=row["kind"],
+                    preview=bytes(row["content"]),
+                    result=result,
+                    created_at=now,
+                    source=row["source"],
+                    image_id=row["id"],
+                )
+            )
+            event(
+                connection,
+                row["case_id"],
+                "visual_evidence_read",
+                {
+                    "source_id": source_id,
+                    "kind": row["kind"],
+                    "source": row["source"],
+                    "findings": result["findings"],
+                },
+                now,
+            )
+        _failed.pop(row["id"], None)
+        stored.append(row["id"])
+    return stored

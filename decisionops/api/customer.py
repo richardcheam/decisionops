@@ -2,8 +2,8 @@
 
 import hmac
 import os
-from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException, Request
+from typing import Annotated, Literal
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import Field
 from decisionops.chat import customer
@@ -266,5 +266,100 @@ def install(
                 )
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
+
+        class PhotoUpload(StrictBody):
+            kind: Literal["damage", "wrong_item", "label"]
+            encoded: Annotated[str, Field(min_length=32, max_length=7_000_000)]
+
+        @api.post(
+            "/conversations/{conversation_id}/intake/{draft}/photos",
+            dependencies=[Depends(mutation)],
+        )
+        def attach_photo(
+            conversation_id: str,
+            draft: str,
+            body: PhotoUpload,
+            identity: str = Depends(principal),
+        ):
+            import base64
+            import binascii
+
+            from decisionops.domain import evidence_images
+            from decisionops.domain.cases import clock
+
+            if public:
+                raise HTTPException(403, "Photo upload is turned off in the public demo")
+            try:
+                data = base64.b64decode(body.encoded, validate=True)
+            except (binascii.Error, ValueError):
+                raise HTTPException(422, "The photo could not be read") from None
+
+            def save(connection):
+                row = intake_workflow.find(
+                    connection, conversation_id, identity, store_id, id=draft
+                )
+                if row is None:
+                    raise LookupError("Intake not found")
+                if row["state"].get("phase") == "filed":
+                    raise evidence_images.ImageRejected("This report was already sent.")
+                image = evidence_images.add_image(
+                    connection,
+                    store_id,
+                    draft,
+                    "customer_photo",
+                    body.kind,
+                    data,
+                    customer_id=identity,
+                    now=clock(connection),
+                )
+                return {"id": image, "kind": body.kind}
+
+            try:
+                return run(save)
+            except evidence_images.ImageRejected as error:
+                raise HTTPException(422, str(error)) from None
+
+        @api.get("/conversations/{conversation_id}/intake/{draft}/photos")
+        def list_photos(conversation_id: str, draft: str, identity: str = Depends(principal)):
+            import sqlalchemy as sa
+
+            from decisionops.store import schema as db
+
+            def read(connection):
+                if (
+                    intake_workflow.find(connection, conversation_id, identity, store_id, id=draft)
+                    is None
+                ):
+                    raise LookupError("Intake not found")
+                table = db.evidence_images
+                rows = connection.execute(
+                    sa.select(table.c.id, table.c.kind)
+                    .where(
+                        table.c.store_id == store_id,
+                        table.c.report_ref == draft,
+                        table.c.customer_id == identity,
+                        table.c.source == "customer_photo",
+                    )
+                    .order_by(table.c.created_at)
+                ).mappings()
+                return {"photos": [dict(row) for row in rows]}
+
+            return run(read, True)
+
+        @api.get("/photos/{image_id}")
+        def read_photo(image_id: str, identity: str = Depends(principal)):
+            from decisionops.domain import evidence_images
+
+            image = run(
+                lambda c: evidence_images.read_image(c, store_id, image_id, customer_id=identity),
+                True,
+            )
+            if image is None:
+                raise HTTPException(404, "Requested customer record not found")
+            return Response(
+                bytes(image["content"]),
+                media_type="image/jpeg",
+                headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+            )
 
     app.include_router(api)

@@ -60,6 +60,7 @@ FIELD_LABELS = {
     "address_match": "Address matches",
     "damage_visible": "Damage visible",
     "item_match": "Item matches",
+    "photo": "Photo",
 }
 
 
@@ -670,6 +671,23 @@ def proposal_card(c, case_id, role):
     }
 
 
+_KIND_WORDS = {
+    "damage": "damage",
+    "wrong_item": "wrong item",
+    "label": "parcel label",
+    "proof_of_delivery": "proof of delivery",
+    "signature": "signature",
+}
+
+
+def _photo_label(source, kind):
+    if source == "customer_photo":
+        return "Customer photo (" + _KIND_WORDS.get(kind, kind) + ")"
+    if source == "carrier":
+        return "Carrier photo (" + _KIND_WORDS.get(kind, kind) + ")"
+    return "Proof of delivery photo" if kind == "slip" else "Damage photo"
+
+
 def _findings(c, case_id):
     findings = []
     for details in c.execute(
@@ -678,13 +696,31 @@ def _findings(c, case_id):
         .order_by(db.case_events.c.created_at)
     ).scalars():
         findings += [{**f, "source": "Carrier note"} for f in details.get("findings", [])]
-    for kind, result in c.execute(
-        sa.select(db.visual_evidence.c.kind, db.visual_evidence.c.result)
+    for kind, result, source in c.execute(
+        sa.select(
+            db.visual_evidence.c.kind, db.visual_evidence.c.result, db.visual_evidence.c.source
+        )
         .where(db.visual_evidence.c.case_id == case_id)
         .order_by(db.visual_evidence.c.created_at)
     ).tuples():
-        label = "Proof of delivery photo" if kind == "slip" else "Damage photo"
+        label = _photo_label(source, kind)
         findings += [{**f, "source": label} for f in (result or {}).get("findings", [])]
+    unread = c.execute(
+        sa.select(db.evidence_images.c.source, db.evidence_images.c.kind)
+        .outerjoin(db.visual_evidence, db.visual_evidence.c.image_id == db.evidence_images.c.id)
+        .where(db.evidence_images.c.case_id == case_id, db.visual_evidence.c.id.is_(None))
+        .order_by(db.evidence_images.c.created_at)
+    ).tuples()
+    for source, kind in unread:
+        findings.append(
+            {
+                "source": _photo_label(source, kind),
+                "field": "photo",
+                "value": "not read yet, please look at it",
+                "confidence": None,
+                "needs_staff_review": True,
+            }
+        )
     return [
         {
             "source": f["source"],
@@ -692,7 +728,7 @@ def _findings(c, case_id):
             "value": f.get("value"),
             "confidence": f.get("confidence"),
             "needs_staff_review": bool(f.get("needs_staff_review")),
-            "label": "model-read",
+            "label": "unread" if f.get("field") == "photo" else "model-read",
         }
         for f in findings
     ]
