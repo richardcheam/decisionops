@@ -44,6 +44,8 @@ jobs:
       - run: make setup
       - run: make lint
       - run: make test
+      - name: Built image carries its runtime config
+        run: python scripts/verify_image_runtime.py
       - name: Model-free product evaluation gate
         run: uv run --locked python -m evals.ci_gate
       - name: Install Chromium

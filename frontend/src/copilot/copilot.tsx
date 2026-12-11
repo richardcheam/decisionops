@@ -28,6 +28,9 @@ export function Copilot({ demo }: { demo?: boolean }) {
   const [policyOpen, setPolicyOpen] = useState<false | { preset?: "off" | "shadow" | "on" }>(false);
   const [signInError, setSignInError] = useState("");
   const end = useRef<HTMLDivElement>(null);
+  // Set when following a run keeps failing, so a card never shows "running" for ever.
+  const [followError, setFollowError] = useState<string | null>(null);
+  const [followAttempt, setFollowAttempt] = useState(0);
 
   async function open(auth: string | null) {
     const call = makeRequest(auth);
@@ -49,23 +52,32 @@ export function Copilot({ demo }: { demo?: boolean }) {
     if (!request || !caseId) return;
     let stopped = false;
     let timer = 0;
+    let failures = 0;
     const started = Date.now();
+    setFollowError(null);
     async function poll() {
       try {
         const view = await request!<{ activity: Activity | null; cards: Card[] }>(`/api/copilot/cases/${caseId}`);
         if (stopped) return;
+        failures = 0;
         setActivity(view.activity);
         replaceCaseCards(caseId!, view.cards);
-        if (view.activity?.state === "running" && Date.now() - started < 120_000) timer = window.setTimeout(poll, 1200);
+        if (view.activity?.state === "running") {
+          if (Date.now() - started < 120_000) timer = window.setTimeout(poll, 1200);
+          else setFollowError("The investigation is taking longer than expected. It may still finish.");
+        }
       } catch {
-        // A read can collide with the worker's write (409) or a brief outage. Keep the last good
-        // view and keep following the run, otherwise the card freezes at an early step.
-        if (!stopped && Date.now() - started < 120_000) timer = window.setTimeout(poll, 1200);
+        if (stopped) return;
+        // One failed read can be a collision with the worker's write (409) or a blip: keep the
+        // last good view and keep following. Repeated failures end in a visible error with Retry.
+        failures += 1;
+        if (failures >= 3) setFollowError("The case view could not be loaded. Nothing changed. Try again in a moment.");
+        else timer = window.setTimeout(poll, 1200);
       }
     }
     void poll();
     return () => { stopped = true; window.clearTimeout(timer); };
-  }, [request, caseId]);
+  }, [request, caseId, followAttempt]);
 
   function replaceCaseCards(id: string, cards: Card[]) {
     setMessages(previous => {
@@ -178,6 +190,7 @@ export function Copilot({ demo }: { demo?: boolean }) {
               {message.cards.map((card, index) => <CardView key={card.type + ("case_id" in card ? card.case_id : "") + index} card={card} {...cardProps} />)}
             </div>
           </div>)}
+        {followError && <ErrorCard message={followError} retry={() => setFollowAttempt(n => n + 1)} />}
         <div ref={end} />
       </main>
 
