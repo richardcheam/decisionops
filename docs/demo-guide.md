@@ -60,7 +60,12 @@ Type each line, or press its suggestion chip:
    the findings **grouped by source**: the customer’s photo of the delivery
    notice, the carrier’s proof-of-delivery photo and signature, and the
    carrier’s recorded delivery location (a carrier record, not a model
-   reading). Model-read findings show their confidence; a photo not read yet is
+   reading). The vision model only **transcribes** the address it sees; the
+   comparison with the order’s delivery address is done in code and shown as
+   **code-verified**: the customer’s notice shows 9 rue des Lilas, the same as
+   the order, while the carrier’s proof photo shows 17 rue des Bleuets, flagged
+   “different from the order address”. The model is never told the order’s
+   address. Model-read findings show their confidence; a photo not read yet is
    marked “not read yet”. Any text found inside a photo appears as quoted
    “Text in the photo”, never as an instruction. Staff never upload evidence.
    Press **Ask the customer for a photo** to send one fixed message; the
@@ -169,7 +174,8 @@ docker compose --env-file /dev/null -p "$COMMERCE_DEMO_PROJECT" \
   the printed proof locally. Nova tries to match findings to the OCR lines.
   If that leaves gaps, Pixtral reads the image. The same worker reads the
   customer’s photo of the notice (a **Photo reading** trace). A model finding
-  remains marked as a model reading, with its source. The verified carrier
+  remains marked as a model reading, with its source; the address check on
+  each photo is code, labelled code-verified. The verified carrier
   events disagree, so the rules keep the case for staff review; neither photo
   changes a decision. Open the carrier-note and photo-reading generations
   around the recording timestamp, then the blocked investigation trace.

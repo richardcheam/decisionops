@@ -57,9 +57,10 @@ FIELD_LABELS = {
     "location_type": "Location",
     "problem_stated": "Problem stated",
     "delivered_date": "Delivery date",
-    "address_match": "Address matches",
+    "address_text": "Address read from the photo",
+    "address_check": "Address against the order",
     "damage_visible": "Damage visible",
-    "item_match": "Item matches",
+    "item_text": "Item read from the photo",
     "photo": "Photo",
     "location": "Delivery location",
 }
@@ -689,6 +690,47 @@ def _photo_label(source, kind):
     return "Proof of delivery photo" if kind == "slip" else "Damage photo"
 
 
+# Findings stored before models were limited to transcription. They were a model's verdict, so
+# they are never shown or used.
+LEGACY_VERDICTS = {"address_match", "item_match"}
+
+
+def _address_checks(c, case_id, source, read):
+    """Compare an address a photo shows with the parcel's delivery address, in code."""
+    from decisionops.domain.address_check import compare
+
+    seen = next((f for f in read if f.get("field") == "address_text"), None)
+    if not seen or seen.get("needs_staff_review"):
+        return []
+    parcel = (
+        c.execute(
+            sa.select(db.delivery_parcels.c.delivery_address, db.delivery_parcels.c.city)
+            .join(db.cases, db.cases.c.order_id == db.delivery_parcels.c.order_id)
+            .where(db.cases.c.id == case_id)
+            .limit(1)
+        )
+        .mappings()
+        .first()
+    )
+    if not parcel or not parcel["delivery_address"]:
+        return []
+    verdict = compare(parcel["delivery_address"], parcel["city"], seen.get("value"))
+    if verdict == "unknown":
+        return []
+    return [
+        {
+            "source": source,
+            "field": "address_check",
+            "value": "same as the order address"
+            if verdict == "match"
+            else f"different from the order address ({parcel['delivery_address']})",
+            "confidence": None,
+            "needs_staff_review": verdict == "mismatch",
+            "label": "code-verified",
+        }
+    ]
+
+
 def _findings(c, case_id):
     findings = []
     for details in c.execute(
@@ -705,7 +747,21 @@ def _findings(c, case_id):
         .order_by(db.visual_evidence.c.created_at)
     ).tuples():
         label = _photo_label(source, kind)
-        findings += [{**f, "source": label} for f in (result or {}).get("findings", [])]
+        read = [
+            f for f in (result or {}).get("findings", []) if f.get("field") not in LEGACY_VERDICTS
+        ]
+        findings += [{**f, "source": label} for f in read]
+        findings += _address_checks(c, case_id, label, read)
+        if not read:
+            findings.append(
+                {
+                    "source": label,
+                    "field": "photo",
+                    "value": "nothing could be read, please look at it",
+                    "confidence": None,
+                    "needs_staff_review": True,
+                }
+            )
     for details in c.execute(
         sa.select(db.case_events.c.details)
         .where(
@@ -770,7 +826,9 @@ def conflict_card(c, case_id, now=None):
     }
     findings = _findings(c, case_id)
     verify = ["Which record is right about whether the parcel arrived"]
-    if any(f["needs_staff_review"] for f in findings):
+    if any(f["label"] == "code-verified" and f["needs_staff_review"] for f in findings):
+        verify.append("An address in a photo differs from the order address")
+    if any(f["label"] == "model-read" and f["needs_staff_review"] for f in findings):
         verify.append("Model-read findings below the confidence threshold")
     if workup.get("draft_question"):
         verify.append("Ask the customer about a locker, pickup point or neighbour")

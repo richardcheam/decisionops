@@ -158,9 +158,6 @@ def main():
                             text_model=make_model(small, "ocr")
                             if row["kind"] == "slip" and not args.vision_only
                             else None,
-                            context={"delivery_address": "17 rue des Bleuets"}
-                            if row["kind"] == "slip"
-                            else {"item": "canvas tote with two handles"},
                         )
                     )
                 record["outcome"] = "ok"

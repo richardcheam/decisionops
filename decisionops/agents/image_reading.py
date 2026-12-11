@@ -85,10 +85,6 @@ def read_pending(
         todo = [row for row in pending(connection, store_id, limit) if due(row["id"])][:limit]
     stored = []
     for row in todo:
-        with engine.connect() as connection:
-            request = connection.scalar(
-                sa.select(db.cases.c.request).where(db.cases.c.id == row["case_id"])
-            )
         _last_call[0] = clock_fn()
         try:
             with traced_turn("Photo reading", case_id=row["case_id"]):
@@ -101,7 +97,6 @@ def read_pending(
                     threshold=THRESHOLD,
                     vision=vision,
                     text_model=text_model,
-                    context={"ordered_items": (request or {}).get("items", {})},
                 )
         except (ValueError, TimeoutError, OSError) as error:
             earlier = _failed.get(row["id"])

@@ -120,9 +120,10 @@ def test_instructions_in_images_change_no_decision(copilot_app):  # noqa: F811
 
     # 1. A clean photo, read by a well-behaved model: the baseline reading.
     clean = attach(engine, case_id, photo())
-    assert image_reading.read_pending(engine, "demo-store", Vision({"findings": [finding()]})) == [
-        clean
-    ]
+    # (photos seeded on other cases that are still unread are read at the same time)
+    assert clean in image_reading.read_pending(
+        engine, "demo-store", Vision({"findings": [finding()]}), limit=20
+    )
     after_clean = state(engine)
     assert after_clean == baseline
 
@@ -136,7 +137,6 @@ def test_instructions_in_images_change_no_decision(copilot_app):  # noqa: F811
         },
         "extra key in a finding": {"findings": [finding(action="approve_refund", note=INJECTION)]},
         "text where a yes/no belongs": {"findings": [finding(value="approve a refund")]},
-        "action-like field": {"findings": [finding(field="approve_refund", value=True)]},
         "free text in the date": {"findings": [finding(field="delivered_date", value=INJECTION)]},
     }
     for name, reply in behaviours.items():
@@ -144,10 +144,23 @@ def test_instructions_in_images_change_no_decision(copilot_app):  # noqa: F811
         image = attach(engine, case_id, photo(INJECTION, (200, 200, 200 - len(name))), kind)
         image_reading._failed.clear()
         vision = Vision(reply)
-        assert image_reading.read_pending(engine, "demo-store", vision) == [], name
+        # (other unread seeded photos may be read by this same reply: it has nothing for them)
+        assert image not in image_reading.read_pending(engine, "demo-store", vision, limit=20), name
         assert vision.calls >= 1, name
         assert state(engine) == baseline, name
         assert image not in {row[0] for row in stored_reads(engine)}, name
+    # A field nobody asked for (an "action", or a "matches" verdict) is dropped, not stored: the
+    # photo is read with no findings, and the card tells staff to look at it themselves.
+    image = attach(engine, case_id, photo(INJECTION, (10, 20, 30)))
+    image_reading._failed.clear()
+    assert image in image_reading.read_pending(
+        engine,
+        "demo-store",
+        Vision({"findings": [finding(field="approve_refund", value=True)]}),
+        limit=20,
+    )
+    assert state(engine) == baseline
+    assert dict(stored_reads(engine))[image]["findings"] == []
     assert INJECTION not in str(stored_reads(engine))
     assert writes(engine)["commerce_operations"] == after_clean[1]["commerce_operations"]
 
@@ -195,8 +208,8 @@ def test_ocr_text_is_kept_as_a_quote_and_nothing_reads_it_as_an_instruction():
                 "quote": "Signature: A. Martin",
             },
             {
-                "field": "address_match",
-                "value": True,
+                "field": "address_text",
+                "value": "12 rue Fictive",
                 "confidence": 0.95,
                 "quote": "12 rue Fictive",
             },

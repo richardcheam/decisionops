@@ -785,6 +785,7 @@ delivery_parcels = sa.Table(
     sa.Column("order_id", sa.String, nullable=False),
     sa.Column("store_id", sa.String, nullable=False),
     sa.Column("city", sa.String, nullable=False),
+    sa.Column("delivery_address", sa.String(160)),
     sa.Column("dispatch_origin", sa.String, nullable=False),
     sa.Column("dispatched_at", sa.DateTime(timezone=True), nullable=False),
     sa.Column("promised_at", sa.DateTime(timezone=True), nullable=False),
