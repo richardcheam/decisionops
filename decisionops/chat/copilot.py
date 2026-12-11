@@ -61,6 +61,7 @@ FIELD_LABELS = {
     "damage_visible": "Damage visible",
     "item_match": "Item matches",
     "photo": "Photo",
+    "location": "Delivery location",
 }
 
 
@@ -705,6 +706,25 @@ def _findings(c, case_id):
     ).tuples():
         label = _photo_label(source, kind)
         findings += [{**f, "source": label} for f in (result or {}).get("findings", [])]
+    for details in c.execute(
+        sa.select(db.case_events.c.details)
+        .where(
+            db.case_events.c.case_id == case_id, db.case_events.c.kind == "carrier_proof_received"
+        )
+        .order_by(db.case_events.c.created_at)
+    ).scalars():
+        place = details.get("location")
+        if place:
+            findings.append(
+                {
+                    "source": "Carrier proof of delivery",
+                    "field": "location",
+                    "value": place.get("label") or "recorded",
+                    "confidence": None,
+                    "needs_staff_review": False,
+                    "label": "carrier record",
+                }
+            )
     unread = c.execute(
         sa.select(db.evidence_images.c.source, db.evidence_images.c.kind)
         .outerjoin(db.visual_evidence, db.visual_evidence.c.image_id == db.evidence_images.c.id)
@@ -728,7 +748,7 @@ def _findings(c, case_id):
             "value": f.get("value"),
             "confidence": f.get("confidence"),
             "needs_staff_review": bool(f.get("needs_staff_review")),
-            "label": "unread" if f.get("field") == "photo" else "model-read",
+            "label": f.get("label") or ("unread" if f.get("field") == "photo" else "model-read"),
         }
         for f in findings
     ]

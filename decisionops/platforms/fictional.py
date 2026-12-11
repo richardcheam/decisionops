@@ -117,6 +117,40 @@ class DemoCarrier:
             for row in timeline(self.c, self.store, shipment_id)
         ]
 
+    def proof_of_delivery(self, shipment_id):
+        """The carrier's proof of delivery (photo, signature, location), or None."""
+        import base64
+
+        from decisionops.store.delivery import _parcel
+
+        _parcel(self.c, self.store, shipment_id)
+        row = (
+            self.c.execute(
+                sa.select(db.carrier_proofs).where(db.carrier_proofs.c.shipment_id == shipment_id)
+            )
+            .mappings()
+            .first()
+        )
+        if row is None:
+            return None
+
+        def encoded(value):
+            return base64.b64encode(bytes(value)).decode("ascii") if value else None
+
+        located = row["latitude"] is not None
+        return {
+            "delivered_at": row["delivered_at"].isoformat(),
+            "photo": encoded(row["photo"]),
+            "signature": encoded(row["signature"]),
+            "location": {
+                "latitude": row["latitude"],
+                "longitude": row["longitude"],
+                "label": row["location_label"],
+            }
+            if located
+            else None,
+        }
+
     def file_claim(self, token):
         from decisionops.store.carrier_claims import file_claim
 

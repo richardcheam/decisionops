@@ -795,6 +795,24 @@ delivery_parcels = sa.Table(
     sa.CheckConstraint("promised_at >= dispatched_at"),
 )
 sa.Index("ix_delivery_store_promise", delivery_parcels.c.store_id, delivery_parcels.c.promised_at)
+carrier_proofs = sa.Table(
+    "commerce_carrier_proofs",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column(
+        "shipment_id",
+        sa.String,
+        sa.ForeignKey("commerce_delivery_parcels.shipment_id"),
+        nullable=False,
+        unique=True,
+    ),
+    sa.Column("delivered_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("photo", sa.LargeBinary),
+    sa.Column("signature", sa.LargeBinary),
+    sa.Column("latitude", sa.Float),
+    sa.Column("longitude", sa.Float),
+    sa.Column("location_label", sa.String(160)),
+)
 carrier_events = sa.Table(
     "commerce_carrier_events",
     metadata,

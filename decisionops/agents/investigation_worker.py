@@ -580,6 +580,9 @@ def main():
                     with service.transaction(engine) as connection:
                         scheduled_sweep(connection, engine, store, mode, model)
                     next_sweep_probe = time.monotonic() + 15
+                from decisionops.agents.image_reading import import_carrier_proofs
+
+                import_carrier_proofs(engine, store)
                 if reader is not None:
                     from decisionops.agents.image_reading import read_pending
 

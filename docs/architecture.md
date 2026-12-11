@@ -168,7 +168,7 @@ behind two small ports, and each port can be reached through an MCP server:
 | Port | Reads | Gated writes |
 |---|---|---|
 | shop (`maison-paris-shop`) | `get_order(order)`, `get_stock(variants)` | `create_replacement(write_token)`, `create_refund(write_token)`, `send_message(write_token, text)` |
-| carrier (`demo-carrier`) | `tracking_events(shipment_id)` | `file_claim(write_token)` |
+| carrier (`demo-carrier`) | `tracking_events(shipment_id)`, `proof_of_delivery(shipment_id)` (photo, signature, location; read-only) | `file_claim(write_token)` |
 
 `decisionops/platforms/fictional.py` implements both ports over the fictional
 Maison Paris data. `decisionops/mcp/platforms.py` serves them as MCP servers

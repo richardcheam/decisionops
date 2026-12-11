@@ -130,3 +130,89 @@ def read_pending(engine, store_id, vision, *, text_model=None, limit=3, clock_fn
         _failed.pop(row["id"], None)
         stored.append(row["id"])
     return stored
+
+
+_no_proof = {}
+
+
+def import_carrier_proofs(
+    engine, store_id, *, carrier_factory=None, limit=5, clock_fn=time.monotonic
+):
+    """Ask the carrier port for each open case's proof of delivery and keep a clean copy.
+
+    This is a read through the port (in-process or the `demo-carrier` MCP server). The photo and
+    the signature go through the same image checks as customer photos, with source `carrier`.
+    The location is the carrier's own record and is stored as a fact, not as a model reading.
+    """
+    from decisionops.domain import evidence_images as images
+    from decisionops.platforms import client
+
+    factory = carrier_factory or client.carrier
+    cases, events, parcels = db.cases, db.case_events, db.delivery_parcels
+    with engine.connect() as connection:
+        shipment = cases.c.request["shipment_id"].as_string()
+        todo = connection.execute(
+            sa.select(cases.c.id, shipment.label("shipment_id"))
+            .join(parcels, parcels.c.shipment_id == shipment)
+            .where(
+                parcels.c.store_id == store_id,
+                cases.c.status.not_in(("executed", "rejected")),
+                ~sa.exists().where(
+                    events.c.case_id == cases.c.id, events.c.kind == "carrier_proof_received"
+                ),
+            )
+            .order_by(cases.c.created_at)
+        ).all()
+    imported = []
+    for case_id, shipment_id in todo:
+        if len(imported) >= limit:
+            break
+        if clock_fn() - _no_proof.get(case_id, -RETRY_AFTER_SECONDS) < RETRY_AFTER_SECONDS:
+            continue
+        with engine.begin() as connection:
+            try:
+                proof = factory(connection, store_id).proof_of_delivery(shipment_id)
+            except Exception:  # noqa: BLE001  the carrier may be down; ask again later
+                _no_proof[case_id] = clock_fn()
+                continue
+            if not proof:
+                _no_proof[case_id] = clock_fn()
+                continue
+            import base64
+
+            now = clock(connection)
+            lock_case(connection, case_id)
+            stored, refused = 0, 0
+            for field, kind in (("photo", "proof_of_delivery"), ("signature", "signature")):
+                if not proof.get(field):
+                    continue
+                try:
+                    images.add_image(
+                        connection,
+                        store_id,
+                        shipment_id,
+                        "carrier",
+                        kind,
+                        base64.b64decode(proof[field], validate=True),
+                        case_id=case_id,
+                        now=now,
+                    )
+                    stored += 1
+                except (images.ImageRejected, ValueError):
+                    refused += 1
+            event(
+                connection,
+                case_id,
+                "carrier_proof_received",
+                {
+                    "shipment_id": shipment_id,
+                    "delivered_at": proof.get("delivered_at"),
+                    "location": proof.get("location"),
+                    "images": stored,
+                    "refused": refused,
+                },
+                now,
+            )
+        _no_proof.pop(case_id, None)
+        imported.append(case_id)
+    return imported
