@@ -214,7 +214,12 @@ kind (`tests/test_platforms.py`). No model-facing module can mint a token,
 and a test checks that.
 
 The read-only staff MCP server from M10 (`decisionops/mcp/server.py`) is
-unchanged.
+unchanged. M17 adds a second, keyed **agent MCP server**
+(`decisionops/mcp/agent.py`) for assistants: per-store, hashed, revocable API keys; read
+tools by default; `investigate_case` and `prepare_batch` only for keys a manager enabled,
+under a daily cap, audited as `mcp:<key id>`; results that quote customer text as
+untrusted content; and one-time approval links that never approve on opening. It reuses the
+Copilot's tool functions, so the logic exists once. See `docs/mcp.md`.
 
 ### Plugging in another platform
 

@@ -144,6 +144,14 @@ in `docs/operations.md`), then confirm the new run is green.
   client may approve, create, execute, escalate, start an investigation or send a
   model-written message to a customer on its own. Add a test whenever you add a new entry
   point.
+  The one exception is a delegated agent key (M17): a per-store API key that a manager
+  issues and can revoke, with the separate "investigate" scope enabled by a manager, may
+  start investigations and prepare batches through the agent MCP server, audited as
+  `actor = mcp:<key id>`. Keys are read-only by default, have a daily cap on investigations
+  (beyond it requests wait for a person) and a per-minute rate limit, and can never
+  approve, confirm, execute, escalate or send, so no tool of that kind may exist (a test
+  tries every such name). Webhook auto-investigation (M17-B) is a per-store setting, off by
+  default, switched on only by a manager.
 - Only two things may act:
   1. an authenticated human, through an explicit action;
   2. the deterministic approval policy (milestone M5d). It is versioned Python/config
@@ -163,7 +171,11 @@ in `docs/operations.md`), then confirm the new run is green.
 - Model outputs that read unstructured evidence (customer messages, carrier notes,
   photos) are stored as labelled "model-read" findings with a confidence. They inform
   people and the conditions, but low confidence always routes to a person.
-- Tools exposed to models are read-only.
+- Tools exposed to models are read-only, except the two delegated start tools above
+  (`investigate_case`, `prepare_batch`). Tool results quote text written by a customer or
+  read from a photo or carrier note as untrusted content (`trust: untrusted_customer_text`),
+  so a calling assistant is not steered by it. Approval links never approve on opening:
+  they show a page, and an authenticated approver decides with a one-time token.
 - Approval binds to the exact proposal (hash/generation); creation is a separate
   confirmation. Never merge them, including in batch flows. When the approval policy acts
   (M5d), it records both steps separately under `actor = policy:<version>`, inside the
