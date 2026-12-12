@@ -38,8 +38,8 @@ class SpecialistTests(unittest.TestCase):
         workflow.run(self.engine, fence)
         saved = self.saved(run)
         self.assertEqual(saved["state"], "proposed")
-        self.assertEqual(saved["tool_attempts"], 7)
-        self.assertEqual(len(saved["observations"]), 7)
+        self.assertEqual(saved["tool_attempts"], 8)
+        self.assertEqual(len(saved["observations"]), 8)
         self.assertTrue(all(value is True for value in saved["assessment"]["facts"].values()))
         with (
             self.engine.connect().execution_options(isolation_level="READ COMMITTED") as c,
@@ -88,9 +88,9 @@ class SpecialistTests(unittest.TestCase):
         order_ids = {
             o["id"]
             for o in before["observations"]
-            if o["tool"] in ("payment", "compensation_history")
+            if o["tool"] in ("payment", "compensation_history", "claimant_history")
         }
-        self.assertEqual(len(order_ids), 2)
+        self.assertEqual(len(order_ids), 3)
 
         class NoRedispatch:
             def choose(self, request, cancel):
@@ -104,10 +104,10 @@ class SpecialistTests(unittest.TestCase):
             {
                 o["id"]
                 for o in after["observations"]
-                if o["tool"] in ("payment", "compensation_history")
+                if o["tool"] in ("payment", "compensation_history", "claimant_history")
             },
         )
-        self.assertEqual(after["tool_attempts"], 7)
+        self.assertEqual(after["tool_attempts"], 8)
 
     def test_sibling_context_update_does_not_discard_bound_order_result(self):
         from decisionops.agents import specialists as multi
@@ -228,19 +228,23 @@ class SpecialistTests(unittest.TestCase):
                 reads = [a.record() for a in request.allowed if a.kind == "read"]
                 if len(seen) == 2:
                     return {"kind": "request_review", "reason": "unknown_evidence"}
-                wanted = "payment" if len(seen) == 1 else "compensation_history"
+                wanted = {1: "payment", 3: "compensation_history"}.get(
+                    len(seen), "claimant_history"
+                )
                 return next(a for a in reads if a["tool"] == wanted)
 
         run, fence = self._order_branch(Lazy())
         self.assertEqual(
             seen[0],
             {
-                "owned_conditions": ["paid", "no_previous_compensation"],
-                "still_unverified": ["paid", "no_previous_compensation"],
+                "owned_conditions": ["paid", "no_previous_compensation", "no_repeat_claimer"],
+                "still_unverified": ["paid", "no_previous_compensation", "no_repeat_claimer"],
             },
         )
         self.assertNotIn("reminder", seen[1])
-        self.assertEqual(seen[2]["reminder"], "still unverified: no_previous_compensation")
+        self.assertEqual(
+            seen[2]["reminder"], "still unverified: no_previous_compensation, no_repeat_claimer"
+        )
         multi.branch(self.engine, fence, "shipment")
         result = multi.join(self.engine, fence)
         self.assertEqual(result["state"], "proposed")
@@ -477,7 +481,7 @@ class SpecialistTests(unittest.TestCase):
         saved = self.saved(run)
         self.assertIsNone(saved["pending_token"])
         self.assertEqual(saved["state"], "proposed")
-        self.assertEqual(saved["tool_attempts"], 8)  # The abandoned read remains charged.
+        self.assertEqual(saved["tool_attempts"], 9)  # The abandoned read remains charged.
         self.assertEqual(saved["tool_counts"]["order_manifest"], 2)
         self.assertTrue(any(s["kind"] == "read_interrupted" for s in saved["steps"]))
 
@@ -644,7 +648,7 @@ class SpecialistTests(unittest.TestCase):
             graph.run(self.engine, fence, after_node=interrupt)
         with self.engine.begin() as c:
             before = {r["id"] for r in multi.calls(c, run["id"], "order")}
-        self.assertEqual(len(before), 2)
+        self.assertEqual(len(before), 3)
 
         class NoOrderReplay:
             def choose(self, request, cancel):
@@ -658,7 +662,7 @@ class SpecialistTests(unittest.TestCase):
                 c.exec_driver_sql("SELECT count(*) FROM commerce_proposals").scalar_one(), 1
             )
         graph.run(self.engine, fence, adapters={"order": NoOrderReplay()})
-        self.assertEqual(self.saved(run)["tool_attempts"], 7)
+        self.assertEqual(self.saved(run)["tool_attempts"], 8)
 
     def test_existing_parent_caps_stop_without_new_specialist_dispatch(self):
         from decisionops.agents import specialists as multi

@@ -9,6 +9,7 @@ const toolLabels: Record<string, string> = {
   fulfilment: "Shipment",
   carrier_loss: "Carrier loss confirmation",
   compensation_history: "Refund and replacement history",
+  claimant_history: "Customer's earlier compensations",
   inventory: "Available stock",
 };
 

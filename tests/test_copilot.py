@@ -545,7 +545,7 @@ def test_an_incomplete_investigation_offers_a_check_and_never_dead_ends(copilot_
     drain(engine)
     cards = api.get(f"/api/copilot/cases/{case_id}", headers=MANAGER).json()["cards"]
     assert [card["type"] for card in cards] == ["investigation", "evidence", "proposal"]
-    assert cards[0]["met"] == 7 and cards[0]["unverified"] == []
+    assert cards[0]["met"] == 8 and cards[0]["unverified"] == []
     assert cards[1]["stock_checked"] is True and cards[1]["items"][0]["available"] > 0
     assert writes(engine) == before  # Checking only reads; the proposal awaits a person.
     late = api.post(

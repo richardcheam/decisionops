@@ -183,8 +183,8 @@ test('customer Lyon report reaches the same staff case and original conversation
     await expect(staff.getByLabel('Investigation progress')).toContainText('Replacement proposal ready for review');
     await expect(staff.getByLabel('Investigation progress')).toContainText('Checked:');
     const conditions = staff.getByRole('region', { name: 'Conditions' });
-    await expect(conditions.getByText('7 of 7 met')).toBeVisible();
-    await expect(conditions.getByText('7 met · show')).toBeVisible();
+    await expect(conditions.getByText('8 of 8 met')).toBeVisible();
+    await expect(conditions.getByText('8 met · show')).toBeVisible();
     await captureDecision(staff, 'ready-to-approve', 'Approve replacement');
     const headers = auth(staffUsername, staffPassword);
     const before = await (await request.get('/api/cases/' + filed.case_id, { headers })).json();

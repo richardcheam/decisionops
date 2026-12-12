@@ -215,7 +215,7 @@ class AdaptiveJobTests(unittest.TestCase):
 
         owned = self.claim(self.queued(), 30)
         f = j.Fence(owned["id"], owned["token"])
-        for _ in range(7):
+        for _ in range(8):
             tick(self.engine, f)
         original = self.s.publish
 
@@ -396,7 +396,7 @@ class AdaptiveJobTests(unittest.TestCase):
 
         owned = self.claim(self.queued())
         f = j.Fence(owned["id"], owned["token"])
-        for _ in range(7):
+        for _ in range(8):
             tick(self.engine, f)
         with self.assertRaises(Interrupted):
             tick(self.engine, f, fault="after_application")
@@ -491,7 +491,7 @@ class AdaptiveJobTests(unittest.TestCase):
         owned = self.claim(self.queued())
         f = j.Fence(owned["id"], owned["token"])
         w.setup_checkpoints(self.engine)
-        for _ in range(7):
+        for _ in range(8):
             tick(self.engine, f)
         with self.assertRaises(Interrupted):
             tick(self.engine, f, fault="after_application")
@@ -746,8 +746,8 @@ class AdaptiveJobTests(unittest.TestCase):
         recovered = w.resume(self.engine, owned["id"])
         self.assertEqual(recovered["phase"], "proposed")
         final = self.s.inspect(self.engine, owned["run_id"])
-        self.assertEqual(final["decision_attempts"], 8)
-        self.assertEqual(final["tool_attempts"], 7)
+        self.assertEqual(final["decision_attempts"], 9)
+        self.assertEqual(final["tool_attempts"], 8)
         with self.engine.begin() as c:
             same = a.get(c, first["id"])
             self.assertEqual(same["dispatch_count"], 1)
@@ -776,7 +776,7 @@ class AdaptiveJobTests(unittest.TestCase):
         owned = self.claim(self.queued())
         f = j.Fence(owned["id"], owned["token"])
         w.setup_checkpoints(self.engine)
-        for _ in range(7):
+        for _ in range(8):
             tick(self.engine, f)
         namespace, _ = w.checkpoint_url(self.engine)
         locker = self.admin.connect()
@@ -822,7 +822,7 @@ class AdaptiveJobTests(unittest.TestCase):
             )
             committed = self.s.inspect(self.engine, owned["run_id"])
             self.assertEqual(committed["state"], "proposed")
-            self.assertEqual(committed["decision_attempts"], 8)
+            self.assertEqual(committed["decision_attempts"], 9)
             with self.engine.begin() as c:
                 self.assertEqual(a.latest(c, owned["run_id"])["application_status"], "applied")
                 self.assertEqual(j.get(c, owned["id"])["status"], "completed")
@@ -837,8 +837,8 @@ class AdaptiveJobTests(unittest.TestCase):
         self.assertEqual(reconstructed["phase"], "proposed")
         self.assertEqual(reconstructed["context_version"], committed["context_version"])
         after = self.s.inspect(self.engine, owned["run_id"])
-        self.assertEqual(after["decision_attempts"], 8)
-        self.assertEqual(after["tool_attempts"], 7)
+        self.assertEqual(after["decision_attempts"], 9)
+        self.assertEqual(after["tool_attempts"], 8)
         with self.engine.begin() as c:
             self.assertEqual(
                 c.exec_driver_sql("SELECT count(*) FROM commerce_proposals").scalar_one(), 1

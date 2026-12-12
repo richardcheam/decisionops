@@ -8,6 +8,8 @@ from decisionops.agents.registry import LOST_SHIPMENT
 
 CONTRACT = "commerce-specialist-action/v1"
 MAX_DECISIONS = 4
+# Decisions one run may use. The database holds the same limit in a CHECK constraint.
+DECISION_LIMIT = 16
 MAX_DECISION_MS = 5000
 
 SPECIALIST_TOOLS = dict(LOST_SHIPMENT.branches)
@@ -206,9 +208,9 @@ class MockSpecialist:
         report = request.report.lower()
         if request.specialist == "order":
             preferred = (
-                ("payment", "compensation_history")
+                ("payment", "compensation_history", "claimant_history")
                 if "payment" in report
-                else ("compensation_history", "payment")
+                else ("compensation_history", "claimant_history", "payment")
             )
         else:
             preferred = (

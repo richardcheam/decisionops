@@ -5,6 +5,7 @@ from datetime import timedelta
 from decimal import Decimal
 import json
 import sqlalchemy as sa
+from decisionops.agents.contracts import DECISION_LIMIT
 from decisionops.store import schema as db
 from decisionops.agents import runs as service
 from decisionops.domain.cases import clock, identifier
@@ -98,7 +99,7 @@ def prepare(engine, run_id, fence):
         old = latest(c, run_id)
         if old and old["application_status"] == "pending":
             return get(c, old["id"])
-        if run["decision_attempts"] >= 16:
+        if run["decision_attempts"] >= DECISION_LIMIT:
             raise ValueError("Decision budget exhausted")
         history, steps, _, _, counts = service.snapshot(c, run)
         committed = c.execute(

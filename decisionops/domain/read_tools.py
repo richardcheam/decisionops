@@ -9,6 +9,7 @@ import sqlalchemy as sa
 
 from decisionops.store import schema as db
 from decisionops.domain.eligibility import REQUIREMENTS
+from decisionops.domain.repeat_claims import compensation_keys, dated, within_limit
 from decisionops.domain.evidence import assess_evidence
 
 TRUSTED_SOURCES = {name: "postgres-" + name for name in REQUIREMENTS}
@@ -175,6 +176,37 @@ def read_assessment(connection, request, now):
         if history_complete
         else None
     )
+    owner = connection.scalar(
+        sa.select(db.customer_orders.c.customer_id).where(
+            db.customer_orders.c.order_id == request.order_id
+        )
+    )
+    customer_rows = (
+        rows(
+            connection,
+            db.resolutions,
+            db.resolutions.c.order_id.in_(
+                sa.select(db.customer_orders.c.order_id).where(
+                    db.customer_orders.c.customer_id == owner
+                )
+            ),
+        )
+        if owner
+        else []
+    )
+    operation_ids = {row["operation_id"] for row in customer_rows if row["operation_id"]}
+    operation_dates = {}
+    if operation_ids:
+        for operation in connection.execute(
+            sa.select(db.operations.c.id, db.operations.c.completed_at).where(
+                db.operations.c.id.in_(operation_ids)
+            )
+        ).all():
+            operation_dates[operation[0]] = operation[1]
+    customer_rows = dated(customer_rows, operation_dates)
+    limit = policy["repeat_claim_limit"] if policy else None
+    window = policy["repeat_claim_window_days"] if policy else None
+    no_repeat = within_limit(customer_rows, now, limit, window) if policy else None
     stock = {row["variant_id"]: row["on_hand"] - row["reserved"] for row in stock_rows}
     available = (
         all(stock[v] >= q for v, q in request.items.items())
@@ -249,6 +281,18 @@ def read_assessment(connection, request, now):
             now,
             policy_rows,
             policy_id=order["policy_id"],
+        ),
+        tool_result(
+            "no_repeat_claimer",
+            no_repeat,
+            "success" if policy else "missing",
+            request,
+            now,
+            {"resolutions": customer_rows},
+            customer_linked=bool(owner),
+            limit=limit,
+            window_days=window,
+            counted=len(compensation_keys(customer_rows, now, window)) if policy else None,
         ),
     ]
     return assemble(request, now, tools, scope, order["policy_id"])

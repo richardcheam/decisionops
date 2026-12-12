@@ -57,3 +57,25 @@ def test_activation_requires_reviewed_shadow_results_or_an_audited_override():
         "override_reason": None,
         "blockers": [],
     }
+
+
+def test_a_repeat_claimer_is_never_auto_approved_even_with_the_policy_on():
+    policy = {"mode": "on", "actions": ["replace", "refund"], "limit_minor": 3000}
+    facts = {**dict.fromkeys(REQUIREMENTS, True), "no_repeat_claimer": False}
+    evidence = {
+        "claim_type": "not_received",
+        "action": "replace",
+        "facts": facts,
+        "amount_minor": 2900,
+        "currency": "EUR",
+        "conflict": False,
+        "model_only": False,
+    }
+    assert evaluate(policy, **evidence) == {"decision": "manual", "reason": "conditions_not_met"}
+    # Unknown history is manual too, and so is a fact that was never read.
+    assert (
+        evaluate(policy, **{**evidence, "facts": {**facts, "no_repeat_claimer": None}})["decision"]
+        == "manual"
+    )
+    missing = {k: v for k, v in facts.items() if k != "no_repeat_claimer"}
+    assert evaluate(policy, **{**evidence, "facts": missing})["decision"] == "manual"

@@ -11,6 +11,7 @@ const requirements: Record<string, string> = {
   loss_confirmed: "Carrier confirms loss",
   quantities_valid: "Items and quantities match",
   no_previous_compensation: "Not already refunded or replaced",
+  no_repeat_claimer: "Customer is not a repeat claimer",
   stock_available: "Replacement stock available",
   policy_permits: "Store policy permits replacement",
 };
@@ -38,6 +39,7 @@ const missingInformation: Record<string, string> = {
   loss_confirmed: "We need an up-to-date confirmation from the carrier that the parcel is lost.",
   quantities_valid: "We need to confirm these items and quantities match the order.",
   no_previous_compensation: "We need the full refund and replacement history before continuing.",
+  no_repeat_claimer: "We need the customer's earlier refunds and replacements before continuing.",
   stock_available: "We need current stock information before promising a replacement.",
   policy_permits: "We need to confirm which store rule applies to this order.",
 };
@@ -47,6 +49,7 @@ const failedChecks: Record<string, string> = {
   loss_confirmed: "The carrier reports a status other than lost. Ask your manager to review the delivery issue.",
   quantities_valid: "These items or quantities do not match the original order.",
   no_previous_compensation: "These items have already been refunded or replaced.",
+  no_repeat_claimer: "This customer has had several refunds or replacements recently. A person decides.",
   stock_available: "There are not enough items available for this replacement.",
   policy_permits: "The store's rule does not allow replacement for this order.",
 };
@@ -118,6 +121,7 @@ const checkTools: Record<string, string> = {
   loss_confirmed: "carrier_loss",
   quantities_valid: "order_manifest",
   no_previous_compensation: "compensation_history",
+  no_repeat_claimer: "claimant_history",
   stock_available: "inventory",
   policy_permits: "replacement_policy",
 };
@@ -177,14 +181,14 @@ function Conditions({ active, stale }: { active: Case; stale: boolean }) {
     </li>;
   return <section className="card staff-conditions" aria-labelledby="staff-conditions-title">
     <div className="sectionhead"><h2 id="staff-conditions-title">Conditions</h2>
-      <span className="muted">{checked ? met.length + " of 7 met" : "Not checked yet"}</span>
+      <span className="muted">{checked ? met.length + " of " + Object.keys(requirements).length + " met" : "Not checked yet"}</span>
     </div>
     <div className="meter staff-condition-meter" aria-hidden="true">
       {rows.map(row => <span key={row.key} className={row.value === true ? "met" :
         row.value === false ? "unmet" : row.value === null ? "unknown" : "unchecked"} />)}
     </div>
     {active.shipment_investigation?.historical && checked && <p className="muted">Use these order checks for the current proposal. Earlier investigation results are no longer current.</p>}
-    {!checked ? <p>7 conditions will be checked: payment, shipment, carrier loss, items, refund history, stock, store policy.</p> : <>
+    {!checked ? <p>{Object.keys(requirements).length} conditions will be checked: payment, shipment, carrier loss, items, refund history, repeat claims, stock, store policy.</p> : <>
       {remaining.length > 0 && <><h3>Needs attention</h3><ul>{remaining.map(renderRow)}</ul></>}
       {met.length > 0 && <details><summary>{met.length} met · show</summary><ul>{met.map(renderRow)}</ul></details>}
     </>}

@@ -57,7 +57,7 @@ Delivery events enter through `decisionops/store/delivery.py`. `decisionops/chat
 files reports. `decisionops/agents/investigation_worker.py` queues evidence checks and
 `decisionops/agents/graph.py` plans and dispatches Order and Shipment specialists in parallel. The evidence rules
 live in `decisionops/domain/read_tools.py` and `decisionops/agents/evidence.py`. A model can select scoped
-reads through these tracks. Python evaluates the seven eligibility conditions.
+reads through these tracks. Python evaluates the eight eligibility conditions.
 
 `decisionops/domain/cases.py` binds approval to a proposal's generation and content hash.
 `decisionops/domain/execution.py` rechecks the approved operation, reserves stock and writes one

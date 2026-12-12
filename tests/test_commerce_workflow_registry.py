@@ -12,7 +12,9 @@ class WorkflowRegistryTests(unittest.TestCase):
 
         lost = workflow("lost_shipment")
         self.assertEqual(lost.allowed_tools("shipment"), ("fulfilment", "carrier_loss"))
-        self.assertEqual(lost.allowed_tools("order"), ("payment", "compensation_history"))
+        self.assertEqual(
+            lost.allowed_tools("order"), ("payment", "compensation_history", "claimant_history")
+        )
         self.assertEqual(lost.prerequisites, ("order_manifest", "replacement_policy"))
         self.assertEqual(
             lost.allowed_tools("coordinator"), ("order_manifest", "replacement_policy", "inventory")

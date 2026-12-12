@@ -14,10 +14,16 @@ policies = sa.Table(
     sa.Column("allow_confirmed_loss", sa.Boolean, nullable=False),
     sa.Column("max_units", sa.Integer, nullable=False),
     sa.Column("carrier_max_age_seconds", sa.Integer, nullable=False),
+    sa.Column("repeat_claim_limit", sa.Integer, nullable=False, server_default="2"),
+    sa.Column("repeat_claim_window_days", sa.Integer, nullable=False, server_default="90"),
     sa.UniqueConstraint("store_id", "id"),
     sa.UniqueConstraint("store_id", "version"),
     sa.CheckConstraint(
         "version > 0 AND max_units BETWEEN 1 AND 1000 AND carrier_max_age_seconds > 0"
+    ),
+    sa.CheckConstraint(
+        "repeat_claim_limit BETWEEN 1 AND 100 AND repeat_claim_window_days BETWEEN 1 AND 3650",
+        name="ck_policy_repeat_claims",
     ),
 )
 orders = sa.Table(
@@ -103,6 +109,7 @@ resolutions = sa.Table(
         sa.String,
         sa.ForeignKey("commerce_operations.id", use_alter=True, name="fk_resolution_operation"),
     ),
+    sa.Column("created_at", sa.DateTime(timezone=True)),
     sa.UniqueConstraint("operation_id", "variant_id", name="uq_resolution_operation_variant"),
     sa.CheckConstraint(
         "operation_id IS NULL OR kind IN ('replacement', 'refund')",

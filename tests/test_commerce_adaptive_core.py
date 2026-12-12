@@ -89,6 +89,7 @@ class AdaptiveCoreTests(unittest.TestCase):
             "fulfilment",
             "carrier_loss",
             "compensation_history",
+            "claimant_history",
             "inventory",
         ):
             run = self.advance(run, {"kind": "read", "tool": tool})
@@ -99,10 +100,10 @@ class AdaptiveCoreTests(unittest.TestCase):
         run = self.begin(case)
         run = self.s.drive(self.engine, run["id"])
         self.assertEqual(run["state"], "proposed")
-        self.assertEqual(run["tool_attempts"], 7)
+        self.assertEqual(run["tool_attempts"], 8)
         self.assertEqual(run["assessment"]["decision"]["status"], "eligible_to_propose")
         self.assertEqual(run["terminal"]["case_status"], "awaiting_review")
-        self.assertEqual(len(run["observations"]), 7)
+        self.assertEqual(len(run["observations"]), 8)
         from decisionops.domain.cases import show_case, review_case
         from decisionops.domain.execution import execute, reconcile
 
@@ -170,13 +171,13 @@ class AdaptiveCoreTests(unittest.TestCase):
             c.exec_driver_sql("UPDATE inventory SET on_hand=9 WHERE variant_id='shirt-blue-M'")
         run = self.advance(run, {"kind": "propose"})
         self.assertEqual(run["state"], "active")
-        self.assertEqual(len(run["observations"]), 7)
+        self.assertEqual(len(run["observations"]), 8)
         self.assertIsNone(run["assessment"]["facts"]["stock_available"])
         self.assertEqual(run["steps"][-1]["kind"], "safety_drift")
         run = self.advance(run, {"kind": "read", "tool": "inventory"})
         run = self.advance(run, {"kind": "propose"})
         self.assertEqual(run["state"], "proposed")
-        self.assertEqual(len(run["observations"]), 8)
+        self.assertEqual(len(run["observations"]), 9)
         self.assertEqual(len(run["supersessions"]), 1)
 
     def test_blocker_scope_and_unknown_disclosure(self):
@@ -345,9 +346,9 @@ class AdaptiveCoreTests(unittest.TestCase):
             release.set()
             late = future.result(5)
         self.assertEqual(late["state"], "proposed")
-        self.assertEqual(len(late["observations"]), 8)
+        self.assertEqual(len(late["observations"]), 9)
         self.assertEqual(late["steps"][-1]["kind"], "tool_result_discarded")
-        self.assertEqual(late["tool_attempts"], 8)
+        self.assertEqual(late["tool_attempts"], 9)
 
     def test_newer_approval_and_stale_publication_are_preserved(self):
         from decisionops.domain.cases import investigate_case, review_case, show_case
@@ -573,7 +574,7 @@ class AdaptiveCoreTests(unittest.TestCase):
             run = self.begin(policy=mode)
             run = self.s.drive(self.engine, run["id"])
             self.assertEqual(run["state"], "proposed")
-            self.assertEqual(run["decision_attempts"], 9)
+            self.assertEqual(run["decision_attempts"], 10)
             self.assertTrue(any(s["kind"] == "choice_rejected" for s in run["steps"]))
             self.assertTrue(any(s["data"].get("fallback") for s in run["steps"]))
         run = self.begin(policy="fake-refuse")
@@ -654,7 +655,7 @@ class AdaptiveCoreTests(unittest.TestCase):
         run = self.advance(run, {"kind": "report_blocker"})
         self.assertEqual(run["state"], "active")
         self.assertFalse(run["assessment"]["scope_complete"])
-        self.assertEqual(len(run["observations"]), 7)
+        self.assertEqual(len(run["observations"]), 8)
         run = self.advance(run, {"kind": "read", "tool": "fulfilment"})
         run = self.advance(run, {"kind": "report_blocker"})
         self.assertEqual(run["terminal"]["case_status"], "needs_review")
@@ -663,7 +664,7 @@ class AdaptiveCoreTests(unittest.TestCase):
 
     def test_budget_blocker_drift_publishes_review(self):
         run = self.read_all(self.begin(self.case("STOCK", {"shirt-red-M": 1})))
-        for _ in range(9):
+        for _ in range(8):
             run = self.advance(run, {"kind": "execute"})
         with self.engine.begin() as c:
             c.exec_driver_sql("UPDATE inventory SET on_hand=10 WHERE variant_id='shirt-red-M'")
@@ -673,7 +674,7 @@ class AdaptiveCoreTests(unittest.TestCase):
         self.assertEqual(run["terminal"]["decision"]["blockers"], [])
         self.assertEqual(run["terminal"]["case_status"], "needs_review")
         self.assertEqual(run["decision_attempts"], 16)
-        self.assertEqual(len(run["observations"]), 7)
+        self.assertEqual(len(run["observations"]), 8)
 
     def test_successful_result_after_deadline_is_unapplied(self):
         import time

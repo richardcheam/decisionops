@@ -228,7 +228,7 @@ def test_fake_run_exports_named_timed_work_and_root_result():
     root_output = {
         "outcome": "proposed",
         "reason_code": "proposal_ready",
-        "conditions_met": "7 of 7",
+        "conditions_met": "8 of 8",
         "proposal_summary": "Replace tote",
     }
     trace.emit("fake-run", "start", attempt=1, input=root_input)

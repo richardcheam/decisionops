@@ -42,14 +42,14 @@ class SpecialistAcceptanceTests(unittest.TestCase):
             calls = multi.calls(c, run["id"])
         self.assertEqual(
             {r["tool"] for r in calls if r["specialist"] == "order"},
-            {"payment", "compensation_history"},
+            {"payment", "compensation_history", "claimant_history"},
         )
         self.assertEqual(
             {r["tool"] for r in calls if r["specialist"] == "shipment"},
             {"fulfilment", "carrier_loss"},
         )
-        self.assertEqual(result["tool_attempts"], 7)
-        self.assertEqual(len(result["observations"]), 7)
+        self.assertEqual(result["tool_attempts"], 8)
+        self.assertEqual(len(result["observations"]), 8)
 
     def test_restart_after_committed_branch_reuses_results_and_execution_is_once(self):
         from decisionops.agents import graph as graph
@@ -72,9 +72,9 @@ class SpecialistAcceptanceTests(unittest.TestCase):
         order_ids = {
             o["id"]
             for o in saved["observations"]
-            if o["tool"] in ("payment", "compensation_history")
+            if o["tool"] in ("payment", "compensation_history", "claimant_history")
         }
-        self.assertEqual(len(order_ids), 2)
+        self.assertEqual(len(order_ids), 3)
         with self.engine.begin() as c:
             c.exec_driver_sql(
                 "UPDATE commerce_adaptive_jobs SET lease_until=clock_timestamp()-interval '1 second' WHERE id=%s",
@@ -89,13 +89,13 @@ class SpecialistAcceptanceTests(unittest.TestCase):
 
         result = graph.run(self.engine, new_fence, adapters={"order": NoRepeat()})
         self.assertEqual(result["state"], "proposed")
-        self.assertEqual(result["tool_attempts"], 7)
+        self.assertEqual(result["tool_attempts"], 8)
         self.assertEqual(
             order_ids,
             {
                 o["id"]
                 for o in result["observations"]
-                if o["tool"] in ("payment", "compensation_history")
+                if o["tool"] in ("payment", "compensation_history", "claimant_history")
             },
         )
         with (
@@ -249,7 +249,7 @@ class SpecialistAcceptanceTests(unittest.TestCase):
         run, fence = self.owned()
         result = graph.run(self.engine, fence, adapters={"order": adapter, "shipment": adapter})
         self.assertEqual(result["state"], "proposed")
-        self.assertEqual(result["tool_attempts"], 7)
+        self.assertEqual(result["tool_attempts"], 8)
         trace = multi.trace(self.engine, run["id"])
         self.assertEqual(trace["mode"], "model-directed-choices")
         self.assertEqual(trace["api_charge_usd"], "unmeasured")
@@ -279,7 +279,7 @@ class SpecialistAcceptanceTests(unittest.TestCase):
         run, fence = self.owned()
         result = graph.run(self.engine, fence)
         self.assertEqual(result["state"], "proposed")
-        self.assertEqual(result["tool_attempts"], 8)
+        self.assertEqual(result["tool_attempts"], 9)
         self.assertEqual(result["tool_counts"]["carrier_loss"], 2)
         self.assertEqual(result["tool_counts"]["payment"], 1)
         self.assertEqual(result["tool_counts"]["compensation_history"], 1)

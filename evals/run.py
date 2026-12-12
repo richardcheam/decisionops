@@ -100,6 +100,12 @@ def reason_for(connection, request, assessment, eligibility):
             if facts["no_previous_compensation"] is None
             else "already_compensated"
         )
+    if facts.get("no_repeat_claimer") is not True:
+        return (
+            "claimer_history_missing"
+            if facts.get("no_repeat_claimer") is None
+            else "repeat_claimer"
+        )
     if facts["policy_permits"] is not True:
         return "policy_missing" if facts["policy_permits"] is None else "policy_refused"
     parcel = connection.execute(

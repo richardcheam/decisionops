@@ -27,6 +27,7 @@ TOOLS = {
     "fulfilment",
     "carrier_loss",
     "compensation_history",
+    "claimant_history",
     "inventory",
     "get_case",
     "find_cases",
@@ -665,7 +666,7 @@ def observe(engine, run_id, *, tracer=None, event="node", node="worker", attempt
                         "outcome": terminal.get("outcome", run["state"]),
                         "reason_code": terminal.get("reason")
                         or ("proposal_ready" if run["state"] == "proposed" else "other"),
-                        "conditions_met": f"{sum(value is True for value in run['assessment']['facts'].values())} of 7",
+                        "conditions_met": f"{sum(value is True for value in run['assessment']['facts'].values())} of {len(run['assessment']['facts'])}",
                         "proposal_summary": (
                             {"action": "replacement", "items": run["request"]["items"]}
                             if run["state"] == "proposed"

@@ -125,7 +125,7 @@ def test_sweep_case_has_expected_authoritative_evidence(
         assert feed_available is available
         assert set(reason_codes) <= codes
         if status == "eligible_to_propose":
-            assert tuple(assessment["facts"].values()) == (True,) * 7
+            assert tuple(assessment["facts"].values()) == (True,) * 8
             events = timeline(connection, "demo-store", case["shipment_id"])
             assert {event["status"] for event in events} == (
                 {"lost", "in_transit"} if number == 10504 else {"lost"}

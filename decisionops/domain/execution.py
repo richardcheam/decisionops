@@ -291,6 +291,7 @@ def execute(connection, case_id, operation_id, now=None, *, policy_actor=None):
                         "quantity": quantity,
                         "kind": "refund",
                         "operation_id": operation_id,
+                        "created_at": now,
                     }
                     for variant, quantity in sorted(request.items.items())
                 ],
@@ -355,6 +356,7 @@ def execute(connection, case_id, operation_id, now=None, *, policy_actor=None):
                 quantity=quantity,
                 kind="replacement",
                 operation_id=operation_id,
+                created_at=now,
             )
         )
         connection.execute(

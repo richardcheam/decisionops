@@ -13,6 +13,7 @@ REQUIREMENTS = (
     "no_previous_compensation",
     "stock_available",
     "policy_permits",
+    "no_repeat_claimer",
 )
 
 

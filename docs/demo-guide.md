@@ -49,7 +49,10 @@ Type each line, or press its suggestion chip:
    customer, item, verified carrier event, stock and the cited policy clause.
    On the proposal card, press **Approve this exact proposal**, then
    **Confirm and create replacement**. Nothing is created before the second
-   press.
+   press. Say in one sentence that there are eight conditions, including **Not
+   a repeat claimer**: a customer with two or more compensations in the last 90
+   days (limit and window set in the store policy) is never auto-approved and
+   goes to a person. The seeded customers have none, so it shows as met.
 3. **“Handle the simple lost-parcel cases”.** These words are an explicit
    command, so the checks start. Without the command, the card offers a
    **Check** button instead. The batch card shows what the approval policy

@@ -14,6 +14,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError, TimeoutError as QueryDeadline
 
+from decisionops.agents.contracts import DECISION_LIMIT
 from decisionops.store import schema as db
 from decisionops.agents.evidence import (
     CONTRACT,
@@ -362,9 +363,9 @@ def finish(connection, run, case, history, reason, *, blocker=False, stale=False
             refresh = (
                 all(counts.get(tool, 0) < 2 for tool in changed)
                 and len(changed) <= 12 - run["tool_attempts"]
-                and len(changed) < 16 - run["decision_attempts"]
+                and len(changed) < DECISION_LIMIT - run["decision_attempts"]
             )
-            if now < run["deadline"] and run["decision_attempts"] < 16 and refresh:
+            if now < run["deadline"] and run["decision_attempts"] < DECISION_LIMIT and refresh:
                 return run
             blocker = False
     now = clock(connection)
@@ -609,7 +610,7 @@ def request_for(run, history, steps, counts, now):
         attempts,
         {
             "tools": 12 - run["tool_attempts"],
-            "decisions": 16 - run["decision_attempts"],
+            "decisions": DECISION_LIMIT - run["decision_attempts"],
             "seconds": max(0, (run["deadline"] - now).total_seconds()),
         },
         feedback,
@@ -844,7 +845,7 @@ def advance(
             finish(c, run, case, history, "case_changed", stale=True)
         elif now >= run["deadline"]:
             finish(c, run, case, history, "run_deadline")
-        elif run["decision_attempts"] >= 16 and not recommendation_id:
+        elif run["decision_attempts"] >= DECISION_LIMIT and not recommendation_id:
             finish(
                 c,
                 run,
@@ -911,7 +912,7 @@ def advance(
                             else "established_blocker"
                             if assessment["decision"]["blockers"]
                             else "decision_budget"
-                            if run["decision_attempts"] + charge >= 16
+                            if run["decision_attempts"] + charge >= DECISION_LIMIT
                             else "no_applicable_read"
                             if not available
                             else None

@@ -11,6 +11,7 @@ from threading import Event, Thread
 import time
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
+from decisionops.agents.contracts import DECISION_LIMIT
 from decisionops.store import schema as db
 from decisionops.agents import runs as service
 from decisionops.agents import run_jobs as jobs
@@ -193,7 +194,7 @@ def reserve(engine, fence, specialist, source="simulated_specialist", *, reminde
         branch_end = (rows[0]["created_at"] if rows else now) + timedelta(seconds=60)
         if (
             len(rows) >= 4
-            or run["decision_attempts"] >= 16
+            or run["decision_attempts"] >= DECISION_LIMIT
             or run["tool_attempts"] >= 12
             or now >= branch_end
         ):

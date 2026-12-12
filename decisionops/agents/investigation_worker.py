@@ -445,19 +445,25 @@ def adapter_for(run):
         raise ValueError("Staff worker refuses paid adapters")
     import httpx
 
-    # Exercise the historical early-review gap: review while information is missing.
+    # Exercise the historical early-review gap once: review while information is missing, then
+    # read what is available. (Reviewing before every one of eight reads would not fit a run.)
+    reviewed = []
+
     def handler(request):
         features = json.loads(json.loads(request.content)["input"])
         actions = features["allowed_actions"]
         index = next(
             (i for i, a in enumerate(actions) if a["kind"] in ("propose", "report_blocker")), None
         )
-        if index is None:
+        if index is None and not reviewed:
+            reviewed.append(True)
             index = next(
                 i
                 for i, a in enumerate(actions)
                 if a == {"kind": "request_review", "reason": "unknown_evidence"}
             )
+        if index is None:
+            index = next(i for i, a in enumerate(actions) if a["kind"] == "read")
         values = [v["value"] for v in json.loads(request.content)["questions"][0]["choices"]]
         chosen = values[index]
         return httpx.Response(
