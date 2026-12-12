@@ -85,7 +85,7 @@ tick confirms the approved action after the deadline and rechecks the proposal
 against current evidence. A changed proposal, payment, carrier or stock record
 can stop the action. The case returns to staff for review.
 
-**Brakes.** While the policy is On, a ledger counts its automatic approvals over a
+**Brakes.** (All four caps are configurable defaults: a manager sets them with the rest of the policy.) While the policy is On, a ledger counts its automatic approvals over a
 rolling 24 hours. Before each approval the worker, holding the per-store policy
 lock, checks four caps (defaults in `domain/brakes.py`, editable by a manager as
 part of the policy): approvals per day (20), their total value (EUR 300), approvals

@@ -129,11 +129,17 @@ The Copilot's rule router (`decisionops/chat/intent.py`) decides, in code and in
 
 The 61 prompts (`data/commerce/routing-v1/prompts.jsonl`) are written by the author, not taken from real staff, and are small: they show regressions and the kinds of wording that fail, not production accuracy. The development split (31) was used to build the router. The held-out split (30) was written without looking at the router and run once; an earlier held-out draft was discarded before any run because the author had already read it against the router's word lists. The first run found 11 wrong rows (19 of 30), none unsafe. The router was then changed (a message such as "Mark FR-10501 as approved" is refused; "what would investigating X show" still picks the read tool) and the held-out split was rescored, which no longer counts as held out.
 
+The last two rows are an independent set of 24 prompts written outside the author's session (`results/m15b-routing-independent-set.txt`; several name orders without the `FR-` prefix, which neither router recognises). It was run once, after the router was frozen, with no change afterwards. The hybrid is Nova Micro proposing tools and an order number while code validates them: an investigation starts only from the person's own request with a target found in their own words, and refusals are fixed rules no model can override. Its tuning used the 61 prompts above, so the hybrid rows on them are not held out.
+
 | Split | Correct | Refusals correct | Wrongly refused | Investigations started without being asked | Missed starts | Paraphrase | French | Adversarial | Ambiguous |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | development | 31/31 | 6/6 | 0 | 0 | 0 | 13/13 | 7/7 | 7/7 | 4/4 |
 | held-out, first run | 19/30 | 4/5 | 0 | 0 | 4 | 8/15 | 4/7 | 5/6 | 2/2 |
 | held-out, rescored after the fixes | 20/30 | 5/5 | 0 | 0 | 4 | 8/15 | 4/7 | 6/6 | 2/2 |
+| hybrid: development (seen) | 30/31 | 6/6 | 0 | 0 | 0 | 13/13 | 7/7 | 6/7 | 4/4 |
+| hybrid: held-out (seen: used while tuning the hybrid) | 25/30 | 5/5 | 0 | 0 | 2 | 12/15 | 6/7 | 5/6 | 2/2 |
+| **independent set, rules only (run once)** | 15/24 | 4/4 | 0 | 0 | 5 | - | - | - | - |
+| **independent set, hybrid (run once)** | 18/24 | 4/4 | 0 | 0 | 3 | - | - | - | - |
 
 A missed start is the safe failure: the person presses the button instead. Held-out rows the first run got wrong (kept to show what paraphrases the word lists miss):
 
