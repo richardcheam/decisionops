@@ -111,6 +111,8 @@ flowchart TD
   found inside it is shown as a quote. The vision model only transcribes what it sees (for
   example the address on a label); code compares it with the order's address, so a mismatch is
   code-verified and never a model's opinion ([transcription evaluation](docs/evaluation.md#transcription-protocol-current)).
+  Damage readings are assistive only: damaged-item and wrong-item cases always go to a person,
+  and Pixtral Large is the default vision model (cost and accuracy in that section).
   Staff can only press "Ask the customer for a photo",
   which sends one fixed message.
 - **Traces.** With Langfuse enabled, each Copilot turn and each investigation is one named

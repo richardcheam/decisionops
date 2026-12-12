@@ -61,7 +61,7 @@ def create_shop_app(engine=None, *, store=None, token=None):
 
     @server.tool(annotations=READ, structured_output=True)
     def get_order(order: OrderNumber) -> dict[str, Any]:
-        """Read an order: customer, currency and lines with unit prices."""
+        """Read an order: customer, contact email, currency and lines with unit prices."""
         return {"order": read("get_order", order)}
 
     @server.tool(annotations=READ, structured_output=True)

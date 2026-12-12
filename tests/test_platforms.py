@@ -328,3 +328,58 @@ def test_proof_of_delivery_over_mcp_equals_in_process_and_imports_as_carrier_sou
     assert any(
         f["label"] == "carrier record" and f["value"].startswith("Front door") for f in shown
     )
+
+
+def test_contact_email_is_part_of_the_shop_contract_and_reaches_the_orders_table(platforms):
+    """The shop server returns it over MCP and the sync writes it, only where it was empty."""
+    from decisionops.platforms.contact_sync import sync_contact_emails
+
+    engine, _, shop, _ = platforms
+    with engine.begin() as c:
+        order = c.exec_driver_sql(
+            "SELECT id FROM orders WHERE display_number='#FR-10501' AND store_id=%s", (STORE,)
+        ).scalar()
+        c.exec_driver_sql(
+            "UPDATE orders SET contact_email='Guest@Example.com' WHERE id=%s", (order,)
+        )
+        has_case = c.exec_driver_sql(
+            "SELECT count(*) FROM commerce_cases WHERE order_id=%s", (order,)
+        ).scalar()
+    assert has_case, "the demo seed opens a case for this order"
+    assert shop.get_order("FR-10501")["contact_email"] == "Guest@Example.com"  # over MCP
+    # The platform (committed) has the email; the local copy is empty and uncommitted.
+    with engine.connect() as c:
+        tx = c.begin()
+        c.exec_driver_sql("UPDATE orders SET contact_email=NULL WHERE id=%s", (order,))
+        c.exec_driver_sql("SET LOCAL session_replication_role = replica")
+        c.exec_driver_sql("DELETE FROM commerce_customer_orders WHERE order_id=%s", (order,))
+        assert sync_contact_emails(c, STORE, shop=shop) == 1
+        assert (
+            c.exec_driver_sql("SELECT contact_email FROM orders WHERE id=%s", (order,)).scalar()
+            == "Guest@Example.com"
+        )
+        assert sync_contact_emails(c, STORE, shop=shop) == 0  # nothing empty is left
+        tx.rollback()
+
+
+def test_a_shop_without_an_email_or_down_leaves_the_order_unknown():
+    from decisionops.platforms.contact_sync import sync_contact_emails
+
+    class Rows:
+        def execute(self, *a, **k):
+            class R:
+                def all(self):
+                    return [("O1", "#FR-1")]
+
+            return R()
+
+    class NoEmail:
+        def get_order(self, number):
+            return {"contact_email": None}
+
+    class Down:
+        def get_order(self, number):
+            raise ConnectionError("unreachable")
+
+    assert sync_contact_emails(Rows(), "s", shop=NoEmail()) == 0
+    assert sync_contact_emails(Rows(), "s", shop=Down()) == 0

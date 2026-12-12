@@ -37,14 +37,34 @@ def render_transcription(results_root):
     lines = [
         "### Transcription protocol (current)",
         "",
-        "The vision model transcribes the address printed on the slip, with a confidence. Code normalises it and compares it with the order's address (`domain/address_check.py`); an unreadable or unknown comparison counts as wrong. Dates, signatures and damage are still read by the model and scored exactly. Item descriptions are transcribed but not scored, because comparing them needs a product catalogue this fixture does not have. Missing fields and rejected responses count as wrong. A first development run (kept as `results/m15b-evidence-v3-dev-first.jsonl`) rejected five of the six damage readings because the models answered a blank `item_text`; a blank transcription is now treated as unknown and dropped, the development split was rerun, and the held-out split was run once afterwards. There are three images of each kind per split and one run, so these results cannot establish production accuracy.",
+        "The vision model transcribes the address printed on the slip, with a confidence. Code normalises it and compares it with the order's address (`domain/address_check.py`); an unreadable or unknown comparison counts as wrong. Dates, signatures and damage are still read by the model and scored exactly. Item descriptions are transcribed but not scored, because comparing them needs a product catalogue this fixture does not have. Missing fields and rejected responses count as wrong. A first development run (kept as `results/m15b-evidence-v3-dev-first.jsonl`, labelled *before the blank-transcription fix*) rejected five of the six damage readings because the models answered a blank `item_text`; a blank transcription is now treated as unknown and dropped, the development split was rerun, and the held-out split was run once afterwards. There are three images of each kind per split and one run, so these results cannot establish production accuracy.",
         "",
     ]
+    costs = []
     for name, path in files.items():
         rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-        table = transcription_table([r for r in rows if r["kind"] != "note"])
-        lines += [f"**{name.capitalize()} split**", "", table, ""]
-    return lines
+        images = [r for r in rows if r["kind"] != "note"]
+        lines += [f"**{name.capitalize()} split**", "", transcription_table(images), ""]
+        cost = {}
+        for r in images:
+            for call in r["calls"]:
+                if call["cost_nanos"]:
+                    cost[r["model"]] = cost.get(r["model"], 0) + sum(call["cost_nanos"].values())
+        costs.append((name, cost))
+    lines += [
+        "**Damage readings are assistive only.** A damage reading informs the person reviewing a case and is labelled model-read with a confidence. No damaged-item or wrong-item claim is ever automated: the approval policy handles only not-received replacements and refunds, so damaged-item cases always go to a person. The readings above are weak on damage (Nova Lite 0/3 on both splits), which is why.",
+        "",
+        "**Default vision model: Pixtral Large** (`selection.vision`, `eu.mistral.pixtral-large-2502-v1:0`). It was at least as good as Nova Lite on every field in both splits. It costs more per token (illustrative catalogue prices: Pixtral $2.00 input and $6.00 output per million tokens). Measured catalogue estimates for the six images of each split:",
+        "",
+        "| Split | Model | Illustrative cost (USD) |",
+        "|---|---|---:|",
+    ]
+    lines += [
+        f"| {name} | `{model}` | ${nanos / 1e9:.6f} |"
+        for name, cost in costs
+        for model, nanos in sorted(cost.items())
+    ]
+    return lines + [""]
 
 
 def main(argv=None):
