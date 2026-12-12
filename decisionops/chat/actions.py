@@ -71,20 +71,29 @@ def resolve_order_references(connection, store, message):
             for value in re.findall(r"(?<![\w-])(FR-\d{5})(?![\w-])", message, re.I)
         )
     )
+    # After the independent routing set: a bare "10501" means FR-10501 only if that order exists
+    # in this store. An unmatched bare number is ignored (it is not reported as unknown).
+    bare = tuple(
+        dict.fromkeys(
+            "#FR-" + digits for digits in re.findall(r"(?<![\w-])(\d{5})(?![\w-])", message)
+        )
+    )
     resolved = {}
-    if numbers:
+    if numbers or bare:
         resolved = dict(
             connection.execute(
                 sa.select(orders.c.display_number, orders.c.id).where(
-                    orders.c.store_id == store, orders.c.display_number.in_(numbers)
+                    orders.c.store_id == store, orders.c.display_number.in_((*numbers, *bare))
                 )
             )
             .tuples()
             .all()
         )
     return tuple(
-        dict.fromkeys((*explicit_orders(message), *(resolved[n] for n in numbers if n in resolved)))
-    ), len(resolved) != len(numbers)
+        dict.fromkeys(
+            (*explicit_orders(message), *(resolved[n] for n in (*numbers, *bare) if n in resolved))
+        )
+    ), sum(n in resolved for n in numbers) != len(numbers)
 
 
 @dataclass(frozen=True)
