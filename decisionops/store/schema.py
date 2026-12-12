@@ -998,7 +998,29 @@ delivery_triggers = sa.Table(
         ["store_id", "shipment_id"],
         ["commerce_delivery_case_links.store_id", "commerce_delivery_case_links.shipment_id"],
     ),
-    sa.CheckConstraint("kind IN ('overdue','nonreceipt','carrier_conflict')"),
+    sa.CheckConstraint(
+        "kind IN ('overdue','nonreceipt','carrier_conflict','customer_claim')",
+        name="ck_delivery_trigger_kind",
+    ),
+)
+delivery_claims = sa.Table(
+    "commerce_delivery_claims",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column(
+        "shipment_id",
+        sa.String,
+        sa.ForeignKey("commerce_delivery_parcels.shipment_id"),
+        nullable=False,
+    ),
+    sa.Column("claim_type", sa.String(16), nullable=False),
+    sa.Column("source", sa.String(32), nullable=False),
+    sa.Column("message", sa.String(2000), nullable=False),
+    sa.Column("deadline_text", sa.String(120)),
+    sa.Column("urgent", sa.Boolean, nullable=False, server_default=sa.false()),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Index("ix_delivery_claims_parcel", "store_id", "shipment_id"),
 )
 conversations = sa.Table(
     "commerce_conversations",

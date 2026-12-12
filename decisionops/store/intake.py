@@ -12,14 +12,13 @@ from datetime import datetime
 
 import sqlalchemy as sa
 
-from decisionops.chat.actions import clear_report_intent, resolve_order_references
+from decisionops.chat import helpdesk
+from decisionops.chat.actions import resolve_order_references
 from decisionops.domain import evidence_images as images
 from decisionops.domain.cases import clock, event, lock_case
 from decisionops.domain.repeat_claims import normalise_email
 from decisionops.store import delivery, integrations
 from decisionops.store import schema as db
-
-CLARIFY = "The message does not clearly report a missing parcel, so no case was opened."
 
 
 class IntakeRefused(ValueError):
@@ -88,99 +87,196 @@ def _parcel(c, store, order_id, shipment_id):
 
 
 def receive_message(c, engine, store, key, body, digest, photos, *, mode, model_name, now=None):
-    """Returns the result dict. `photos` is a list of (kind, bytes | None, error | None)."""
+    """Returns the result dict. `photos` is a list of (kind, bytes | None, error | None).
+
+    Nothing is silently dropped: a clear report or claim opens or updates a case, anything
+    ambiguous opens a case that needs triage, and only a message with no delivery content at all
+    is declined, with a machine-readable reason.
+    """
     prior = integrations.seen(c, store, body["event_id"], digest)
     if prior is not None:
         return {**prior, "replayed": True}
+    text = body["text"]
+    verdict = helpdesk.classify(text)
     order_id = _order(c, store, body.get("order"), body.get("contact_email"))
-    shipment_id = _parcel(c, store, order_id, body.get("shipment_id"))
     display = c.scalar(sa.select(db.orders.c.display_number).where(db.orders.c.id == order_id))
+    if verdict.kind == "declined":
+        result = {
+            "status": "declined",
+            "reason": "not_a_delivery_issue",
+            "topic": verdict.topic,
+            "case_id": None,
+            "order": display,
+            "photos": [{"status": "not_processed", "kind": k} for k, _, _ in photos],
+            "message": "No delivery problem was found in this message, so no case was opened.",
+            "replayed": False,
+        }
+        integrations.remember(
+            c, store, body["event_id"], "message", key["id"], digest, result, now=now
+        )
+        return result
+    shipment_id = _parcel(c, store, order_id, body.get("shipment_id"))
     link = c.execute(
         sa.select(db.delivery_case_links.c.case_id).where(
             db.delivery_case_links.c.store_id == store,
             db.delivery_case_links.c.shipment_id == shipment_id,
         )
     ).scalar_one_or_none()
-    case_id, status, auto = link, "no_action", False
-    text = body["text"]
-    if clear_report_intent(text):
+    details = {"message": text, "source": "helpdesk", "key_id": key["id"]}
+    case_id, closed, triage = link, False, False
+    if verdict.kind == "not_received":
         delivery.report_nonreceipt(c, store, shipment_id, now)
-        case_id = c.execute(
-            sa.select(db.delivery_case_links.c.case_id).where(
-                db.delivery_case_links.c.store_id == store,
-                db.delivery_case_links.c.shipment_id == shipment_id,
-            )
-        ).scalar_one()
+        case_id = _link(c, store, shipment_id)
         status = "case_updated" if link else "case_opened"
-        event(
-            c,
-            case_id,
-            "customer_report_received",
-            {"message": text, "source": "helpdesk", "key_id": key["id"]},
-            clock(c, now),
-        )
-    elif link:
-        event(
-            c,
-            link,
-            "customer_message_received",
-            {"message": text, "source": "helpdesk", "key_id": key["id"]},
-            clock(c, now),
-        )
-        status = "message_added"
-    results = []
-    if case_id:
-        lock_case(c, case_id)
-        for kind, data, error in photos:
-            if error or data is None:
-                results.append({"status": "rejected", "kind": kind, "reason": error})
-                continue
-            try:
-                image = images.add_image(
+        event(c, case_id, "customer_report_received", details, clock(c, now))
+    else:
+        overdue_late = False
+        if verdict.claim_type == "very_late":
+            delivery.scan(c, store, now)
+            case_id = _link(c, store, shipment_id, required=False)
+            overdue_late = bool(
+                case_id
+                and c.scalar(
+                    sa.select(db.delivery_triggers.c.active).where(
+                        db.delivery_triggers.c.store_id == store,
+                        db.delivery_triggers.c.shipment_id == shipment_id,
+                        db.delivery_triggers.c.kind == "overdue",
+                    )
+                )
+            )
+        if overdue_late:
+            status = "case_updated" if link else "case_opened"
+            event(
+                c,
+                case_id,
+                "customer_claim_received",
+                {
+                    **details,
+                    "claim_type": "very_late",
+                    "deadline": verdict.deadline,
+                    "urgent": verdict.urgent,
+                },
+                clock(c, now),
+            )
+        else:
+            closed = bool(
+                link
+                and c.scalar(sa.select(db.cases.c.status).where(db.cases.c.id == link))
+                in ("executed", "rejected", "escalated")
+            )
+            if not closed:
+                delivery.record_claim(
                     c,
                     store,
-                    case_id,
-                    "customer_photo",
-                    kind,
-                    data,
-                    customer_id="helpdesk",
-                    case_id=case_id,
-                    now=clock(c, now),
+                    shipment_id,
+                    verdict.claim_type,
+                    text,
+                    source="helpdesk",
+                    deadline_text=verdict.deadline,
+                    urgent=verdict.urgent,
+                    now=now,
                 )
-                results.append({"status": "stored", "kind": kind, "image": image})
-            except images.ImageRejected as problem:
-                results.append({"status": "rejected", "kind": kind, "reason": str(problem)})
-        auto = _maybe_investigate(
-            c, engine, store, key, case_id, text, body["event_id"], mode, model_name, now
-        )
-        if status in ("case_opened", "case_updated"):
-            integrations.emit(
+                case_id = _link(c, store, shipment_id)
+            status, triage = "needs_triage", True
+            event(
+                c,
+                case_id,
+                "customer_claim_received",
+                {
+                    **details,
+                    "claim_type": verdict.claim_type,
+                    "signals": list(verdict.signals),
+                    "deadline": verdict.deadline,
+                    "urgent": verdict.urgent,
+                    "needs_triage": True,
+                },
+                clock(c, now),
+            )
+    results = []
+    lock_case(c, case_id)
+    for kind, data, error in photos:
+        if error or data is None:
+            results.append({"status": "rejected", "kind": kind, "reason": error})
+            continue
+        try:
+            image = images.add_image(
                 c,
                 store,
-                "case.opened",
                 case_id,
-                {
-                    "case_id": case_id,
-                    "order": display,
-                    "shipment_id": shipment_id,
-                    "source": "helpdesk",
-                },
-                now,
+                "customer_photo",
+                kind,
+                data,
+                customer_id="helpdesk",
+                case_id=case_id,
+                now=clock(c, now),
             )
+            results.append({"status": "stored", "kind": kind, "image": image})
+        except images.ImageRejected as problem:
+            results.append({"status": "rejected", "kind": kind, "reason": str(problem)})
+    # Only a clear missing-parcel report may start work by itself, and only if a manager allowed it.
+    auto = verdict.kind == "not_received" and _maybe_investigate(
+        c, engine, store, key, case_id, text, body["event_id"], mode, model_name, now
+    )
+    if status in ("case_opened", "case_updated"):
+        integrations.emit(
+            c,
+            store,
+            "case.opened",
+            case_id,
+            {
+                "case_id": case_id,
+                "order": display,
+                "shipment_id": shipment_id,
+                "source": "helpdesk",
+            },
+            now,
+        )
+    if triage:
+        integrations.emit(
+            c,
+            store,
+            "case.needs_triage",
+            f"{case_id}:{body['event_id']}",
+            {
+                "case_id": case_id,
+                "order": display,
+                "shipment_id": shipment_id,
+                "claim_type": verdict.claim_type,
+                "urgent": verdict.urgent,
+                "deadline": verdict.deadline,
+                "closed_case": closed,
+                "photos": sum(r["status"] == "stored" for r in results),
+            },
+            now,
+        )
+    claim = verdict.claim_type
     result = {
         "status": status,
+        "claim_type": claim,
         "case_id": case_id,
         "order": display,
         "shipment_id": shipment_id,
+        "urgent": verdict.urgent,
+        "deadline": verdict.deadline,
+        "closed_case": closed,
         "photos": results,
-        "investigation": "started" if auto else "waiting_for_a_person" if case_id else None,
-        "message": None if status != "no_action" else CLARIFY,
+        "photo_suggested": claim in ("damaged", "wrong_item", "missing_item") and not results,
+        "investigation": "started" if auto else "waiting_for_a_person",
+        "message": None,
         "replayed": False,
     }
     integrations.remember(
         c, store, body["event_id"], "message", key["id"], digest, result, auto=auto, now=now
     )
     return result
+
+
+def _link(c, store, shipment_id, required=True):
+    query = sa.select(db.delivery_case_links.c.case_id).where(
+        db.delivery_case_links.c.store_id == store,
+        db.delivery_case_links.c.shipment_id == shipment_id,
+    )
+    return c.execute(query).scalar_one() if required else c.execute(query).scalar_one_or_none()
 
 
 def _maybe_investigate(c, engine, store, key, case_id, text, event_id, mode, model_name, now):

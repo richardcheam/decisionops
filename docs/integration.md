@@ -46,8 +46,20 @@ stored result with `"replayed": true`; the same id with different content is a 4
 ## Endpoints (OpenAPI at `/api/v1/docs`)
 
 - `POST /api/v1/intake/messages`: a customer message (`order` or `contact_email`, optional
-  `shipment_id`, `text`, up to 3 `photos` of `{url, kind}`). Like the customer site, only a clear
-  report of a missing parcel opens or updates a case; anything else returns `no_action`. Photos
+  `shipment_id`, `text`, up to 3 `photos` of `{url, kind}`). No message is silently
+  dropped. The result `status` is one of:
+  - `case_opened` / `case_updated`: a clear report of a missing parcel, by the customer site's rules.
+  - `needs_triage`: any other delivery claim (`claim_type` is `damaged`, `wrong_item`,
+    `missing_item`, `very_late`, `multiple` or `other`, English or French) or anything ambiguous
+    tied to the order. It opens or reuses the parcel's case, flagged "Needs triage" for a person,
+    and emits `case.needs_triage`. A stated deadline (`deadline`) or urgency (`urgent`) is recorded.
+    Damaged, wrong-item and missing-item claims return `photo_suggested: true` when no photo came.
+  - `declined`: clearly not a delivery problem (thanks, opening hours, returns, an instruction aimed
+    at the system). `reason` is `not_a_delivery_issue` and `topic` says which (`thanks`,
+    `opening_hours`, `invoice`, `account`, `product_question`, `returns`, `order_change`,
+    `support`, `order_details`, `smalltalk`, `instructions_not_a_claim`), so the helpdesk can show it.
+  Only a clear missing-parcel report can start an investigation, and only when a manager enabled that
+  for the store. A claim never starts one. Photos
   are untrusted: fetched from https URLs on public addresses only, then re-encoded and stored as
   customer photos. A photo that cannot be fetched is reported and never blocks the case.
 - `POST /api/v1/intake/carrier-events`: `{event_id, shipment_id, status, event_at, proof?}` where
@@ -56,7 +68,7 @@ stored result with `"replayed": true`; the same id with different content is a 4
 
 ## Webhooks out
 
-Events: `case.opened`, `proposal.ready`, `case.resolved`, `customer_reply.drafted`. Each is
+Events: `case.opened`, `case.needs_triage`, `proposal.ready`, `case.resolved`, `customer_reply.drafted`. Each is
 queued once and delivered as JSON `{id, event, store, occurred_at, data}` with headers
 `X-DecisionOps-Event`, `X-DecisionOps-Delivery`, `X-DecisionOps-Timestamp` and
 `X-DecisionOps-Signature` (same scheme, keyed with the store's webhook secret, which the manager

@@ -197,6 +197,14 @@ def _parcel(connection, store, shipment_id):
                         db.delivery_triggers.c.active.is_(True),
                     )
                 ).label("conflict"),
+                sa.exists(
+                    sa.select(1).where(
+                        db.delivery_triggers.c.store_id == store,
+                        db.delivery_triggers.c.shipment_id == shipment_id,
+                        db.delivery_triggers.c.kind == "customer_claim",
+                        db.delivery_triggers.c.active.is_(True),
+                    )
+                ).label("claim"),
             )
             .join(db.shipments, db.shipments.c.id == db.delivery_parcels.c.shipment_id)
             .where(
@@ -216,6 +224,8 @@ def _disposition(connection, case, parcel, now):
         return "manager", "shipment_missing", "Shipment records need review."
     if not parcel["feed_available"]:
         return "manager", "carrier_unavailable", "The carrier feed is unavailable."
+    if parcel["claim"]:
+        return "manager", "customer_claim", "The customer raised a claim a person must triage."
     if parcel["conflict"]:
         return "manager", "carrier_events_conflict", "The carrier reports both loss and delivery."
     assessment = read_assessment(connection, AssessmentRequest(**case["request"]), now)

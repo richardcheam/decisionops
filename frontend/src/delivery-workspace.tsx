@@ -49,6 +49,7 @@ function badge(row: Case, parcel?: Exception) {
   if (resolved.has(row.status)) return {label: "Resolved", tone: "ok"};
   if (parcel?.triggers.includes("carrier_conflict")) return {label: "Carrier conflict", tone: "warning"};
   if (parcel?.carrier_status === "lost") return {label: "Lost", tone: "urgent"};
+  if (parcel?.triggers.includes("customer_claim")) return {label: "Needs triage", tone: "warning"};
   if (row.status === "blocked" || row.latest_job?.status === "failed") return {label: "Replacement unavailable", tone: "urgent"};
   if (parcel?.triggers.includes("overdue")) return {label: "Overdue", tone: "warning"};
   if (parcel?.carrier_status === "in_transit") return {label: "In transit", tone: "neutral"};
