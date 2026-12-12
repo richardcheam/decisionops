@@ -36,6 +36,7 @@ orders = sa.Table(
     sa.Column("resolution_history_complete", sa.Boolean, nullable=False),
     sa.Column("compensation_revision", sa.BigInteger, nullable=False, server_default="0"),
     sa.Column("display_number", sa.String(9)),
+    sa.Column("contact_email", sa.String(254)),
     sa.UniqueConstraint("store_id", "display_number", name="uq_order_display_number"),
     sa.CheckConstraint("compensation_revision >= 0", name="ck_compensation_revision"),
     sa.ForeignKeyConstraint(

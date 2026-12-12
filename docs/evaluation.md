@@ -35,7 +35,7 @@ python3 evals/intake_report.py
 
 The held-out fixture uses fictional carrier notes, rendered proof-of-delivery slips, and illustrated damage examples. Both runs used the same labels and Bedrock model IDs. Image measurements are vision-only. The first run used vision because Tesseract was unavailable. The second explicitly disabled OCR to keep the image paths comparable.
 
-### Before and after the parser fix
+### Before and after the parser fix (superseded protocol: the model judged matches)
 
 On development images, Pixtral sometimes returned parseable JSON without a region. The old schema made regions optional, although the application required a region for every image finding. The revised image schema requires the four coordinates and separates dates from boolean values. The prompt tells the model to locate the inspected area even for a negative finding. It never fills in a missing box. The revised prompt was frozen before the held-out rerun.
 
@@ -65,6 +65,48 @@ Each cell counts exact matches against the frozen reference. Missing fields and 
 | `eu.amazon.nova-micro-v1:0` | note | 3/3 | 3/3 |
 | `eu.mistral.pixtral-large-2502-v1:0` | damage | 0/3 | 3/3 |
 | `eu.mistral.pixtral-large-2502-v1:0` | slip | 2/3 | 2/3 |
+
+The `address_match` and `item_match` rows above come from the superseded protocol, in which the model was shown the expected address and judged whether the photo matched it. The model is no longer given the order and never judges a match: it only transcribes what it sees, and code compares the transcription with the order. The current protocol is measured below.
+
+### Transcription protocol (current)
+
+The vision model transcribes the address printed on the slip, with a confidence. Code normalises it and compares it with the order's address (`domain/address_check.py`); an unreadable or unknown comparison counts as wrong. Dates, signatures and damage are still read by the model and scored exactly. Item descriptions are transcribed but not scored, because comparing them needs a product catalogue this fixture does not have. Missing fields and rejected responses count as wrong. A first development run (kept as `results/m15b-evidence-v3-dev-first.jsonl`) rejected five of the six damage readings because the models answered a blank `item_text`; a blank transcription is now treated as unknown and dropped, the development split was rerun, and the held-out split was run once afterwards. There are three images of each kind per split and one run, so these results cannot establish production accuracy.
+
+**Development split**
+
+| Model | Field | Correct | Labelled |
+|---|---|---:|---:|
+| `eu.amazon.nova-lite-v1:0` | address_match (by code) | 3 | 3 |
+| `eu.amazon.nova-lite-v1:0` | damage_visible | 0 | 3 |
+| `eu.amazon.nova-lite-v1:0` | delivered_date | 3 | 3 |
+| `eu.amazon.nova-lite-v1:0` | signature_present | 2 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | address_match (by code) | 3 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | damage_visible | 1 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | delivered_date | 3 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | signature_present | 3 | 3 |
+
+| Model | Item text transcribed (not scored) | Damage images |
+|---|---:|---:|
+| `eu.amazon.nova-lite-v1:0` | 0 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | 0 | 3 |
+
+**Held-out split**
+
+| Model | Field | Correct | Labelled |
+|---|---|---:|---:|
+| `eu.amazon.nova-lite-v1:0` | address_match (by code) | 3 | 3 |
+| `eu.amazon.nova-lite-v1:0` | damage_visible | 0 | 3 |
+| `eu.amazon.nova-lite-v1:0` | delivered_date | 3 | 3 |
+| `eu.amazon.nova-lite-v1:0` | signature_present | 2 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | address_match (by code) | 3 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | damage_visible | 2 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | delivered_date | 3 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | signature_present | 3 | 3 |
+
+| Model | Item text transcribed (not scored) | Damage images |
+|---|---:|---:|
+| `eu.amazon.nova-lite-v1:0` | 1 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | 0 | 3 |
 
 The original held-out records did not keep raw model text. The new development and held-out records include provider response text before parsing, plus stop status and usage where available. These synthetic runs used the eu-north-1 endpoint and had tracing off. Catalog cost estimates are retained with the raw observations. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)
 

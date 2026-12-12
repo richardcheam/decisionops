@@ -98,3 +98,24 @@ def test_a_model_claim_of_a_match_without_a_transcription_is_ignored():
     )
     assert [f["field"] for f in result["findings"]] == ["address_text"]
     assert compare("9 rue des Lilas", "Saint-Denis", result["findings"][0]["value"]) == "mismatch"
+
+
+def test_a_blank_transcription_is_dropped_not_a_rejection_of_the_whole_reading():
+    """Some models answer "" for text they cannot read: that finding is unknown, the rest stays."""
+    region = {"left": 0.1, "top": 0.1, "right": 0.9, "bottom": 0.9}
+
+    class Blank:
+        model = "fake"
+
+        def extract_image_json(self, instruction, features, image, schema):
+            return {
+                "findings": [
+                    {"field": "item_text", "value": "  ", "confidence": 1, "region": region},
+                    {"field": "damage_visible", "value": True, "confidence": 0.9, "region": region},
+                ]
+            }
+
+    result = read_visual_bytes(
+        b"x", 10, 10, "damage", source_id="IMG-2", threshold=0.8, vision=Blank(), text_model=None
+    )
+    assert [f["field"] for f in result["findings"]] == ["damage_visible"]

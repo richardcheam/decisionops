@@ -9,7 +9,12 @@ import sqlalchemy as sa
 
 from decisionops.store import schema as db
 from decisionops.domain.eligibility import REQUIREMENTS
-from decisionops.domain.repeat_claims import compensation_keys, dated, within_limit
+from decisionops.domain.repeat_claims import (
+    compensation_keys,
+    dated,
+    guest_order_ids,
+    within_limit,
+)
 from decisionops.domain.evidence import assess_evidence
 
 TRUSTED_SOURCES = {name: "postgres-" + name for name in REQUIREMENTS}
@@ -181,6 +186,30 @@ def read_assessment(connection, request, now):
             db.customer_orders.c.order_id == request.order_id
         )
     )
+    guest_ids = None
+    if not owner:
+        # A guest order: match history by normalised email and delivery address.
+        guest_ids = guest_order_ids(
+            request.order_id,
+            [
+                dict(r)
+                for r in connection.execute(
+                    sa.select(db.orders.c.id, db.orders.c.contact_email).where(
+                        db.orders.c.store_id == order["store_id"]
+                    )
+                ).mappings()
+            ],
+            [
+                dict(r)
+                for r in connection.execute(
+                    sa.select(
+                        db.delivery_parcels.c.order_id,
+                        db.delivery_parcels.c.delivery_address,
+                        db.delivery_parcels.c.city,
+                    ).where(db.delivery_parcels.c.store_id == order["store_id"])
+                ).mappings()
+            ],
+        )
     customer_rows = (
         rows(
             connection,
@@ -192,8 +221,11 @@ def read_assessment(connection, request, now):
             ),
         )
         if owner
+        else rows(connection, db.resolutions, db.resolutions.c.order_id.in_(guest_ids))
+        if guest_ids
         else []
     )
+    identity_known = bool(owner) or guest_ids is not None
     operation_ids = {row["operation_id"] for row in customer_rows if row["operation_id"]}
     operation_dates = {}
     if operation_ids:
@@ -206,7 +238,9 @@ def read_assessment(connection, request, now):
     customer_rows = dated(customer_rows, operation_dates)
     limit = policy["repeat_claim_limit"] if policy else None
     window = policy["repeat_claim_window_days"] if policy else None
-    no_repeat = within_limit(customer_rows, now, limit, window) if policy else None
+    no_repeat = (
+        within_limit(customer_rows, now, limit, window) if policy and identity_known else None
+    )
     stock = {row["variant_id"]: row["on_hand"] - row["reserved"] for row in stock_rows}
     available = (
         all(stock[v] >= q for v, q in request.items.items())
@@ -285,11 +319,12 @@ def read_assessment(connection, request, now):
         tool_result(
             "no_repeat_claimer",
             no_repeat,
-            "success" if policy else "missing",
+            "success" if policy and identity_known else "missing",
             request,
             now,
             {"resolutions": customer_rows},
             customer_linked=bool(owner),
+            identity="customer" if owner else "guest" if guest_ids else "unknown",
             limit=limit,
             window_days=window,
             counted=len(compensation_keys(customer_rows, now, window)) if policy else None,

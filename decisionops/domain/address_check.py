@@ -60,3 +60,16 @@ def compare(order_address, order_city, read_text):
     if None in (expected_number, seen_number) or not expected or not seen:
         return "unknown"
     return "match" if (expected_number, expected) == (seen_number, seen) else "mismatch"
+
+
+def address_key(address, city=None):
+    """A comparable key for a delivery address, or None when it has no house number and street.
+
+    Two addresses with the same key compare as a match; the city is ignored as in `compare`.
+    """
+    if not address:
+        return None
+    skip = {word for word in _tokens(city or "") if word not in FILLER}
+    number, words = parse(address)
+    words = [word for word in words if word not in skip]
+    return f"{number} {' '.join(words)}" if number and words else None

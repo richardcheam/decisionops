@@ -34,6 +34,7 @@ def populate(connection, setup):
             currency="EUR",
             resolution_history_complete=setup["history"] != "incomplete",
             display_number="#FR-19999",
+            contact_email="eval-customer@guest.example.test",
         )
     )
     quantities = {ITEM: 2 if setup["history"] == "partial" else 1}

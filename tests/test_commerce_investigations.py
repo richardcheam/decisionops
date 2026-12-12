@@ -44,6 +44,11 @@ class InvestigationTests(unittest.TestCase):
                 connection.exec_driver_sql("SELECT * FROM inventory ORDER BY variant_id").all()
                 == before
             )
+            # Orders from before the upgrade are guest orders with no contact: give each one,
+            # otherwise their history is unknown and none of them is eligible.
+            connection.exec_driver_sql(
+                "UPDATE orders SET contact_email = lower(id) || '@guest.example.test'"
+            )
 
     @classmethod
     def cleanup_schema(cls):

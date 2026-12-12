@@ -329,3 +329,126 @@ def test_migration_0032_keeps_existing_policies_and_needs_no_update_of_audit_row
         with admin.begin() as connection:
             connection.exec_driver_sql(f'DROP SCHEMA "{schema}" CASCADE')
         admin.dispose()
+
+
+def unlink(connection, order_id):
+    """Make an order a guest order. Test-only: ordinary constraints and triggers are bypassed."""
+    from decisionops.store import schema as db
+
+    connection.exec_driver_sql("SET LOCAL session_replication_role = replica")
+    connection.execute(db.customer_orders.delete().where(db.customer_orders.c.order_id == order_id))
+
+
+@pytest.fixture
+def guest(history):
+    """FR-10501 as a guest order: no account link, a contact email, siblings by email/address."""
+    import sqlalchemy as sa
+
+    from decisionops.store import schema as db
+
+    add, read, siblings, engine = history
+    with engine.begin() as connection:
+        order = connection.scalar(
+            sa.select(db.orders.c.id).where(db.orders.c.display_number == "#FR-10501")
+        )
+        unlink(connection, order)
+        connection.execute(
+            db.orders.update()
+            .where(db.orders.c.id == order)
+            .values(contact_email="Camille.M+shop@Example.com")
+        )
+    return add, read, siblings, engine, order
+
+
+def test_guest_history_is_matched_by_normalised_email(guest):
+    from decisionops.store import schema as db
+
+    add, read, siblings, engine, order = guest
+    assert record(read())["details"]["identity"] == "guest"
+    with engine.begin() as connection:  # two other guest orders, same person, written differently
+        for sibling, email in zip(
+            siblings[:2], ("camille.m@EXAMPLE.com", " camille.m+x@example.com ")
+        ):
+            unlink(connection, sibling)
+            connection.execute(
+                db.orders.update().where(db.orders.c.id == sibling).values(contact_email=email)
+            )
+    add(siblings[0], "g1", 10)
+    assert read()["facts"]["no_repeat_claimer"] is True
+    add(siblings[1], "g2", 20)
+    result = read()
+    assert result["facts"]["no_repeat_claimer"] is False
+    assert record(result)["details"]["counted"] == 2
+
+
+def test_guest_history_is_matched_by_delivery_address(guest):
+    from decisionops.store import schema as db
+
+    add, read, siblings, engine, order = guest
+    with engine.begin() as connection:
+        connection.execute(
+            db.orders.update().where(db.orders.c.id == order).values(contact_email=None)
+        )
+        for sibling in siblings[:2]:
+            unlink(connection, sibling)
+        for who, text in zip(
+            (order, *siblings[:2]), ("9 rue des Lilas", "9, Rue des Lilas 93200", "9 r. des lilas")
+        ):
+            connection.execute(
+                db.delivery_parcels.update()
+                .where(db.delivery_parcels.c.order_id == who)
+                .values(delivery_address=text, city="Saint-Denis")
+            )
+    add(siblings[0], "a1", 3)
+    add(siblings[1], "a2", 4)
+    result = read()
+    assert record(result)["details"]["identity"] == "guest"
+    assert result["facts"]["no_repeat_claimer"] is False
+
+
+def test_an_unknown_guest_is_unknown_and_the_policy_never_approves_it(guest):
+    from decisionops.domain.approval_policy import evaluate
+    from decisionops.domain.eligibility import REQUIREMENTS
+    from decisionops.store import schema as db
+
+    add, read, siblings, engine, order = guest
+    with engine.begin() as connection:
+        connection.execute(
+            db.orders.update().where(db.orders.c.id == order).values(contact_email="not an email")
+        )
+        connection.execute(
+            db.delivery_parcels.update()
+            .where(db.delivery_parcels.c.order_id == order)
+            .values(delivery_address=None)
+        )
+    result = read()
+    assert record(result)["details"]["identity"] == "unknown"
+    assert result["facts"]["no_repeat_claimer"] is None
+    assert "no_repeat_claimer" in result["decision"]["unknowns"]
+    assert result["decision"]["status"] != "eligible_to_propose"
+    facts = {**dict.fromkeys(REQUIREMENTS, True), "no_repeat_claimer": None}
+    policy = {"mode": "on", "actions": ["replace", "refund"], "limit_minor": 3000}
+    verdict = evaluate(
+        policy,
+        claim_type="not_received",
+        action="replace",
+        facts=facts,
+        amount_minor=2900,
+        currency="EUR",
+        conflict=False,
+        model_only=False,
+    )
+    assert verdict["decision"] == "manual"
+
+
+def test_email_and_address_normalisation_rules():
+    from decisionops.domain.address_check import address_key
+    from decisionops.domain.repeat_claims import normalise_email
+
+    assert normalise_email("A.B+x@Gmail.com") == "ab@gmail.com"
+    assert normalise_email("a.b@corp.fr") == "a.b@corp.fr"
+    assert normalise_email("nonsense") is None and normalise_email(None) is None
+    assert address_key("9 Rue des Lilas, 93200", "Saint-Denis") == address_key(
+        "9 r. des lilas", None
+    )
+    assert address_key("Reception desk") is None
