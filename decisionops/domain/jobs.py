@@ -198,6 +198,40 @@ def claim(connection, lease_seconds=30):
     return get_job(connection, row["id"])
 
 
+def _execute(connection, case_id, operation_id):
+    """Execute a confirmed operation. With the shop on MCP, the write goes through the port.
+
+    The order is re-read first (a change makes the proposal stale and returns it to staff). The
+    platform then verifies the signed token itself and writes in its own transaction; the local
+    `execute` afterwards finds that committed operation and only reconciles it. Replacement and
+    refund have port tools; the other resolutions are recorded by DecisionOps itself.
+    """
+    from decisionops.platforms import client
+
+    if client.transport("shop") != "mcp":
+        return execute(connection, case_id, operation_id)
+    from decisionops.domain.cases import invalidate
+    from decisionops.platforms import snapshot, tokens
+
+    case = connection.execute(sa.select(db.cases).where(db.cases.c.id == case_id)).mappings().one()
+    store = connection.scalar(
+        sa.select(db.orders.c.store_id).where(db.orders.c.id == case["order_id"])
+    )
+    exists = connection.scalar(
+        sa.select(db.operations.c.id).where(db.operations.c.id == operation_id)
+    )
+    if exists is None and case["status"] == "approved":
+        changed = snapshot.gate(connection, dict(case))
+        if changed:
+            return invalidate(connection, dict(case), changed, clock(connection))
+        binding = tokens.confirmed_execution(connection, store, case_id, operation_id)
+        tool = {"replace": "create_replacement", "refund": "create_refund"}.get(binding["action"])
+        if tool:
+            token = tokens.mint_execution(connection, store, case_id, operation_id)
+            getattr(client.shop(connection, store), tool)(token)
+    return execute(connection, case_id, operation_id, check_source=False)
+
+
 def complete(connection, job_id, token):
     row = (
         connection.execute(sa.select(db.jobs).where(db.jobs.c.id == job_id).with_for_update())
@@ -215,7 +249,7 @@ def complete(connection, job_id, token):
     if row["action"] == "investigate":
         result = investigate_case(connection, row["case_id"])
     else:
-        result = execute(connection, row["case_id"], row["operation_id"])
+        result = _execute(connection, row["case_id"], row["operation_id"])
     now = clock(connection)
     if row["lease_until"] <= now:
         raise LeaseLost("Job expired during work; roll back and reclaim")

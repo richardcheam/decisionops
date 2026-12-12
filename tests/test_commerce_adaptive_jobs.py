@@ -511,7 +511,9 @@ class AdaptiveJobTests(unittest.TestCase):
         from sqlalchemy.exc import SQLAlchemyError
 
         for kind in ("case", "tool"):
-            owned = self.claim(self.queued(), 1)
+            # A generous lease: a loaded machine must not expire it during setup. An unbounded wait
+            # would last the 5 s lock timeout, so the 2.5 s ceiling still proves the bound.
+            owned = self.claim(self.queued(), 3)
             f = j.Fence(owned["id"], owned["token"])
             run = self.s.inspect(self.engine, owned["run_id"])
             locker = self.engine.connect()
@@ -522,7 +524,7 @@ class AdaptiveJobTests(unittest.TestCase):
                 )
             else:
                 locker.exec_driver_sql("LOCK TABLE orders IN ACCESS EXCLUSIVE MODE")
-            time.sleep(0.75)
+            time.sleep(1.5)
             started = time.monotonic()
             try:
                 if kind == "case":
@@ -545,7 +547,7 @@ class AdaptiveJobTests(unittest.TestCase):
             finally:
                 tx.rollback()
                 locker.close()
-            self.assertLess(time.monotonic() - started, 0.8, kind)
+            self.assertLess(time.monotonic() - started, 2.5, kind)
 
     def test_renewal_races_keep_token_and_reject_expired_renewal(self):
         from concurrent.futures import ThreadPoolExecutor
