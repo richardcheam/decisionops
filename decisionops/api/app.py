@@ -1339,6 +1339,18 @@ def create_app(
             logging.getLogger(__name__).warning("Could not resume reviewed case checkpoint")
         return result
 
+    from decisionops.api import agent_access
+
+    agent_access.install(
+        router,
+        store_id=store_id,
+        transaction=transaction,
+        authorize_case=authorize_case,
+        approver=approver,
+        mutation=mutation,
+        engine=engine,
+    )
+
     @router.post("/cases/{case_id}/escalate", dependencies=[Depends(mutation)])
     def escalate(case_id: str, body: EscalationRequest, actor: str = Depends(staff)):
         with transaction() as connection:
