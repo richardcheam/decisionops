@@ -102,9 +102,10 @@ fi
 "${probe[@]}" "$url/" | grep -q '<title>'
 
 # Retain a good logical dump and restore into a fresh database in the disposable stack.
-# Visitor sandbox schemas come and go while the public rehearsal runs; a dump that lists one
-# and finds it dropped fails ("schema does not exist"). They hold no business data to restore.
-"${compose[@]}" exec -T database pg_dump -U decisionops -Fc --exclude-schema='visitor_*' decisionops > restore.dump
+# Visitor sandbox schemas and the workers' temporary graph schemas (commerce_graph_*) come and
+# go while the public rehearsal runs; a dump that lists one and finds it dropped fails ("schema
+# does not exist"). They hold no business data to restore.
+"${compose[@]}" exec -T database pg_dump -U decisionops -Fc --exclude-schema='visitor_*' --exclude-schema='commerce_graph_*' decisionops > restore.dump
 "${compose[@]}" exec -T database createdb -U decisionops restored
 "${compose[@]}" exec -T database pg_restore -U decisionops -d restored --exit-on-error < restore.dump
 query='SELECT version_num FROM alembic_version; SELECT count(*) FROM orders;'
