@@ -9,12 +9,12 @@ A manager sets this up once, with an approver login:
 ```bash
 export COMMERCE_INTEGRATION_SECRET=<32+ characters>   # on the server, never shared
 # 1. a signing key for your helpdesk or carrier
-curl -u manager:PASSWORD -H 'Content-Type: application/json' \
+curl -u "$MANAGER_USER:$MANAGER_PASSWORD" -H 'Content-Type: application/json' \
   -d '{"label":"helpdesk"}' https://decisionops.example/api/integrations/keys
 # -> {"id":"ik_...","signing_secret":"..."}   (the secret is derived, show it to the integrator)
 
 # 2. where results go, and whether new reports start an investigation by themselves
-curl -u manager:PASSWORD -X PUT -H 'Content-Type: application/json' \
+curl -u "$MANAGER_USER:$MANAGER_PASSWORD" -X PUT -H 'Content-Type: application/json' \
   -d '{"webhook_url":"https://hooks.example.com/decisionops","auto_investigate":false}' \
   https://decisionops.example/api/integrations/settings
 ```

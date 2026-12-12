@@ -429,6 +429,7 @@ webhook_outbox = sa.Table(
     sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     sa.Column("delivered_at", sa.DateTime(timezone=True)),
     sa.UniqueConstraint("store_id", "event", "dedupe_key"),
+    sa.Index("ix_webhook_outbox_due", "status", "next_attempt_at"),
 )
 policy_confirmations = sa.Table(
     "commerce_policy_confirmations",
