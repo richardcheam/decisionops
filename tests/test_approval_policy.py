@@ -79,3 +79,21 @@ def test_a_repeat_claimer_is_never_auto_approved_even_with_the_policy_on():
     )
     missing = {k: v for k, v in facts.items() if k != "no_repeat_claimer"}
     assert evaluate(policy, **{**evidence, "facts": missing})["decision"] == "manual"
+
+
+def test_damaged_item_claims_always_go_to_a_person_whatever_a_photo_reading_says():
+    """Damage readings are assistive: no damage claim type is ever automated."""
+    policy = {"mode": "on", "actions": ["replace", "refund"], "limit_minor": 3000}
+    for claim_type in ("damaged", "damaged_item", "wrong_item"):
+        for action in ("replace", "refund"):
+            verdict = evaluate(
+                policy,
+                claim_type=claim_type,
+                action=action,
+                facts=dict.fromkeys(REQUIREMENTS, True),
+                amount_minor=1000,
+                currency="EUR",
+                conflict=False,
+                model_only=False,
+            )
+            assert verdict == {"decision": "manual", "reason": "resolution_outside_policy"}
