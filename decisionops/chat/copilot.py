@@ -248,6 +248,8 @@ def _kind(row, overdue):
         return "Lost"
     if "nonreceipt" in row["triggers"]:
         return "Not received"
+    if "customer_claim" in row["triggers"]:
+        return "Needs triage"
     if overdue:
         return "Late"
     return "Other"
@@ -302,7 +304,7 @@ def attention_summary(c, store, now=None):
                 "opened_at": created[row["case_id"]].isoformat(),
             }
         )
-    order = ("Lost", "Late", "Not received", "Evidence conflict", "Other")
+    order = ("Lost", "Late", "Not received", "Needs triage", "Evidence conflict", "Other")
     oldest = min(cases, key=lambda case: case["opened_at"], default=None)
     return {
         "type": "attention",
@@ -878,7 +880,11 @@ def case_cards(c, store, case_id, role, *, now=None):
 
 
 def _simple_lost(row):
-    return row["carrier_status"] == "lost" and "carrier_conflict" not in row["triggers"]
+    return (
+        row["carrier_status"] == "lost"
+        and "carrier_conflict" not in row["triggers"]
+        and "customer_claim" not in row["triggers"]
+    )
 
 
 def batch_card(c, store, *, batch_id=None, candidates=None, now=None):

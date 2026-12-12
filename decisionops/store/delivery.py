@@ -236,6 +236,15 @@ def _triggers(connection, row, now):
         kinds.add("nonreceipt")
     if conflict:
         kinds.add("carrier_conflict")
+    if connection.scalar(
+        sa.select(sa.literal(True)).where(
+            sa.exists().where(
+                db.delivery_claims.c.store_id == row["store_id"],
+                db.delivery_claims.c.shipment_id == row["shipment_id"],
+            )
+        )
+    ):
+        kinds.add("customer_claim")
     return kinds
 
 
@@ -397,6 +406,40 @@ def report_nonreceipt(connection, store_id, shipment_id, now=None):
         db.delivery_parcels.update()
         .where(db.delivery_parcels.c.shipment_id == shipment_id)
         .values(reported_nonreceipt=True)
+    )
+    return scan(connection, store_id, now)
+
+
+def record_claim(
+    connection,
+    store_id,
+    shipment_id,
+    claim_type,
+    message,
+    *,
+    source,
+    deadline_text=None,
+    urgent=False,
+    now=None,
+):
+    """A relayed customer claim that needs a person. Opens or reuses the parcel's case."""
+    import uuid
+
+    _lock(connection, store_id)
+    _parcel(connection, store_id, shipment_id)
+    moment = aware(clock(connection, now))
+    connection.execute(
+        db.delivery_claims.insert().values(
+            id="CLAIM-" + uuid.uuid4().hex,
+            store_id=store_id,
+            shipment_id=shipment_id,
+            claim_type=claim_type,
+            source=source,
+            message=message,
+            deadline_text=deadline_text,
+            urgent=urgent,
+            created_at=moment,
+        )
     )
     return scan(connection, store_id, now)
 

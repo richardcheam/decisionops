@@ -23,7 +23,13 @@ WINDOW = timedelta(minutes=5)
 SIGNATURE_VERSION = "v1"
 MAX_ATTEMPTS = 8
 BACKOFF = (30, 120, 600, 1800, 3600, 7200, 14400)  # seconds after attempt 1..7
-EVENTS = ("case.opened", "proposal.ready", "case.resolved", "customer_reply.drafted")
+EVENTS = (
+    "case.opened",
+    "case.needs_triage",
+    "proposal.ready",
+    "case.resolved",
+    "customer_reply.drafted",
+)
 
 
 class SignatureRefused(ValueError):
