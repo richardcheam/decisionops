@@ -64,6 +64,10 @@ class ApprovalPolicyRules(StrictBody):
     actions: Annotated[list[Literal["replace", "refund"]], Field(min_length=1, max_length=2)]
     limit_minor: Annotated[int, Field(ge=1, le=3000)]
     undo_minutes: Annotated[int, Field(ge=1, le=60)]
+    daily_count: Annotated[int, Field(ge=1, le=1000)] = 20
+    daily_total_minor: Annotated[int, Field(ge=1, le=1_000_000)] = 30000
+    customer_daily_count: Annotated[int, Field(ge=1, le=100)] = 1
+    undo_pause_threshold: Annotated[int, Field(ge=1, le=100)] = 3
 
 
 class ApprovalPolicyUpdate(StrictBody):
@@ -913,12 +917,14 @@ def create_app(
 
     @router.get("/approval-policy")
     def approval_policy_settings(actor: str = Depends(approver)):
+        from decisionops.store import approval_brakes
         from decisionops.store.approval_settings import current, shadow_report
 
         with transaction(readonly=True) as connection:
             return {
                 "policy": current(connection, store_id),
                 "shadow": shadow_report(connection, store_id),
+                "notices": approval_brakes.notices(connection, store_id),
             }
 
     @router.post("/approval-policy", dependencies=[Depends(mutation)])

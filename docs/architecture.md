@@ -85,6 +85,21 @@ tick confirms the approved action after the deadline and rechecks the proposal
 against current evidence. A changed proposal, payment, carrier or stock record
 can stop the action. The case returns to staff for review.
 
+**Brakes.** While the policy is On, a ledger counts its automatic approvals over a
+rolling 24 hours. Before each approval the worker, holding the per-store policy
+lock, checks four caps (defaults in `domain/brakes.py`, editable by a manager as
+part of the policy): approvals per day (20), their total value (EUR 300), approvals
+per customer (1) and staff undoes of automatic approvals (3). A guest is counted by
+their normalised contact email. If approving one more case would exceed a cap, that
+case is left to a person and the system lowers the policy from On to Shadow as a new
+immutable version whose actor is `system:brake:<reason>`. The pause is also a case
+event (`policy_paused`) and a notice to the manager who switched the policy On,
+shown in **Approval policy**. Approvals still waiting out their undo window are
+cancelled by the version change and return to staff. The system only ever lowers
+the policy and cannot save settings; only a manager raises it again. A recheck that
+replaces an approval does not count twice, and changing a cap does not discard the
+Shadow evidence (it only depends on actions, amount limit and undo window).
+
 The investigation worker scans for new parcel problems every 15 minutes. Staff
 can also choose **Run sweep now** in **Operations**. The first scheduled run
 leaves existing seeded cases for staff to handle. New cases enter the same
