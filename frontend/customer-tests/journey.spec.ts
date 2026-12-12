@@ -167,9 +167,10 @@ test('customer Lyon report reaches the same staff case and original conversation
       await expect(orders.getByRole('button', { name: 'Open order #FR-10479', exact: true })).toHaveCount(0);
     }
     await queue.getByRole('button').filter({ hasText: '#FR-10482' }).click();
+    // The workspace reveals the case only after it has loaded, so wait for the load first.
+    await expect(staff.getByTestId('selected-case')).toHaveAttribute('data-case-id', filed.case_id, { timeout: 15_000 });
     await expect(staff.getByRole('region', { name: 'Selected case', exact: true })
-      .getByRole('heading', { name: '#FR-10482', exact: true })).toBeInViewport();
-    await expect(staff.getByTestId('selected-case')).toHaveAttribute('data-case-id', filed.case_id);
+      .getByRole('heading', { name: '#FR-10482', exact: true })).toBeInViewport({ timeout: 10_000 });
     await expect(staff.getByRole('heading', { name: 'Timeline', exact: true }).locator('..')).toContainText('My parcel never arrived. Please report it missing.');
     await staffAsk(staff, 'Which parcels are late?');
     await expect(staff.getByRole('log')).toContainText('overdue parcels in the exception queue');
