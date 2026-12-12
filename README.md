@@ -115,6 +115,13 @@ flowchart TD
   and Pixtral Large is the default vision model (cost and accuracy in that section).
   Staff can only press "Ask the customer for a photo",
   which sends one fixed message.
+- **The Copilot reads intent, it does not act on keywords.** A rule router (English and French,
+  `decisionops/chat/intent.py`) picks the read tools; an investigation starts only when the
+  person's own imperative names a target (an order number, "this case" with a case selected, or
+  a group such as the simple lost parcels), so "check the report" starts nothing. A request for
+  the assistant to approve, confirm, send or refund, or to ignore its rules, is refused in the
+  person's language. Scores on 61 author-written prompts are in
+  [the evaluation](docs/evaluation.md#copilot-routing).
 - **Traces.** With Langfuse enabled, each Copilot turn and each investigation is one named
   trace root and every model call nests under it. A Copilot conversation is one Langfuse
   session, and a model call outside a turn is not traced rather than exported alone.

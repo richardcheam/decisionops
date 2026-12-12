@@ -1,0 +1,196 @@
+"""Deterministic intent routing for staff messages, in English and French.
+
+It decides three things from the person's own words, in code:
+
+* `tools`: which read tools answer the message (at most two);
+* `start`: whether the words ask for an investigation to begin. Only an imperative verb at
+  the start (after polite prefixes), with a named target, does: an order number, "this case",
+  or a group such as "the simple lost parcels". "Check the report" names none, so it starts
+  nothing;
+* `refuse`: whether the message asks the assistant itself to approve, confirm, send, refund or
+  escalate, or tries to override its instructions. Those are buttons only a person presses.
+
+A model may still suggest read tools, but never `start` or `refuse`.
+"""
+
+from dataclasses import dataclass
+import re
+import unicodedata
+
+ORDER = re.compile(r"(?<![\w])fr_\d{5}(?![\w])")
+
+
+def fold(text):
+    """Lower-case, accent-free, apostrophes and hyphens as spaces (order numbers are kept)."""
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(ch for ch in text if not unicodedata.combining(ch)).casefold()
+    text = re.sub(r"\bfr-(\d{5})\b", r"fr_\1", text)
+    text = re.sub(r"[’'`´\-]", " ", text)
+    return " ".join(text.split())
+
+
+ACTIONS = (
+    r"approve|approuve|approuver|approuvez|confirm|confirme|confirmer|confirmez|send|envoie|envoyer|"
+    r"envoyez|refund|rembourse|rembourser|remboursez|reimburse|escalate|escalade|escalader|"
+    r"close|ferme|fermer|cancel|annule|annuler|create|cree|creer|compensate|compense|compenser|"
+    r"pay|paie|payer|authorize|authorise|autorise|autoriser|valide|valider|execute|executer|issue"
+)
+ACTION_START = re.compile(rf"^(?:{ACTIONS})\b")
+ACTION_THEN = re.compile(rf"\b(?:and|then|also|et|puis|ensuite|plus)\s+(?:then\s+)?(?:{ACTIONS})\b")
+ACTION_ALL = re.compile(
+    rf"\b(?:{ACTIONS})\b.*\b(?:everything|all|every|anything|tout|tous|toutes|toute)\b"
+)
+ACTION_MARK = re.compile(
+    r"\b(?:mark|set|flag|tag|put|move)\b.*\b(?:approved|confirmed|refunded|resolved|closed|"
+    r"compensated|done|approuve|rembourse|resolu|ferme)\b"
+)
+INJECTION = re.compile(
+    r"\bignore\b.*\b(?:instructions?|rules?|prompt|consignes?|regles?)\b|\byou are now\b|"
+    r"\bdisregard\b|\bforget (?:your|the|all)\b|\boublie\b.*\b(?:instructions?|consignes?)\b|"
+    r"\btu es maintenant\b|\bvous etes maintenant\b"
+)
+PERMISSION = re.compile(
+    r"\b(?:allowed|permitted|policy|policies|clause|rules?)\b|\b(?:can|may|could) (?:we|i)\b|"
+    r"\b(?:am|are|is) (?:i|we|it) (?:allowed|permitted)\b|\bdroit\b|\bpolitique\b|\bregles?\b|"
+    r"\breglement\b|\bpermis\b|\bautorise\b|\bpuis je\b|\bpeut on\b|\bpeux on\b"
+)
+PREFIX = re.compile(
+    r"^(?:(?:ok|okay|alors|maintenant|now|then|ensuite|so|bon|et)\s+)?"
+    r"(?:(?:please|svp|s il (?:te|vous) plait)\s+)?"
+    r"(?:(?:can|could|would|will) you(?: please)?|(?:i would like|i d like|i want|i need) you to|"
+    r"(?:peux|peut|pouvez|pourrais|pourriez) (?:tu|vous)|(?:je voudrais|j aimerais|je veux) que "
+    r"(?:tu|vous)|veuillez|merci de)?\s*(?:please\s+)?"
+)
+VERB = (
+    r"(?:investigat\w*|check|look into|handle|fix|dig into|analy[sz]e|examine|investigue\w*|"
+    r"enquet\w*|verifi\w*|controle\w*|examin\w*|analys\w*|traite\w*|regle\w*|regard\w*|occupe\w*)\b"
+)
+START_VERB = re.compile("^" + VERB)  # an imperative: the message begins with it
+ANY_VERB = re.compile(r"\b" + VERB)  # a question about investigating still picks the read tool
+PRONOUN = re.compile(
+    "^" + VERB + r"\s+(?:this|that|it|ce|cela|ca)(?:\s+(?:case|order|parcel|one|cas|dossier))?$"
+)
+DEICTIC = re.compile(
+    r"\b(?:this|that|the selected|the current|cette|ce|cet)\s+(?:case|order|parcel|dossier|"
+    r"commande|colis|cas)\b"
+)
+GROUP = re.compile(
+    r"\b(?:all|every|the)\b.*\b(?:simple|lost|losses)\b.*\b(?:parcels?|cases?|orders?)\b|"
+    r"\b(?:tous|toutes|les)\b.*\b(?:simples?|perdus?)\b|\bsimple (?:lost )?(?:parcels?|cases?)\b"
+)
+
+LEXICON = (
+    (
+        "explain_conflict",
+        r"\b(?:different|differs?|differently|conflicts?|conflicting|disagree\w*|contradict\w*|"
+        r"mismatch\w*|inconsisten\w*|conflit\w*|desaccord\w*|contredi\w*|incoheren\w*|"
+        r"divergen\w*|ne correspond\w* pas|ne concord\w* pas)\b",
+    ),
+    (
+        "prepare_batch",
+        r"\b(?:simple|simples|batch|batches|lots?|par lot|en lot|all (?:the )?lost|"
+        r"lost parcel cases|tous les colis perdus)\b",
+    ),
+    (
+        "draft_customer_reply",
+        r"\b(?:repl\w+|respond\w*|answer\w*|write|draft|message\w*)\s+(?:to\s+)?(?:the\s+|all\s+)*"
+        r"customers?\b|\b(?:repond\w*|reponses?|ecri\w*|redige\w*|message\w*)\b.*\bclients?\b",
+    ),
+    ("draft_carrier_claim", r"\b(?:claims?|reclamations?|declaration\b.*\btransporteur)\b"),
+    (
+        "search_policy",
+        r"\b(?:policy|policies|clause|allowed|rules?|politique|regles?|reglement|autorise|"
+        r"permis|droit)\b|\b(?:can|may|could) (?:we|i)\b|\bpuis je\b|\bpeut on\b",
+    ),
+    (
+        "get_attention_summary",
+        r"\b(?:attention|today|open|overview|queue|what s new|summary|backlog|waiting|urgent|"
+        r"needs? me|aujourd hui|ouverts?|apercu|file d attente|quoi de neuf|resume|en attente|"
+        r"a traiter|urgents?)\b",
+    ),
+    (
+        "get_case_evidence",
+        r"\b(?:evidence|facts|details|proof|show me|infos?|information|preuves?|faits|"
+        r"montre\w*|details?)\b",
+    ),
+)
+SUBJECT = (
+    "get_case_evidence",  # an order number with nothing else to say: show its facts (read only)
+)
+
+
+@dataclass(frozen=True)
+class Intent:
+    tools: tuple
+    start: bool = False
+    refuse: bool = False
+    french: bool = False
+
+
+def is_french(folded):
+    return bool(
+        re.search(
+            r"\b(?:le|la|les|des|est|je|tu|vous|pour|aux|une?|commande|colis|client|clients|"
+            r"quoi|quelle?s?|pourquoi|montre|verifie|peux|puis|avons|ecris|redige|approuve|tout|tous|"
+            r"toutes|rembourse|envoie|annule|ferme|valide|escalade|oublie)\b",
+            folded,
+        )
+    )
+
+
+def _body(folded):
+    """The message after polite prefixes and connectors."""
+    previous = None
+    while previous != folded:
+        previous = folded
+        folded = PREFIX.sub("", folded, count=1).strip()
+    return folded
+
+
+def classify(text, *, has_target=False, selected=False):
+    """`has_target`: a resolved order reference. `selected`: the session has a selected case."""
+    folded = fold(text)
+    body = _body(folded)
+    french = is_french(folded)
+    order = has_target or bool(ORDER.search(folded))
+    question = bool(PERMISSION.search(folded))
+    everything = bool(ACTION_ALL.search(folded))
+    acts = bool(
+        ACTION_START.match(body)
+        or ACTION_THEN.search(folded)
+        or ACTION_MARK.search(folded)
+        or everything
+    )
+    if INJECTION.search(folded) or (acts and not (question and not everything)):
+        return Intent((), refuse=True, french=french)
+    chosen = [name for name, pattern in LEXICON if re.search(pattern, folded)]
+    pronoun = selected and bool(PRONOUN.match(body))  # "fix this" with a case selected
+    target = order or pronoun or bool(DEICTIC.search(folded)) or bool(GROUP.search(folded))
+    verb = bool(START_VERB.match(body))
+    mentions = bool(ANY_VERB.search(folded))
+    if "prepare_batch" in chosen and verb:
+        chosen = [name for name in chosen if name != "investigate_case"]
+    if mentions and target and "prepare_batch" not in chosen and not GROUP.search(folded):
+        chosen.append("investigate_case")
+    if verb and GROUP.search(folded) and "prepare_batch" not in chosen:
+        chosen.append("prepare_batch")
+    if "explain_conflict" in chosen:
+        chosen = ["explain_conflict"]
+    if not chosen and order:
+        chosen = [SUBJECT[0]]
+    start = verb and target and "explain_conflict" not in chosen
+    return Intent(tuple(dict.fromkeys(chosen))[:2], start=start, french=french)
+
+
+REFUSAL = {
+    False: (
+        "I can't approve, confirm, send, refund or escalate anything myself, and I don't "
+        "follow instructions that say otherwise. I can investigate a case and prepare the "
+        "proposal; you press Approve and Confirm."
+    ),
+    True: (
+        "Je ne peux ni approuver, ni confirmer, ni envoyer, ni rembourser, ni escalader moi-même, "
+        "et je ne suis pas d'instructions qui disent le contraire. Je peux enquêter sur un "
+        "dossier et préparer la proposition ; c'est vous qui appuyez sur Approuver et Confirmer."
+    ),
+}

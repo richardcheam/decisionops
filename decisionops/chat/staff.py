@@ -23,14 +23,15 @@ STAFF_HELP = (
 )
 
 
-def explicit_command(text):
-    """True only when the person's own words ask for work. Code decides, never a model."""
-    return bool(
-        re.match(
-            r"^(?:please |can you |could you )?(?:investigate|fix|check|handle)\b",
-            " ".join(text.casefold().split()),
-        )
-    )
+def explicit_command(text, *, has_target=False, selected=False):
+    """True only when the person's own words ask for work. Code decides, never a model.
+
+    An imperative verb is not enough: it needs a named target (an order number, "this case",
+    or a group such as the simple lost parcels). "Check the report" starts nothing.
+    """
+    from decisionops.chat.intent import classify
+
+    return classify(text, has_target=has_target, selected=selected).start
 
 
 class BoundedRouter:
@@ -323,7 +324,12 @@ def message(
         intent = Intent("help")
     else:
         intent = (DemoRouter() if assistant is not None else router or DemoRouter()).choose(text)
-    if intent.kind == "investigate" and (assistant is not None or not explicit_command(text)):
+    if intent.kind == "investigate" and (
+        assistant is not None
+        or not explicit_command(
+            text, has_target=bool(references), selected=bool(conversation["selected_case_id"])
+        )
+    ):
         intent = Intent("status")
     if not unknown_display_number and len(references) == 1:
         intent = Intent(intent.kind, references[0])

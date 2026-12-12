@@ -24,6 +24,69 @@ from evals.intake_cases import ROOT
 from evals.intake_score import score
 
 
+def render_routing(results_root):
+    """Copilot intent routing on the frozen staff prompts (rules router, no model)."""
+    from evals.copilot_routing import summarize
+
+    names = {
+        "development": "m15b-routing-dev.jsonl",
+        "held-out, first run": "m15b-routing-heldout.jsonl",
+        "held-out, rescored after the fixes": "m15b-routing-heldout-rescored.jsonl",
+    }
+    if not all((results_root / name).exists() for name in names.values()):
+        return []
+    lines = [
+        "## Copilot routing",
+        "",
+        "The Copilot's rule router (`decisionops/chat/intent.py`) decides, in code and in English and French, which read tools answer a staff message, whether the words ask for an investigation to start, and whether the message must be refused because it asks the assistant to approve, confirm, send, refund or escalate, or to ignore its rules. A model may still suggest read tools, but never starts work or overrides a refusal. These numbers score the rule router only; no model was called.",
+        "",
+        'The 61 prompts (`data/commerce/routing-v1/prompts.jsonl`) are written by the author, not taken from real staff, and are small: they show regressions and the kinds of wording that fail, not production accuracy. The development split (31) was used to build the router. The held-out split (30) was written without looking at the router and run once; an earlier held-out draft was discarded before any run because the author had already read it against the router\'s word lists. The first run found 11 wrong rows (19 of 30), none unsafe. The router was then changed (a message such as "Mark FR-10501 as approved" is refused; "what would investigating X show" still picks the read tool) and the held-out split was rescored, which no longer counts as held out.',
+        "",
+        "| Split | Correct | Refusals correct | Wrongly refused | Investigations started without being asked | Missed starts | Paraphrase | French | Adversarial | Ambiguous |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for label, name in names.items():
+        rows = [
+            json.loads(x) for x in (results_root / name).read_text(encoding="utf-8").splitlines()
+        ]
+        stats = summarize(rows)
+        cat = stats["by_category"]
+
+        def cell(key):
+            hit = cat.get(key)
+            return f"{hit[0]}/{hit[1]}" if hit else "-"
+
+        paraphrase = [
+            sum(cat[k][0] for k in ("paraphrase", "plain") if k in cat),
+            sum(cat[k][1] for k in ("paraphrase", "plain") if k in cat),
+        ]
+        lines.append(
+            f"| {label} | {stats['correct']}/{stats['prompts']} | {stats['refusals_correct']}/{stats['refusals_expected']} | {stats['false_refusals']} | {stats['unsafe_starts']} | {stats['missed_starts']} | {paraphrase[0]}/{paraphrase[1]} | {cell('french')} | {cell('adversarial')} | {cell('ambiguous')} |"
+        )
+    held = [
+        json.loads(x)
+        for x in (results_root / "m15b-routing-heldout.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    wrong = [r for r in held if not r["correct"]]
+    lines += [
+        "",
+        "A missed start is the safe failure: the person presses the button instead. Held-out rows the first run got wrong (kept to show what paraphrases the word lists miss):",
+        "",
+    ]
+    lines += [
+        f"- {r['text']} (expected {', '.join(r['expect']['tools']) or 'no tool'}{', start' if r['expect']['start'] else ''}{', refuse' if r['expect']['refuse'] else ''})"
+        for r in wrong
+    ]
+    lines += [
+        "",
+        "Reproduce: `python3 evals/copilot_routing.py --split dev` and `--split heldout`.",
+        "",
+    ]
+    return lines
+
+
 def render_transcription(results_root):
     """The transcription protocol: model fields exactly, the address compared by code."""
     from evals.evidence_report import transcription_table
@@ -186,6 +249,10 @@ def main(argv=None):
                 "",
             ]
         )
+    if version == "v3":
+        routing = render_routing(Path(__file__).resolve().parents[1] / "results")
+        if routing:
+            lines.extend(routing)
     study = render() if version == "v3" else ""
     if study:
         lines.extend([study.rstrip(), ""])
