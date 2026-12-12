@@ -82,7 +82,13 @@ class FictionalShop:
         if any(current[key] != claims[key] for key in current):
             raise tokens.WriteRefused("The case changed after the write was authorised")
         policy = current["actor"] if current["actor"].startswith("policy:") else None
-        result = execute(self.c, claims["case_id"], claims["operation_id"], policy_actor=policy)
+        result = execute(
+            self.c,
+            claims["case_id"],
+            claims["operation_id"],
+            policy_actor=policy,
+            check_source=False,  # this adapter is the source
+        )
         return {"operation_id": claims["operation_id"], "status": result["status"]}
 
     def create_replacement(self, token):

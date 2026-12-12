@@ -243,9 +243,40 @@ integrated in this milestone. The adapter must map:
   operation id. Map `send_message` to the platform's customer messaging, with
   the exact approved text.
 
-Decision for this milestone: the investigation's evidence tools still read
-the database directly. Each observation records a source version and a hash,
-and the approval binds to them, so moving those reads behind MCP needs the
-adapter to return stable record versions as well. The execution worker also
-still calls `execute` in-process. The MCP write tools call the same
-function, so both paths share one set of checks.
+### The order tables are a snapshot of the shop (M17-C)
+
+The shop is the source of truth. DecisionOps keeps a synchronised copy of the order (lines,
+currency, guest contact email) in its own tables, because a proposal is bound by hash to the
+facts it was made from and because the repeat-claimer, brake and policy conditions read them.
+`decisionops/platforms/snapshot.py` is the only writer, and it writes only what the shop port
+returned (never a model, never staff):
+
+- **Before every execution** `domain.execution.execute` re-reads the order through the shop port
+  (`get_order`) and compares it with the snapshot. If a line, a quantity, a price or the currency
+  differs, or the order is gone, the snapshot is brought up to date and the proposal is stale: the
+  case returns to `needs_review` with an `approval_invalidated` event whose check is
+  `order_changed_at_source` and lists what changed. Nothing is created. A person investigates
+  again against the corrected facts, so a changed order cannot loop. If the platform cannot be
+  reached, nothing executes (`SourceUnavailable`): an action is never taken on an order that could
+  not be checked.
+- **The worker** runs the same comparison for orders with a waiting or approved proposal, so staff
+  see a stale proposal before they confirm it. An unreachable platform stops that pass and changes
+  nothing.
+- **With the shop on MCP**, the execution worker (`domain/jobs.py`) re-reads the order, mints the
+  write token and calls `create_replacement` or `create_refund` on the platform, which verifies
+  the token and writes in its own transaction. DecisionOps then only reconciles the committed
+  operation. Voucher and wait-and-recheck have no port tool and are recorded by DecisionOps.
+  In-process, the adapter is the same `execute` function (`check_source=False`, since the adapter
+  is the source), so both paths share one set of checks.
+- **The fictional store** is served only through the `maison-paris-shop` and `demo-carrier`
+  adapters. In the demo the adapter and the snapshot live in one database, so a read through the
+  port returns what the snapshot already holds; the tests put a port double that differs from the
+  tables in front of it (`tests/test_snapshot_ports.py`) and run the MCP path end to end.
+
+Limits, stated plainly. The contract carries lines, currency and contact email, so a change in
+anything else (an address, a payment status) cannot invalidate a proposal unless the adapter maps
+it. Order lines that shipments or resolutions still reference cannot be deleted from the snapshot;
+the change is still reported and the proposal is stale, but a person reconciles those rows. The
+investigation's evidence tools read the snapshot, not the port: each observation records a source
+version and a hash, and the approval binds to them. The snapshot is refreshed from the port by the
+worker and at execution, not on every read.

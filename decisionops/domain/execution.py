@@ -202,7 +202,7 @@ def reconcile(connection, operation_id):
     }
 
 
-def execute(connection, case_id, operation_id, now=None, *, policy_actor=None):
+def execute(connection, case_id, operation_id, now=None, *, policy_actor=None, check_source=True):
     case = lock_case(connection, case_id)
     existing = connection.execute(
         sa.select(db.operations.c.case_id).where(db.operations.c.id == operation_id)
@@ -260,6 +260,14 @@ def execute(connection, case_id, operation_id, now=None, *, policy_actor=None):
     request = AssessmentRequest(**case["request"])
     order = lock_business(connection, request)
     now = clock(connection, now)
+    if check_source:
+        # Re-read the order through the shop port: a change at the source makes the proposal
+        # stale and returns it to staff. An unreachable platform raises, and nothing executes.
+        from decisionops.platforms.snapshot import gate
+
+        changed = gate(connection, case, now)
+        if changed:
+            return invalidate(connection, case, changed, now)
     check = recheck(connection, case["proposal_id"], now)
     if check["status"] != "valid_for_review":
         return invalidate(connection, case, check, now)
