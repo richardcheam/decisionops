@@ -119,3 +119,14 @@ def test_a_blank_transcription_is_dropped_not_a_rejection_of_the_whole_reading()
         b"x", 10, 10, "damage", source_id="IMG-2", threshold=0.8, vision=Blank(), text_model=None
     )
     assert [f["field"] for f in result["findings"]] == ["damage_visible"]
+
+
+def test_pixtral_is_the_default_vision_model_and_listed_first():
+    import tomllib
+    from pathlib import Path
+
+    selection = tomllib.loads(
+        (Path(__file__).resolve().parents[1] / "config/model_costs.toml").read_text()
+    )["selection"]
+    assert selection["vision"] == "eu.mistral.pixtral-large-2502-v1:0"
+    assert selection["vision_candidates"][0] == selection["vision"]

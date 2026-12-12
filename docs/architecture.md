@@ -223,7 +223,8 @@ six tools. Point `url` in `config/platforms.toml` at it. No real platform is
 integrated in this milestone. The adapter must map:
 
 - **Orders:** the displayed order number to the platform order. Return the
-  currency, the customer display name, and lines as variant id, quantity and
+  currency, the customer display name, the customer's contact email
+  (`contact_email`, or null when the platform has none) and lines as variant id, quantity and
   unit price in minor units.
 - **Stock:** available units per variant (on hand minus reserved).
 - **Tracking:** carrier events with status, time and whether the event came

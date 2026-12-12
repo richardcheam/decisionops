@@ -58,6 +58,7 @@ class FictionalShop:
             "number": order["display_number"].removeprefix("#"),
             "currency": order["currency"],
             "customer": customer,
+            "contact_email": order["contact_email"],
             "lines": [dict(line) for line in lines],
         }
 

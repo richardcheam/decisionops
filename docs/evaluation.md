@@ -70,7 +70,7 @@ The `address_match` and `item_match` rows above come from the superseded protoco
 
 ### Transcription protocol (current)
 
-The vision model transcribes the address printed on the slip, with a confidence. Code normalises it and compares it with the order's address (`domain/address_check.py`); an unreadable or unknown comparison counts as wrong. Dates, signatures and damage are still read by the model and scored exactly. Item descriptions are transcribed but not scored, because comparing them needs a product catalogue this fixture does not have. Missing fields and rejected responses count as wrong. A first development run (kept as `results/m15b-evidence-v3-dev-first.jsonl`) rejected five of the six damage readings because the models answered a blank `item_text`; a blank transcription is now treated as unknown and dropped, the development split was rerun, and the held-out split was run once afterwards. There are three images of each kind per split and one run, so these results cannot establish production accuracy.
+The vision model transcribes the address printed on the slip, with a confidence. Code normalises it and compares it with the order's address (`domain/address_check.py`); an unreadable or unknown comparison counts as wrong. Dates, signatures and damage are still read by the model and scored exactly. Item descriptions are transcribed but not scored, because comparing them needs a product catalogue this fixture does not have. Missing fields and rejected responses count as wrong. A first development run (kept as `results/m15b-evidence-v3-dev-first.jsonl`, labelled *before the blank-transcription fix*) rejected five of the six damage readings because the models answered a blank `item_text`; a blank transcription is now treated as unknown and dropped, the development split was rerun, and the held-out split was run once afterwards. There are three images of each kind per split and one run, so these results cannot establish production accuracy.
 
 **Development split**
 
@@ -107,6 +107,17 @@ The vision model transcribes the address printed on the slip, with a confidence.
 |---|---:|---:|
 | `eu.amazon.nova-lite-v1:0` | 1 | 3 |
 | `eu.mistral.pixtral-large-2502-v1:0` | 0 | 3 |
+
+**Damage readings are assistive only.** A damage reading informs the person reviewing a case and is labelled model-read with a confidence. No damaged-item or wrong-item claim is ever automated: the approval policy handles only not-received replacements and refunds, so damaged-item cases always go to a person. The readings above are weak on damage (Nova Lite 0/3 on both splits), which is why.
+
+**Default vision model: Pixtral Large** (`selection.vision`, `eu.mistral.pixtral-large-2502-v1:0`). It was at least as good as Nova Lite on every field in both splits. It costs more per token (illustrative catalogue prices: Pixtral $2.00 input and $6.00 output per million tokens). Measured catalogue estimates for the six images of each split:
+
+| Split | Model | Illustrative cost (USD) |
+|---|---|---:|
+| development | `eu.amazon.nova-lite-v1:0` | $0.001220 |
+| development | `eu.mistral.pixtral-large-2502-v1:0` | $0.023766 |
+| held-out | `eu.amazon.nova-lite-v1:0` | $0.001211 |
+| held-out | `eu.mistral.pixtral-large-2502-v1:0` | $0.024762 |
 
 The original held-out records did not keep raw model text. The new development and held-out records include provider response text before parsing, plus stop status and usage where available. These synthetic runs used the eu-north-1 endpoint and had tracing off. Catalog cost estimates are retained with the raw observations. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)
 

@@ -498,6 +498,9 @@ def work_once(engine, stop=None, step_delay=0, tracer=None):
 
     with service.transaction(engine) as c:
         scan(c, store)
+        from decisionops.platforms.contact_sync import sync_contact_emails
+
+        sync_contact_emails(c, store)
     reap_expired(engine)
     if stop is not None and stop.is_set():
         return {"event": "worker_stopped"}
