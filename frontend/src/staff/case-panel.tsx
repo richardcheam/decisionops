@@ -39,7 +39,7 @@ const missingInformation: Record<string, string> = {
   loss_confirmed: "We need an up-to-date confirmation from the carrier that the parcel is lost.",
   quantities_valid: "We need to confirm these items and quantities match the order.",
   no_previous_compensation: "We need the full refund and replacement history before continuing.",
-  no_repeat_claimer: "We need the customer's earlier refunds and replacements before continuing.",
+  no_repeat_claimer: "We cannot tell which earlier refunds and replacements belong to this customer (no account, and no usable email or address). A person decides.",
   stock_available: "We need current stock information before promising a replacement.",
   policy_permits: "We need to confirm which store rule applies to this order.",
 };

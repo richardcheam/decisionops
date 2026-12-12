@@ -36,6 +36,44 @@ def summarize(rows, *, show_estimated_cost=False):
             print(f"| `{model}` | ${total['cost_nanos'] / 1e9:.6f} |")
 
 
+def transcription_table(rows):
+    """Score the transcription protocol: model fields exactly, address by code, items unscored.
+
+    `address_match` is derived in code from the transcribed address. `item_match` is not scored:
+    comparing an item description needs a catalogue, which the evaluation does not have.
+    Missing fields, unknown comparisons and rejected responses count as wrong.
+    """
+    counts = defaultdict(lambda: [0, 0])
+    transcribed = defaultdict(lambda: [0, 0])
+    for row in rows:
+        observed = (
+            {item["field"]: item["value"] for item in row["findings"]}
+            if row["outcome"] == "ok"
+            else {}
+        )
+        derived = row.get("derived", {}) if row["outcome"] == "ok" else {}
+        for field, expected in row["labels"].items():
+            if field == "item_match":
+                transcribed[row["model"]][1] += 1
+                transcribed[row["model"]][0] += "item_text" in observed
+                continue
+            value = derived.get(field) if field == "address_match" else observed.get(field)
+            counts[(row["model"], field)][1] += 1
+            counts[(row["model"], field)][0] += value is not None and value == expected
+    lines = ["| Model | Field | Correct | Labelled |", "|---|---|---:|---:|"]
+    lines += [
+        f"| `{model}` | {field}{' (by code)' if field == 'address_match' else ''} | {ok} | {n} |"
+        for (model, field), (ok, n) in sorted(counts.items())
+    ]
+    lines += [
+        "",
+        "| Model | Item text transcribed (not scored) | Damage images |",
+        "|---|---:|---:|",
+    ]
+    lines += [f"| `{m}` | {ok} | {n} |" for m, (ok, n) in sorted(transcribed.items())]
+    return "\n".join(lines)
+
+
 def compare(before, after):
     """Render a paired comparison, retaining rejected rows in every denominator."""
 

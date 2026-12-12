@@ -13,7 +13,7 @@ from decisionops.store import schema as db
 from decisionops.agents.evidence import canonical, observation
 from decisionops.domain.evidence import utc_timestamp
 from decisionops.domain.read_tools import AssessmentRequest
-from decisionops.domain.repeat_claims import dated, within_limit
+from decisionops.domain.repeat_claims import dated, guest_order_ids, within_limit
 
 DEPENDENCIES = {
     "order_manifest": (),
@@ -59,6 +59,8 @@ PROJECTIONS = {
         ("commerce_customer_orders", ("customer_id", "order_id", "store_id")),
         ("resolutions", ("id", "order_id", "operation_id", "created_at")),
         ("commerce_operations", ("id", "completed_at")),
+        ("orders", ("id", "store_id", "contact_email")),
+        ("commerce_delivery_parcels", ("order_id", "store_id", "delivery_address", "city")),
     ),
     "inventory": (("inventory", ("store_id", "variant_id", "on_hand", "reserved")),),
 }
@@ -359,6 +361,13 @@ def _read_tool(connection, tool, request, history, now, *, dependencies=(), stre
                 policy = contexts["replacement_policy"]["policies"][0]
                 owners = query(0, db.customer_orders.c.order_id == request.order_id)
                 customer = owners[0]["customer_id"] if len(owners) == 1 else None
+                guest_ids = None
+                if not customer:
+                    guest_ids = guest_order_ids(
+                        request.order_id,
+                        query(3, db.orders.c.store_id == order["store_id"]),
+                        query(4, db.delivery_parcels.c.store_id == order["store_id"]),
+                    )
                 rows = (
                     query(
                         1,
@@ -369,6 +378,8 @@ def _read_tool(connection, tool, request, history, now, *, dependencies=(), stre
                         ),
                     )
                     if customer
+                    else query(1, db.resolutions.c.order_id.in_(guest_ids))
+                    if guest_ids
                     else []
                 )
                 ids = {row["operation_id"] for row in rows if row["operation_id"]}
@@ -381,8 +392,12 @@ def _read_tool(connection, tool, request, history, now, *, dependencies=(), stre
                 elif not integer(limit, 1) or not integer(window, 1):
                     unresolved("conflicting_records")
                 else:
-                    value = within_limit(rows, now, limit, window)
-                    scope_known = True
+                    if customer or guest_ids is not None:
+                        value = within_limit(rows, now, limit, window)
+                        scope_known = True
+                    else:
+                        # No account, no email, no usable address: identity is unknown.
+                        unresolved("identity_unknown", True)
             elif tool == "inventory":
                 rows = query(
                     0,

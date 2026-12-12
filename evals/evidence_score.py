@@ -9,13 +9,16 @@ from pathlib import Path
 import sys
 import time
 
-EVALUATION_PROTOCOL = "required-visual-region-v2"
+EVALUATION_PROTOCOL = "transcription-v3"
+# The order address lives in code, never in the prompt: the model transcribes, code compares.
+SLIP_ORDER_ADDRESS = "17 rue des Bleuets"
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from evidence_report import summarize  # noqa: E402
 
 from decisionops.agents.observability import configured_tracer  # noqa: E402
+from decisionops.domain.address_check import compare  # noqa: E402
 from decisionops.domain.model_evidence import read_carrier_note  # noqa: E402
 from decisionops.domain.visual_evidence import read_visual_evidence  # noqa: E402
 from decisionops.llm.bedrock import BedrockEvidenceModel  # noqa: E402
@@ -160,6 +163,16 @@ def main():
                             else None,
                         )
                     )
+                if row["kind"] == "slip":
+                    # Comparison in code, from the transcription only. "unknown" counts as wrong.
+                    text = next(
+                        (f["value"] for f in record["findings"] if f["field"] == "address_text"),
+                        None,
+                    )
+                    verdict = compare(SLIP_ORDER_ADDRESS, None, text) if text else "unknown"
+                    record["derived"] = {
+                        "address_match": {"match": True, "mismatch": False}.get(verdict)
+                    }
                 record["outcome"] = "ok"
             except Exception as error:
                 record["outcome"] = type(error).__name__

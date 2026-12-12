@@ -450,7 +450,7 @@ class ExecutionRaceTests(unittest.TestCase):
                 "UPDATE inventory SET on_hand=2,reserved=1 WHERE variant_id='shirt-blue-M'"
             )
             connection.exec_driver_sql(
-                "INSERT INTO orders (id,store_id,policy_id,currency,resolution_history_complete) SELECT 'ORD-RACE',store_id,policy_id,currency,true FROM orders WHERE id='ORD-1042'"
+                "INSERT INTO orders (id,store_id,policy_id,currency,resolution_history_complete,contact_email) SELECT 'ORD-RACE',store_id,policy_id,currency,true,'race@guest.example.test' FROM orders WHERE id='ORD-1042'"
             )
             connection.exec_driver_sql(
                 "INSERT INTO order_lines SELECT 'ORD-RACE',variant_id,quantity,unit_price_minor FROM order_lines WHERE order_id='ORD-1042'"

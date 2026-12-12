@@ -108,7 +108,10 @@ flowchart TD
   The carrier's proof of delivery (photo, signature, location) arrives through the carrier port.
   A worker reads each photo and stores labelled model-read findings with a confidence and the
   photo's source; nothing in a photo can approve, create, send or change a decision, and text
-  found inside it is shown as a quote. Staff can only press "Ask the customer for a photo",
+  found inside it is shown as a quote. The vision model only transcribes what it sees (for
+  example the address on a label); code compares it with the order's address, so a mismatch is
+  code-verified and never a model's opinion ([transcription evaluation](docs/evaluation.md#transcription-protocol-current)).
+  Staff can only press "Ask the customer for a photo",
   which sends one fixed message.
 - **Traces.** With Langfuse enabled, each Copilot turn and each investigation is one named
   trace root and every model call nests under it. A Copilot conversation is one Langfuse

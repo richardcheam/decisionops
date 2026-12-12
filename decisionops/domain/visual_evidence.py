@@ -148,6 +148,15 @@ def _vision_schema(fields):
     }
 
 
+def _readable(finding, expected):
+    if finding.get("field") not in expected:
+        return False
+    if finding["field"] in TEXT_FIELDS:
+        value = finding.get("value")
+        return not isinstance(value, str) or bool(value.strip())
+    return True
+
+
 def read_visual_evidence(path, kind, **options):
     image, width, height = load_visual(path)
     return read_visual_bytes(image, width, height, kind, **options)
@@ -210,13 +219,14 @@ def read_visual_bytes(
         image,
         _vision_schema(expected),
     )
-    # A field this reading does not ask for (a "matches" verdict, for instance) is dropped.
+    # A field this reading does not ask for (a "matches" verdict, for instance) is dropped, and
+    # so is a transcription left blank: that is the model saying it could not read the text.
     # Anything else in the answer (an extra key, an action) still rejects it whole.
     raw = response.get("findings") if isinstance(response, dict) else None
     if not isinstance(raw, list) or set(response) != {"findings"}:
         raise ValueError("Unexpected visual reading")
     extracted = FindingSet.model_validate(
-        {"findings": [f for f in raw if isinstance(f, dict) and f.get("field") in expected]}
+        {"findings": [f for f in raw if isinstance(f, dict) and _readable(f, expected)]}
     )
     return {
         "method": "vision",

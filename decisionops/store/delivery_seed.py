@@ -162,6 +162,13 @@ def seed(engine, now=None, *, compact=False, sweep=False, connection=None):
                     display_number=display_number,
                 )
             )
+            if any(col["name"] == "contact_email" for col in sa.inspect(c).get_columns("orders")):
+                # Fictional guest contact: history is matched by it when no account is linked.
+                c.execute(
+                    db.orders.update()
+                    .where(db.orders.c.id == order)
+                    .values(contact_email=f"{display_number.strip('#').lower()}@guest.example.test")
+                )
             c.execute(
                 db.order_lines.insert().values(
                     order_id=order, variant_id=variant, quantity=quantity, unit_price_minor=price

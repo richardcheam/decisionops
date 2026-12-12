@@ -24,6 +24,29 @@ from evals.intake_cases import ROOT
 from evals.intake_score import score
 
 
+def render_transcription(results_root):
+    """The transcription protocol: model fields exactly, the address compared by code."""
+    from evals.evidence_report import transcription_table
+
+    files = {
+        "development": results_root / "m15b-evidence-v3-dev.jsonl",
+        "held-out": results_root / "m15b-evidence-v3-heldout.jsonl",
+    }
+    if not all(path.exists() for path in files.values()):
+        return []
+    lines = [
+        "### Transcription protocol (current)",
+        "",
+        "The vision model transcribes the address printed on the slip, with a confidence. Code normalises it and compares it with the order's address (`domain/address_check.py`); an unreadable or unknown comparison counts as wrong. Dates, signatures and damage are still read by the model and scored exactly. Item descriptions are transcribed but not scored, because comparing them needs a product catalogue this fixture does not have. Missing fields and rejected responses count as wrong. A first development run (kept as `results/m15b-evidence-v3-dev-first.jsonl`) rejected five of the six damage readings because the models answered a blank `item_text`; a blank transcription is now treated as unknown and dropped, the development split was rerun, and the held-out split was run once afterwards. There are three images of each kind per split and one run, so these results cannot establish production accuracy.",
+        "",
+    ]
+    for name, path in files.items():
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        table = transcription_table([r for r in rows if r["kind"] != "note"])
+        lines += [f"**{name.capitalize()} split**", "", table, ""]
+    return lines
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -126,7 +149,7 @@ def main(argv=None):
                 "",
                 "The held-out fixture uses fictional carrier notes, rendered proof-of-delivery slips, and illustrated damage examples. Both runs used the same labels and Bedrock model IDs. Image measurements are vision-only. The first run used vision because Tesseract was unavailable. The second explicitly disabled OCR to keep the image paths comparable.",
                 "",
-                "### Before and after the parser fix",
+                "### Before and after the parser fix (superseded protocol: the model judged matches)",
                 "",
                 "On development images, Pixtral sometimes returned parseable JSON without a region. The old schema made regions optional, although the application required a region for every image finding. The revised image schema requires the four coordinates and separates dates from boolean values. The prompt tells the model to locate the inspected area even for a negative finding. It never fills in a missing box. The revised prompt was frozen before the held-out rerun.",
                 "",
@@ -134,6 +157,9 @@ def main(argv=None):
                 "",
                 compare(before, after),
                 "",
+                "The `address_match` and `item_match` rows above come from the superseded protocol, in which the model was shown the expected address and judged whether the photo matched it. The model is no longer given the order and never judges a match: it only transcribes what it sees, and code compares the transcription with the order. The current protocol is measured below.",
+                "",
+                *render_transcription(results_root),
                 "The original held-out records did not keep raw model text. The new development and held-out records include provider response text before parsing, plus stop status and usage where available. These synthetic runs used the eu-north-1 endpoint and had tracing off. Catalog cost estimates are retained with the raw observations. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)",
                 "",
                 "Regenerate this page with `python3 evals/intake_report.py`. To reproduce the fixed comparison with explicitly authorized Bedrock credentials, set `DECISIONOPS_BEDROCK_LIVE=1` and run `uv run --locked --all-groups python evals/evidence_score.py --split heldout --vision-only --cap 3 --out runs/vision-replay.jsonl --resume`.",

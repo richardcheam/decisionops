@@ -52,6 +52,9 @@ def seed(engine, observed_at=None):
             ("TRACKING", "shirt-blue-M", 1),
             ("POLICY", "shirt-blue-M", 1),
         )
+        has_email = any(
+            c["name"] == "contact_email" for c in sa.inspect(connection).get_columns("orders")
+        )
         for suffix, variant, quantity in scenarios:
             order_id, shipment_id = "ORD-" + suffix, "SHIP-" + suffix
             connection.execute(
@@ -64,6 +67,12 @@ def seed(engine, observed_at=None):
                     resolution_history_complete=suffix != "HISTORY",
                 ),
             )
+            if has_email:  # older schemas (upgrade tests) have no contact_email yet
+                connection.execute(
+                    db.orders.update()
+                    .where(db.orders.c.id == order_id)
+                    .values(contact_email=suffix.lower() + "@guest.example.test")
+                )
             connection.execute(
                 db.order_lines.insert(),
                 dict(

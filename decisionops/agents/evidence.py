@@ -36,6 +36,7 @@ POLICY_REASONS = frozenset(
         "loss_not_confirmed",
         "history_marker_missing",
         "history_incomplete",
+        "identity_unknown",
         "inventory_missing",
         "database_error",
         "malformed_records",
