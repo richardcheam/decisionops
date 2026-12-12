@@ -141,6 +141,8 @@ def create_app(
     store_id=None,
     origins=None,
     staff_investigation_mode=None,
+    intake_resolver=None,
+    intake_transport=None,
     staff_accounts=None,
     demo_clock=None,
     conversation_router=None,
@@ -1394,6 +1396,20 @@ def create_app(
         model=model_name,
     )
     app.include_router(router)
+    if not public:
+        from decisionops.api.v1 import create_v1
+
+        app.mount(
+            "/api/v1",
+            create_v1(
+                engine,
+                store_id=store_id,
+                mode=staff_investigation_mode,
+                model_name=model_name,
+                resolver=intake_resolver,
+                transport=intake_transport,
+            ),
+        )
     from decisionops.api.customer import install as install_customer_api
 
     if not bedrock and model is not None and intake_extractor is None:
