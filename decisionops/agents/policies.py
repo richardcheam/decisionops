@@ -13,6 +13,7 @@ ORDER = (
     "fulfilment",
     "carrier_loss",
     "compensation_history",
+    "claimant_history",
     "inventory",
 )
 REVIEW_REASONS = ("unknown_evidence", "manual_review", "policy_refused")

@@ -60,6 +60,7 @@ LOST_DEPENDENCIES = (
     ("fulfilment", ("order_manifest",)),
     ("carrier_loss", ("order_manifest", "fulfilment", "replacement_policy")),
     ("compensation_history", ("order_manifest",)),
+    ("claimant_history", ("order_manifest", "replacement_policy")),
     ("inventory", ("order_manifest",)),
 )
 
@@ -67,7 +68,10 @@ LOST_SHIPMENT = WorkflowDefinition(
     "lost_shipment",
     ("order_manifest", "replacement_policy"),
     ("order_manifest", "replacement_policy", "inventory"),
-    (("order", ("payment", "compensation_history")), ("shipment", ("fulfilment", "carrier_loss"))),
+    (
+        ("order", ("payment", "compensation_history", "claimant_history")),
+        ("shipment", ("fulfilment", "carrier_loss")),
+    ),
     LOST_DEPENDENCIES,
     ("proposed", "blocked", "needs_review"),
 )

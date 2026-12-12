@@ -55,6 +55,7 @@ class AdaptivePostgresTests(unittest.TestCase):
             "fulfilment",
             "carrier_loss",
             "compensation_history",
+            "claimant_history",
             "inventory",
         ):
             self.read(history, tool)

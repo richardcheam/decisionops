@@ -76,7 +76,7 @@ test('delivery questions expose computed totals and explicit links; Lyon investi
   const fixed = await ask(page, 'Fix this');
   expect(fixed.selected_case_id).toBe(lyon.case_id);
   await expect(page.getByRole('button', { name: 'Approve replacement', exact: true })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('region', { name: 'Conditions' })).toContainText('7 of 7 met');
+  await expect(page.getByRole('region', { name: 'Conditions' })).toContainText('8 of 8 met');
   await expect(page.getByText('Technical details', { exact: true })).toHaveCount(0);
   const caseTimeline = page.getByRole('region', { name: 'Timeline', exact: true });
   const updates = caseTimeline.getByRole('list', { name: 'Case events' }).getByRole('listitem');

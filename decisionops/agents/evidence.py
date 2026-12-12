@@ -17,6 +17,7 @@ TOOLS = {
     "fulfilment": "shipped",
     "carrier_loss": "loss_confirmed",
     "compensation_history": "no_previous_compensation",
+    "claimant_history": "no_repeat_claimer",
     "inventory": "stock_available",
 }
 SCOPE_TOOLS = ("order_manifest", "fulfilment", "compensation_history")

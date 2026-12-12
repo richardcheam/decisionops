@@ -37,6 +37,7 @@ class AdaptiveToolTests(unittest.TestCase):
             db.shipment_lines,
             db.inventory,
             db.resolutions,
+            db.customer_orders,
         ):
             sa.Table(
                 table.name,
@@ -80,7 +81,13 @@ class AdaptiveToolTests(unittest.TestCase):
                 allow_confirmed_loss=True,
                 max_units=10,
                 carrier_max_age_seconds=86400,
+                repeat_claim_limit=2,
+                repeat_claim_window_days=90,
             ),
+        )
+        self.c.execute(
+            db.customer_orders.insert(),
+            dict(customer_id="customer-1", order_id="O", store_id="store"),
         )
         self.c.execute(
             db.payments.insert(),
@@ -149,6 +156,7 @@ class AdaptiveToolTests(unittest.TestCase):
             "fulfilment",
             "carrier_loss",
             "compensation_history",
+            "claimant_history",
             "inventory",
         ):
             if tool == "carrier_loss" and (
@@ -192,6 +200,8 @@ class AdaptiveToolTests(unittest.TestCase):
                         "allow_confirmed_loss",
                         "max_units",
                         "carrier_max_age_seconds",
+                        "repeat_claim_limit",
+                        "repeat_claim_window_days",
                     ),
                 ),
             ),
@@ -210,6 +220,10 @@ class AdaptiveToolTests(unittest.TestCase):
                     ("id", "order_id", "variant_id", "quantity", "kind", "operation_id"),
                 ),
             ),
+            "claimant_history": (
+                ("commerce_customer_orders", ("customer_id", "order_id", "store_id")),
+                ("resolutions", ("id", "order_id", "operation_id", "created_at")),
+            ),  # (operation dates are read only when a resolution has an operation)
             "inventory": (("inventory", ("store_id", "variant_id", "on_hand", "reserved")),),
         }
         for tool in expected_catalog:
@@ -543,7 +557,7 @@ class AdaptiveToolTests(unittest.TestCase):
         self.assertEqual(h.assess(NOW)["decision"]["status"], "needs_review")
         with self.assertRaises(ValueError):
             h.select("order_manifest", NOW)
-        self.assertEqual(len(h.observations), 8)
+        self.assertEqual(len(h.observations), 9)
 
     def test_tool_requires_explicit_dependency_objects_even_when_history_has_them(self):
         a, H, R = self.api()

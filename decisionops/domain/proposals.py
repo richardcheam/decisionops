@@ -17,7 +17,7 @@ def document_hash(document):
 def binding(assessment, action="propose_replacement"):
     versions = {tool["requirement"]: tool["source_version"] for tool in assessment["read_tools"]}
     if set(versions) != set(REQUIREMENTS):
-        raise ValueError("Assessment must contain all seven evidence versions")
+        raise ValueError("Assessment must contain every evidence version")
     bound_policy = policy_binding(assessment, action)
     return {
         "schema_version": 1,
@@ -80,7 +80,8 @@ def check_proposal(document, current, *, eligibility=None):
     changed = [
         name
         for name in REQUIREMENTS
-        if document["source_versions"][name] != current_binding["source_versions"][name]
+        # A proposal signed before a condition existed has no version for it: it is stale.
+        if document["source_versions"].get(name) != current_binding["source_versions"][name]
     ]
     if latest is not None and "policy_binding" not in document:
         # Previously signed documents already bind the complete source versions.

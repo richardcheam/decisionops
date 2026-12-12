@@ -108,10 +108,10 @@ class APIAccountingTests(unittest.TestCase):
 
         result = _run_until_pause(self.engine, fence, adapter=self.adapter(handler))
         self.assertEqual(result["state"], "proposed")
-        self.assertEqual(len(seen), 8)
+        self.assertEqual(len(seen), 9)
         with self.engine.begin() as c:
             money = c.execute(db.provider_calls.select()).mappings().all()
-            self.assertEqual(len(money), 8)
+            self.assertEqual(len(money), 9)
             self.assertTrue(
                 all(
                     r["state"] == "settled"

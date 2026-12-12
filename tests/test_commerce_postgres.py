@@ -170,6 +170,7 @@ class PostgresTests(unittest.TestCase):
                 "loss_confirmed",
                 "quantities_valid",
                 "no_previous_compensation",
+                "no_repeat_claimer",
                 "stock_available",
                 "policy_permits",
             },

@@ -48,6 +48,7 @@ REQUIREMENT_LABELS = {
     "loss_confirmed": "Loss confirmed by carrier",
     "quantities_valid": "Quantities valid",
     "no_previous_compensation": "No previous compensation",
+    "no_repeat_claimer": "Not a repeat claimer",
     "stock_available": "In stock",
     "policy_permits": "Store policy permits",
 }
