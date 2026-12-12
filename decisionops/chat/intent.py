@@ -200,7 +200,11 @@ PROPOSED = re.compile(r"fr-(\d{5})", re.I)
 def validated_target(text, proposed):
     """A model-proposed order number counts only if the person's own words contain it."""
     found = PROPOSED.fullmatch(proposed.strip()) if isinstance(proposed, str) else None
-    if found and f"fr_{found.group(1)}" in fold(text):
+    folded = fold(text)
+    if found and (
+        f"fr_{found.group(1)}" in folded
+        or re.search(rf"(?<![\w-]){found.group(1)}(?![\w-])", folded)
+    ):
         return "FR-" + found.group(1)
     return None
 

@@ -179,3 +179,44 @@ def test_hybrid_a_model_cannot_override_a_refusal_or_unrefuse(copilot_app):  # n
 
     names, how, _, start = copilot.choose_plan("Investigate FR-10501", bad, has_target=True)
     assert (names, how, start) == (["investigate_case"], "rules", True)
+
+
+# After the independent set: a bare order number resolves only when that order exists.
+def test_a_bare_number_validates_a_proposed_target_only_when_written_in_the_words():
+    from decisionops.chat.intent import decide, validated_target
+
+    assert validated_target("look into 10501 please", "FR-10501") == "FR-10501"
+    assert validated_target("look into 10502 please", "FR-10501") is None
+    assert validated_target("look into 105011", "FR-10501") is None
+    tools, start, _ = decide(
+        "regarde la commande 10508 stp", ["investigate_case"], "FR-10508", has_target=True
+    )
+    assert tools == ["investigate_case"] and start
+
+
+def test_a_bare_order_number_resolves_in_the_store_and_otherwise_starts_nothing(copilot_app):  # noqa: F811
+    import sqlalchemy as sa
+
+    from decisionops.chat.actions import resolve_order_references
+    from decisionops.store import schema as db
+
+    engine, api = copilot_app
+    with engine.connect() as c:
+        order = c.scalar(sa.select(db.orders.c.id).where(db.orders.c.display_number == "#FR-10501"))
+        assert resolve_order_references(c, "demo-store", "look into 10501") == ((order,), False)
+        assert resolve_order_references(c, "demo-store", "look into 99999") == ((), False)
+        assert resolve_order_references(c, "demo-store", "look into FR-99999")[1] is True
+        # Another store's order is not resolved, and a zip code is just ignored.
+        assert resolve_order_references(c, "other-store", "look into 10501") == ((), False)
+        assert resolve_order_references(c, "demo-store", "ship to 75001 Paris") == ((), False)
+    say = chat(api, MANAGER)
+    unknown = say("Can you look into 99999?")
+    assert "investigate_case" not in unknown["tools"] and unknown["cards"] == []
+    started = say("can you look into what happened with 10501?")
+    assert started["tools"] == ["investigate_case"]
+    assert started["cards"][0]["case_id"]
+    drain(engine)
+    import sqlalchemy as sa2
+
+    with engine.connect() as c:
+        assert c.scalar(sa2.select(sa2.func.count()).select_from(db.adaptive_runs)) >= 1
