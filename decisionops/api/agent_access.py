@@ -13,7 +13,7 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from decisionops.store import agent_keys, approval_links
+from decisionops.store import agent_keys, approval_links, integrations
 from decisionops.store.approval_links import LinkRefused
 
 STATUS = {
@@ -47,6 +47,16 @@ class NewKey(Strict):
 class KeyScope(Strict):
     can_investigate: bool
     daily_investigations: Annotated[int, Field(ge=0, le=1000)] | None = None
+
+
+class NewIntakeKey(Strict):
+    label: Annotated[str, Field(min_length=1, max_length=80)]
+
+
+class IntegrationSettings(Strict):
+    webhook_url: Annotated[str, Field(max_length=500)] | None = None
+    auto_investigate: bool = False
+    auto_daily_cap: Annotated[int, Field(ge=0, le=1000)] = 10
 
 
 class Decision(Strict):
@@ -124,6 +134,54 @@ def install(router, *, store_id, transaction, authorize_case, approver, mutation
             except agent_keys.KeyRefused as problem:
                 raise HTTPException(404, str(problem)) from None
         return {"id": key_id, "can_investigate": body.can_investigate}
+
+    @router.post("/integrations/keys", status_code=201, dependencies=[Depends(mutation)])
+    def create_intake_key(body: NewIntakeKey, actor: str = Depends(approver)):
+        """A signing key for a helpdesk or carrier. The signing secret is returned here."""
+        try:
+            with transaction() as c:
+                return integrations.issue_intake_key(c, store_id, body.label, actor)
+        except integrations.SignatureRefused:
+            raise HTTPException(503, "Integration signing is not configured") from None
+
+    @router.get("/integrations/keys")
+    def list_intake_keys(actor: str = Depends(approver)):
+        with transaction(readonly=True) as c:
+            return {"keys": integrations.list_intake_keys(c, store_id)}
+
+    @router.post("/integrations/keys/{key_id}/revoke", dependencies=[Depends(mutation)])
+    def revoke_intake_key(key_id: str, actor: str = Depends(approver)):
+        with transaction() as c:
+            try:
+                integrations.revoke_intake_key(c, store_id, key_id, actor)
+            except LookupError as problem:
+                raise HTTPException(404, str(problem)) from None
+        return {"id": key_id, "revoked": True}
+
+    @router.get("/integrations/settings")
+    def get_integration_settings(actor: str = Depends(approver)):
+        with transaction(readonly=True) as c:
+            return integrations.public_settings(c, store_id)
+
+    @router.put("/integrations/settings", dependencies=[Depends(mutation)])
+    def put_integration_settings(body: IntegrationSettings, actor: str = Depends(approver)):
+        """Only a manager sets the webhook URL and switches webhook auto-investigation on."""
+        from decisionops.net import safe_http
+
+        try:
+            with transaction() as c:
+                return integrations.save_settings(
+                    c,
+                    store_id,
+                    actor,
+                    webhook_url=body.webhook_url,
+                    auto_investigate=body.auto_investigate,
+                    auto_daily_cap=body.auto_daily_cap,
+                )
+        except safe_http.UnsafeUrl as problem:
+            raise HTTPException(422, str(problem)) from None
+        except integrations.SignatureRefused:
+            raise HTTPException(503, "Integration signing is not configured") from None
 
     @router.get("/approval-links/{token}", response_class=HTMLResponse)
     def open_link(token: str, actor: str = Depends(approver)):

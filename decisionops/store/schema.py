@@ -379,6 +379,58 @@ approval_links = sa.Table(
     sa.Column("used_at", sa.DateTime(timezone=True)),
     sa.Column("used_by", sa.String(128)),
 )
+intake_keys = sa.Table(
+    "commerce_intake_keys",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("label", sa.String(80), nullable=False),
+    sa.Column("created_by", sa.String(128), nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("revoked_at", sa.DateTime(timezone=True)),
+    sa.Column("revoked_by", sa.String(128)),
+)
+store_integrations = sa.Table(
+    "commerce_store_integrations",
+    metadata,
+    sa.Column("store_id", sa.String, primary_key=True),
+    sa.Column("webhook_url", sa.String(500)),
+    sa.Column("webhook_since", sa.DateTime(timezone=True)),
+    sa.Column("auto_investigate", sa.Boolean, nullable=False, server_default=sa.false()),
+    sa.Column("auto_daily_cap", sa.Integer, nullable=False, server_default="10"),
+    sa.Column("updated_by", sa.String(128), nullable=False),
+    sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
+)
+intake_events = sa.Table(
+    "commerce_intake_events",
+    metadata,
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("event_id", sa.String(128), nullable=False),
+    sa.Column("kind", sa.String(32), nullable=False),
+    sa.Column("key_id", sa.String, nullable=False),
+    sa.Column("body_hash", sa.String(64), nullable=False),
+    sa.Column("result", JSONB, nullable=False),
+    sa.Column("auto_investigated", sa.Boolean, nullable=False, server_default=sa.false()),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.PrimaryKeyConstraint("store_id", "event_id"),
+)
+webhook_outbox = sa.Table(
+    "commerce_webhook_outbox",
+    metadata,
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column("store_id", sa.String, nullable=False),
+    sa.Column("event", sa.String(40), nullable=False),
+    sa.Column("dedupe_key", sa.String(200), nullable=False),
+    sa.Column("payload", JSONB, nullable=False),
+    sa.Column("status", sa.String(16), nullable=False, server_default="pending"),
+    sa.Column("attempts", sa.Integer, nullable=False, server_default="0"),
+    sa.Column("next_attempt_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("last_error", sa.String(300)),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("delivered_at", sa.DateTime(timezone=True)),
+    sa.UniqueConstraint("store_id", "event", "dedupe_key"),
+    sa.Index("ix_webhook_outbox_due", "status", "next_attempt_at"),
+)
 policy_confirmations = sa.Table(
     "commerce_policy_confirmations",
     metadata,
