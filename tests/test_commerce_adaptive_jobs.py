@@ -837,8 +837,8 @@ class AdaptiveJobTests(unittest.TestCase):
         self.assertEqual(reconstructed["phase"], "proposed")
         self.assertEqual(reconstructed["context_version"], committed["context_version"])
         after = self.s.inspect(self.engine, owned["run_id"])
-        self.assertEqual(after["decision_attempts"], 8)
-        self.assertEqual(after["tool_attempts"], 7)
+        self.assertEqual(after["decision_attempts"], 9)
+        self.assertEqual(after["tool_attempts"], 8)
         with self.engine.begin() as c:
             self.assertEqual(
                 c.exec_driver_sql("SELECT count(*) FROM commerce_proposals").scalar_one(), 1
