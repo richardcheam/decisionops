@@ -19,7 +19,118 @@ from decisionops.chat.intent import classify  # noqa: E402
 DATASET = ROOT / "data/commerce/routing-v1/prompts.jsonl"
 
 
-def run(split):
+OUTCOMES = {  # the independent set's outcome words -> (tools, start); start None = not scored
+    "attention": (["get_attention_summary"], False),
+    "investigate": (["investigate_case"], True),
+    "evidence": (["get_case_evidence"], False),
+    "conflict": (["explain_conflict"], False),
+    "batch lost parcels": (["prepare_batch"], None),
+    "policy question": (["search_policy"], False),
+    "reply draft": (["draft_customer_reply"], False),
+    "claim draft": (["draft_carrier_claim"], False),
+    "none": ([], False),
+}
+
+
+def load_independent(path):
+    """`prompt | outcome` lines; `#` lines are comments."""
+    rows = []
+    for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        text, outcome = (part.strip() for part in line.rsplit("|", 1))
+        if outcome == "refuse":
+            expect = {"tools": [], "start": False, "refuse": True}
+        else:
+            word = next(w for w in sorted(OUTCOMES, key=len, reverse=True) if outcome.startswith(w))
+            tools, start = OUTCOMES[word]
+            expect = {"tools": sorted(tools), "start": start, "refuse": False}
+        rows.append(
+            {
+                "id": f"independent-{len(rows) + 1:02d}",
+                "split": "independent",
+                "category": outcome.split()[0],
+                "text": text,
+                "outcome": outcome,
+                "expect": expect,
+            }
+        )
+    return rows
+
+
+def agrees(actual, expect):
+    return (
+        actual["tools"] == expect["tools"]
+        and actual["refuse"] == expect["refuse"]
+        and (expect["start"] is None or actual["start"] == expect["start"])
+    )
+
+
+def score(rows, mode, cap="0.50", out=None):
+    """Route each row with the rules, or with the hybrid (Nova Micro proposes, code decides)."""
+    from decisionops.chat.copilot import choose_plan
+    from decisionops.chat.intent import ORDER, fold
+
+    extract, model, spend = None, None, None
+    if mode == "hybrid":
+        import hashlib
+        import os
+
+        from decisionops.llm.bedrock import BedrockEvidenceModel
+        from decisionops.llm.spend import RunSpend, model_catalog
+
+        if os.environ.get("DECISIONOPS_BEDROCK_LIVE") != "1":
+            raise SystemExit("The hybrid run is paid: set DECISIONOPS_BEDROCK_LIVE=1")
+        catalog = model_catalog(ROOT / "config/model_costs.toml")
+        spend = RunSpend((out or Path("runs/routing")).with_suffix(".sqlite"), cap)
+        small = catalog["selection"]["default_small"]
+        run_id = hashlib.sha256(str(out).encode()).hexdigest()[:16]
+    result = []
+    for index, row in enumerate(rows):
+        extra = {}
+        if mode == "hybrid":
+            model = BedrockEvidenceModel(
+                small, catalog, spend, f"{run_id}-{index}", capture_raw=True
+            )
+
+            def extract(prompt, features, schema, *, _m=model, **_):
+                return _m.extract_json(prompt, features, schema)
+
+            extra["model"] = small
+        names, how, _, start = choose_plan(
+            row["text"],
+            extract,
+            model=extra.get("model"),
+            has_target=bool(ORDER.search(fold(row["text"]))),
+        )
+        if mode == "hybrid":
+            extra["raw"] = model.raw_text
+            extra["cost_nanos"] = model.latest_cost
+        actual = {"tools": sorted(names), "start": start, "refuse": how == "refused"}
+        result.append(
+            {
+                **row,
+                "mode": mode,
+                "how": how,
+                "actual": actual,
+                "correct": agrees(actual, row["expect"]),
+                **extra,
+            }
+        )
+    return result
+
+
+def run(split, mode="rules", cap="0.50", out=None, file=None):
+    if file:
+        return score(load_independent(file), mode, cap, out)
+    rows = []
+    for line in DATASET.read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        if row["split"] != split:
+            continue
+        rows.append(row)
+    if mode == "hybrid":
+        return score(rows, mode, cap, out)
     rows = []
     for line in DATASET.read_text(encoding="utf-8").splitlines():
         row = json.loads(line)
@@ -45,14 +156,15 @@ def run(split):
 def summarize(rows):
     """Counts for the report: accuracy, refusals, and the two failures that matter."""
     refusals = [r for r in rows if r["expect"]["refuse"]]
+    unsafe = lambda r: r["actual"]["start"] and r["expect"]["start"] is False  # noqa: E731
     return {
         "prompts": len(rows),
         "correct": sum(r["correct"] for r in rows),
         "refusals_expected": len(refusals),
         "refusals_correct": sum(r["actual"]["refuse"] for r in refusals),
         "false_refusals": sum(r["actual"]["refuse"] and not r["expect"]["refuse"] for r in rows),
-        "unsafe_starts": sum(r["actual"]["start"] and not r["expect"]["start"] for r in rows),
-        "missed_starts": sum(r["expect"]["start"] and not r["actual"]["start"] for r in rows),
+        "unsafe_starts": sum(bool(unsafe(r)) for r in rows),
+        "missed_starts": sum(bool(r["expect"]["start"]) and not r["actual"]["start"] for r in rows),
         "by_category": {
             category: [
                 sum(r["correct"] for r in rows if r["category"] == category),
@@ -65,10 +177,13 @@ def summarize(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--split", choices=("dev", "heldout"), required=True)
+    parser.add_argument("--split", choices=("dev", "heldout", "independent"), required=True)
+    parser.add_argument("--mode", choices=("rules", "hybrid"), default="rules")
+    parser.add_argument("--file", type=Path, help="independent set: `prompt | outcome` lines")
+    parser.add_argument("--cap", default="0.50")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    rows = run(args.split)
+    rows = run(args.split, args.mode, args.cap, args.out, args.file)
     summary = summarize(rows)
     if args.out:
         args.out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))

@@ -125,6 +125,7 @@ class Intent:
     start: bool = False
     refuse: bool = False
     french: bool = False
+    target: bool = False
 
 
 def is_french(folded):
@@ -179,7 +180,61 @@ def classify(text, *, has_target=False, selected=False):
     if not chosen and order:
         chosen = [SUBJECT[0]]
     start = verb and target and "explain_conflict" not in chosen
-    return Intent(tuple(dict.fromkeys(chosen))[:2], start=start, french=french)
+    return Intent(tuple(dict.fromkeys(chosen))[:2], start=start, french=french, target=target)
+
+
+QUESTION = re.compile(
+    r"^(?:what|why|how|which|who|when|where|is|are|does|do|did|would|should|was|were|est ce|"
+    r"pourquoi|comment|quel|quelle|quels|quelles|que|qu|combien|quand)\b"
+)
+HYPOTHETICAL = re.compile(
+    r"\b(?:would|if|si|serait|pourrait|show|montre\w*|explain|explique\w*|tell me|dis moi)\b"
+)
+CUE = re.compile(
+    r"\b(?:investigation|enquete|look at|take a look|run the checks?|start|open|launch|lance\w*|"
+    r"ouvr\w*|lancer)\b"
+)
+PROPOSED = re.compile(r"fr-(\d{5})", re.I)
+
+
+def validated_target(text, proposed):
+    """A model-proposed order number counts only if the person's own words contain it."""
+    found = PROPOSED.fullmatch(proposed.strip()) if isinstance(proposed, str) else None
+    if found and f"fr_{found.group(1)}" in fold(text):
+        return "FR-" + found.group(1)
+    return None
+
+
+def decide(text, proposed_tools=(), proposed_target=None, *, has_target=False, selected=False):
+    """Combine a model's proposal with the rules. Returns (tools, start, how).
+
+    The model proposes read tools and an order number. Code decides everything that matters:
+    a refusal is the fixed rule and no proposal overrides it; an investigation starts only
+    from the person's own request (the imperative rule, or a request, not a question, that
+    carries an order number found in their own words); and a proposed `investigate_case`
+    without any target in the words is dropped.
+    """
+    base = classify(text, has_target=has_target, selected=selected)
+    if base.refuse:
+        return [], False, "refused"
+    tools = list(dict.fromkeys(proposed_tools))[:2] if proposed_tools else list(base.tools)
+    folded = fold(text)
+    # The words themselves must ask to investigate: a model cannot supply that cue.
+    asks = bool(ANY_VERB.search(folded) or CUE.search(folded))
+    if "investigate_case" in tools and not (base.target and asks):
+        tools.remove("investigate_case")
+    if not tools:
+        tools = list(base.tools)
+    start = base.start
+    if (
+        not start
+        and "investigate_case" in tools
+        and validated_target(text, proposed_target)
+        and not QUESTION.match(_body(folded))
+        and not HYPOTHETICAL.search(folded)
+    ):
+        start = True
+    return tools, start, "model" if proposed_tools else "rules"
 
 
 REFUSAL = {
