@@ -7,7 +7,14 @@ from decisionops.domain.cases import clock
 from decisionops.store import schema as db
 from decisionops.store.override_history import list_overrides
 
-DEFAULT_RULES = {"actions": ["replace", "refund"], "limit_minor": 3000, "undo_minutes": 10}
+from decisionops.domain.brakes import BRAKE_DEFAULTS
+
+DEFAULT_RULES = {
+    "actions": ["replace", "refund"],
+    "limit_minor": 3000,
+    "undo_minutes": 10,
+    **BRAKE_DEFAULTS,
+}
 
 
 def current(connection, store_id):
@@ -22,7 +29,14 @@ def current(connection, store_id):
         .mappings()
         .one_or_none()
     )
-    return dict(row) if row else {"version": 0, "mode": "off", "rules": DEFAULT_RULES.copy()}
+    if not row:
+        return {"version": 0, "mode": "off", "rules": DEFAULT_RULES.copy()}
+    # Versions saved before the brakes existed carry no caps: they get the defaults.
+    return {**row, "rules": {**BRAKE_DEFAULTS, **row["rules"]}}
+
+
+def core(rules):
+    return {key: rules[key] for key in ("actions", "limit_minor", "undo_minutes")}
 
 
 def shadow_report(connection, store_id, *, rules=None):
@@ -32,7 +46,9 @@ def shadow_report(connection, store_id, *, rules=None):
     events = db.case_events
     scope = [observations.c.store_id == store_id, versions.c.mode == "shadow"]
     if rules is not None:
-        scope.append(versions.c.rules == rules)
+        # Shadow evidence belongs to what the policy decides (actions, limit, undo window).
+        # Changing a brake cap does not change those decisions, so it keeps the evidence.
+        scope.append(versions.c.rules.contains(core(rules)))
     rows = [
         dict(row)
         for row in connection.execute(
@@ -89,6 +105,10 @@ def shadow_report(connection, store_id, *, rules=None):
 def save(connection, store_id, actor, mode, rules, expected_version, override_reason=None):
     if not isinstance(actor, str) or not 1 <= len(actor) <= 128:
         raise ValueError("An authenticated manager is required")
+    if actor.startswith("system:"):
+        # The system may only lower the policy, through a brake. It can never save settings.
+        raise ValueError("Only an authenticated manager can change the approval policy")
+    rules = {**BRAKE_DEFAULTS, **rules}
     if set(rules) != set(DEFAULT_RULES):
         raise ValueError("Provide actions, amount limit and undo window")
     actions = rules["actions"]
@@ -98,7 +118,14 @@ def save(connection, store_id, actor, mode, rules, expected_version, override_re
         or any(action not in ("replace", "refund") for action in actions)
     ):
         raise ValueError("Automation supports replacement and refund")
-    for field, maximum in (("limit_minor", 3000), ("undo_minutes", 60)):
+    for field, maximum in (
+        ("limit_minor", 3000),
+        ("undo_minutes", 60),
+        ("daily_count", 1000),
+        ("daily_total_minor", 1_000_000),
+        ("customer_daily_count", 100),
+        ("undo_pause_threshold", 100),
+    ):
         value = rules[field]
         if type(value) is not int or not 1 <= value <= maximum:
             raise ValueError(f"{field} is outside the automation limit")
@@ -113,7 +140,7 @@ def save(connection, store_id, actor, mode, rules, expected_version, override_re
     activation = authorize_mode_change(
         previous["mode"], mode, report, override_reason=override_reason
     )
-    if mode == "on" and previous["mode"] == "on" and normalized != previous["rules"]:
+    if mode == "on" and previous["mode"] == "on" and core(normalized) != core(previous["rules"]):
         activation = authorize_mode_change(
             "shadow", mode, {"reviewed": 0, "unsafe": 0}, override_reason=override_reason
         )
