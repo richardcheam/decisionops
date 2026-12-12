@@ -2,10 +2,19 @@ import { useEffect, useState } from "react";
 import { Dialog } from "./dialog";
 
 type Mode = "off" | "shadow" | "on";
-type Rules = {actions: string[]; limit_minor: number; undo_minutes: number};
+type Caps = {daily_count: number; daily_total_minor: number; customer_daily_count: number; undo_pause_threshold: number};
+type Rules = {actions: string[]; limit_minor: number; undo_minutes: number} & Partial<Caps>;
+type Notice = {id: string; kind: string; created_at: string; details: {reason: string; version: number}};
+const PAUSE_REASONS: Record<string, string> = {
+  daily_count: "the daily count cap was reached",
+  daily_total: "the daily value cap was reached",
+  customer_cap: "one customer reached the daily cap",
+  staff_undo_rate: "staff undid several automatic approvals",
+};
 type Policy = {version: number; mode: Mode; rules: Rules};
 type Dashboard = {
   policy: Policy;
+  notices?: Notice[];
   shadow: {
     statistics: {reviewed: number; agreed: number; unsafe: number; agreement: number | null; interval_95: number[] | null};
     overrides: {id: string; display_number: string | null; details: {code: string; note: string | null}}[];
@@ -59,7 +68,14 @@ export function ApprovalPolicyPanel({request, onClose}: {
       </fieldset>
       <label>Amount limit in euro cents <input type="number" min={1} max={3000} required value={rules.limit_minor} onChange={event => setRules({...rules, limit_minor: Number(event.target.value)})} /></label>
       <label>Undo window in minutes <input type="number" min={1} max={60} required value={rules.undo_minutes} onChange={event => setRules({...rules, undo_minutes: Number(event.target.value)})} /></label>
+      {rules.daily_count !== undefined && <fieldset><legend>Brakes: automatic approval pauses to Shadow at these caps</legend>
+        {([["daily_count", "Approvals per day"], ["daily_total_minor", "Total per day in euro cents"],
+          ["customer_daily_count", "Approvals per customer per day"], ["undo_pause_threshold", "Staff undos that pause it"]] as const).map(([key, label]) =>
+          <label key={key}>{label} <input type="number" min={1} required value={rules[key]} onChange={event => setRules({...rules, [key]: Number(event.target.value)})} /></label>)}
+      </fieldset>}
       {mode === "on" && <label>Manager override reason, if needed <textarea maxLength={500} value={override} onChange={event => setOverride(event.target.value)} /></label>}
+      {dashboard.notices?.filter(notice => notice.kind === "approval_policy_paused").slice(0, 3).map(notice =>
+        <p role="alert" key={notice.id}>Automatic approval was paused to Shadow (version {notice.details.version}): {PAUSE_REASONS[notice.details.reason] ?? notice.details.reason}. Only a manager can switch it back on.</p>)}
       {stats && <section>
         <h3>Shadow results</h3>
         <p>{stats.agreed} of {stats.reviewed} reviewed decisions agreed

@@ -148,6 +148,11 @@ in `docs/operations.md`), then confirm the new run is green.
   1. an authenticated human, through an explicit action;
   2. the deterministic approval policy (milestone M5d). It is versioned Python/config
      written by people and switched off / shadow / on only by an authenticated manager.
+     The one exception is a brake (M15b-2): when a daily cap or the staff-undo threshold is
+     reached, the system may lower it from On to Shadow, recorded as an immutable policy
+     version with `actor = system:brake:<reason>`, an audit event and a notice to the approver.
+     The system never raises it, and never saves any other setting; only a manager switches
+     it back On.
      It auto-approves only when all conditions are met and the case is within its limits.
      It never treats model-read evidence as the sole basis, and never handles conflicts.
      It records `actor = policy:<version>`, binds to the exact proposal like a human

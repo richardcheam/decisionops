@@ -193,7 +193,9 @@ docker compose --env-file /dev/null -p "$COMMERCE_DEMO_PROJECT" \
   for On. To show automatic confirmation, choose **On** using the eligible
   shadow results or record the reason for an explicit fictional-demo override.
   Investigate the fresh `FR-10521` and show the undo window before confirmation.
-  Return the policy to **Off** afterward.
+  Return the policy to **Off** afterward. Optional: set **Approvals per day** to 1
+  under **Brakes**, investigate a second eligible case, and show that the policy drops
+  to **Shadow** with a notice and that only a manager can switch it back On.
 - **Customer, Camille.** Open `FR-10521` and show its confirmed customer
   update after the undo window.
 - **What runs.** Nova helps gather evidence. The versioned policy, enabled by

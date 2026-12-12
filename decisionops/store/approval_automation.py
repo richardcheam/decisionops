@@ -12,6 +12,8 @@ from decisionops.domain.investigations import load_proposal, recheck
 from decisionops.domain.read_tools import AssessmentRequest
 from decisionops.domain.resolution_evidence import resolution_eligibility
 from decisionops.store import schema as db
+from decisionops.store import approval_brakes
+from decisionops.domain.brakes import reason_for
 from decisionops.store.approval_settings import current
 
 
@@ -22,6 +24,9 @@ def _lock_policy(connection, store_id):
 
 
 def _cancel(connection, pending, actor, reason, now):
+    approval_brakes.close(
+        connection, pending["review_id"], "undone" if reason == "staff_undo" else "cancelled", now
+    )
     connection.execute(
         db.policy_confirmations.update()
         .where(db.policy_confirmations.c.review_id == pending["review_id"])
@@ -104,11 +109,50 @@ def policy_disposition(connection, case, policy, proposal, now):
     return decision
 
 
+def _item_value(connection, case, now):
+    request = AssessmentRequest(**case["request"])
+    fresh = recheck(connection, case["proposal_id"], now)["current_assessment"]
+    evidence = resolution_eligibility(connection, request, fresh, now, case_id=case["id"])
+    return evidence["item_value_minor"]
+
+
+def _brake(connection, case, store_id, policy, now):
+    """Pause the policy (On to Shadow) if approving this case would exceed a cap.
+
+    Runs under the per-store policy lock, so two workers cannot both slip under a cap.
+    """
+    amount = _item_value(connection, case, now)
+    key = approval_brakes.customer_key(connection, case["order_id"])
+    used = approval_brakes.usage(connection, store_id, key, now, case["id"])
+    reason = reason_for(policy["rules"], used, amount)
+    if reason:
+        approval_brakes.pause(
+            connection,
+            store_id,
+            policy,
+            reason,
+            {"case_id": case["id"], "amount_minor": amount, "usage": used},
+            now,
+        )
+        event(
+            connection,
+            case["id"],
+            "policy_paused",
+            {"actor": approval_brakes.SYSTEM_PREFIX + reason, "reason": reason},
+            now,
+        )
+    return reason
+
+
 def _record_observation(connection, case, store_id, policy, proposal, now):
     case_id = case["id"]
     lock_business(connection, AssessmentRequest(**case["request"]))
     now = clock(connection, now)
     decision = policy_disposition(connection, case, policy, proposal, now)
+    if decision["decision"] == "approve" and policy["mode"] == "on":
+        over = _brake(connection, case, store_id, policy, now)
+        if over:
+            decision = {"decision": "manual", "reason": "brake_" + over}
     connection.execute(
         insert(db.approval_policy_observations)
         .values(
@@ -256,6 +300,7 @@ def advance(connection, store_id, now=None):
     decision = _record_observation(connection, case, store_id, policy, proposal, now)
     if decision["decision"] == "approve":
         actor = f"policy:{policy['version']}"
+        amount = _item_value(connection, case, now)
         approved = review_case(
             connection,
             case_id,
@@ -267,6 +312,15 @@ def advance(connection, store_id, now=None):
             actor=actor,
         )
         if approved.get("approval"):
+            approval_brakes.record_approval(
+                connection,
+                store_id,
+                case_id,
+                approved["approval"]["id"],
+                approval_brakes.customer_key(connection, case["order_id"]),
+                amount,
+                now,
+            )
             due_at = now + timedelta(minutes=policy["rules"]["undo_minutes"])
             connection.execute(
                 pending.insert().values(
