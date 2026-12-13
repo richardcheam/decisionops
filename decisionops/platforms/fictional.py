@@ -53,14 +53,66 @@ class FictionalShop:
             .where(db.order_lines.c.order_id == order["id"])
             .order_by(db.order_lines.c.variant_id)
         ).mappings()
+        payment = (
+            self.c.execute(sa.select(db.payments).where(db.payments.c.order_id == order["id"]))
+            .mappings()
+            .one_or_none()
+        )
+        parcel = (
+            self.c.execute(
+                sa.select(db.delivery_parcels.c.delivery_address, db.delivery_parcels.c.city)
+                .where(db.delivery_parcels.c.order_id == order["id"])
+                .order_by(db.delivery_parcels.c.shipment_id)
+                .limit(1)
+            )
+            .mappings()
+            .one_or_none()
+        )
+        address = order["shipping_address"] or (parcel and parcel["delivery_address"])
+        city = order["shipping_city"] or (parcel and parcel["city"])
         return {
             "order_id": order["id"],
             "number": order["display_number"].removeprefix("#"),
+            "status": order["status"],
             "currency": order["currency"],
             "customer": customer,
             "contact_email": order["contact_email"],
             "lines": [dict(line) for line in lines],
+            "payment": payment
+            and {
+                "status": payment["status"],
+                "amount_minor": payment["amount_minor"],
+                "currency": payment["currency"],
+            },
+            "shipping_address": {"address": address, "city": city} if address or city else None,
+            "compensations": self._compensations(order["id"]),
         }
+
+    def _compensations(self, order_id):
+        """Refunds and replacements recorded for the order, one entry per compensation.
+
+        The id is what a platform calls it: our operation id for something DecisionOps created
+        (the platform stores it as the idempotency reference), the shop's own reference for
+        something made in its back office. DecisionOps deduplicates on this id.
+        """
+        grouped = {}
+        for row in self.c.execute(
+            sa.select(db.resolutions)
+            .where(db.resolutions.c.order_id == order_id)
+            .order_by(db.resolutions.c.id)
+        ).mappings():
+            key = row["operation_id"] or row["shop_ref"] or row["id"]
+            entry = grouped.setdefault(
+                key,
+                {
+                    "id": key,
+                    "kind": row["kind"],
+                    "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+                    "lines": [],
+                },
+            )
+            entry["lines"].append({"variant_id": row["variant_id"], "quantity": row["quantity"]})
+        return list(grouped.values())
 
     def get_stock(self, variants):
         rows = self.c.execute(

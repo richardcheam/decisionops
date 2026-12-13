@@ -20,13 +20,15 @@ def dated(rows, operation_dates):
 
 
 def compensation_keys(rows, now, window_days):
-    """Distinct compensations (one per operation) dated inside the window.
+    """Distinct compensations dated inside the window.
+
+    One per operation, or per shop reference for one made at the shop (a back-office refund).
 
     A resolution with no recorded date counts as recent: an unknown date never clears a claimer.
     """
     since = now - timedelta(days=window_days)
     return {
-        row.get("operation_id") or row["id"]
+        row.get("operation_id") or row.get("shop_ref") or row["id"]
         for row in rows
         if row.get("created_at") is None or row["created_at"] >= since
     }
