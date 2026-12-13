@@ -26,12 +26,19 @@ demo password. You will use this window to approve and confirm.
 
 ## 2. A manager issues a key
 
+Set the demo login once in your shell (the user is `visitor`; the password is the demo password
+from `docs/demo-guide.md`):
+
+```bash
+export DEMO_USER=visitor DEMO_PASSWORD='<the demo password>'
+```
+
 The key belongs to the store and is shown **once**. It is read-only unless you enable the
 `investigate` scope (the story needs it). It has a daily cap on investigations and a per-minute
 rate limit, and it can never approve, confirm, execute, escalate or send: no such tool exists.
 
 ```bash
-curl -s -u visitor:12345 -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:8133' \
+curl -s -u "$DEMO_USER:$DEMO_PASSWORD" -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:8133' \
   -d '{"label":"Claude Desktop","can_investigate":true,"daily_investigations":10}' \
   http://127.0.0.1:8133/api/agent-keys
 ```
@@ -39,7 +46,7 @@ curl -s -u visitor:12345 -H 'Content-Type: application/json' -H 'Origin: http://
 Copy the `secret` (it starts with `dok_`). Revoke it any time, and it stops working at once:
 
 ```bash
-curl -s -u visitor:12345 -X POST -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:8133' \
+curl -s -u "$DEMO_USER:$DEMO_PASSWORD" -X POST -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:8133' \
   http://127.0.0.1:8133/api/agent-keys/<the id>/revoke
 ```
 
