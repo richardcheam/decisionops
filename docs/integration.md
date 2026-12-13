@@ -38,8 +38,8 @@ service of the demo stack), have a manager issue a key (`POST /api/agent-keys`, 
 `/mcp` with `Authorization: Bearer dok_...`. The tools are `get_attention_summary`, `get_case`,
 `explain_conflict`, `draft_customer_reply`, `draft_carrier_claim`, `search_policy`,
 `investigate_case` and `prepare_batch`; there is no tool that acts. Text a customer wrote or a
-photo showed comes back quoted as `trust: untrusted_customer_text`. Claude Desktop step by step:
-[`claude-desktop.md`](claude-desktop.md). Details: [`mcp.md`](mcp.md).
+photo showed comes back quoted as `trust: untrusted_customer_text`. Claude Code and Claude Desktop step by step:
+[`mcp-clients.md`](mcp-clients.md). Details: [`mcp.md`](mcp.md).
 
 ## 2. Helpdesk and carrier
 
@@ -185,4 +185,4 @@ to the address the shop holds at that moment.
 .venv/bin/python -B scripts/commerce_agent_stories.py         # MCP client and webhook stories
 ```
 
-or follow [`claude-desktop.md`](claude-desktop.md) with a real client.
+or follow [`mcp-clients.md`](mcp-clients.md) with a real client.

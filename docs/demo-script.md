@@ -13,7 +13,7 @@ The recording follows this order. Each step names its shot; the details are belo
 2. **The agents in the reference UI (short, about 60 s).** In `/copilot`: "What needs my attention
    today?", then "Investigate FR-10501", the evidence and citation, **Approve this exact proposal**
    and, separately, **Confirm and create replacement**. Keep the order number on screen.
-3. **The same agents from an MCP client (about 60 s).** In Claude Desktop ([setup](claude-desktop.md)):
+3. **The same agents from an MCP client (about 60 s).** In Claude Desktop ([setup](mcp-clients.md)):
    "What needs my attention?", "Investigate FR-10502", "Give me the approval link". Open the link in
    the browser, press **Approve this proposal**, say that Claude had no such tool and approving
    created nothing, then confirm in the Copilot.

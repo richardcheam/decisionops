@@ -112,6 +112,28 @@ class AgentContext(copilot.Context):
         return found[0] if len(found) == 1 else None
 
 
+def transport_security():
+    """Accept the public host name (COMMERCE_WEB_URL) as well as loopback.
+
+    The MCP library rejects any other Host header (DNS-rebinding protection), which would refuse
+    every request behind the HTTPS proxy. Only the configured web origin is added.
+    """
+    from urllib.parse import urlsplit
+
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+    origins = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]
+    web = urlsplit(os.environ.get("COMMERCE_WEB_URL", ""))
+    if web.scheme in ("http", "https") and web.hostname:
+        netloc = web.netloc
+        hosts += [netloc, web.hostname + ":*"] if web.port is None else [netloc]
+        origins.append(f"{web.scheme}://{netloc}")
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=origins
+    )
+
+
 def resolve_mode():
     """The investigation mode and model name the main app would pick from the environment."""
     from decisionops.llm.public_bedrock import PublicBedrockModel, local_bedrock, public_models
@@ -135,7 +157,12 @@ def create_app(engine=None, *, mode=None, model_name=None, now=None):
         mode, model_name = resolve_mode()
     if (mode == "llm") != (model_name is not None):
         raise ValueError("The llm investigation mode needs a model name, and only it takes one")
-    server = FastMCP("DecisionOps agents", json_response=True, stateless_http=True)
+    server = FastMCP(
+        "DecisionOps agents",
+        json_response=True,
+        stateless_http=True,
+        transport_security=transport_security(),
+    )
     read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
     starts_work = ToolAnnotations(
         readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False

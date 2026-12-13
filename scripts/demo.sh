@@ -206,7 +206,7 @@ start_demo() {
   health
   stage "DecisionOps ready"
   printf 'Customer  %s/customer\nStaff     %s/copilot\n' "$origin" "$origin"
-  printf 'Agents    http://127.0.0.1:%s/mcp  (a manager issues a key: docs/claude-desktop.md)\n' "${COMMERCE_DEMO_MCP_PORT:-8766}"
+  printf 'Agents    http://127.0.0.1:%s/mcp  (a manager issues a key: docs/mcp-clients.md)\n' "${COMMERCE_DEMO_MCP_PORT:-8766}"
 }
 
 stop_demo() {

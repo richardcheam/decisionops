@@ -10,7 +10,7 @@ import logging
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from decisionops.store import agent_keys, approval_links, integrations
@@ -63,20 +63,31 @@ class Decision(Strict):
     token: Annotated[str, Field(min_length=10, max_length=300)]
 
 
+APPROVE_JS = (
+    "document.getElementById('decide').addEventListener('submit', async (e) => {"
+    "e.preventDefault();const f=e.target;f.querySelector('button').disabled=true;"
+    "const r=await fetch('/api/approval-links/approve',{method:'POST',"
+    "headers:{'Content-Type':'application/json'},"
+    "body:JSON.stringify({token:f.dataset.token})});"
+    "const j=await r.json().catch(()=>({}));"
+    "document.getElementById('result').textContent=r.ok?"
+    "'Approved. Nothing is created yet: confirm it in the Copilot.':"
+    "(j.detail||'Could not approve.');});"
+)
+PAGE_CSS = (
+    "body{font:16px system-ui;max-width:34rem;margin:3rem auto;padding:0 1rem}"
+    "button{font:inherit;padding:.6rem 1rem}"
+)
+
+
 def page(title, body, status=200, token=None):
+    # The script and the style are separate same-origin files, so the page works under a strict
+    # Content-Security-Policy (script-src 'self'; style-src 'self') without any inline code.
     form = (
         f'<form id="decide" data-token="{html.escape(token)}">'
         '<button type="submit">Approve this proposal</button></form>'
         '<p id="result" role="status"></p>'
-        "<script>document.getElementById('decide').addEventListener('submit', async (e) => {"
-        "e.preventDefault();const f=e.target;f.querySelector('button').disabled=true;"
-        "const r=await fetch('/api/approval-links/approve',{method:'POST',"
-        "headers:{'Content-Type':'application/json'},"
-        "body:JSON.stringify({token:f.dataset.token})});"
-        "const j=await r.json().catch(()=>({}));"
-        "document.getElementById('result').textContent=r.ok?"
-        "'Approved. Nothing is created yet: confirm it in the Copilot.':"
-        "(j.detail||'Could not approve.');});</script>"
+        '<script src="/api/approval-links/page.js"></script>'
         if token
         else ""
     )
@@ -84,8 +95,7 @@ def page(title, body, status=200, token=None):
         "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
         "<meta name=robots content=noindex>"
         f"<title>{html.escape(title)}</title>"
-        "<style>body{font:16px system-ui;max-width:34rem;margin:3rem auto;padding:0 1rem}"
-        "button{font:inherit;padding:.6rem 1rem}</style>"
+        '<link rel="stylesheet" href="/api/approval-links/page.css">'
         f"<h1>{html.escape(title)}</h1>{body}{form}",
         status_code=status,
         headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
@@ -182,6 +192,22 @@ def install(router, *, store_id, transaction, authorize_case, approver, mutation
             raise HTTPException(422, str(problem)) from None
         except integrations.SignatureRefused:
             raise HTTPException(503, "Integration signing is not configured") from None
+
+    @router.get("/approval-links/page.js", include_in_schema=False)
+    def approval_script():
+        return Response(
+            APPROVE_JS,
+            media_type="text/javascript",
+            headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"},
+        )
+
+    @router.get("/approval-links/page.css", include_in_schema=False)
+    def approval_style():
+        return Response(
+            PAGE_CSS,
+            media_type="text/css",
+            headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"},
+        )
 
     @router.get("/approval-links/{token}", response_class=HTMLResponse)
     def open_link(token: str, actor: str = Depends(approver)):
