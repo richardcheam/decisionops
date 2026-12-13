@@ -22,6 +22,12 @@ def main():
     parser.add_argument(
         "--mode", choices=("mock-specialists", "llm", "bedrock"), default="mock-specialists"
     )
+    parser.add_argument(
+        "--agent-services",
+        action="store_true",
+        help="also run the webhook worker and the keyed agent MCP server (M17)",
+    )
+    parser.add_argument("--mcp-port", type=int, default=8766)
     args = parser.parse_args()
     if args.mode == "bedrock" and os.environ.get("COMMERCE_LIVE_BEDROCK") != "1":
         parser.error("Live Bedrock costs money: set COMMERCE_LIVE_BEDROCK=1 to allow it")
@@ -38,6 +44,26 @@ def main():
         LANGCHAIN_TRACING_V2="false",
     )
     children = []
+    agent_commands = []
+    if args.agent_services:
+        for name in ("COMMERCE_INTEGRATION_SECRET", "COMMERCE_APPROVAL_LINK_SECRET"):
+            if len(os.environ.get(name, "")) < 32:
+                parser.error(f"Set {name} (32 or more characters) for the agent services")
+        agent_commands = [
+            [sys.executable, "-B", "-m", "decisionops.agents.webhook_worker"],
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "uvicorn",
+                "decisionops.mcp.agent:create_app",
+                "--factory",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(args.mcp_port),
+            ],
+        ]
 
     def stop(*_):
         for child in children:
@@ -48,6 +74,7 @@ def main():
     signal.signal(signal.SIGINT, stop)
     try:
         for command in (
+            *agent_commands,
             [sys.executable, "-B", "-m", "decisionops.agents.execution_worker", "run"],
             [
                 sys.executable,

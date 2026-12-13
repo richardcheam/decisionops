@@ -8,7 +8,7 @@ demo_env=${COMMERCE_DEMO_ENV:-.env}
 if [[ -f "$demo_env" ]]; then
   while IFS='=' read -r key value || [[ -n "$key" ]]; do
     case "$key" in
-      COMMERCE_DEMO_PROJECT|COMMERCE_DEMO_PORT|COMMERCE_DEMO_MODE|COMMERCE_DEMO_PASSWORD|\
+      COMMERCE_DEMO_PROJECT|COMMERCE_DEMO_PORT|COMMERCE_DEMO_MCP_PORT|COMMERCE_DEMO_MODE|COMMERCE_DEMO_PASSWORD|\
       COMMERCE_HELPER_PASSWORD|COMMERCE_CUSTOMER_CAMILLE_PASSWORD|COMMERCE_CUSTOMER_ALEX_PASSWORD|\
       COMMERCE_LLM_MODEL|COMMERCE_OLLAMA_MODEL_DIR|COMMERCE_OLLAMA_IMAGE|COMMERCE_POLICY_RERANKER_DIR)
         if [[ -z "${!key+x}" ]]; then
@@ -24,6 +24,25 @@ command_name="${1:-start}"
 project="${COMMERCE_DEMO_PROJECT:-decisionops}"
 export COMMERCE_DEMO_PORT="${COMMERCE_DEMO_PORT:-8133}"
 export COMMERCE_DEMO_ORIGIN="http://127.0.0.1:$COMMERCE_DEMO_PORT,http://localhost:$COMMERCE_DEMO_PORT"
+# Secrets for approval links and signed integrations. Generated once, kept in a git-ignored file
+# (mode 600), so keys and webhook secrets survive a restart. Fictional data only.
+secrets_file="${COMMERCE_DEMO_SECRETS:-.demo-secrets}"
+ensure_secrets() {
+  if [[ ! -f "$secrets_file" ]]; then
+    (umask 077
+     printf 'COMMERCE_APPROVAL_LINK_SECRET=%s\nCOMMERCE_INTEGRATION_SECRET=%s\n' \
+       "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" > "$secrets_file")
+  fi
+  local key value
+  while IFS='=' read -r key value || [[ -n "$key" ]]; do
+    case "$key" in
+      COMMERCE_APPROVAL_LINK_SECRET|COMMERCE_INTEGRATION_SECRET)
+        if [[ -z "${!key+x}" ]]; then export "$key=${value%$'\r'}"; fi ;;
+    esac
+  done < "$secrets_file"
+}
+ensure_secrets
+
 app=(docker compose --env-file /dev/null -p "$project" -f compose.yaml)
 origin="http://127.0.0.1:$COMMERCE_DEMO_PORT"
 
@@ -175,6 +194,8 @@ start_demo() {
   printf '    API ready · Customer assistant and Staff assistant available (%s)\n' "$COMMERCE_DEMO_MODE"
   start_service worker "Job worker" 60 --no-deps
   start_service staff-investigator "Investigation worker" 60 --no-deps
+  start_service agent-mcp "Agent MCP server" 60 --no-deps
+  start_service webhook-worker "Webhook worker" 60 --no-deps
   if [[ "$COMMERCE_DEMO_MODE" == rules ]]; then
     printf '    Coordinator will use the rules workflow when staff investigate a case.\n'
   else
@@ -185,6 +206,7 @@ start_demo() {
   health
   stage "DecisionOps ready"
   printf 'Customer  %s/customer\nStaff     %s/copilot\n' "$origin" "$origin"
+  printf 'Agents    http://127.0.0.1:%s/mcp  (a manager issues a key: docs/claude-desktop.md)\n' "${COMMERCE_DEMO_MCP_PORT:-8766}"
 }
 
 stop_demo() {

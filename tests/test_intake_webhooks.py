@@ -97,6 +97,57 @@ def test_guard_refuses_unsafe_urls(url):
         safe_http.check(url, resolver)
 
 
+LOCAL = [
+    "http://127.0.0.1:9911/hook",
+    "http://127.0.0.1:9912/hook",  # another port
+    "http://localhost:9911/hook",
+    "http://10.0.0.5:9911/hook",
+    "https://127.0.0.1:9911/hook",
+    "http://user:pw@127.0.0.1:9911/hook",
+]
+
+
+def test_the_demo_receiver_exception_is_off_by_default_and_exact(monkeypatch):
+    monkeypatch.delenv("COMMERCE_WEBHOOK_LOCAL_RECEIVER", raising=False)
+    for url in LOCAL:
+        with pytest.raises(safe_http.UnsafeUrl):
+            safe_http.check(url, webhook=True)
+    monkeypatch.setenv("COMMERCE_WEBHOOK_LOCAL_RECEIVER", "127.0.0.1:9911")
+    assert safe_http.check(LOCAL[0], webhook=True)[:2] == ("127.0.0.1", 9911)
+    for url in LOCAL[1:]:
+        with pytest.raises(safe_http.UnsafeUrl):
+            safe_http.check(url, webhook=True)
+    # Photo fetches never get the exception.
+    with pytest.raises(safe_http.UnsafeUrl):
+        safe_http.check(LOCAL[0])
+    with pytest.raises(safe_http.UnsafeUrl):
+        safe_http.fetch_image(
+            LOCAL[0], transport=httpx.MockTransport(lambda r: httpx.Response(200))
+        )
+    # Anything but 127.0.0.1 cannot be configured as the exception.
+    monkeypatch.setenv("COMMERCE_WEBHOOK_LOCAL_RECEIVER", "10.0.0.5:9911")
+    with pytest.raises(safe_http.UnsafeUrl):
+        safe_http.check("http://10.0.0.5:9911/hook", webhook=True)
+
+
+def test_the_demo_receiver_gets_a_signed_post_over_plain_http(monkeypatch):
+    monkeypatch.setenv("COMMERCE_WEBHOOK_LOCAL_RECEIVER", "127.0.0.1:9911")
+    seen = []
+
+    def serve(request):
+        seen.append(request)
+        return httpx.Response(204)
+
+    status = safe_http.post_json(
+        "http://127.0.0.1:9911/hook",
+        b"{}",
+        {"X-DecisionOps-Event": "case.opened"},
+        transport=httpx.MockTransport(serve),
+    )
+    assert status == 204 and seen[0].url.scheme == "http" and seen[0].url.port == 9911
+    assert seen[0].headers["host"] == "127.0.0.1:9911" and "authorization" not in seen[0].headers
+
+
 def test_guard_pins_the_connection_and_forwards_nothing():
     seen = []
 

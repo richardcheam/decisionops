@@ -12,9 +12,14 @@ Rules, applied to every request and every redirect hop:
 * the response is capped in size and time, and a photo must declare an image content type;
 * nothing from us is forwarded: no cookies, no Authorization, no proxy settings from the
   environment.
+
+One narrow, off-by-default exception exists so a demo can show a webhook arriving without a public
+server: `COMMERCE_WEBHOOK_LOCAL_RECEIVER=127.0.0.1:<port>` lets webhook deliveries (never photo
+fetches) go over plain http to exactly that loopback address and port. Nothing else is opened up.
 """
 
 import ipaddress
+import os
 import socket
 from urllib.parse import urljoin, urlsplit
 
@@ -49,11 +54,36 @@ def _resolve(host, port, resolver):
     return list(dict.fromkeys(addresses))
 
 
-def validate_url(url):
+def _local_receiver(parts, webhook):
+    """True only for the one demo receiver named in the environment, and only for a webhook."""
+    configured = os.environ.get("COMMERCE_WEBHOOK_LOCAL_RECEIVER", "").strip()
+    if not webhook or not configured or parts.scheme != "http":
+        return False
+    host, _, port = configured.partition(":")
+    try:
+        return (
+            host == "127.0.0.1"
+            and port.isdigit()
+            and parts.hostname == host
+            and parts.port == int(port)
+            and not parts.username
+            and not parts.password
+        )
+    except ValueError:
+        return False
+
+
+def validate_url(url, *, webhook=False):
     """Everything that can be checked without the network: returns (host, port, path_and_query)."""
     if not isinstance(url, str) or not 8 <= len(url) <= 500 or not url.isascii():
         raise UnsafeUrl("The URL is not valid")
     parts = urlsplit(url)
+    if _local_receiver(parts, webhook):
+        return (
+            parts.hostname,
+            parts.port,
+            (parts.path or "/") + ("?" + parts.query if parts.query else ""),
+        )
     if parts.scheme != "https":
         raise UnsafeUrl("Only https URLs are allowed")
     if parts.username or parts.password or "@" in parts.netloc:
@@ -75,17 +105,31 @@ def validate_url(url):
     return host, port, path
 
 
-def check(url, resolver=socket.getaddrinfo):
+def check(url, resolver=socket.getaddrinfo, *, webhook=False):
     """Validate a URL and return (hostname, port, path_and_query, [public addresses])."""
-    host, port, path = validate_url(url)
+    host, port, path = validate_url(url, webhook=webhook)
+    if _local_receiver(urlsplit(url), webhook):
+        return host, port, path, [host]
     return host, port, path, _resolve(host, port, resolver)
 
 
-def _send(method, host, port, path, addresses, *, headers, content, transport, stream_limit):
+def _send(
+    method,
+    host,
+    port,
+    path,
+    addresses,
+    *,
+    headers,
+    content,
+    transport,
+    stream_limit,
+    scheme="https",
+):
     """One request pinned to a checked address. Tries each address until one connects."""
     last = None
     for address in addresses:
-        url = httpx.URL(scheme="https", host=address, port=port, path=path.split("?")[0])
+        url = httpx.URL(scheme=scheme, host=address, port=port, path=path.split("?")[0])
         if "?" in path:
             url = url.copy_with(query=path.split("?", 1)[1].encode())
         try:
@@ -99,9 +143,14 @@ def _send(method, host, port, path, addresses, *, headers, content, transport, s
                 with client.stream(
                     method,
                     url,
-                    headers={"Host": host if port == 443 else f"{host}:{port}", **headers},
+                    headers={
+                        "Host": host
+                        if port == (443 if scheme == "https" else 80)
+                        else f"{host}:{port}",
+                        **headers,
+                    },
                     content=content,
-                    extensions={"sni_hostname": host},
+                    extensions={"sni_hostname": host} if scheme == "https" else {},
                 ) as response:
                     body = bytearray()
                     for chunk in response.iter_bytes():
@@ -149,7 +198,7 @@ def fetch_image(url, *, resolver=socket.getaddrinfo, transport=None, max_bytes=M
 
 def post_json(url, body, headers, *, resolver=socket.getaddrinfo, transport=None):
     """POST a webhook. Returns the status code; a redirect is a failure, never followed."""
-    host, port, path, addresses = check(url, resolver)
+    host, port, path, addresses = check(url, resolver, webhook=True)
     status, _, _ = _send(
         "POST",
         host,
@@ -164,5 +213,6 @@ def post_json(url, body, headers, *, resolver=socket.getaddrinfo, transport=None
         content=body,
         transport=transport,
         stream_limit=65_536,
+        scheme="http" if url.startswith("http://") else "https",
     )
     return status

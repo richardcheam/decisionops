@@ -130,6 +130,10 @@ in `docs/operations.md`), then confirm the new run is green.
   The `--live-bedrock` gate first builds the app image fresh and checks it can read its runtime config
   (`scripts/verify_image_runtime.py`, also a CI step). Every file the app reads from `config/` must be listed in
   `decisionops/runtime_config.py` and copied by `docker/Dockerfile.app`; a test keeps these in step.
+- Agent stories (M17-D), no paid calls: `.venv/bin/python -B scripts/commerce_agent_stories.py` (an MCP client with a
+  delegated key, a browser approval, a separate confirmation, then a signed helpdesk and a webhook receiver) on a
+  disposable `COMMERCE_TEST_DATABASE_URL`; `--no-browser` approves with two HTTP requests. The live gate above also runs
+  it with `--live-bedrock`. Try the same story from Claude Desktop with `docs/claude-desktop.md`.
 - Regenerate the portfolio results and CV line: `make report`.
 - Smoke the decision logic before running larger evaluation suites: `make eval`
 - Regenerate the architecture diagram: `.venv/bin/python scripts/export_workflow_diagram.py`.
