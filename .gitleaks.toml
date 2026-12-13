@@ -7,3 +7,10 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''(?:^|/)data/policies/v2/titan-retest\.json$''']
 regexes = ['''^\s*"tokenizer\.json":\s*"62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626"\s*$''']
+
+[[allowlists]]
+description = "Fictional secrets in the mocked-API fixtures of the Integrations panel tests, not credentials"
+condition = "AND"
+regexTarget = "line"
+paths = ['''(?:^|/)frontend/copilot-tests/fixtures\.ts$''']
+regexes = ['''(?:webhook_secret:\s*'whsec_FICTIONAL0000'|signing_secret:\s*'isk_FICTIONAL_signing_secret_0000')''']
