@@ -11,7 +11,11 @@ x-runtime: &runtime
     LANGSMITH_TRACING: "false"
     LANGCHAIN_TRACING_V2: "false"
   logging: *bounded_logs
-  mem_limit: 512m
+  # Every service overrides this with a limit sized from the measured peak (docs/public-demo.md,
+  # "Memory"). memswap_limit equals mem_limit, so a runaway container is killed and restarted instead
+  # of pushing the host into swap and slowing the others.
+  mem_limit: 256m
+  memswap_limit: 256m
   read_only: true
   tmpfs: [/tmp]
   cap_drop: [ALL]
@@ -79,10 +83,14 @@ services:
       timeout: 3s
       retries: 20
     logging: *bounded_logs
-    mem_limit: 512m
+    mem_limit: 512m  # measured peak 200 MiB, 242 MiB with reclaimable page cache
+    memswap_limit: 512m
     restart: unless-stopped
 
   migrate:
+    # One-off jobs (migrations, seeding) were not part of the memory measurement: keep the old 512m.
+    mem_limit: 512m
+    memswap_limit: 512m
     <<: *runtime
     environment:
       <<: *store
@@ -100,6 +108,10 @@ services:
     profiles: [maintenance]
 
   api:
+    # Measured peak 724 MiB with the policy reranker loaded (the model adds 450 to 460 MiB; 233 limit
+    # hits at 768m, so this has headroom). Without the reranker the peak was about 190 MiB.
+    mem_limit: 1024m
+    memswap_limit: 1024m
     <<: *runtime
     networks: [default, app_egress]
     volumes: [policy_models:/opt/decisionops-policy:ro]
@@ -115,12 +127,17 @@ services:
     command: [python, -B, -m, uvicorn, "decisionops.api.app:create_app", --factory, --host, "0.0.0.0", --port, "8000", --no-proxy-headers, --no-access-log]
 
   worker:
+    mem_limit: 256m
+    memswap_limit: 256m
     <<: *runtime
     profiles: [private]
     command: [python, -B, -m, decisionops.agents.execution_worker, run, --heartbeat-file, /tmp/worker-heartbeat]
     healthcheck: *worker_health
 
   staff-investigator:
+    # Measured peak 140 MiB.
+    mem_limit: 256m
+    memswap_limit: 256m
     <<: *runtime
     networks: [default, app_egress]
     environment: *public_environment
@@ -135,6 +152,9 @@ services:
     healthcheck: *worker_health
 
   showcase-setup:
+    # One-off job, not part of the memory measurement: keep the old 512m.
+    mem_limit: 512m
+    memswap_limit: 512m
     <<: *runtime
     environment: *showcase_environment
     command:
@@ -149,6 +169,9 @@ services:
     profiles: [showcase-maintenance]
 
   showcase-api:
+    # Measured peak 437 MiB; one worst-case photo (25 megapixels) adds about 290 MiB while it is decoded.
+    mem_limit: 768m
+    memswap_limit: 768m
     <<: *runtime
     networks: [default, app_egress]
     profiles: [showcase]
@@ -164,6 +187,9 @@ services:
       retries: 10
 
   agent-mcp:
+    # Measured peak 104 MiB.
+    mem_limit: 256m
+    memswap_limit: 256m
     <<: *runtime
     networks: [default, app_egress]
     profiles: [showcase]
@@ -171,6 +197,9 @@ services:
     command: [python, -B, -m, uvicorn, "decisionops.mcp.agent:create_app", --factory, --host, "0.0.0.0", --port, "8766", --no-proxy-headers, --no-access-log]
 
   webhook-worker:
+    # Measured peak 44 MiB.
+    mem_limit: 128m
+    memswap_limit: 128m
     <<: *runtime
     networks: [default, app_egress]
     profiles: [showcase]
@@ -178,6 +207,9 @@ services:
     command: [python, -B, -m, decisionops.agents.webhook_worker]
 
   showcase-investigator:
+    # Measured peak 97 MiB.
+    mem_limit: 256m
+    memswap_limit: 256m
     <<: *runtime
     networks: [default, app_egress]
     profiles: [showcase]
@@ -186,6 +218,9 @@ services:
     healthcheck: *worker_health
 
   showcase-worker:
+    # Measured peak 89 MiB.
+    mem_limit: 192m
+    memswap_limit: 192m
     <<: *runtime
     profiles: [showcase]
     environment: *showcase_environment
@@ -205,7 +240,8 @@ services:
       - "${DECISIONOPS_BIND_ADDRESS:-127.0.0.1}:${DECISIONOPS_HTTPS_PORT:-0}:8443"
     volumes: [caddy_data:/data, caddy_config:/config]
     logging: *bounded_logs
-    mem_limit: 128m
+    mem_limit: 128m  # measured peak 21 MiB
+    memswap_limit: 128m
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

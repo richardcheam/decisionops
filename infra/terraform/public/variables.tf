@@ -9,9 +9,9 @@ variable "ami_id" {
 }
 
 variable "instance_type" {
-  description = "Stockholm x86 EC2 instance type for the public demo. The default is eligible for the AWS Free Plan."
+  description = "Stockholm x86 EC2 instance type for the public demo. The default (4 GiB) is eligible for the AWS Free Plan; the full stack needs it (docs/public-demo.md, Memory)."
   type        = string
-  default     = "t3.small"
+  default     = "c7i-flex.large"
   nullable    = false
 
   validation {

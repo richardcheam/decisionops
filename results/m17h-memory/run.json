@@ -1,0 +1,189 @@
+{
+  "visitor_stories": {
+    "1": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "2": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "3": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "6": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "5": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "4": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "0": {
+      "ok": true,
+      "replacement_created": true
+    }
+  },
+  "mcp_intake": {
+    "3": {
+      "ok": true,
+      "accepted": 10
+    },
+    "0": {
+      "ok": true,
+      "accepted": 10
+    },
+    "2": {
+      "ok": true,
+      "accepted": 10
+    },
+    "1": {
+      "ok": true,
+      "accepted": 10
+    }
+  },
+  "burst_visitor_stories": {
+    "1": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "2": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "3": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "6": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "4": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "5": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "0": {
+      "ok": true,
+      "replacement_created": true
+    }
+  },
+  "burst_mcp_intake": {
+    "2": {
+      "ok": true,
+      "accepted": 10
+    },
+    "1": {
+      "ok": true,
+      "accepted": 10
+    },
+    "0": {
+      "ok": true,
+      "accepted": 10
+    },
+    "3": {
+      "ok": true,
+      "accepted": 10
+    }
+  },
+  "exec": {
+    "showcase-api:photos": "{'photos': 54, 'pixels': 25000000, 'bytes_each': 404554, 'rss_before_mib': 57, 'process_peak_rss_mib': 345}",
+    "api:reranker": "{'passages_scored': 2528, 'rss_before_model_mib': 67, 'rss_model_loaded_mib': 67, 'rss_after_scoring_mib': 524, 'process_peak_rss_mib': 581}"
+  },
+  "reranker_enabled": true,
+  "cgroup_peaks": {
+    "decisionops-rehearsal-rqdeao-agent-mcp-1": 110260224,
+    "decisionops-rehearsal-rqdeao-staff-investigator-1": 148451328,
+    "decisionops-rehearsal-rqdeao-showcase-worker-1": 93900800,
+    "decisionops-rehearsal-rqdeao-showcase-api-1": 476409856,
+    "decisionops-rehearsal-rqdeao-showcase-investigator-1": 106430464,
+    "decisionops-rehearsal-rqdeao-webhook-worker-1": 47394816,
+    "decisionops-rehearsal-rqdeao-api-1": 805322752,
+    "decisionops-rehearsal-rqdeao-frontend-1": 23748608,
+    "decisionops-rehearsal-rqdeao-database-1": 253911040
+  },
+  "memory_events": {
+    "decisionops-rehearsal-rqdeao-agent-mcp-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-rqdeao-staff-investigator-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-rqdeao-showcase-worker-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-rqdeao-showcase-api-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-rqdeao-showcase-investigator-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-rqdeao-webhook-worker-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-rqdeao-api-1": {
+      "low": 0,
+      "high": 0,
+      "max": 233,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-rqdeao-frontend-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-rqdeao-database-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    }
+  },
+  "project": "decisionops-rehearsal-rqdeao"
+}
