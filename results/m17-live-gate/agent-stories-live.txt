@@ -1,0 +1,18 @@
+{"step": "key issued by a manager", "key_id": "KEY-8af09060", "scope": "investigate"}
+{"step": "tools offered", "tools": ["get_attention_summary", "get_case", "explain_conflict", "draft_customer_reply", "draft_carrier_claim", "search_policy", "investigate_case", "prepare_batch"]}
+{"step": "what needs my attention", "total": 12, "groups": [{"label": "Lost", "count": 7}, {"label": "Late", "count": 2}, {"label": "Not received", "count": 2}, {"label": "Evidence conflict", "count": 1}]}
+{"step": "investigate FR-10501", "status": "started"}
+{"step": "proposal ready", "order": "FR-10501", "action": "replace", "link_host": "http://127.0.0.1:8159", "seconds": 10}
+Running 1 test using 1 worker
+  ✓  1 agent-story/approval-link.spec.ts:10:1 › an approver approves from the one-time link, in a browser (1.5s)
+  1 passed (2.9s)
+{"step": "approved by an approver from the link"}
+{"step": "confirmed by a person (a separate action)"}
+{"step": "resolved", "order": "FR-10501", "status": "executed", "seconds": 17}
+{"step": "webhook configured by a manager", "auto_investigate": true}
+{"step": "helpdesk message: parcel never arrived", "status": "case_updated", "investigation": "started"}
+{"step": "helpdesk message: damaged, with a deadline", "status": "needs_triage", "claim": "damaged", "deadline": "avant vendredi", "investigation": "waiting_for_a_person"}
+{"step": "helpdesk message: unrelated", "status": "declined", "topic": "opening_hours"}
+{"step": "webhooks received", "events": ["case.needs_triage", "case.opened", "customer_reply.drafted", "proposal.ready"]}
+{"mcp_story": {"seconds": 17, "tools": ["get_attention_summary", "get_case", "explain_conflict", "draft_customer_reply", "draft_carrier_claim", "search_policy", "investigate_case", "prepare_batch"], "operation": "OP-759a5718e61146d99cacb5e8cd23ef14"}, "webhook_story": {"seconds": 6, "events": 5}, "operations": 1, "claims": 0, "investigation_actors": ["mcp:KEY-8af09060", "webhook:ik_6161cd22ca68"], "specialist_decisions": 10, "model_answers": 10, "fallback_decisions": 0, "spent_usd": "0.006154"}
+EXIT=0

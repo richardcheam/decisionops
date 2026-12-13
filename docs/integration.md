@@ -1,10 +1,49 @@
-# Integrating DecisionOps (REST intake and webhooks)
+# Integrating DecisionOps
 
-DecisionOps plugs into the stack a business already has. This page covers the REST and
-webhook side. The MCP side is in [`mcp.md`](mcp.md). Part E of M17 completes this guide with
-the shop adapter mapping and the full approval walk-through.
+DecisionOps is a set of delivery-exception agents that plug into the stack a business already
+has. There are **three ways in**, and one way back out. The Copilot at `/copilot` is the
+reference UI: everything it does is also reachable from the other doors.
 
-A manager sets this up once, with an approver login:
+| Door | For | What it does | Page section |
+|---|---|---|---|
+| **MCP client** (Claude Desktop, any MCP host) | an assistant a person already uses | reads cases, drafts, starts an investigation or prepares a batch, hands back an approval link | [MCP clients](#1-mcp-clients) |
+| **Signed REST intake** | a helpdesk or a carrier | sends customer messages and carrier events; every message is handled, none is dropped | [Signing](#signing) and [Endpoints](#endpoints-openapi-at-apiv1docs) |
+| **Webhooks out** | any system that reacts | `case.opened`, `case.needs_triage`, `proposal.ready` (with an approval link), `case.resolved`, `customer_reply.drafted` | [Webhooks out](#webhooks-out) |
+| **Shop and carrier ports** | the platform that holds orders and parcels | DecisionOps reads orders and parcels through two ports and writes only a confirmed, approved proposal | [What a shop adapter must map](#what-a-shop-adapter-must-map) |
+
+```mermaid
+flowchart LR
+    Assistant[MCP client\nClaude Desktop] -->|Bearer key| Agents[Agent MCP server]
+    Helpdesk[Helpdesk] -->|HMAC-signed REST| Intake[/api/v1 intake/]
+    Carrier[Carrier events] -->|HMAC-signed REST| Intake
+    Agents --> Core[Investigation agents\nevidence, conditions, proposal]
+    Intake --> Core
+    Core -->|read| Ports[Shop and carrier ports]
+    Core -->|webhooks, signed| Receiver[Your receiver]
+    Core -->|approval link| Approver[Approver: browser, SSO]
+    Approver -->|approve, then confirm| Core
+    Core -->|confirmed write, with a verified token| Ports
+```
+
+**One rule holds on every door.** Nothing that arrives through a key or a signature can approve,
+confirm, execute, escalate or send. A delegated key may *start* an investigation (when a manager
+enabled that scope) and *prepare* a batch. A person approves, a person confirms, and approving
+creates nothing.
+
+## 1. MCP clients
+
+Run the keyed server (`uvicorn decisionops.mcp.agent:create_app --factory`, or the `agent-mcp`
+service of the demo stack), have a manager issue a key (`POST /api/agent-keys`, read-only unless
+`can_investigate` is set, with a daily cap and a rate limit), and point the client at
+`/mcp` with `Authorization: Bearer dok_...`. The tools are `get_attention_summary`, `get_case`,
+`explain_conflict`, `draft_customer_reply`, `draft_carrier_claim`, `search_policy`,
+`investigate_case` and `prepare_batch`; there is no tool that acts. Text a customer wrote or a
+photo showed comes back quoted as `trust: untrusted_customer_text`. Claude Desktop step by step:
+[`claude-desktop.md`](claude-desktop.md). Details: [`mcp.md`](mcp.md).
+
+## 2. Helpdesk and carrier
+
+A manager sets the REST side up once, with an approver login:
 
 ```bash
 export COMMERCE_INTEGRATION_SECRET=<32+ characters>   # on the server, never shared
@@ -98,3 +137,52 @@ Both use the same guard: https only, no credentials in the URL, a hostname (no I
 to a checked address (so a second DNS answer cannot redirect it), at most three redirects for
 photos with each hop checked again, none for webhooks, size and time limits, a declared image
 content type for photos, and nothing of ours forwarded (no cookies, no Authorization).
+
+
+For a local demo only, `COMMERCE_WEBHOOK_LOCAL_RECEIVER=127.0.0.1:<port>` lets webhooks reach one
+plain-http receiver on that exact loopback address and port (used by
+`scripts/commerce_agent_stories.py`). It does not apply to photos, and the public deployment
+refuses to start with it set.
+
+## What a shop adapter must map
+
+DecisionOps never reads a shop's database. It reads through the shop port, and the order tables it
+keeps are a snapshot written only from those reads. A real platform needs an adapter that maps the
+port contract; the field-by-field list is in [`architecture.md`](architecture.md#plugging-in-another-platform).
+In short, `get_order` must return:
+
+- the lines (variant, quantity, price), currency and the guest's `contact_email`;
+- the order `status` (`open` or `cancelled`) and the `payment` (status, amount, currency);
+- the `shipping_address`;
+- `compensations`: every refund and replacement already recorded at the shop, including ones made
+  in its back office, each with the shop's own reference (DecisionOps deduplicates by it);
+- `supports`: the safety fields the adapter really maps.
+
+**Fail closed.** If an adapter does not map compensations, order status or payment status, the
+approval policy never auto-approves for that store, and the Copilot and the approval page say which
+check is unavailable. Just before any write, the order is read again through the port and compared
+with the snapshot: a cancelled order, a payment or address change, or a new compensation at the
+shop makes the proposal stale and returns it to staff with the list of changes. Replacements ship
+to the address the shop holds at that moment.
+
+## The approval flow, end to end
+
+1. An investigation (started by staff, a delegated key or an enabled webhook setting) ends in a
+   proposal: the exact action, the conditions with their evidence, and a content hash.
+2. The proposal is handed over as an **approval link**: `GET` shows a page and approves nothing.
+   The link is signed, single use and expires after 15 minutes.
+3. An approver signs in (the demo uses Basic login; production would put the page behind your
+   SSO/OIDC) and presses **Approve this proposal**. That is a `POST` with JSON, an Origin check and
+   the one-time token as CSRF protection. It binds the approval to the exact proposal.
+4. **Confirmation is a separate action** (`POST /api/cases/{id}/execute`, or the button in the
+   Copilot). Only then is the replacement or refund created, after the order is re-read.
+5. The result is recorded with its actor: `staff:<user>`, `mcp:<key id>` (starts only),
+   `webhook:<key id>` (starts only) or `policy:<version>` (a manager's policy, inside an undo window).
+
+## Try it
+
+```bash
+.venv/bin/python -B scripts/commerce_agent_stories.py         # MCP client and webhook stories
+```
+
+or follow [`claude-desktop.md`](claude-desktop.md) with a real client.

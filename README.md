@@ -1,10 +1,42 @@
 # DecisionOps
 
-DecisionOps helps online retailers detect delivery exceptions, investigate what went
-wrong and resolve the case with evidence. LangGraph coordinates order and shipment
-specialists that read the relevant records, interpret carrier notes and photos, and
-rank eligible options. Staff can review each finding, approve an exact resolution and
-confirm it separately. The same workspace tracks customer updates and carrier recovery.
+DecisionOps is a set of delivery-exception agents that **plug into the stack a business already
+has**. They detect a parcel problem, investigate it with evidence, and prepare an exact proposal
+that a person approves and confirms separately. Python verifies the business facts; models only
+interpret unstructured evidence (a carrier note, a customer's message, a photo) and rank
+choices. The Ops Copilot at `/copilot` is the reference UI. The same agents are reachable from an
+MCP client such as Claude Desktop, from a helpdesk through a signed REST API, and from webhooks.
+
+## Three ways in
+
+```mermaid
+flowchart LR
+    Assistant[MCP client\nClaude Desktop] -->|delegated key| Agents[Agent MCP server]
+    Helpdesk[Helpdesk and carrier] -->|HMAC-signed REST| Intake[Intake API]
+    Staff[Ops Copilot\nreference UI] --> Core
+    Agents --> Core[Investigation agents]
+    Intake --> Core
+    Core -->|read through ports| Shop[Shop and carrier]
+    Core -->|signed webhooks| Receiver[Your systems]
+    Core -->|one-time approval link| Approver[Approver]
+    Approver -->|approve, then confirm separately| Core
+    Core -->|confirmed write, verified token| Shop
+```
+
+- **From an assistant.** A manager issues a per-store key (read-only by default). The assistant asks
+  what needs attention, starts an investigation, and hands back a proposal with an approval link.
+  It cannot approve, confirm, execute, escalate or send: no such tool exists.
+  [Try it with Claude Desktop](docs/claude-desktop.md).
+- **From a helpdesk.** Signed messages and carrier events open or update cases. Every message gets
+  an answer: a case, a "needs triage" case for a person, or a reasoned decline. None is dropped.
+- **Through webhooks.** `case.opened`, `case.needs_triage`, `proposal.ready` (with an approval link),
+  `case.resolved`, `customer_reply.drafted`.
+- **Against your shop.** Orders and parcels come through two ports. DecisionOps keeps a snapshot,
+  re-reads the order just before any write, and treats a cancellation, a payment or address change
+  or a refund made in the shop as a reason to stop. An adapter that does not map a safety field
+  makes the approval policy fail closed.
+
+[Integration guide](docs/integration.md) · [MCP details](docs/mcp.md) · [Adapter mapping](docs/architecture.md)
 
 **Demo recording** · Pending recording. [Walkthrough and shot list](docs/demo-script.md)
 
@@ -54,7 +86,7 @@ The upstream agent passed 8/20 development tasks. Structural gates flagged 0/5 o
 [Methods and complete results](docs/evaluation.md)
 <!-- evaluation-summary:end -->
 
-## Architecture
+## Inside the investigation
 
 ```mermaid
 flowchart TD

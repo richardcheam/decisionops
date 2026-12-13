@@ -127,6 +127,9 @@ def resolve_mode():
 
 
 def create_app(engine=None, *, mode=None, model_name=None, now=None):
+    from decisionops.net.safe_http import refuse_local_receiver_in_public
+
+    refuse_local_receiver_in_public()
     engine = engine if engine is not None else database_engine()
     if mode is None:
         mode, model_name = resolve_mode()

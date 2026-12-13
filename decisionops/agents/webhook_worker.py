@@ -238,8 +238,10 @@ def main():  # pragma: no cover - the service loop
     import sys
     import traceback
 
+    from decisionops.net.safe_http import refuse_local_receiver_in_public
     from decisionops.store.database import database_engine
 
+    refuse_local_receiver_in_public()
     engine = database_engine()
     pause = max(1.0, float(os.environ.get("COMMERCE_WEBHOOK_POLL_SECONDS", "5")))
     while True:

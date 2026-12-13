@@ -54,6 +54,18 @@ def _resolve(host, port, resolver):
     return list(dict.fromkeys(addresses))
 
 
+def refuse_local_receiver_in_public():
+    """The public deployment must not start with the demo-only loopback exception set."""
+    if (
+        os.environ.get("COMMERCE_PUBLIC_DEMO") == "1"
+        and os.environ.get("COMMERCE_WEBHOOK_LOCAL_RECEIVER", "").strip()
+    ):
+        raise RuntimeError(
+            "COMMERCE_WEBHOOK_LOCAL_RECEIVER is for local demos only and must not be set "
+            "in the public deployment"
+        )
+
+
 def _local_receiver(parts, webhook):
     """True only for the one demo receiver named in the environment, and only for a webhook."""
     configured = os.environ.get("COMMERCE_WEBHOOK_LOCAL_RECEIVER", "").strip()

@@ -2,6 +2,30 @@
 
 **Run state** · Clean-checkout launch and automated rehearsal passed. The two-window recording is pending.
 
+## Video order (M17: plug-in mode)
+
+The recording follows this order. Each step names its shot; the details are below and in the
+[demo guide](demo-guide.md).
+
+1. **The problem (20 s).** A parcel is lost, the customer writes, and a person has to chase the
+   shop, the carrier and the policy. Say what DecisionOps is: delivery-exception agents that plug
+   into the stack you already have.
+2. **The agents in the reference UI (short, about 60 s).** In `/copilot`: "What needs my attention
+   today?", then "Investigate FR-10501", the evidence and citation, **Approve this exact proposal**
+   and, separately, **Confirm and create replacement**. Keep the order number on screen.
+3. **The same agents from an MCP client (about 60 s).** In Claude Desktop ([setup](claude-desktop.md)):
+   "What needs my attention?", "Investigate FR-10502", "Give me the approval link". Open the link in
+   the browser, press **Approve this proposal**, say that Claude had no such tool and approving
+   created nothing, then confirm in the Copilot.
+4. **Webhook intake (about 40 s).** Run `scripts/commerce_agent_stories.py` (or show its output): a
+   helpdesk message arrives signed, the case opens, `proposal.ready` is printed by the receiver
+   with its approval link. Show a French damaged-parcel message landing in "needs triage" rather
+   than being dropped.
+5. **Under the hood (about 30 s).** The port re-read before execution (a changed order makes the
+   proposal stale), the audit actors (`mcp:`, `webhook:`, `staff:`), the Langfuse trace with one
+   named root per turn, and the cost line.
+6. **Close (10 s).** Models choose, people act; three ways in; your shop stays the source of truth.
+
 ## Setup
 For the live Bedrock recording and automatically seeded orders, use the
 [owner demo guide](demo-guide.md). The rehearsal below records the earlier rules and local-model baseline.
