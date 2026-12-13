@@ -64,6 +64,8 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
         ['Reply to the customers and file the carrier claim', 'Reply FR-10508', 'draft-reply'],
         ['Reply to the customers and file the carrier claim', 'Carrier claim FR-10501', 'draft-claim'],
         ['What does the policy say about lost parcels?', 'Store policy', 'policy-citation'],
+        ['What can you do for me?', 'What I can do', 'capabilities'],
+        ['How do agent keys work?', 'Agent keys for MCP clients', 'help-agent-keys'],
       ];
       let previous = '';
       for (const [message, region, name] of shots) {

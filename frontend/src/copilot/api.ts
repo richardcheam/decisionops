@@ -52,13 +52,20 @@ export type DraftCard = {
   amount_minor?: number; currency?: string; content_hash?: string; filed?: boolean; receipt_status?: string | null;
 };
 export type PolicyCard = { type: "policy"; citations: Citation[] };
-export type Card = AttentionCard | InvestigationCard | EvidenceCard | ProposalCard | BatchCard | ConflictCard | DraftCard | PolicyCard;
+export type CapabilitiesCard = {
+  type: "capabilities"; title: string; lines: string[]; examples: { label: string; message: string }[]; note: string;
+};
+export type HelpCard = {
+  type: "help"; topic: string; title: string; paragraphs: string[]; notice: string | null;
+  links: ({ kind: "doc"; label: string; href: string } | { kind: "screen"; label: string; action: "integrations" | "policy" })[];
+};
+export type Card = CapabilitiesCard | HelpCard | AttentionCard | InvestigationCard | EvidenceCard | ProposalCard | BatchCard | ConflictCard | DraftCard | PolicyCard;
 
 export type CopilotReply = {
   text: string | null; tools: string[]; chooser: "model" | "rules"; cards: Card[];
   activity: Step[]; suggestions: string[];
 };
-export type Context = { username: string; role: "staff" | "approver"; store_name: string; policy_mode: "off" | "shadow" | "on"; trace_url: string | null };
+export type Context = { username: string; role: "staff" | "approver"; store_name: string; policy_mode: "off" | "shadow" | "on"; trace_url: string | null; integrations?: boolean };
 
 export class RequestError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -73,14 +80,14 @@ const MESSAGES: Record<number, string> = {
   429: "Too many requests. Try again shortly.",
 };
 
-export type Request = <T>(path: string, body?: unknown, update?: (event: ChatUpdate) => void) => Promise<T>;
+export type Request = <T>(path: string, body?: unknown, update?: (event: ChatUpdate) => void, method?: "POST" | "PUT") => Promise<T>;
 
 export function makeRequest(authorization: string | null): Request {
-  return async function request<T>(path: string, body?: unknown, update?: (event: ChatUpdate) => void) {
+  return async function request<T>(path: string, body?: unknown, update?: (event: ChatUpdate) => void, method?: "POST" | "PUT") {
     let response: Response;
     try {
       response = await fetch(path, {
-        method: body === undefined ? "GET" : "POST",
+        method: body === undefined ? "GET" : method ?? "POST",
         credentials: authorization ? "omit" : "same-origin",
         cache: "no-store",
         headers: {

@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import sqlalchemy as sa
 
 from decisionops.chat.actions import resolve_order_references
+from decisionops.chat import guide
 from decisionops.chat.intent import REFUSAL, classify, decide
 from decisionops.chat.staff import _save, authorized_case, select
 from decisionops.domain.cases import clock
@@ -1222,6 +1223,49 @@ def _run_tool(ctx, name):
     )
 
 
+def _variant(c, conversation_id, kind):
+    """How many times this kind of fixed answer was already given: the next wording is the next one."""
+    return c.execute(
+        sa.select(sa.func.count())
+        .select_from(db.conversation_messages)
+        .where(
+            db.conversation_messages.c.conversation_id == conversation_id,
+            db.conversation_messages.c.response["guide"].astext == kind,
+        )
+    ).scalar_one()
+
+
+def _guide_turn(ctx, found, request_id, text):
+    """A greeting, the capabilities card or a fixed help answer. No model and no tool is used."""
+    kind = found.topic if found.kind == "topic" else found.kind
+    attention = attention_summary(ctx.c, ctx.store, now=ctx.now)
+    answer, cards, chips = guide.reply(
+        found,
+        attention=attention,
+        manager=ctx.role == "approver",
+        variant=_variant(ctx.c, ctx.conversation["id"], kind),
+    )
+    step = {
+        "who": "Copilot",
+        "what": "answered from the built-in guide",
+        "meta": "rules",
+        "state": "done",
+    }
+    result = {
+        "intent": "copilot",
+        "text": answer,
+        "tools": [],
+        "chooser": "rules",
+        "cards": cards,
+        "case_ids": [],
+        "activity": [step],
+        "suggestions": chips,
+        "guide": kind,
+        "selected_case_id": ctx.conversation["selected_case_id"],
+    }
+    return _save(ctx.c, ctx.conversation, request_id, text, result)
+
+
 def suggestions(cards):
     chips = []
     for card in cards:
@@ -1295,6 +1339,9 @@ def _message(
         model_name=model_name,
         now=now,
     )
+    found = None if ctx.references else guide.recognise(text)
+    if found:
+        return _guide_turn(ctx, found, request_id, text)
     tools, chooser, elapsed, start = choose_plan(
         text,
         extract,
@@ -1316,6 +1363,7 @@ def _message(
     if progress:
         progress(steps[0])
     cards, texts = [], []
+    fallback_kind, fallback_chips = None, []
     if ctx.unknown:
         texts.append("I could not find that order number in this store.")
         tools = []
@@ -1329,10 +1377,15 @@ def _message(
     if chooser == "refused":
         texts.append(REFUSAL[classify(text).french])
     elif not tools and not ctx.unknown:
-        texts.append(
-            "I can show what needs attention, investigate an order, explain a conflict, "
-            "or draft replies and carrier claims. Try “What needs my attention today?”"
+        # Never the same wording twice in a row, and the examples follow the current queue.
+        wording, fallback_chips = guide.fallback(
+            attention_summary(ctx.c, ctx.store, now=ctx.now),
+            ctx.role == "approver",
+            _variant(ctx.c, ctx.conversation["id"], "fallback"),
+            classify(text).french,
         )
+        texts.append(wording)
+        fallback_kind = "fallback"
     case_ids = list(
         dict.fromkeys(
             [card["case_id"] for card in cards if card.get("case_id")]
@@ -1352,7 +1405,8 @@ def _message(
         "cards": cards,
         "case_ids": case_ids,
         "activity": steps,
-        "suggestions": suggestions(cards),
+        "suggestions": fallback_chips if fallback_kind else suggestions(cards),
+        **({"guide": fallback_kind} if fallback_kind else {}),
         "selected_case_id": ctx.conversation["selected_case_id"],
     }
     return _save(c, ctx.conversation, request_id, text, result)

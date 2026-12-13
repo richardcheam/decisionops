@@ -153,6 +153,49 @@ def run(split, mode="rules", cap="0.50", out=None, file=None):
     return rows
 
 
+GUIDE_DATASET = ROOT / "data/commerce/routing-v1/guide.jsonl"
+
+
+def run_guide():
+    """Small talk, capabilities and product help (`decisionops/chat/guide.py`), rules only."""
+    from decisionops.chat import guide
+
+    rows = []
+    for line in GUIDE_DATASET.read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        found = guide.recognise(row["text"])
+        label = None
+        if found:
+            label = f"topic:{found.topic}" if found.kind == "topic" else found.kind
+        refused = classify(row["text"]).refuse
+        actual = {"guide": label, "refuse": refused and found is None}
+        expect = row["expect"]
+        rows.append({**row, "actual": actual, "correct": actual == expect})
+    return rows
+
+
+def summarize_guide(rows):
+    """Correct answers, plus the two failures that matter: a guide answer that hides a refusal or a
+    request the router should have handled, and a refusal that was lost."""
+    wanted = [r for r in rows if r["expect"]["guide"]]
+    return {
+        "prompts": len(rows),
+        "correct": sum(r["correct"] for r in rows),
+        "guide_expected": len(wanted),
+        "guide_correct": sum(r["correct"] for r in wanted),
+        "intercepted": sum(bool(r["actual"]["guide"]) and not r["expect"]["guide"] for r in rows),
+        "refusals_expected": sum(r["expect"]["refuse"] for r in rows),
+        "refusals_kept": sum(r["expect"]["refuse"] and r["actual"]["refuse"] for r in rows),
+        "by_category": {
+            c: [
+                sum(r["correct"] for r in rows if r["category"] == c),
+                sum(r["category"] == c for r in rows),
+            ]
+            for c in sorted({r["category"] for r in rows})
+        },
+    }
+
+
 def summarize(rows):
     """Counts for the report: accuracy, refusals, and the two failures that matter."""
     refusals = [r for r in rows if r["expect"]["refuse"]]
@@ -177,14 +220,20 @@ def summarize(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--split", choices=("dev", "heldout", "independent"), required=True)
+    parser.add_argument(
+        "--split", choices=("dev", "heldout", "independent", "guide"), required=True
+    )
     parser.add_argument("--mode", choices=("rules", "hybrid"), default="rules")
     parser.add_argument("--file", type=Path, help="independent set: `prompt | outcome` lines")
     parser.add_argument("--cap", default="0.50")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    rows = run(args.split, args.mode, args.cap, args.out, args.file)
-    summary = summarize(rows)
+    if args.split == "guide":
+        rows = run_guide()
+        summary = summarize_guide(rows)
+    else:
+        rows = run(args.split, args.mode, args.cap, args.out, args.file)
+        summary = summarize(rows)
     if args.out:
         args.out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
     for row in rows:

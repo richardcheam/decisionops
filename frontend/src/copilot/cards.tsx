@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { productName } from "../customer-account-data";
 import {
   euros, shortDate, RequestError,
-  type AttentionCard, type BatchCard, type BatchRow, type Card, type Citation, type ConflictCard, type DraftCard,
+  type AttentionCard, type BatchCard, type CapabilitiesCard, type HelpCard, type BatchRow, type Card, type Citation, type ConflictCard, type DraftCard,
   type EvidenceCard, type InvestigationCard, type PolicyCard, type ProposalCard, type Request,
 } from "./api";
 
@@ -11,6 +11,7 @@ type Props = {
   ask: (text: string) => void;
   refresh: (caseId: string) => Promise<Card[]>;
   openPolicy: (preset?: "off" | "shadow" | "on") => void;
+  openScreen: (screen: "integrations" | "policy") => void;
   role: "staff" | "approver";
 };
 
@@ -397,8 +398,31 @@ function Policy({ card }: { card: PolicyCard }) {
   </section>;
 }
 
+function Capabilities({ card, ask }: { card: CapabilitiesCard } & Pick<Props, "ask">) {
+  return <section className="cp-card" aria-label={card.title}>
+    <h3>{card.title}</h3>
+    <ul className="cp-rows">{card.lines.map(line => <li key={line}><span>{line}</span></li>)}</ul>
+    <div className="cp-chips cp-examples" aria-label="Examples">{card.examples.map(example =>
+      <button key={example.message} className="cp-chip" onClick={() => ask(example.message)}>{example.label}</button>)}</div>
+    <p className="cp-muted cp-note">{card.note}</p>
+  </section>;
+}
+
+function Help({ card, openScreen }: { card: HelpCard } & Pick<Props, "openScreen">) {
+  return <section className="cp-card" aria-label={card.title}>
+    <h3>{card.title} <Tag tone="blue">written by us</Tag></h3>
+    {card.paragraphs.map(text => <p key={text} className="cp-plain cp-help-p">{text}</p>)}
+    {card.notice && <p className="cp-muted cp-note" role="note">{card.notice}</p>}
+    <div className="cp-actions">{card.links.map(link => link.kind === "screen"
+      ? <button key={link.label} className="cp-btn primary" onClick={() => openScreen(link.action)}>{link.label}</button>
+      : <a key={link.label} className="cp-btn" href={link.href} target="_blank" rel="noreferrer">{link.label} ↗</a>)}</div>
+  </section>;
+}
+
 export function CardView({ card, ...props }: { card: Card } & Props) {
   switch (card.type) {
+    case "capabilities": return <Capabilities card={card} ask={props.ask} />;
+    case "help": return <Help card={card} openScreen={props.openScreen} />;
     case "attention": return <Attention card={card} />;
     case "investigation": return <Investigation card={card} request={props.request} refresh={props.refresh} />;
     case "evidence": return <Evidence card={card} />;

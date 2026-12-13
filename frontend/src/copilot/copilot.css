@@ -198,3 +198,30 @@
 :is(#cp-root, #cp-dialog) .cp-btn.small { padding: 4px 10px; font-size: 13px; }
 .cp-batch-card > .cp-actions { margin-top: 10px; }
 .cp-batch-card .cp-actions + .cp-hint, .cp-batch-card .cp-batch + .cp-hint { display: block; margin-top: 8px; }
+
+/* Capabilities, help and the Integrations panel */
+.cp-examples { margin-top: 12px; }
+.cp-note { margin: 10px 0 0; font-size: 13px; }
+.cp-help-p { margin: 8px 0; line-height: 1.5; }
+a.cp-btn { text-decoration: none; display: inline-block; }
+.cp-dialog.cp-wide { width: min(760px, calc(100vw - 24px)); }
+.cp-dialog.cp-wide[open] { display: flex; flex-direction: column; overflow: hidden; }
+.cp-panel { display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 32px); padding: 22px 24px 0; gap: 8px; }
+.cp-panel-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.cp-panel-foot { flex: none; display: flex; justify-content: flex-end; padding: 14px 0 20px; border-top: 1px solid var(--cp-line); }
+.cp-section { border-top: 1px solid var(--cp-line); padding: 14px 0 6px; }
+.cp-section h3 { margin: 0 0 4px; font-size: 15px; }
+.cp-section h4 { margin: 14px 0 6px; font-size: 13px; color: var(--cp-muted); font-weight: 500; }
+.cp-dialog form.cp-inline { display: flex; flex-direction: row; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; margin: 10px 0; padding: 0; }
+.cp-inline .cp-field { min-width: 140px; }
+.cp-inline .cp-field input { border: 1px solid var(--cp-line); border-radius: 10px; padding: 9px 12px; font-weight: 400; color: var(--cp-ink); background: #fff; min-width: 0; }
+.cp-grow { flex: 1 1 260px; }
+.cp-keylist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.cp-keylist li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; padding: 8px 10px; border: 1px solid var(--cp-line); border-radius: 10px; }
+.cp-keylist li.gone { opacity: .6; }
+.cp-key-actions { display: flex; gap: 8px; }
+.cp-secret { border: 1px solid var(--cp-amber); background: var(--cp-amber-soft); border-radius: 12px; padding: 12px; margin: 12px 0; display: grid; gap: 8px; }
+.cp-secret code { word-break: break-all; font-size: 13px; background: #fff; border-radius: 8px; padding: 8px; }
+.cp-config { display: grid; gap: 12px; margin-top: 8px; }
+.cp-snippet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.cp-code { margin: 0; padding: 10px; background: #f5f5f7; border-radius: 10px; font-size: 12px; overflow-x: auto; white-space: pre; }

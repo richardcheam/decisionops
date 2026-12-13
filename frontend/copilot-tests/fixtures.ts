@@ -71,7 +71,21 @@ const incomplete = { ...investigation, case_id: 'CASE-2', order: 'FR-10502', met
 const unchecked = { ...evidence, case_id: 'CASE-2', order: 'FR-10502', customer: 'Lucas Bernard', city: 'Nantes',
   items: [{ variant: 'wool-scarf', quantity: 1, unit_price_minor: 4500, available: null }], stock_checked: false, carrier_checked: true,
   facts: evidence.facts.map(fact => ({ ...fact, value: ['No previous compensation', 'In stock'].includes(fact.name) ? null : true })) };
+const capabilities = { type: 'capabilities', title: 'What I can do', lines: [
+  'Show what needs attention, grouped by kind.',
+  'Investigate an order: I read the records and the carrier, check the conditions and prepare an exact proposal for you to approve.',
+  'Draft customer replies and carrier claims for you to send or file.'],
+  examples: [{ label: 'See what needs attention', message: 'What needs my attention today?' }, { label: 'Investigate FR-10501', message: 'Investigate FR-10501' },
+    { label: 'How agent keys work', message: 'How do agent keys work?' }],
+  note: 'I cannot approve, confirm or send anything: those are buttons you press.' };
+const helpKeys = (screen: boolean) => ({ type: 'help', topic: 'agent_keys', title: 'Agent keys for MCP clients', notice: screen ? null : 'Only a manager can issue keys or change integrations; ask one to open this.',
+  paragraphs: ['An agent key lets an assistant you already use, such as Claude Code or Claude Desktop, read your cases and drafts through the agent MCP server.',
+    'A key can never approve, confirm, execute, escalate or send: those tools do not exist.'],
+  links: [...(screen ? [{ kind: 'screen', label: 'Open Integrations', action: 'integrations' }] : []), { kind: 'doc', label: 'MCP clients guide', href: 'https://example.invalid/mcp-clients.md' }] });
 export const REPLIES: Record<string, unknown> = {
+  'What can you do for me?': reply('Here is what I can do. Pick an example or type your own.', [capabilities], ['What needs my attention today?']),
+  'How do agent keys work?': reply('Here is the short version.', [helpKeys(true)], ['What needs my attention today?']),
+  'Staff: how do agent keys work?': reply('Here is the short version.', [helpKeys(false)]),
   'Investigate FR-10502': reply('Investigation started. The order and shipment specialists read the records in parallel.', [incomplete, unchecked]),
   'What needs my attention today?': reply('14 delivery exceptions are open. 3 were detected before the customer contacted us.', [attention],
     ['Investigate FR-10501', 'Handle the simple lost-parcel cases', 'Why is FR-10508 different?']),
@@ -91,7 +105,7 @@ export async function mockApi(page: Page) {
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url());
     const path = url.pathname;
-    if (path === '/api/copilot/context') return json(route, { username: 'operator', role: 'approver', store_name: 'Maison Paris', policy_mode: 'shadow', trace_url: 'https://example.invalid/trace' });
+    if (path === '/api/copilot/context') return json(route, { username: 'operator', role: 'approver', store_name: 'Maison Paris', policy_mode: 'shadow', trace_url: 'https://example.invalid/trace', integrations: true });
     if (path === '/api/conversations') return json(route, { id: 'CHAT-1', selected_case_id: null }, 201);
     if (path.endsWith('/copilot')) {
       const message = route.request().postDataJSON().message as string;
@@ -106,4 +120,50 @@ export async function mockApi(page: Page) {
       shadow: { statistics: { reviewed: 18, agreed: 18, unsafe: 0 } } });
     return json(route, { detail: 'not mocked' }, 404);
   });
+}
+
+// A small stateful stand-in for the integrations routes. Fictional values; secrets are fake.
+export async function mockIntegrations(page: Page, { manager = true } = {}) {
+  const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  const agents: Record<string, unknown>[] = [
+    { id: 'KEY-1a2b3c4d', label: 'Claude Code on my laptop', scopes: ['read'], daily_investigations: 10, calls_per_minute: 60, created_by: 'operator', created_at: '2026-12-08T09:00:00+00:00', revoked_at: null },
+    { id: 'KEY-5e6f7a8b', label: 'Old test key', scopes: ['read', 'investigate'], daily_investigations: 5, calls_per_minute: 60, created_by: 'operator', created_at: '2026-12-01T09:00:00+00:00', revoked_at: '2026-12-02T09:00:00+00:00' },
+  ];
+  const intake: Record<string, unknown>[] = [{ id: 'ik_0123456789ab', label: 'Helpdesk', created_by: 'operator', created_at: '2026-12-08T09:30:00+00:00', revoked_at: null }];
+  let settings = { webhook_url: 'https://helpdesk.example.invalid/hooks/decisionops', auto_investigate: false, auto_daily_cap: 10, webhook_secret: 'whsec_FICTIONAL0000' };
+  const deliveries = [
+    { id: 'D3', event: 'proposal.ready', status: 'pending', attempts: 1, max_attempts: 8, last_error: 'HTTP 503', created_at: '2026-12-09T09:58:00+00:00', delivered_at: null },
+    { id: 'D2', event: 'case.opened', status: 'delivered', attempts: 1, max_attempts: 8, last_error: null, created_at: '2026-12-09T09:40:00+00:00', delivered_at: '2026-12-09T09:40:01+00:00' },
+    { id: 'D1', event: 'case.needs_triage', status: 'failed', attempts: 8, max_attempts: 8, last_error: 'connection refused', created_at: '2026-12-08T17:00:00+00:00', delivered_at: null },
+  ];
+  const calls: string[] = [];
+  await page.route('**/api/copilot/context', route => json(route, { username: manager ? 'operator' : 'agent', role: manager ? 'approver' : 'staff', store_name: 'Maison Paris', policy_mode: 'shadow', trace_url: null, integrations: manager }));
+  await page.route(url => /^\/api\/(agent-keys|integrations)/.test(url.pathname), async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    calls.push(`${request.method()} ${path}`);
+    if (!manager) return json(route, { detail: 'forbidden' }, 403);
+    if (path === '/api/agent-keys' && request.method() === 'GET') return json(route, { keys: agents });
+    if (path === '/api/agent-keys') {
+      const body = request.postDataJSON();
+      agents.push({ id: 'KEY-9c8d7e6f', label: body.label, scopes: body.can_investigate ? ['read', 'investigate'] : ['read'], daily_investigations: body.daily_investigations, calls_per_minute: 60, created_by: 'operator', created_at: '2026-12-09T10:00:00+00:00', revoked_at: null });
+      return json(route, { id: 'KEY-9c8d7e6f', label: body.label, secret: 'dok_FICTIONAL_secret_shown_once_0000' }, 201);
+    }
+    const revoke = path.match(/^\/api\/agent-keys\/([^/]+)\/revoke$/);
+    if (revoke) { const key = agents.find(k => k.id === revoke[1])!; key.revoked_at = '2026-12-09T10:01:00+00:00'; return json(route, { id: key.id, revoked: true }); }
+    const scope = path.match(/^\/api\/agent-keys\/([^/]+)\/scope$/);
+    if (scope) { const key = agents.find(k => k.id === scope[1])!; key.scopes = request.postDataJSON().can_investigate ? ['read', 'investigate'] : ['read']; return json(route, { id: key.id }); }
+    if (path === '/api/integrations/keys' && request.method() === 'GET') return json(route, { keys: intake });
+    if (path === '/api/integrations/keys') {
+      intake.push({ id: 'ik_aaaaaaaaaaaa', label: request.postDataJSON().label, created_by: 'operator', created_at: '2026-12-09T10:00:00+00:00', revoked_at: null });
+      return json(route, { id: 'ik_aaaaaaaaaaaa', label: request.postDataJSON().label, signing_secret: 'isk_FICTIONAL_signing_secret_0000' }, 201);
+    }
+    const intakeRevoke = path.match(/^\/api\/integrations\/keys\/([^/]+)\/revoke$/);
+    if (intakeRevoke) { (intake.find(k => k.id === intakeRevoke[1])!).revoked_at = '2026-12-09T10:01:00+00:00'; return json(route, { revoked: true }); }
+    if (path === '/api/integrations/settings' && request.method() === 'GET') return json(route, settings);
+    if (path === '/api/integrations/settings') { settings = { ...settings, ...request.postDataJSON() }; return json(route, settings); }
+    if (path === '/api/integrations/deliveries') return json(route, { deliveries });
+    return json(route, { detail: 'not mocked' }, 404);
+  });
+  return calls;
 }

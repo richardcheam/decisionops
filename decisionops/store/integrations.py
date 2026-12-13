@@ -171,6 +171,34 @@ def save_settings(c, store, by, *, webhook_url, auto_investigate, auto_daily_cap
     return {**settings(c, store), "webhook_secret": webhook_secret(store) if webhook_url else None}
 
 
+def recent_deliveries(c, store, limit=10):
+    """The newest webhook events with their delivery state. The payload (it may hold an approval
+    link) is never returned."""
+    rows = c.execute(
+        sa.select(db.webhook_outbox)
+        .where(db.webhook_outbox.c.store_id == store)
+        .order_by(db.webhook_outbox.c.created_at.desc())
+        .limit(limit)
+    ).mappings()
+    return [
+        {
+            "id": r["id"],
+            "event": r["event"],
+            "status": r["status"],
+            "attempts": r["attempts"],
+            "max_attempts": MAX_ATTEMPTS,
+            "last_error": r["last_error"],
+            "created_at": r["created_at"].isoformat(),
+            "delivered_at": r["delivered_at"] and r["delivered_at"].isoformat(),
+            "next_attempt_at": r["status"] == "pending"
+            and r["attempts"]
+            and r["next_attempt_at"].isoformat()
+            or None,
+        }
+        for r in rows
+    ]
+
+
 def public_settings(c, store):
     current = settings(c, store)
     current.pop("webhook_since")
