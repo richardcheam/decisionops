@@ -221,7 +221,12 @@ def install(router, *, store_id, transaction, authorize_case, approver, mutation
         return page(
             f"Approve {card['action']} for {card['order']}",
             f"<p>Items: {items}</p>"
-            "<p>Approving does not create anything. Creation is a separate confirmation.</p>",
+            + (
+                f"<p><strong>{html.escape(card['notice'])}</strong></p>"
+                if card.get("notice")
+                else ""
+            )
+            + "<p>Approving does not create anything. Creation is a separate confirmation.</p>",
             token=token,
         )
 

@@ -407,3 +407,34 @@ def test_a_draft_link_only_shows_a_matching_draft_and_never_acts(copilot_app):
     decided = api.post("/api/approval-links/approve", headers=MANAGER, json={"token": token})
     assert decided.status_code == 409  # a draft link is never an approval
     assert writes(engine) == before
+
+
+def test_the_approval_page_names_a_check_the_shop_connection_cannot_make(copilot_app, monkeypatch):
+    import copy
+
+    from decisionops.platforms import client
+    from decisionops.platforms.fictional import FictionalShop
+
+    engine, api = copilot_app
+    _, _, token, _ = approver_link(engine, api)
+    url = f"/api/approval-links/{token}"
+    assert "Not checked for this store" not in api.get(url, headers=MANAGER).text
+
+    class Unmapped:
+        def __init__(self, connection, store):
+            self.real = FictionalShop(connection, store)
+
+        def get_order(self, number):
+            order = copy.deepcopy(self.real.get_order(number))
+            order.pop("compensations")
+            order["supports"].remove("compensations")
+            return order
+
+        def __getattr__(self, name):
+            return getattr(self.real, name)
+
+    monkeypatch.setattr(client, "shop", Unmapped)
+    page = api.get(url, headers=MANAGER)
+    assert page.status_code == 200
+    assert page.text.count("Not checked for this store") == 1  # one line
+    assert "refunds and replacements already made at the shop" in page.text

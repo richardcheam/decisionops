@@ -97,3 +97,28 @@ def test_damaged_item_claims_always_go_to_a_person_whatever_a_photo_reading_says
                 model_only=False,
             )
             assert verdict == {"decision": "manual", "reason": "resolution_outside_policy"}
+
+
+def test_a_check_the_shop_cannot_make_is_never_assumed_to_pass():
+    policy = {"mode": "on", "actions": ["replace", "refund"], "limit_minor": 3000}
+    evidence = {
+        "claim_type": "not_received",
+        "action": "replace",
+        "facts": dict.fromkeys(REQUIREMENTS, True),
+        "amount_minor": 2900,
+        "currency": "EUR",
+        "conflict": False,
+        "model_only": False,
+    }
+    assert evaluate(policy, **evidence)["decision"] == "approve"
+    blocked = evaluate(policy, **evidence, unavailable=["compensations"])
+    assert blocked == {
+        "decision": "manual",
+        "reason": "check_unavailable",
+        "unavailable": ["compensations"],
+    }
+    shadow = evaluate({**policy, "mode": "shadow"}, **evidence, unavailable=["payment"])
+    assert shadow["decision"] == "manual"
+    assert evaluate({**policy, "mode": "off"}, **evidence, unavailable=["payment"])["reason"] == (
+        "policy_off"
+    )

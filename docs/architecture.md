@@ -239,8 +239,15 @@ integrated in this milestone. The adapter must map:
     what makes them countable once: for something DecisionOps created, the platform stores the
     DecisionOps operation id as its idempotency reference and returns it as the `id`; for
     something made in the back office it is the shop's own reference.
+  - `supports`: the list of safety fields the adapter really maps (`status`, `payment`,
+    `shipping_address`, `compensations`). An adapter must not list one it cannot fill.
   A field the adapter does not return is not compared, so the matching change cannot make a
-  proposal stale; map them all before relying on the safeguards below.
+  proposal stale. **DecisionOps therefore fails closed:** if `supports` lacks `compensations`,
+  `status` or `payment` (or is missing, or the shop cannot be read), the approval policy never
+  auto-approves in that store (`check_unavailable`; manual only, also in Shadow), and the Copilot's
+  proposal card, the batch row and the approval page show one line naming the check, for example
+  "Not checked for this store: refunds and replacements already made at the shop. The shop
+  connection does not report it, so approval needs a person." Staff can still approve by hand.
 - **Stock:** available units per variant (on hand minus reserved).
 - **Tracking:** carrier events with status, time and whether the event came
   from the carrier (verified), oldest first.

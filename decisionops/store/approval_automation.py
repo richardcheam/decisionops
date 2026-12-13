@@ -95,6 +95,9 @@ def policy_disposition(connection, case, policy, proposal, now):
     fresh = check["current_assessment"]
     evidence = resolution_eligibility(connection, request, fresh, now, case_id=case_id)
     decision = {"decision": "manual", "reason": "proposal_or_evidence_changed"}
+    from decisionops.platforms.snapshot import unavailable_checks
+
+    unavailable = unavailable_checks(connection, case["order_id"])
     if check["status"] == "valid_for_review" and evidence:
         decision = evaluate(
             {**policy["rules"], "mode": policy["mode"]},
@@ -105,6 +108,7 @@ def policy_disposition(connection, case, policy, proposal, now):
             currency=evidence["currency"],
             conflict=evidence["facts"].get("evidence_conflict"),
             model_only=False,  # Every input above came from fresh deterministic database reads.
+            unavailable=unavailable,
         )
     return decision
 

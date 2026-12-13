@@ -18,6 +18,9 @@ class Shop:
     def __init__(self, real, **edit):
         self.real, self.edit, self.calls = real, edit, 0
 
+    def __getattr__(self, name):  # the other port calls (stock) pass through unchanged
+        return getattr(self.real, name)
+
     def get_order(self, number):
         self.calls += 1
         if self.edit.get("down"):
@@ -525,3 +528,102 @@ def test_a_replacement_ships_to_the_address_the_shop_holds_at_execution(platform
             )
         ).scalar_one()
     assert executed["ship_to"] == ["12 Rue Test", "Lyon"]
+
+
+class Unmapped(Shop):
+    """A shop adapter that maps lines and a few fields but declares less than the contract."""
+
+    def __init__(self, real, omit):
+        super().__init__(real)
+        self.omit = omit
+
+    def get_order(self, number):
+        order = copy.deepcopy(super().get_order(number))
+        for field in self.omit:
+            order.pop("compensations" if field == "compensations" else field, None)
+        order["supports"] = [s for s in order["supports"] if s not in self.omit]
+        return order
+
+
+def policy_view(engine, case_id, unmapped=None, monkeypatch=None):
+    """What the approval policy (switched On) decides for a case's proposal."""
+    from decisionops.domain.cases import clock
+    from decisionops.domain.investigations import load_proposal
+    from decisionops.platforms import client
+    from decisionops.store.approval_automation import policy_disposition
+    from decisionops.store.approval_settings import current
+
+    if unmapped:
+        monkeypatch.setattr(
+            client, "shop", lambda connection, store: Unmapped(real_shop(connection), unmapped)
+        )
+    with engine.connect() as c:
+        case = dict(c.execute(sa.select(db.cases).where(db.cases.c.id == case_id)).mappings().one())
+        policy = {**current(c, STORE), "mode": "on"}
+        proposal = load_proposal(c, case["proposal_id"])
+        return policy_disposition(c, case, policy, proposal, clock(c))
+
+
+def test_an_adapter_that_omits_compensations_is_manual_only(platforms, monkeypatch):
+    engine, api, _, _ = platforms
+    case_id, _ = approved_case(engine, api, confirm=False)
+    baseline = policy_view(engine, case_id)
+    assert baseline["reason"] != "check_unavailable", baseline
+    blocked = policy_view(engine, case_id, ["compensations"], monkeypatch)
+    assert blocked["decision"] == "manual" and blocked["reason"] == "check_unavailable"
+    assert blocked["unavailable"] == ["compensations"]
+
+
+@pytest.mark.parametrize("omit", [["status"], ["payment"], ["compensations", "payment"]])
+def test_each_safety_check_fails_closed_on_its_own(platforms, monkeypatch, omit):
+    engine, api, _, _ = platforms
+    case_id, _ = approved_case(engine, api, confirm=False)
+    blocked = policy_view(engine, case_id, omit, monkeypatch)
+    assert blocked["decision"] == "manual" and blocked["unavailable"] == omit
+
+
+def test_an_adapter_that_declares_nothing_or_is_down_is_treated_as_unmapped(platforms, monkeypatch):
+    from decisionops.platforms import client
+    from decisionops.platforms.snapshot import SAFETY_CHECKS, unavailable_checks
+
+    engine, api, _, _ = platforms
+    case_id, _ = approved_case(engine, api, confirm=False)
+
+    class Silent:  # an older adapter: lines only, no `supports`
+        def get_order(self, number):
+            return {"lines": [], "currency": "EUR"}
+
+    with engine.connect() as c:
+        order = case_order(c, case_id)
+        assert unavailable_checks(c, order, Silent()) == list(SAFETY_CHECKS)
+        assert unavailable_checks(c, order, Shop(real_shop(c), down=True)) == list(SAFETY_CHECKS)
+        assert unavailable_checks(c, order, real_shop(c)) == []
+    monkeypatch.setattr(client, "shop", lambda connection, store: Silent())
+    assert policy_view(engine, case_id)["reason"] == "check_unavailable"
+
+
+def test_staff_see_one_line_naming_the_unavailable_check_in_the_copilot_and_on_the_page(
+    platforms, monkeypatch
+):
+    from decisionops.chat.copilot import proposal_card
+    from decisionops.platforms import client
+    from decisionops.platforms.snapshot import unavailable_notice
+
+    engine, api, _, _ = platforms
+    case_id, _ = approved_case(engine, api, confirm=False)
+    with engine.connect() as c:
+        assert proposal_card(c, case_id, "approver")["notice"] is None
+    monkeypatch.setattr(
+        client,
+        "shop",
+        lambda connection, store: Unmapped(real_shop(connection), ["compensations"]),
+    )
+    with engine.connect() as c:
+        card = proposal_card(c, case_id, "approver")
+    assert card["notice"] == unavailable_notice(["compensations"])
+    assert "refunds and replacements already made at the shop" in card["notice"]
+    assert "needs a person" in card["notice"]
+    # the same card backs the Copilot, the agent MCP get_case and the approval page
+    page = api.get(f"/api/copilot/cases/{case_id}", headers=MANAGER).json()["cards"]
+    proposal = next(x for x in page if x["type"] == "proposal")
+    assert proposal["notice"] == card["notice"]

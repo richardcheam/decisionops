@@ -31,6 +31,16 @@ from decisionops.store import schema as db
 log = logging.getLogger(__name__)
 
 
+# Checks that guard against a double or wrong compensation. If the shop adapter does not declare
+# one in `supports`, DecisionOps cannot make that check for the store, so the approval policy
+# never auto-approves there and staff are told which check is unavailable.
+SAFETY_CHECKS = {
+    "compensations": "refunds and replacements already made at the shop",
+    "status": "whether the order is cancelled",
+    "payment": "the payment status",
+}
+
+
 class SourceUnavailable(ValueError):
     """The shop platform could not be read, so the order cannot be verified."""
 
@@ -332,3 +342,38 @@ def refresh_open_cases(connection, store, now=None, limit=20):
             invalidate(connection, dict(case), check, clock(connection, now))
             stale += 1
     return stale
+
+
+def unavailable_checks(connection, order_id, shop=None):
+    """Safety checks this store's shop adapter does not support (read-only, no snapshot write).
+
+    An adapter that declares nothing supports nothing. If the shop cannot be read, every check is
+    unavailable: the policy never acts on an order it could not verify.
+    """
+    from decisionops.platforms import client
+
+    order = _order(connection, order_id)
+    if order is None or not order["display_number"]:
+        return []
+    try:
+        source = (shop or client.shop(connection, order["store_id"])).get_order(
+            order["display_number"]
+        )
+    except Exception:
+        log.warning("shop order read failed while checking support", exc_info=True)
+        return list(SAFETY_CHECKS)
+    if source is None:
+        return list(SAFETY_CHECKS)
+    declared = set(source.get("supports") or [])
+    return [name for name in SAFETY_CHECKS if name not in declared]
+
+
+def unavailable_notice(checks):
+    """One line for staff, or None."""
+    if not checks:
+        return None
+    named = "; ".join(SAFETY_CHECKS[name] for name in checks)
+    return (
+        f"Not checked for this store: {named}. The shop connection does not report it, "
+        "so approval needs a person."
+    )
