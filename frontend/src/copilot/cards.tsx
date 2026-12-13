@@ -137,6 +137,7 @@ function Proposal({ card, request, refresh }: { card: ProposalCard } & Pick<Prop
       </>}
     </div>
     {card.undo_due_at && <p className="cp-hint cp-after">The approval policy confirms at {shortDate(card.undo_due_at)} unless someone undoes it.</p>}
+    {card.notice && !card.created && <p className="cp-hint cp-after" role="note">{card.notice}</p>}
     {!card.can_approve && !card.created && <p className="cp-hint cp-after">An approver must approve and confirm this proposal.</p>}
     <p className="cp-hint cp-after">Nothing is created until you confirm. The agent cannot change this proposal after approval.</p>
     {error && <p className="cp-error" role="alert">{error}</p>}

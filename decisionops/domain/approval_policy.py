@@ -7,10 +7,28 @@ from decisionops.domain.eligibility import REQUIREMENTS
 SUPPORTED_AUTOMATION = {("not_received", "replace"), ("not_received", "refund")}
 
 
-def evaluate(policy, *, claim_type, action, facts, amount_minor, currency, conflict, model_only):
+def evaluate(
+    policy,
+    *,
+    claim_type,
+    action,
+    facts,
+    amount_minor,
+    currency,
+    conflict,
+    model_only,
+    unavailable=(),
+):
     """Report a policy disposition from independently verified proposal inputs."""
     if policy["mode"] == "off":
         return {"decision": "manual", "reason": "policy_off"}
+    if unavailable:
+        # Fail closed: a safety check the shop connection cannot make is never assumed to pass.
+        return {
+            "decision": "manual",
+            "reason": "check_unavailable",
+            "unavailable": list(unavailable),
+        }
     if conflict is not False:
         return {"decision": "manual", "reason": "evidence_conflict_or_unknown"}
     if model_only is not False:

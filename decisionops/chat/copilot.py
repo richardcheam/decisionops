@@ -682,7 +682,14 @@ def proposal_card(c, case_id, role):
         and pending["due_at"].isoformat()
         or None,
         "can_approve": role == "approver",
+        "notice": _check_notice(c, case["order_id"]),
     }
+
+
+def _check_notice(c, order_id):
+    from decisionops.platforms.snapshot import unavailable_checks, unavailable_notice
+
+    return unavailable_notice(unavailable_checks(c, order_id))
 
 
 _KIND_WORDS = {
@@ -929,6 +936,7 @@ def batch_card(c, store, *, batch_id=None, candidates=None, now=None):
 
 def _batch_row(c, policy, row, as_of):
     from decisionops.domain.investigations import load_proposal
+    from decisionops.platforms.snapshot import unavailable_notice
     from decisionops.store.approval_automation import policy_disposition
 
     case_id = row["case_id"]
@@ -979,7 +987,9 @@ def _batch_row(c, policy, row, as_of):
             "proposal_id": proposal["id"],
             "content_hash": proposal["content_hash"],
             "forecast": decision["decision"] in ("would_approve", "approve"),
-            "note": decision["reason"].replace("_", " "),
+            "note": unavailable_notice(decision.get("unavailable") or [])
+            or decision["reason"].replace("_", " "),
+            "notice": unavailable_notice(decision.get("unavailable") or []),
         }
     investigation = investigation_card(c, case_id)
     if investigation and investigation["can_check_missing"]:

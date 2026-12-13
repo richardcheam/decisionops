@@ -18,6 +18,9 @@ from decisionops.platforms import tokens
 from decisionops.store import schema as db
 
 
+SUPPORTS = ("status", "payment", "shipping_address", "compensations")
+
+
 class FictionalShop:
     def __init__(self, connection, store):
         self.c, self.store = connection, store
@@ -86,6 +89,9 @@ class FictionalShop:
             },
             "shipping_address": {"address": address, "city": city} if address or city else None,
             "compensations": self._compensations(order["id"]),
+            # The safety fields this adapter maps. A platform that leaves one out must not list
+            # it: DecisionOps then fails closed (manual approval only) for the store.
+            "supports": list(SUPPORTS),
         }
 
     def _compensations(self, order_id):
