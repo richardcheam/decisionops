@@ -1,0 +1,204 @@
+{
+  "containers": [
+    {
+      "service": "agent-mcp",
+      "peak_mib": 104,
+      "peak_phase": "cooldown",
+      "cgroup_peak_mib": 105,
+      "limit_mib": 256
+    },
+    {
+      "service": "api",
+      "peak_mib": 724,
+      "peak_phase": "reranker",
+      "cgroup_peak_mib": 768,
+      "limit_mib": 768
+    },
+    {
+      "service": "database",
+      "peak_mib": 200,
+      "peak_phase": "burst",
+      "cgroup_peak_mib": 242,
+      "limit_mib": 512
+    },
+    {
+      "service": "frontend",
+      "peak_mib": 21,
+      "peak_phase": "burst",
+      "cgroup_peak_mib": 23,
+      "limit_mib": 128
+    },
+    {
+      "service": "showcase-api",
+      "peak_mib": 437,
+      "peak_phase": "burst",
+      "cgroup_peak_mib": 454,
+      "limit_mib": 768
+    },
+    {
+      "service": "showcase-investigator",
+      "peak_mib": 97,
+      "peak_phase": "photos",
+      "cgroup_peak_mib": 102,
+      "limit_mib": 256
+    },
+    {
+      "service": "showcase-worker",
+      "peak_mib": 89,
+      "peak_phase": "burst",
+      "cgroup_peak_mib": 90,
+      "limit_mib": 192
+    },
+    {
+      "service": "staff-investigator",
+      "peak_mib": 140,
+      "peak_phase": "burst",
+      "cgroup_peak_mib": 142,
+      "limit_mib": 256
+    },
+    {
+      "service": "webhook-worker",
+      "peak_mib": 44,
+      "peak_phase": "cooldown",
+      "cgroup_peak_mib": 45,
+      "limit_mib": 128
+    }
+  ],
+  "sum_of_container_peaks_mib": 1856,
+  "peak_total_mib": 1795,
+  "peak_total_phase": "burst",
+  "peak_total_by_phase_mib": {
+    "idle": 745,
+    "visitors": 919,
+    "mcp-intake": 934,
+    "photos": 1262,
+    "reranker": 1471,
+    "burst": 1795,
+    "cooldown": 953
+  },
+  "vm_used_peak_mib": 3297,
+  "vm_other_than_containers_mib": {
+    "median": 1023,
+    "max": 1228
+  },
+  "exec": {
+    "showcase-api:photos": "{'photos': 54, 'pixels': 25000000, 'bytes_each': 404554, 'rss_before_mib': 57, 'process_peak_rss_mib': 345}",
+    "api:reranker": "{'passages_scored': 2528, 'rss_before_model_mib': 67, 'rss_model_loaded_mib': 67, 'rss_after_scoring_mib': 524, 'process_peak_rss_mib': 581}"
+  },
+  "stories": {
+    "visitor_ok": 7,
+    "visitor_total": 7,
+    "visitor_replacements_created": 7,
+    "burst_visitor_ok": 7,
+    "burst_visitor_total": 7,
+    "mcp_intake_ok": 4,
+    "burst_mcp_intake_ok": 4,
+    "errors": []
+  },
+  "reranker_enabled": true,
+  "per_phase_peak_mib": {
+    "agent-mcp": {
+      "burst": 104,
+      "cooldown": 104,
+      "idle": 102,
+      "mcp-intake": 104,
+      "photos": 104,
+      "reranker": 104,
+      "visitors": 102
+    },
+    "api": {
+      "burst": 682,
+      "cooldown": 194,
+      "idle": 126,
+      "mcp-intake": 168,
+      "photos": 184,
+      "reranker": 724,
+      "visitors": 168
+    },
+    "database": {
+      "burst": 200,
+      "cooldown": 184,
+      "idle": 100,
+      "mcp-intake": 186,
+      "photos": 188,
+      "reranker": 187,
+      "visitors": 189
+    },
+    "frontend": {
+      "burst": 21,
+      "cooldown": 21,
+      "idle": 17,
+      "mcp-intake": 19,
+      "photos": 19,
+      "reranker": 19,
+      "visitors": 19
+    },
+    "showcase-api": {
+      "burst": 437,
+      "cooldown": 105,
+      "idle": 94,
+      "mcp-intake": 112,
+      "photos": 428,
+      "reranker": 118,
+      "visitors": 107
+    },
+    "showcase-investigator": {
+      "burst": 92,
+      "cooldown": 92,
+      "idle": 91,
+      "mcp-intake": 90,
+      "photos": 97,
+      "reranker": 90,
+      "visitors": 94
+    },
+    "showcase-worker": {
+      "burst": 89,
+      "cooldown": 82,
+      "idle": 81,
+      "mcp-intake": 81,
+      "photos": 88,
+      "reranker": 81,
+      "visitors": 81
+    },
+    "staff-investigator": {
+      "burst": 140,
+      "cooldown": 132,
+      "idle": 91,
+      "mcp-intake": 133,
+      "photos": 134,
+      "reranker": 133,
+      "visitors": 133
+    },
+    "webhook-worker": {
+      "burst": 44,
+      "cooldown": 44,
+      "idle": 44,
+      "mcp-intake": 44,
+      "photos": 44,
+      "reranker": 44,
+      "visitors": 44
+    }
+  },
+  "oom_kills": {
+    "agent-mcp": 0,
+    "staff-investigator": 0,
+    "showcase-worker": 0,
+    "showcase-api": 0,
+    "showcase-investigator": 0,
+    "webhook-worker": 0,
+    "api": 0,
+    "frontend": 0,
+    "database": 0
+  },
+  "limit_hits": {
+    "agent-mcp": 0,
+    "staff-investigator": 0,
+    "showcase-worker": 0,
+    "showcase-api": 0,
+    "showcase-investigator": 0,
+    "webhook-worker": 0,
+    "api": 233,
+    "frontend": 0,
+    "database": 0
+  }
+}

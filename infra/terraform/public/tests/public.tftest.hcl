@@ -44,13 +44,13 @@ run "public_network_and_host" {
   }
 
   assert {
-    condition     = aws_instance.web.root_block_device[0].encrypted && !aws_instance.web.associate_public_ip_address && aws_instance.web.credit_specification[0].cpu_credits == "standard"
-    error_message = "Use encrypted storage, one public address, and standard CPU credits."
+    condition     = aws_instance.web.root_block_device[0].encrypted && !aws_instance.web.associate_public_ip_address && length(aws_instance.web.credit_specification) == 0
+    error_message = "Use encrypted storage, one public address, and no T3 credit settings on the default host."
   }
 
   assert {
-    condition     = aws_instance.web.instance_type == "t3.small"
-    error_message = "Default to the Free Plan eligible x86 instance measured for the public demo."
+    condition     = aws_instance.web.instance_type == "c7i-flex.large"
+    error_message = "Default to the 4 GiB Free Plan eligible x86 instance that the measured peak memory needs."
   }
 
   assert {
@@ -59,16 +59,16 @@ run "public_network_and_host" {
   }
 }
 
-run "larger_free_plan_host" {
+run "smaller_host_only_by_choice" {
   command = plan
 
   variables {
-    instance_type = "c7i-flex.large"
+    instance_type = "t3.small"
   }
 
   assert {
-    condition     = aws_instance.web.instance_type == var.instance_type && length(aws_instance.web.credit_specification) == 0
-    error_message = "Allow the larger x86 host without T3 CPU credit settings."
+    condition     = aws_instance.web.instance_type == var.instance_type && aws_instance.web.credit_specification[0].cpu_credits == "standard"
+    error_message = "Allow the smaller T3 host, with standard CPU credits, when the owner chooses it (it cannot hold the full stack)."
   }
 }
 

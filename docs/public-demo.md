@@ -46,6 +46,22 @@ sudo apt-get install -y docker.io docker-compose-v2 git curl jq
 sudo usermod -aG docker "$USER"
 ```
 
+Add a 2 GiB swap file. The containers have memory limits and no swap of their own, so a
+runaway service is stopped and restarted instead of slowing the others; swap is a cushion for the
+host itself (a spike in the Docker daemon, a package upgrade, page cache pressure). Ubuntu cloud
+images have none.
+
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-decisionops.conf
+sudo sysctl --system > /dev/null
+swapon --show && free -h      # expect a 2G /swapfile and 2.0Gi of swap
+```
+
 Keep the secret file outside the checkout. Use the same database password on
 subsequent releases. The EC2 instance profile supplies Bedrock access. Cloud
 traces are optional. If you enable them, put the EU base URL and the two
@@ -199,20 +215,96 @@ Bedrock responded. A model fallback leaves the investigation and approval flow
 available. Local rehearsal uses synthetic data and a local CA. It does not
 verify public ACME issuance or the account's Bedrock access.
 
+## Memory and instance size
+
+Measured with `deploy/production/memory-load.sh`, a hook of the public rehearsal
+(`DECISIONOPS_PUBLIC_REHEARSAL_HOOK=$PWD/deploy/production/memory-load.sh bash deploy/production/rehearse.sh --public`).
+It builds the production Compose stack from the release images with everything the live site runs:
+the database, the API with the policy reranker loaded, the sandbox investigator, the owner's showcase
+(API, investigator, execution worker), the agent MCP server, the webhook worker and the web proxy. It
+samples `docker stats` about once a second and then drives, in phases: idle; seven visitor sandboxes
+(the demo admits eight and the rehearsal holds one) each running the Copilot story over HTTPS
+(attention, investigate FR-10501, approve, confirm, the lost-parcel batch, a policy question, drafts);
+keyed MCP calls and signed helpdesk intake on the showcase; three worst-case photos (25 megapixels,
+under the 5 MB upload limit) through the real sanitiser; the reranker scoring passages; and a burst
+of all of them at once (a second Copilot story per visitor, MCP, intake, photos and the reranker).
+Raw samples and the summary are in `results/m17h-memory/`; `scripts/memory_report.py` produced the
+table.
+
+| Container | Peak working set | Kernel peak, with page cache | Idle | Limit now |
+|---|---:|---:|---:|---:|
+| agent-mcp | 104 MiB (cooldown) | 105 MiB | 102 MiB | 256 MiB |
+| api | 724 MiB (reranker) | 768 MiB | 126 MiB | 1024 MiB |
+| database | 200 MiB (burst) | 242 MiB | 100 MiB | 512 MiB |
+| frontend | 21 MiB (burst) | 23 MiB | 17 MiB | 128 MiB |
+| showcase-api | 437 MiB (burst) | 454 MiB | 94 MiB | 768 MiB |
+| showcase-investigator | 97 MiB (photos) | 102 MiB | 91 MiB | 256 MiB |
+| showcase-worker | 89 MiB (burst) | 90 MiB | 81 MiB | 192 MiB |
+| staff-investigator | 140 MiB (burst) | 142 MiB | 91 MiB | 256 MiB |
+| webhook-worker | 44 MiB (cooldown) | 45 MiB | 44 MiB | 128 MiB |
+
+- **Sum of the nine peaks: 1856 MiB. Highest total at one instant:
+  1795 MiB (1.75 GiB), in the burst.** By phase, the highest total was: idle 745, visitors 919, mcp-intake 934, photos 1262, reranker 1471, burst 1795, cooldown 953 (MiB).
+- All 7 visitor stories and the 7 burst stories finished (a replacement created each time),
+  all MCP and intake runs succeeded, and no container was killed for memory.
+- **The reranker is the largest single item.** In the API process the ONNX model costs about
+  450 to 460 MiB once it has scored passages (67 MiB before, 524 MiB after in the last run; 453 MiB in
+  an earlier one). The API container peaked at 724 MiB with it, against about 190 MiB without it.
+  It touched its old 768 MiB limit 233 times, so its limit is now 1 GiB. To save about 0.5 GiB, leave
+  `COMMERCE_POLICY_RERANKER_DIR` unset: full-text lookup remains.
+- **A worst-case photo costs about 290 MiB while it is decoded** (57 MiB before, 345 MiB at the peak
+  in the showcase API). Two at once fit in its 768 MiB limit. The 25-megapixel cap in
+  `decisionops/domain/evidence_images.py` is what sets this; halving it roughly halves the spike.
+- The Bedrock client is loaded in these processes in every run; a model call adds a short HTTPS
+  request, not memory. The rehearsal has no AWS credentials, so specialists used their rules fallback.
+  The webhook worker was measured idle and retrying: the SSRF guard refuses a local receiver, so no
+  delivery could succeed in the rehearsal.
+
+**The host.** Docker Desktop's VM showed 1023 MiB in use outside these containers (median;
+1228 MiB at most), but that VM runs Docker Desktop's own services and is not the Ubuntu
+host. For the EC2 host, **estimate about 0.8 GiB** for Ubuntu 24.04 (systemd, SSH, the SSM agent),
+the Docker daemon (264 MiB resident here, with 9 containers running) and containerd (53 MiB), one
+`containerd-shim` per container (about 15 MiB each), and kernel structures. That figure is an
+estimate, not a measurement on EC2.
+
+Two caveats. The run was on Apple Silicon (arm64); the live host is x86-64, where Python and
+ONNX Runtime memory is usually similar and can be somewhat higher, so keep a margin. And the visitor
+count is the demo's own cap of eight: that is the worst case the site admits.
+
+**Recommendation: use `c7i-flex.large` (4 GiB), which is now the Terraform default.**
+`t3.small` (2 GiB, about 1.9 GiB visible) would be over the line on every reading: the stack idles
+at 745 MiB, so idle plus the host is about 1.5 GiB, and the burst peak plus the host is about
+2.6 GiB. Even without the reranker the peak is about
+2.1 GiB. On 4 GiB the same peak plus the host is about
+64% of memory, which leaves the page cache and the swap file spare.
+
+Memory limits are set per container in `deploy/production/compose.prod.yaml` from these peaks (each at
+least 1.25 times its peak; `tests/test_memory_limits.py` checks this against the saved measurement).
+`memswap_limit` equals `mem_limit`, so a container that exceeds its limit is stopped and restarted
+(`restart: unless-stopped`) rather than swapping and slowing the others. The limits add up to more than the
+host's free memory on purpose: they are caps, not reservations. After a change that makes a service
+heavier, re-run the measurement and revise the limits.
+
+**Cost.** `t3.small` is listed at about $0.0216 an hour in Stockholm (about $16 a month), per a
+[third-party price list](https://www.doit.com/compute/spot/eu-north-1/t3.small). I could not confirm
+the Stockholm price of `c7i-flex.large` from AWS. `c7i.large` is listed at $0.0955 an hour
+([same source](https://www.doit.com/compute/spot/eu-north-1/c7i.large)), and AWS prices the flex
+family below it, so expect roughly $0.09 an hour, **about $65 a month**, which is **about $50 a month
+more** than `t3.small`. Check the [EC2 on-demand price list](https://aws.amazon.com/ec2/pricing/on-demand/)
+for eu-north-1 before you apply. The AWS Free Plan covers an eligible type until its credits or
+six months run out. Add the 30 GB gp3 volume, the public IPv4 address, transfer and model use as
+before.
+
 ## Estimate and teardown
 
-The default Stockholm host is `t3.small` with 2 GiB of RAM and standard CPU
-credits. In the local production Compose browser journey and admission burst,
-the four running service containers had a combined sampled peak of about
-527 MiB. The measurement used the M12c images with Bedrock calls capped at zero
-and excludes host overhead and the optional reranker. For more memory, set
-`instance_type = "c7i-flex.large"` for 4 GiB or `"m7i-flex.large"` for 8 GiB.
-Set `"t3.medium"` explicitly to preserve the previous instance size on an existing
-deployment. Review the plan before changing the size and schedule downtime
-for the EC2 stop and restart. [EC2 Free Tier](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html)
+The default Stockholm host is `c7i-flex.large` with 4 GiB of RAM (see Memory and instance size
+above for why). Use `instance_type = "t3.small"` only for a lighter stack (no showcase, no
+reranker). For more memory, set `"m7i-flex.large"` for 8 GiB, or `"t3.medium"` to keep the previous
+size on an existing deployment. Resizing an existing instance means stopping and starting it, so
+review the plan and schedule the downtime. [EC2 Free Tier](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html)
 [EC2 resizing](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-resize.html)
 
-The default EC2 type is eligible for the AWS Free Plan, which lasts up to six
+The default EC2 type is listed as eligible for the AWS Free Plan, which lasts up to six
 months or until the account uses its credits. Check the AMI's eligibility and
 your remaining credits before applying. If your account is limited to a single
 region, leave the optional Paris backup bucket unset. Use
