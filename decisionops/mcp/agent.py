@@ -112,9 +112,24 @@ class AgentContext(copilot.Context):
         return found[0] if len(found) == 1 else None
 
 
+def resolve_mode():
+    """The investigation mode and model name the main app would pick from the environment."""
+    from decisionops.llm.public_bedrock import PublicBedrockModel, local_bedrock, public_models
+
+    mode = os.environ.get("COMMERCE_STAFF_INVESTIGATION_MODE", "rules")
+    if local_bedrock() or public_models():
+        return "llm", PublicBedrockModel().model
+    if mode == "llm":
+        from decisionops.llm.model import ChatModel
+
+        return "llm", ChatModel.from_environment().model
+    return mode, None
+
+
 def create_app(engine=None, *, mode=None, model_name=None, now=None):
     engine = engine if engine is not None else database_engine()
-    mode = mode or os.environ.get("COMMERCE_STAFF_INVESTIGATION_MODE", "rules")
+    if mode is None:
+        mode, model_name = resolve_mode()
     if (mode == "llm") != (model_name is not None):
         raise ValueError("The llm investigation mode needs a model name, and only it takes one")
     server = FastMCP("DecisionOps agents", json_response=True, stateless_http=True)

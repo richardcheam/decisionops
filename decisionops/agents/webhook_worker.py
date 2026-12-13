@@ -234,15 +234,20 @@ def work_once(engine, *, resolver=None, transport=None, now=None):
 
 
 def main():  # pragma: no cover - the service loop
+    import os
+    import sys
+    import traceback
+
     from decisionops.store.database import database_engine
 
     engine = database_engine()
+    pause = max(1.0, float(os.environ.get("COMMERCE_WEBHOOK_POLL_SECONDS", "5")))
     while True:
         try:
             work_once(engine)
         except Exception:  # noqa: BLE001  keep the loop alive; the outbox retries
-            pass
-        time.sleep(5)
+            traceback.print_exc(file=sys.stderr)
+        time.sleep(pause)
 
 
 if __name__ == "__main__":  # pragma: no cover

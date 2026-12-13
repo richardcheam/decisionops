@@ -1,0 +1,67 @@
+"""The demo stack carries the agent services (M17-D), wired so they work and stay local."""
+
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def compose():
+    return yaml.safe_load((ROOT / "compose.yaml").read_text())
+
+
+def test_agent_mcp_is_published_on_loopback_and_reachable():
+    service = compose()["services"]["agent-mcp"]
+    # The default network is internal, which cannot publish a port: ingress is required.
+    assert "ingress" in service["networks"] and "default" in service["networks"]
+    assert all(port.startswith("127.0.0.1:") for port in service["ports"])
+    command = " ".join(service["command"])
+    assert "decisionops.mcp.agent:create_app" in command and "--factory" in command
+    assert service["cap_drop"] == ["ALL"] and service["read_only"] is True
+
+
+def test_webhook_worker_and_secrets_are_wired_without_committing_any():
+    services = compose()["services"]
+    assert "decisionops.agents.webhook_worker" in " ".join(services["webhook-worker"]["command"])
+    for name in ("api", "agent-mcp", "webhook-worker"):
+        environment = services[name]["environment"]
+        assert "COMMERCE_APPROVAL_LINK_SECRET" in environment
+        assert "COMMERCE_INTEGRATION_SECRET" in environment
+        for key in ("COMMERCE_APPROVAL_LINK_SECRET", "COMMERCE_INTEGRATION_SECRET"):
+            # A variable reference, never a literal secret.
+            assert environment[key].startswith("${"), (name, key)
+    assert ".demo-secrets" in (ROOT / ".gitignore").read_text().split()
+
+
+def test_the_image_installs_the_mcp_group_and_the_check_imports_it():
+    dockerfile = (ROOT / "docker/Dockerfile.app").read_text()
+    assert "--only-group commerce-mcp" in dockerfile
+    check = (ROOT / "scripts/verify_image_runtime.py").read_text()
+    assert "decisionops.mcp.agent" in check and "webhook_worker" in check
+
+
+def test_the_webhook_receiver_exception_is_not_set_in_any_stack_file():
+    # The loopback receiver allowance is for the scripted story only.
+    for name in ("compose.yaml", "compose.prod.yaml", "scripts/demo.sh"):
+        path = ROOT / name
+        if path.exists():
+            assert "COMMERCE_WEBHOOK_LOCAL_RECEIVER" not in path.read_text(), name
+
+
+def test_the_agent_server_picks_the_same_investigation_mode_as_the_app(monkeypatch):
+    from decisionops.llm import public_bedrock
+    from decisionops.mcp import agent
+
+    class Stub:
+        model = "eu.amazon.nova-micro-v1:0"
+
+    monkeypatch.setattr(public_bedrock, "PublicBedrockModel", Stub)
+    monkeypatch.delenv("COMMERCE_PUBLIC_DEMO", raising=False)
+    monkeypatch.setenv("COMMERCE_STAFF_INVESTIGATION_MODE", "bedrock")
+    # "bedrock" is not a worker mode: it means llm with the Bedrock model, as in the main app.
+    assert agent.resolve_mode() == ("llm", "eu.amazon.nova-micro-v1:0")
+    monkeypatch.setenv("COMMERCE_STAFF_INVESTIGATION_MODE", "mock-specialists")
+    assert agent.resolve_mode() == ("mock-specialists", None)
+    monkeypatch.delenv("COMMERCE_STAFF_INVESTIGATION_MODE")
+    assert agent.resolve_mode() == ("rules", None)

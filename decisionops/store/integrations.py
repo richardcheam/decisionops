@@ -151,7 +151,7 @@ def settings(c, store):
 
 def save_settings(c, store, by, *, webhook_url, auto_investigate, auto_daily_cap, now=None):
     if webhook_url is not None:
-        safe_http.validate_url(webhook_url)
+        safe_http.validate_url(webhook_url, webhook=True)
     moment = clock(c, now)
     before = settings(c, store)
     since = before["webhook_since"] if before["webhook_url"] else None

@@ -7,6 +7,11 @@ x-local-model: &local_model
   COMMERCE_LLM_MODEL: ${COMMERCE_LLM_MODEL:-}
   COMMERCE_CALIBRATED_ROUTER_ROLES: ${COMMERCE_CALIBRATED_ROUTER_ROLES:-}
   COMMERCE_OLLAMA_URL: ${COMMERCE_OLLAMA_URL:-http://ollama:11434}
+x-agent-secrets: &agent_secrets
+  # Written by scripts/demo.sh into .demo-secrets (git-ignored) on the first start.
+  COMMERCE_APPROVAL_LINK_SECRET: ${COMMERCE_APPROVAL_LINK_SECRET:-}
+  COMMERCE_INTEGRATION_SECRET: ${COMMERCE_INTEGRATION_SECRET:-}
+  COMMERCE_WEB_URL: http://127.0.0.1:${COMMERCE_DEMO_PORT:-8133}
 x-bedrock-credentials: &bedrock_credentials
   AWS_ACCESS_KEY_ID: ${COMMERCE_BEDROCK_ACCESS_KEY_ID:-}
   AWS_SECRET_ACCESS_KEY: ${COMMERCE_BEDROCK_SECRET_ACCESS_KEY:-}
@@ -114,7 +119,7 @@ services:
     image: decisionops-demo-api:local
     logging: *bounded_logs
     environment:
-      <<: [*store, *local_model, *langfuse_client, *bedrock_credentials]
+      <<: [*store, *local_model, *langfuse_client, *bedrock_credentials, *agent_secrets]
       COMMERCE_LOCAL_DEMO_PASSWORDS: "1"
       COMMERCE_ENABLE_DEMO_RESET: "1"
       COMMERCE_JUDGEMENT_DEMO: ${COMMERCE_JUDGEMENT_DEMO:-0}
@@ -187,6 +192,39 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     stop_grace_period: 5s
+    restart: unless-stopped
+  agent-mcp:
+    # The keyed agent MCP server (M17): per-store API keys, issued by a manager. Loopback only.
+    image: decisionops-demo-api:local
+    logging: *bounded_logs
+    environment:
+      <<: [*store, *local_model, *langfuse_client, *bedrock_credentials, *agent_secrets]
+      COMMERCE_STAFF_INVESTIGATION_MODE: ${COMMERCE_DEMO_MODE:-rules}
+    command: [python, -B, -m, uvicorn, "decisionops.mcp.agent:create_app", --factory, --host, 0.0.0.0, --port, "8766"]
+    ports: ['127.0.0.1:${COMMERCE_DEMO_MCP_PORT:-8766}:8766']
+    networks: [default, ingress]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    mem_limit: 256m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+  webhook-worker:
+    # Delivers signed outbound webhooks (case.opened, proposal.ready, ...) with retries.
+    image: decisionops-demo-api:local
+    logging: *bounded_logs
+    environment:
+      <<: [*store, *agent_secrets]
+    command: [python, -B, -m, decisionops.agents.webhook_worker]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    mem_limit: 256m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     restart: unless-stopped
   frontend:
     image: decisionops-demo-frontend:local

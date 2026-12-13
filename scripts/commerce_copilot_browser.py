@@ -34,6 +34,11 @@ def main():
     parser.add_argument("--recording", action="store_true", help="add the recording cases")
     parser.add_argument("--skip-build", action="store_true")
     parser.add_argument(
+        "--skip-agent-stories",
+        action="store_true",
+        help="with --live-bedrock, do not also run the MCP client and webhook stories (M17-D)",
+    )
+    parser.add_argument(
         "--live-bedrock",
         action="store_true",
         help="run the specialists on Bedrock (costs money; needs COMMERCE_LIVE_BEDROCK=1)",
@@ -137,6 +142,16 @@ def main():
             if args.live_bedrock and (result["fallback_decisions"] or not result["model_answers"]):
                 raise SystemExit(
                     "Live gate failed: specialist decisions did not all come from Bedrock"
+                )
+            if args.live_bedrock and not args.skip_agent_stories:
+                # The same gate also proves the agents from another host: an MCP client and a
+                # webhook receiver, on their own fresh schema and ports.
+                subprocess.run(
+                    [sys.executable, "-B", "scripts/commerce_agent_stories.py", "--live-bedrock"],
+                    cwd=ROOT,
+                    env=dict(os.environ),
+                    check=True,
+                    timeout=900,
                 )
     finally:
         if child:
