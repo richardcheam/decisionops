@@ -37,7 +37,11 @@ orders = sa.Table(
     sa.Column("compensation_revision", sa.BigInteger, nullable=False, server_default="0"),
     sa.Column("display_number", sa.String(9)),
     sa.Column("contact_email", sa.String(254)),
+    sa.Column("status", sa.String(16), nullable=False, server_default="open"),
+    sa.Column("shipping_address", sa.String(160)),
+    sa.Column("shipping_city", sa.String(80)),
     sa.UniqueConstraint("store_id", "display_number", name="uq_order_display_number"),
+    sa.CheckConstraint("status IN ('open','cancelled')", name="ck_order_status"),
     sa.CheckConstraint("compensation_revision >= 0", name="ck_compensation_revision"),
     sa.ForeignKeyConstraint(
         ["store_id", "policy_id"], ["policy_versions.store_id", "policy_versions.id"]
@@ -111,7 +115,16 @@ resolutions = sa.Table(
         sa.ForeignKey("commerce_operations.id", use_alter=True, name="fk_resolution_operation"),
     ),
     sa.Column("created_at", sa.DateTime(timezone=True)),
+    # The shop's own id for a compensation made at the shop (for example in its back office).
+    sa.Column("shop_ref", sa.String(80)),
     sa.UniqueConstraint("operation_id", "variant_id", name="uq_resolution_operation_variant"),
+    sa.Index(
+        "uq_resolution_shop_ref_variant",
+        "shop_ref",
+        "variant_id",
+        unique=True,
+        postgresql_where=sa.text("shop_ref IS NOT NULL"),
+    ),
     sa.CheckConstraint(
         "operation_id IS NULL OR kind IN ('replacement', 'refund')",
         name="ck_resolution_operation_kind",
@@ -491,6 +504,8 @@ replacement_orders = sa.Table(
         unique=True,
     ),
     sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("ship_to_address", sa.String(160)),
+    sa.Column("ship_to_city", sa.String(80)),
     sa.UniqueConstraint("id", "operation_id"),
 )
 replacement_lines = sa.Table(

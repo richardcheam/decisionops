@@ -335,9 +335,23 @@ def execute(connection, case_id, operation_id, now=None, *, policy_actor=None, c
         )
         return result
     replacement_id = "REPL-" + operation_id
+    # Ship to the address the shop holds now: the gate above has just brought it up to date.
+    shipping = (
+        connection.execute(
+            sa.select(db.orders.c.shipping_address, db.orders.c.shipping_city).where(
+                db.orders.c.id == case["order_id"]
+            )
+        )
+        .mappings()
+        .one()
+    )
     connection.execute(
         db.replacement_orders.insert().values(
-            id=replacement_id, operation_id=operation_id, created_at=now
+            id=replacement_id,
+            operation_id=operation_id,
+            created_at=now,
+            ship_to_address=shipping["shipping_address"],
+            ship_to_city=shipping["shipping_city"],
         )
     )
     for variant, quantity in sorted(request.items.items()):
@@ -392,7 +406,11 @@ def execute(connection, case_id, operation_id, now=None, *, policy_actor=None, c
         connection,
         case_id,
         "executed",
-        {"operation_id": operation_id, "replacement_id": replacement_id},
+        {
+            "operation_id": operation_id,
+            "replacement_id": replacement_id,
+            "ship_to": [shipping["shipping_address"], shipping["shipping_city"]],
+        },
         now,
     )
     result = reconcile(connection, operation_id)

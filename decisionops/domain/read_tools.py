@@ -154,9 +154,11 @@ def read_assessment(connection, request, now):
 
     payment = payment_rows[0] if payment_rows else None
     total_minor = sum(line["quantity"] * line["unit_price_minor"] for line in line_rows)
+    cancelled = order.get("status") == "cancelled"
     paid = (
         (
-            payment["status"] == "paid"
+            not cancelled
+            and payment["status"] == "paid"
             and payment["currency"] == order["currency"]
             and payment["amount_minor"] == total_minor
         )
@@ -255,6 +257,7 @@ def read_assessment(connection, request, now):
             request,
             now,
             {"payment": payment_rows, "lines": line_rows, "currency": order["currency"]},
+            reason="order_cancelled" if cancelled else None,
         ),
         tool_result(
             "shipped",

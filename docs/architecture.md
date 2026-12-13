@@ -227,10 +227,20 @@ A Shopify or WooCommerce integration is a new MCP server that offers the same
 six tools. Point `url` in `config/platforms.toml` at it. No real platform is
 integrated in this milestone. The adapter must map:
 
-- **Orders:** the displayed order number to the platform order. Return the
-  currency, the customer display name, the customer's contact email
-  (`contact_email`, or null when the platform has none) and lines as variant id, quantity and
-  unit price in minor units.
+- **Orders:** the displayed order number to the platform order. `get_order` returns the facts
+  that can cause a double or wrong compensation, and a real platform **must map all of them**:
+  - `status` (`open` or `cancelled`);
+  - `currency`, the customer display name, `contact_email` (or null) and `lines` as variant id,
+    quantity and unit price in minor units;
+  - `payment` (`status` of `paid`, `pending` or `failed`, `amount_minor`, `currency`);
+  - `shipping_address` (`address`, `city`), the address a replacement ships to;
+  - `compensations`: every refund and replacement the shop has recorded for the order, **including
+    those made directly in its back office**, each as `{id, kind, created_at, lines}`. The `id` is
+    what makes them countable once: for something DecisionOps created, the platform stores the
+    DecisionOps operation id as its idempotency reference and returns it as the `id`; for
+    something made in the back office it is the shop's own reference.
+  A field the adapter does not return is not compared, so the matching change cannot make a
+  proposal stale; map them all before relying on the safeguards below.
 - **Stock:** available units per variant (on hand minus reserved).
 - **Tracking:** carrier events with status, time and whether the event came
   from the carrier (verified), oldest first.
@@ -273,10 +283,25 @@ returned (never a model, never staff):
   port returns what the snapshot already holds; the tests put a port double that differs from the
   tables in front of it (`tests/test_snapshot_ports.py`) and run the MCP path end to end.
 
-Limits, stated plainly. The contract carries lines, currency and contact email, so a change in
-anything else (an address, a payment status) cannot invalidate a proposal unless the adapter maps
-it. Order lines that shipments or resolutions still reference cannot be deleted from the snapshot;
-the change is still reported and the proposal is stale, but a person reconciles those rows. The
-investigation's evidence tools read the snapshot, not the port: each observation records a source
-version and a hash, and the approval binds to them. The snapshot is refreshed from the port by the
-worker and at execution, not on every read.
+**What makes a proposal stale (M17-C2).** Each of these, seen in the pre-execution re-read or the
+worker pass, returns the case to staff with the change listed in the event
+(`order_changed_at_source`): a line, quantity, price or the currency; the order status (a cancelled
+order is also not "paid" for compensation, with the reason `order_cancelled`); the payment status or
+amount; the shipping address (compared after trimming and case folding; the first address the
+snapshot ever records is not a change); and any refund or replacement at the shop that DecisionOps
+does not know. Such a compensation is written into `resolutions` once (`shop_ref` = the shop's id,
+no operation), so the order-level `no_previous_compensation` and the customer-level repeat-claimer
+count include the shop's records as well as DecisionOps's own, deduplicated by the shop's id. A refund
+made in the back office after approval therefore blocks a second refund. If the database guard
+refuses to record a compensation (it exceeds the ordered quantity), the change is still reported on
+every read until a person reconciles it. A replacement is created for the address the shop holds
+at execution: the re-read has just refreshed it, and it is stored on the replacement
+(`ship_to_address`, `ship_to_city`) and in the `executed` event.
+
+Limits, stated plainly. Order lines that shipments or resolutions still reference cannot be deleted
+from the snapshot; the change is still reported and the proposal is stale, but a person reconciles
+those rows. Anything outside the contract (a discount, a tax change, a gift note) cannot invalidate
+a proposal. The investigation's evidence tools read the snapshot, not the port: each observation
+records a source version and a hash, and the approval binds to them. The snapshot is refreshed from
+the port by the worker and at execution, not on every read. Deploying this change makes any proposal
+that was waiting stale once, because the observed order rows gained fields.
