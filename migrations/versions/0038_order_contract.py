@@ -10,7 +10,9 @@ depends_on = None
 
 
 def upgrade():
-    op.add_column("orders", sa.Column("status", sa.String(16), nullable=False, server_default="open"))
+    op.add_column(
+        "orders", sa.Column("status", sa.String(16), nullable=False, server_default="open")
+    )
     op.add_column("orders", sa.Column("shipping_address", sa.String(160)))
     op.add_column("orders", sa.Column("shipping_city", sa.String(80)))
     op.create_check_constraint("ck_order_status", "orders", "status IN ('open','cancelled')")
