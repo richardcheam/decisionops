@@ -193,6 +193,12 @@ def install(router, *, store_id, transaction, authorize_case, approver, mutation
         except integrations.SignatureRefused:
             raise HTTPException(503, "Integration signing is not configured") from None
 
+    @router.get("/integrations/deliveries")
+    def recent_deliveries(actor: str = Depends(approver)):
+        """What was sent to the webhook lately and whether it arrived. Never the payload."""
+        with transaction(readonly=True) as c:
+            return {"deliveries": integrations.recent_deliveries(c, store_id)}
+
     @router.get("/approval-links/page.js", include_in_schema=False)
     def approval_script():
         return Response(

@@ -5,10 +5,21 @@ export async function layoutProblems(page: Page, scope = 'body', minGap = 4): Pr
   return await page.evaluate(([scopeSelector, gap]) => {
     const root = document.querySelector(scopeSelector as string) ?? document.body;
     const selector = 'button, a[href], input:not([type=hidden]), textarea, select, [role=radio], [role=button]';
+    // An element scrolled out of a scrolling panel is clipped, not visible: it cannot overlap anything.
+    const clipped = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      for (let parent = el.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+        const overflow = getComputedStyle(parent).overflowY;
+        if (overflow !== 'auto' && overflow !== 'scroll' && overflow !== 'hidden') continue;
+        const box = parent.getBoundingClientRect();
+        if (r.bottom <= box.top || r.top >= box.bottom) return true;
+      }
+      return false;
+    };
     const visible = (el: Element) => {
       const r = el.getBoundingClientRect();
       const s = getComputedStyle(el);
-      return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05;
+      return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05 && !clipped(el);
     };
     const name = (el: Element) => (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40);
     // Compare elements within the same visual group: a card, the header, the composer or a dialog.

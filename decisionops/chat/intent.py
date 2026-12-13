@@ -55,7 +55,8 @@ PERMISSION = re.compile(
     r"\breglement\b|\bpermis\b|\bautorise\b|\bpuis je\b|\bpeut on\b|\bpeux on\b"
 )
 PREFIX = re.compile(
-    r"^(?:(?:ok|okay|alors|maintenant|now|then|ensuite|so|bon|et)\s+)?"
+    r"^(?:(?:ok|okay|alors|maintenant|now|then|ensuite|so|bon|et|hi|hello|hey|thanks|thank you|"
+    r"merci|bonjour|salut|help me|aide moi)\s+)*"
     r"(?:(?:please|svp|s il (?:te|vous) plait)\s+)?"
     r"(?:(?:can|could|would|will) you(?: please)?|(?:i would like|i d like|i want|i need) you to|"
     r"(?:peux|peut|pouvez|pourrais|pourriez) (?:tu|vous)|(?:je voudrais|j aimerais|je veux) que "
@@ -141,6 +142,9 @@ def is_french(folded):
 
 def _body(folded):
     """The message after polite prefixes and connectors."""
+    folded = " ".join(
+        re.sub(r"[,;:!]+", " ", folded).split()
+    )  # "thanks, now refund" is "thanks now refund"
     previous = None
     while previous != folded:
         previous = folded

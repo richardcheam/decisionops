@@ -5,6 +5,7 @@ import {
   type Activity, type Card, type Context, type CopilotReply, type Request, type Step,
 } from "./api";
 import { CardView, ErrorCard } from "./cards";
+import { IntegrationsPanel } from "./integrations-panel";
 import { PolicyPanel } from "./policy-panel";
 import "./copilot.css";
 
@@ -26,6 +27,7 @@ export function Copilot({ demo }: { demo?: boolean }) {
   const [turnSteps, setTurnSteps] = useState<Step[]>([]);
   const [activity, setActivity] = useState<Activity | null>(null);
   const [policyOpen, setPolicyOpen] = useState<false | { preset?: "off" | "shadow" | "on" }>(false);
+  const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [signInError, setSignInError] = useState("");
   const end = useRef<HTMLDivElement>(null);
   // Set when following a run keeps failing, so a card never shows "running" for ever.
@@ -159,6 +161,7 @@ export function Copilot({ demo }: { demo?: boolean }) {
   const modeLabel = { off: "Off", shadow: "Shadow", on: "On" }[context.policy_mode];
   const cardProps = {
     request, refresh, ask: (text: string) => void send(text), openPolicy: (preset?: "off" | "shadow" | "on") => setPolicyOpen({ preset }), role: context.role,
+    openScreen: (screen: "integrations" | "policy") => screen === "policy" ? setPolicyOpen({}) : setIntegrationsOpen(true),
   };
 
   return <div className="cp" id="cp-root">
@@ -169,6 +172,7 @@ export function Copilot({ demo }: { demo?: boolean }) {
       <button className={"cp-pill cp-policy " + context.policy_mode} disabled={context.role !== "approver"}
         title={context.role === "approver" ? "Open the approval policy" : "An approver changes the approval policy"}
         onClick={() => setPolicyOpen({})}>Approval policy: <b>{modeLabel}</b></button>
+      {context.integrations && <button className="cp-pill" onClick={() => setIntegrationsOpen(true)}>Integrations</button>}
       <a className="cp-link" href="/customer" target="_blank" rel="noreferrer">Customer view ↗</a>
       {context.trace_url && <a className="cp-link" href={context.trace_url} target="_blank" rel="noreferrer">Trace ↗</a>}
     </header>
@@ -222,6 +226,7 @@ export function Copilot({ demo }: { demo?: boolean }) {
       </form>
     </div></div>
 
+    {integrationsOpen && context.integrations && <IntegrationsPanel request={request} onClose={() => setIntegrationsOpen(false)} />}
     {policyOpen && <PolicyPanel request={request} preset={policyOpen.preset} onClose={() => setPolicyOpen(false)}
       onSaved={mode => setContext({ ...context, policy_mode: mode })} />}
   </div>;

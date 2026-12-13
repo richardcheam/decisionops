@@ -626,6 +626,8 @@ def create_app(
             "store_name": "Maison Paris" if store_id == "demo-store" else store_id,
             "policy_mode": policy["mode"],
             "trace_url": os.environ.get("COMMERCE_TRACE_URL") or None,
+            # Only a manager, and only on a store whose owner controls it (never a visitor sandbox).
+            "integrations": accounts[actor]["role"] == "approver" and not public,
         }
 
     @router.get("/copilot/cases/{case_id}")

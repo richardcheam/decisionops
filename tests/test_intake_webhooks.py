@@ -986,3 +986,25 @@ def test_staff_see_a_needs_triage_group_and_the_batch_sends_it_to_a_person(world
 
         lane, reason, _ = batches._disposition(c, dict(case), parcel, clock(c))
     assert (lane, reason) == ("manager", "customer_claim")
+
+
+def test_integrations_panel_data_is_manager_only_and_never_shows_payloads(world):
+    """The Copilot's Integrations panel reads these routes: a manager sees recent deliveries and
+    their state; staff see neither the routes nor the panel; the payload (an approval link) is
+    never returned."""
+    from decisionops.store import integrations
+
+    api = world["api"]
+    assert api.get("/api/copilot/context", headers=MANAGER).json()["integrations"] is True
+    assert api.get("/api/copilot/context", headers=STAFF).json()["integrations"] is False
+    assert api.get("/api/integrations/deliveries", headers=STAFF).status_code == 403
+    with world["engine"].begin() as c:
+        integrations.emit(c, "demo-store", "case.opened", "panel-1", {"link": "https://x/secret"})
+        integrations.emit(c, "demo-store", "case.resolved", "panel-2", {"order": "FR-10501"})
+    listed = api.get("/api/integrations/deliveries", headers=MANAGER)
+    assert listed.status_code == 200
+    rows = listed.json()["deliveries"]
+    assert {r["event"] for r in rows} == {"case.opened", "case.resolved"}
+    assert all(r["status"] == "pending" and r["max_attempts"] == 8 for r in rows)
+    assert "secret" not in listed.text and "payload" not in listed.text
+    assert len(rows) <= 10

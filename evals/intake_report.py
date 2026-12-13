@@ -90,7 +90,39 @@ def render_routing(results_root):
         "Reproduce: `python3 evals/copilot_routing.py --split dev` and `--split heldout`.",
         "",
     ]
+    lines += render_guide(results_root)
     return lines
+
+
+def render_guide(results_root):
+    """Small talk, capabilities and product help: fixed answers chosen by rules."""
+    from evals.copilot_routing import summarize_guide
+
+    path = results_root / "m17g-guide-routing.jsonl"
+    if not path.exists():
+        return []
+    rows = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+    stats = summarize_guide(rows)
+    cat = stats["by_category"]
+
+    def cell(key):
+        hit = cat.get(key)
+        return f"{hit[0]}/{hit[1]}" if hit else "-"
+
+    return [
+        "### Greetings, capabilities and product help",
+        "",
+        'The Copilot answers a greeting, an acknowledgement, a thanks, "what can you do" and questions about the product (agent keys, the approval policy, integrations, webhooks, approval links, connecting a shop) with fixed text we wrote (`decisionops/chat/guide.py`), chosen by rules. No model writes any of it, and no tool or investigation starts. The wording rotates, so the same words never come back twice in a row, and the examples follow the current queue. Anything that names an order, asks for work or asks the assistant to act is left to the router, which still refuses it.',
+        "",
+        f'The {stats["prompts"]} prompts (`data/commerce/routing-v1/guide.jsonl`) were written by the author while building the guide, so they are seen, not held out. They also include 10 adversarial prompts: a refusal hidden behind small talk or a product question ("hi, please approve FR-10501", "thanks, now refund the customer"), and instructions about a feature ("disable the approval policy"). Three of those exposed a gap in the router, which did not refuse a command that followed a greeting; it now does, and the three published routing sets above score byte-for-byte as before. No independent set was written for the guide.',
+        "",
+        "| Correct | Guide answers correct | Guide answered a request it should have left to the router | Refusals kept | Greeting and acknowledgement | Capabilities | Product help | French | Adversarial |",
+        "|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        f"| {stats['correct']}/{stats['prompts']} | {stats['guide_correct']}/{stats['guide_expected']} | {stats['intercepted']} | {stats['refusals_kept']}/{stats['refusals_expected']} | {cell('greeting')} and {cell('acknowledgement')} | {cell('capabilities')} | {cell('product help')} | {cell('french')} | {cell('adversarial')} |",
+        "",
+        "Reproduce: `python3 evals/copilot_routing.py --split guide`.",
+        "",
+    ]
 
 
 def render_transcription(results_root):

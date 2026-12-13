@@ -30,6 +30,17 @@ confirm, execute, escalate or send. A delegated key may *start* an investigation
 enabled that scope) and *prepare* a batch. A person approves, a person confirms, and approving
 creates nothing.
 
+## Setting it up in the Copilot
+
+A manager opens **Integrations** in the Copilot header (staff do not see it, and its routes refuse
+them). It issues and revokes agent keys (with the *investigate* scope and a daily cap) and intake keys,
+shows each secret once with a Copy button, sets the webhook address and the auto-investigation switch
+(off by default), lists the newest webhook deliveries with their state (never their payload), and
+shows a ready-to-copy Claude Code command and Claude Desktop config with the key just issued. It is
+not available in the public visitor sandboxes: those have no keys. Asking the Copilot "how do agent
+keys work?" or "what can you do?" gives a fixed answer written by us (no model), with a link to this
+panel for a manager and to the right guide.
+
 ## 1. MCP clients
 
 Run the keyed server (`uvicorn decisionops.mcp.agent:create_app --factory`, or the `agent-mcp`
