@@ -103,6 +103,23 @@ before any extra image tokens. A 1,000-token Titan embedding prices at $0.00002.
 The figures use the catalogue rates rather than assuming a fixed number of
 calls per shot. Deterministic writes add no model charge by themselves.
 
+## The plug-in story (M17)
+
+Record these two after the Copilot story, in this order. Both run unattended in the live gate
+(`scripts/commerce_agent_stories.py`, spend counted in the same $1 cap).
+
+**From Claude Desktop.** Follow [claude-desktop.md](claude-desktop.md) on the recording stack. The
+agent server listens on `COMMERCE_DEMO_MCP_PORT` (default 8766); set the same value when you start
+and stop the stack. Issue a key with the investigate scope, then say: "What needs my attention?",
+"Investigate FR-10502", "Show me FR-10502 with the approval link". Open the link, press **Approve
+this proposal**, then confirm in the Copilot. The Copilot story uses FR-10501, so use FR-10502 to
+FR-10504 in the same take, or reset the seed between takes.
+
+**From a helpdesk.** Run `.venv/bin/python -B scripts/commerce_agent_stories.py`. It prints each
+step as one line and each webhook the receiver gets. Show `proposal.ready` and its
+`approval_link`, and the French message that went to `needs_triage` with its deadline.
+`--no-browser` approves with two HTTP requests when no browser is available.
+
 ## Measured rehearsal
 
 The isolated Compose run finished all six scenarios through the product API.

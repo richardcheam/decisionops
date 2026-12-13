@@ -65,3 +65,26 @@ def test_the_agent_server_picks_the_same_investigation_mode_as_the_app(monkeypat
     assert agent.resolve_mode() == ("mock-specialists", None)
     monkeypatch.delenv("COMMERCE_STAFF_INVESTIGATION_MODE")
     assert agent.resolve_mode() == ("rules", None)
+
+
+def test_the_public_deployment_refuses_the_local_receiver_exception(monkeypatch):
+    import pytest
+    from sqlalchemy import create_engine
+
+    from decisionops.mcp import agent
+    from decisionops.net import safe_http
+
+    monkeypatch.setenv("COMMERCE_WEBHOOK_LOCAL_RECEIVER", "127.0.0.1:9911")
+    monkeypatch.delenv("COMMERCE_PUBLIC_DEMO", raising=False)
+    safe_http.refuse_local_receiver_in_public()  # a local demo may set it
+    monkeypatch.setenv("COMMERCE_PUBLIC_DEMO", "1")
+    with pytest.raises(RuntimeError, match="local demos only"):
+        safe_http.refuse_local_receiver_in_public()
+    with pytest.raises(RuntimeError, match="local demos only"):
+        agent.create_app(create_engine("sqlite://"), mode="rules")
+    from decisionops.api.app import create_app
+
+    with pytest.raises(RuntimeError, match="local demos only"):
+        create_app(create_engine("sqlite://"))
+    monkeypatch.setenv("COMMERCE_WEBHOOK_LOCAL_RECEIVER", " ")
+    safe_http.refuse_local_receiver_in_public()

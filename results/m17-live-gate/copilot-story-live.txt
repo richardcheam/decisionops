@@ -1,0 +1,1 @@
+{"browser": "passed", "operations": 4, "claims": 1, "specialist_decisions": 34, "model_answers": 34, "fallback_decisions": 0, "spent_usd": "0.017175"}

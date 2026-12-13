@@ -160,6 +160,9 @@ def create_app(
     )
 
     public = public_demo()
+    from decisionops.net.safe_http import refuse_local_receiver_in_public
+
+    refuse_local_receiver_in_public()
     local_live = local_bedrock()
     bedrock = public_models() or local_live
     if public:
