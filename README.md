@@ -5,7 +5,7 @@ has**. They detect a parcel problem, investigate it with evidence, and prepare a
 that a person approves and confirms separately. Python verifies the business facts; models only
 interpret unstructured evidence (a carrier note, a customer's message, a photo) and rank
 choices. The Ops Copilot at `/copilot` is the reference UI. The same agents are reachable from an
-MCP client such as Claude Desktop, from a helpdesk through a signed REST API, and from webhooks.
+MCP client such as Claude Code or Claude Desktop, from a helpdesk through a signed REST API, and from webhooks.
 
 ## Three ways in
 
@@ -26,7 +26,7 @@ flowchart LR
 - **From an assistant.** A manager issues a per-store key (read-only by default). The assistant asks
   what needs attention, starts an investigation, and hands back a proposal with an approval link.
   It cannot approve, confirm, execute, escalate or send: no such tool exists.
-  [Try it with Claude Desktop](docs/claude-desktop.md).
+  [Try it with Claude Code or Claude Desktop](docs/mcp-clients.md).
 - **From a helpdesk.** Signed messages and carrier events open or update cases. Every message gets
   an answer: a case, a "needs triage" case for a person, or a reasoned decline. None is dropped.
 - **Through webhooks.** `case.opened`, `case.needs_triage`, `proposal.ready` (with an approval link),

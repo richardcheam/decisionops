@@ -108,7 +108,7 @@ calls per shot. Deterministic writes add no model charge by themselves.
 Record these two after the Copilot story, in this order. Both run unattended in the live gate
 (`scripts/commerce_agent_stories.py`, spend counted in the same $1 cap).
 
-**From Claude Desktop.** Follow [claude-desktop.md](claude-desktop.md) on the recording stack. The
+**From Claude Desktop.** Follow [mcp-clients.md](mcp-clients.md) on the recording stack. The
 agent server listens on `COMMERCE_DEMO_MCP_PORT` (default 8766); set the same value when you start
 and stop the stack. Issue a key with the investigate scope, then say: "What needs my attention?",
 "Investigate FR-10502", "Show me FR-10502 with the approval link". Open the link, press **Approve

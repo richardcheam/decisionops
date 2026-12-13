@@ -1344,17 +1344,21 @@ def create_app(
             logging.getLogger(__name__).warning("Could not resume reviewed case checkpoint")
         return result
 
-    from decisionops.api import agent_access
+    if not public:
+        # Delegated keys, approval links and integrations belong to a store its owner controls.
+        # A visitor sandbox has none of them (the owner's showcase store is a separate, private-mode
+        # service: see docs/public-demo.md).
+        from decisionops.api import agent_access
 
-    agent_access.install(
-        router,
-        store_id=store_id,
-        transaction=transaction,
-        authorize_case=authorize_case,
-        approver=approver,
-        mutation=mutation,
-        engine=engine,
-    )
+        agent_access.install(
+            router,
+            store_id=store_id,
+            transaction=transaction,
+            authorize_case=authorize_case,
+            approver=approver,
+            mutation=mutation,
+            engine=engine,
+        )
 
     @router.post("/cases/{case_id}/escalate", dependencies=[Depends(mutation)])
     def escalate(case_id: str, body: EscalationRequest, actor: str = Depends(staff)):

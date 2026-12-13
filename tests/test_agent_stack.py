@@ -88,3 +88,28 @@ def test_the_public_deployment_refuses_the_local_receiver_exception(monkeypatch)
         create_app(create_engine("sqlite://"))
     monkeypatch.setenv("COMMERCE_WEBHOOK_LOCAL_RECEIVER", " ")
     safe_http.refuse_local_receiver_in_public()
+
+
+def test_the_mcp_server_accepts_the_public_host_and_nothing_else(monkeypatch):
+    from decisionops.mcp import agent
+
+    monkeypatch.delenv("COMMERCE_WEB_URL", raising=False)
+    local = agent.transport_security()
+    assert local.enable_dns_rebinding_protection is True
+    assert "evil.example.com" not in local.allowed_hosts
+    monkeypatch.setenv("COMMERCE_WEB_URL", "https://203-0-113-9.sslip.io")
+    public = agent.transport_security()
+    assert "203-0-113-9.sslip.io" in public.allowed_hosts
+    assert "https://203-0-113-9.sslip.io" in public.allowed_origins
+    assert public.enable_dns_rebinding_protection is True
+    assert not [h for h in public.allowed_hosts if h in ("*", "*:*")]
+
+
+def test_the_approval_page_has_no_inline_script_or_style():
+    from decisionops.api import agent_access
+
+    html = agent_access.page("Approve", "<p>x</p>", token="abc" * 5).body.decode()
+    assert "<script>" not in html and "<style>" not in html and "style=" not in html
+    assert '<script src="/api/approval-links/page.js">' in html
+    assert 'href="/api/approval-links/page.css"' in html
+    assert "fetch('/api/approval-links/approve'" in agent_access.APPROVE_JS

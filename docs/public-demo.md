@@ -84,6 +84,87 @@ reservation. The limits govern only model usage estimated from the configured
 rates. Confirm current account rates before enabling public models. For a
 rules-only release, add `COMMERCE_PUBLIC_BEDROCK=0` to the secret file.
 
+## The owner showcase store (MCP and signed intake)
+
+Visitors get sandboxes and nothing else: no keys, no intake API, no approval links. To let an
+assistant (Claude Code or Claude Desktop) or a helpdesk reach the agents on the public host, the owner can run **one
+showcase store** of the fictional shop next to the sandboxes. It is a separate private-mode copy in
+its own database schema (`showcase`), served by its own services (`showcase-api`, `agent-mcp`,
+`webhook-worker`, `showcase-investigator`, `showcase-worker`; compose profile `showcase`). It is
+off unless you enable it, and a visitor sandbox never shares its keys, its data or its secrets.
+
+What the proxy exposes for it, and nothing more: `https://<host>/mcp` (the keyed agent MCP server),
+`/api/v1/*` (HMAC-signed intake) and `/api/approval-links/*` (the approval page). **Keys are issued
+only on the server, by the owner**; no public endpoint creates, lists or revokes one. All limits
+still apply: a key is read-only unless you give it the investigate scope, it has a daily cap on
+investigations and a per-minute rate limit, it can never approve, confirm, execute, escalate or
+send, and with `COMMERCE_SHOWCASE_MODE=bedrock` the showcase ledger caps model spend at $1 a day and
+$31 a month. The default mode, `rules`, costs nothing. Webhook auto-investigation stays off until
+you switch it on.
+
+Enable it with four more lines in the secret file (all hexadecimal, 32 characters or more), then
+release as usual. The first release creates the schema, migrates it and seeds the fictional shop.
+
+```bash
+cat >> "$HOME/decisionops-runtime.env" <<EOF
+COMMERCE_SHOWCASE=1
+COMMERCE_SHOWCASE_MODE=rules
+COMMERCE_SHOWCASE_PASSWORD=$(openssl rand -hex 24)
+COMMERCE_APPROVAL_LINK_SECRET=$(openssl rand -hex 24)
+COMMERCE_INTEGRATION_SECRET=$(openssl rand -hex 24)
+EOF
+```
+
+`COMMERCE_SHOWCASE_PASSWORD` is the login of the user `owner`, who opens approval links and confirms
+creation. Keep the file private. Changing the two link and integration secrets invalidates every
+outstanding link and signing key.
+
+**Issue a key on the server** (the secret is shown once; only its hash is stored):
+
+```bash
+compose=(docker compose --env-file .env.production -f deploy/production/compose.prod.yaml)
+showcase() { "${compose[@]}" exec -T showcase-api python -B -m decisionops.store.showcase "$@"; }
+showcase issue-agent-key --label "Claude Code" --investigate --daily 10   # omit --investigate for read-only
+showcase issue-intake-key --label "helpdesk"                                  # id and signing secret
+showcase settings --webhook-url https://hooks.example.com/decisionops         # outbound webhooks (https only)
+showcase settings --auto-investigate on --auto-daily-cap 5                    # off by default
+showcase keys                                                                 # list
+showcase revoke KEY-xxxxxxxx                                                  # or an ik_ intake key
+```
+
+**Claude Code** (from a separate folder, default local scope, never `--scope project`, which would
+write the key into a committed `.mcp.json`):
+
+```bash
+claude mcp add --transport http decisionops-showcase "https://$HOSTNAME_PUBLIC/mcp" \
+  --header "Authorization: Bearer dok_..."
+claude mcp list
+claude mcp remove decisionops-showcase    # when done; also: showcase revoke KEY-...
+```
+
+**Claude Desktop** uses the same HTTPS endpoint through `mcp-remote`, with no `--allow-http`; see the config in
+[mcp-clients.md](mcp-clients.md#connecting-to-the-public-deployment-instead-https). The
+approval link it hands back opens `https://<host>/api/approval-links/...`: sign in as `owner` with
+the showcase password and press **Approve this proposal**. That approves and creates nothing. Confirm
+the creation as `owner`:
+
+```bash
+curl -fsS -u "owner:$SHOWCASE_PASSWORD" -H 'Content-Type: application/json' \
+  -H "Origin: https://$HOSTNAME_PUBLIC" -d '{"operation_id":"OP-..."}' \
+  "https://$HOSTNAME_PUBLIC/api/cases/<case id>/execute"
+```
+
+Production would put the approval page behind your single sign-on (OIDC); the one-time token, the
+Origin check and the rule that opening a link approves nothing stay the same.
+
+**Helpdesk intake** signs each request as in [integration.md](integration.md#signing), against
+`https://<host>/api/v1/intake/messages`.
+
+`deploy/production/rehearse.sh --public` rehearses all of this locally: it enables the showcase,
+issues keys, calls `/mcp` over the rehearsal's HTTPS, investigates FR-10501, opens the approval page
+(without approving), sends one signed intake message, and checks that a visitor session finds no
+key or integration route.
+
 ## Enable dense policy lookup
 
 Full-text lookup is available on first launch. To enable Titan V2 and the

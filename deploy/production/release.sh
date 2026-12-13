@@ -41,7 +41,8 @@ unset COMPOSE_PROFILES DECISIONOPS_APP_IMAGE DECISIONOPS_WEB_IMAGE DECISIONOPS_P
   POSTGRES_PASSWORD COMMERCE_STAFF_PASSWORD COMMERCE_PUBLIC_DEMO COMMERCE_SANDBOX_CLIENT_HEADER \
   COMMERCE_PUBLIC_BEDROCK COMMERCE_PUBLIC_DAILY_USD COMMERCE_PUBLIC_MONTHLY_USD \
   AWS_EC2_METADATA_DISABLED LANGFUSE_BASE_URL LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY \
-  LANGFUSE_SAMPLE_RATE
+  LANGFUSE_SAMPLE_RATE COMMERCE_SHOWCASE COMMERCE_SHOWCASE_PASSWORD COMMERCE_SHOWCASE_MODE \
+  COMMERCE_APPROVAL_LINK_SECRET COMMERCE_INTEGRATION_SECRET
 
 compose() {
   local env_file=$1
@@ -58,6 +59,9 @@ app_services() {
   services=(api staff-investigator frontend)
   if [[ $(setting "$1" COMMERCE_PUBLIC_DEMO) != 1 ]]; then
     services+=(worker)
+  fi
+  if [[ $(setting "$1" COMMERCE_SHOWCASE) == 1 ]]; then
+    services+=(showcase-api agent-mcp webhook-worker showcase-investigator showcase-worker)
   fi
 }
 
@@ -96,8 +100,11 @@ ready() {
 
 start() {
   local -a services
+  local wait_timeout=60
   app_services "$1"
-  compose "$1" up -d --no-deps --force-recreate --wait --wait-timeout 60 "${services[@]}"
+  # Five more services start together with the owner showcase; allow them time to become healthy.
+  if [[ $(setting "$1" COMMERCE_SHOWCASE) == 1 ]]; then wait_timeout=150; fi
+  compose "$1" up -d --no-deps --force-recreate --wait --wait-timeout "$wait_timeout" "${services[@]}"
 }
 
 check_release() {
@@ -179,6 +186,9 @@ else
     !public_host { exit 1 }
     $1 == "COMMERCE_PUBLIC_BEDROCK" && $2 ~ /^[01]$/ { print; next }
     $1 ~ /^COMMERCE_PUBLIC_(DAILY|MONTHLY)_USD$/ && $2 ~ /^[0-9]+([.][0-9]+)?$/ { print; next }
+    $1 == "COMMERCE_SHOWCASE" && $2 == "1" { print; next }
+    $1 == "COMMERCE_SHOWCASE_MODE" && ($2 == "rules" || $2 == "bedrock") { print; next }
+    $1 ~ /^(COMMERCE_SHOWCASE_PASSWORD|COMMERCE_APPROVAL_LINK_SECRET|COMMERCE_INTEGRATION_SECRET)$/ && $2 ~ /^[[:xdigit:]]+$/ && length($2) >= 32 { print; next }
     $1 == "LANGFUSE_BASE_URL" && $2 == "https://cloud.langfuse.com" { print; next }
     $1 == "LANGFUSE_PUBLIC_KEY" && $2 ~ /^pk-lf-[[:alnum:]-]+$/ { print; next }
     $1 == "LANGFUSE_SECRET_KEY" && $2 ~ /^sk-lf-[[:alnum:]-]+$/ { print; next }
@@ -188,6 +198,9 @@ else
       if (!seen["POSTGRES_PASSWORD"] || (!public_host && !seen["COMMERCE_STAFF_PASSWORD"])) exit 1
       keys = seen["LANGFUSE_BASE_URL"] + seen["LANGFUSE_PUBLIC_KEY"] + seen["LANGFUSE_SECRET_KEY"]
       if ((keys && keys != 3) || (seen["LANGFUSE_SAMPLE_RATE"] && !keys)) exit 1
+      # The owner showcase needs all three secrets, and the secrets mean nothing without it.
+      secrets = seen["COMMERCE_SHOWCASE_PASSWORD"] + seen["COMMERCE_APPROVAL_LINK_SECRET"] + seen["COMMERCE_INTEGRATION_SECRET"]
+      if (seen["COMMERCE_SHOWCASE"] ? secrets != 3 : (secrets || seen["COMMERCE_SHOWCASE_MODE"])) exit 1
     }
   ' > "$candidate" || { echo "Invalid runtime environment assignments for the selected release mode." >&2; exit 2; }
   printf 'DECISIONOPS_APP_IMAGE=%s\nDECISIONOPS_WEB_IMAGE=%s\n' "$1" "$2" >> "$candidate"
@@ -220,8 +233,11 @@ else
       fi
       printf 'COMMERCE_PUBLIC_BEDROCK=%s\n' "$bedrock" >> "$candidate"
     fi
+    if [[ $(setting "$candidate" COMMERCE_SHOWCASE) == 1 ]]; then
+      printf 'COMPOSE_PROFILES=showcase\n' >> "$candidate"
+    fi
     metadata_disabled=true
-    if [[ "$bedrock" == 1 && ${DECISIONOPS_REHEARSAL:-0} != 1 ]]; then
+    if [[ ( "$bedrock" == 1 || $(setting "$candidate" COMMERCE_SHOWCASE_MODE) == bedrock ) && ${DECISIONOPS_REHEARSAL:-0} != 1 ]]; then
       metadata_disabled=false
     fi
     {
@@ -253,6 +269,10 @@ if [[ -f "$active" ]]; then
   check_release "$candidate"
 else
   compose "$candidate" run --rm --no-deps migrate
+fi
+if [[ $(setting "$candidate" COMMERCE_SHOWCASE) == 1 ]]; then
+  # The owner's showcase store has its own schema: create it, migrate it and seed it once.
+  compose "$candidate" run --rm --no-deps showcase-setup
 fi
 
 switching=1
