@@ -119,7 +119,7 @@ in `docs/operations.md`), then confirm the new run is green.
 - New machine: `make setup`, then `npx --prefix frontend playwright install chromium`. On macOS, `.python-version`
   may name a patch release your uv cannot fetch; export `UV_PYTHON=/opt/homebrew/bin/python3.12` (or another 3.12)
   in every shell and tmux command instead of editing the pin. Scripts must run on macOS bash 3.2.
-- Copilot visual and layout checks (mocked API, no paid calls): `npm --prefix frontend run test:copilot`. The
+- Copilot visual and layout checks (mocked API, no paid calls): `npm --prefix frontend run test:copilot`. Screenshots go through `copilot-tests/stable-shot.ts`: the element is compared at its baseline's size and is snapped to whole pixels, a height within 3 px of the baseline passes, a larger change fails with both sizes in the message. The
   screenshot baselines are Linux ones: refresh them only in the official image, never on macOS, with
   `docker run --rm --ipc=host -v "$PWD/frontend":/src:ro -v /tmp/out:/out mcr.microsoft.com/playwright:v<version of @playwright/test>-noble`
   (copy `frontend` to a scratch directory, `npm ci`, `vite build`, `playwright test --config playwright.copilot.config.ts --update-snapshots`).

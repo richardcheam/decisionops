@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi } from './fixtures';
 import { hiddenButtons, layoutProblems } from './layout';
+import { expectStableShot } from './stable-shot';
 
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } };
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
@@ -76,7 +77,7 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
         // Centre the card so the sticky header never covers its top in the screenshot.
         await card.evaluate(element => element.scrollIntoView({ block: 'center' }));
         await composer(page, false);
-        await expect(card).toHaveScreenshot(`${name}-${device}.png`);
+        await expectStableShot(page, card, `${name}-${device}.png`);
         await composer(page, true);
       }
       await say(page, 'Break something');
@@ -84,8 +85,8 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       await expect(failure.getByRole('button', { name: 'Retry' })).toBeVisible();
       await expect(failure).not.toContainText(/Traceback|Exception|stack/i);
       await composer(page, false);
-      await expect(failure).toHaveScreenshot(`error-${device}.png`);
-      await expect(page.getByRole('complementary', { name: 'Agent activity' })).toHaveScreenshot(`activity-${device}.png`);
+      await expectStableShot(page, failure, `error-${device}.png`);
+      await expectStableShot(page, page.getByRole('complementary', { name: 'Agent activity' }), `activity-${device}.png`);
       await composer(page, true);
       await checkLayout(page);
       expect(console.filter(text => /Content Security Policy|Refused to load/i.test(text))).toEqual([]);
@@ -98,7 +99,7 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       await expect(dialog.getByRole('radio', { name: 'Shadow' })).toHaveAttribute('aria-checked', 'true');
       await expect(dialog.getByLabel('Limit per case in euros')).toHaveValue('30');
       await expect(dialog.getByRole('button', { name: 'Save' })).toBeInViewport();
-      await expect(dialog).toHaveScreenshot(`policy-panel-${device}.png`);
+      await expectStableShot(page, dialog, `policy-panel-${device}.png`);
       expect(await layoutProblems(page, 'dialog')).toEqual([]);
       await dialog.getByRole('radio', { name: 'On' }).click();
       await expect(dialog.getByText('The policy approves eligible cases')).toBeVisible();
