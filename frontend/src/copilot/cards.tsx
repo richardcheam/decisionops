@@ -80,7 +80,9 @@ function Investigation({ card, request, refresh }: { card: InvestigationCard } &
 function Evidence({ card }: { card: EvidenceCard }) {
   const carrier = card.carrier && !Array.isArray(card.carrier) ? card.carrier : null;
   return <section className="cp-card" aria-label={"Evidence " + card.order}>
-    <h3>Evidence {!card.evidence_current && <Tag tone="amber">refresh before relying on it</Tag>}</h3>
+    <h3>Evidence {card.recorded_at_creation
+      ? <Tag tone="blue">as checked before it was created</Tag>
+      : !card.evidence_current && <Tag tone="amber">refresh before relying on it</Tag>}</h3>
     <dl className="cp-facts">
       {card.customer && <><dt>Customer</dt><dd>{card.customer}{card.city && " · " + card.city}</dd></>}
       {card.items.map(item => <FactRow key={item.variant} label="Item"
@@ -140,7 +142,11 @@ function Proposal({ card, request, refresh }: { card: ProposalCard } & Pick<Prop
     {card.undo_due_at && <p className="cp-hint cp-after">The approval policy confirms at {shortDate(card.undo_due_at)} unless someone undoes it.</p>}
     {card.notice && !card.created && <p className="cp-hint cp-after" role="note">{card.notice}</p>}
     {!card.can_approve && !card.created && <p className="cp-hint cp-after">An approver must approve and confirm this proposal.</p>}
-    <p className="cp-hint cp-after">Nothing is created until you confirm. The agent cannot change this proposal after approval.</p>
+    <p className="cp-hint cp-after">{card.created
+      ? "Created. The conditions above are the ones checked before it was created; later records do not change them."
+      : approved
+        ? "Approved, not created yet. Nothing is created until you confirm."
+        : "Nothing is created until you approve and then confirm. The agent cannot change this proposal after approval."}</p>
     {error && <p className="cp-error" role="alert">{error}</p>}
   </section>;
 }

@@ -293,9 +293,13 @@ def view(c, case_id, *, include_policy_citation=False):
     from decisionops.agents.tools import DEPENDENCIES, read_tool
     from decisionops.domain.read_tools import AssessmentRequest
 
+    # Once the replacement exists, creating it changed stock and compensation records on purpose.
+    # The run is then the record of what was checked before creation: re-reading it against the
+    # post-creation records would show "not checked" next to a created result.
+    settled = case["status"] == "executed" and not historical
     fresh = History(run["request"])
     for tool in DEPENDENCIES:
-        if not history.active(tool):
+        if settled or not history.active(tool):
             continue
         try:
             before = history.select(tool, now)
@@ -389,6 +393,7 @@ def view(c, case_id, *, include_policy_citation=False):
         "generation": run["generation"],
         "historical": historical,
         "evidence_current": not changed,
+        "settled": settled,
         "planned_checks": [
             "Bind order and policy",
             "Check shipment and carrier",
