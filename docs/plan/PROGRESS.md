@@ -1278,3 +1278,12 @@ Passes serially
   taller 17/17, 3.4 px taller fails ("proposal-mobile.png: expected about 318x293, the element is 318.0x296.4"), 18 px taller fails on
   the first card with both sizes. Fractional clips were tried and were not repeatable between runs; rounded clips plus snapping were.
   All baselines were regenerated once with the helper.
+
+- **M19-A (grounded replies), branch `roadmap/m19-a-grounded-replies`.** `decisionops/chat/grounding.py`: the model phrases, code decides.
+  A fact sheet is built from the turn's cards (ids, hashes and customer-written/photo text pruned) plus code facts (where each case
+  stands, the queue with how many wait for a person); the composer sees only that sheet; `verify` rejects a reply naming an order,
+  case, amount, currency, date, count (digits and number words, EN/FR), condition, status or clause not in the sheet; a rejected,
+  failed or empty reply falls back to the standard wording, and the "Reply check" step and `grounding` field on the turn record it.
+  Refused turns, turns without a model and unknown-order turns never compose. Tests: `tests/test_grounding.py` (25, verifier first),
+  `tests/test_grounded_turns.py` (6 real turns with a fake model). Live check, Nova Micro, 3 conversations (queue EN, queue FR, "what
+  is the issue with FR-10504 order?"): all verified, $0.000063 (`results/m19-a-live-probe/`). AGENTS.md invariant added.
