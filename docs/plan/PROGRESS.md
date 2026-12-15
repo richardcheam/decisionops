@@ -1270,3 +1270,11 @@ Passes serially
   state-appropriate text under a proposal (created / approved / open); the activity panel's first step reads "Your request: ..."
   instead of "chose no tool"; batch rows say "Not checked yet: compensation history, stock. Open the case to decide." Tests:
   `tests/test_copilot_consistency.py` (fails on the old worker). Baseline refreshed in the amd64 image: `proposal-mobile`.
+
+- **M19 Part 0b (stable visual checks), branch `roadmap/m19-0b-visual-stable`.** The Copilot screenshot checks failed CI on one pixel of
+  height (two rounds spent). They now go through `frontend/copilot-tests/stable-shot.ts`: the element is clipped at the baseline's own
+  integer size and snapped to whole pixels, and passes while its height is within 3 px of the baseline (`maxDiffPixelRatio` 0.03 for
+  the border rows that can fall outside). Measured in the amd64 image on the regenerated baselines: unchanged 17/17, every card 1 px
+  taller 17/17, 3.4 px taller fails ("proposal-mobile.png: expected about 318x293, the element is 318.0x296.4"), 18 px taller fails on
+  the first card with both sizes. Fractional clips were tried and were not repeatable between runs; rounded clips plus snapping were.
+  All baselines were regenerated once with the helper.

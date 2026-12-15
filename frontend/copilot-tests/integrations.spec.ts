@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectStableShot } from './stable-shot';
 import { mockApi, mockIntegrations } from './fixtures';
 import { layoutProblems } from './layout';
 
@@ -27,7 +28,7 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       await expect(dialog.getByRole('list', { name: 'Agent keys' })).toContainText('Claude Code on my laptop');
       await expect(dialog.getByRole('list', { name: 'Agent keys' })).toContainText('revoked');
       await expect(dialog.getByRole('list', { name: 'Recent webhook deliveries' })).toContainText('proposal.ready');
-      await expect(dialog).toHaveScreenshot(`integrations-${device}.png`);
+      await expectStableShot(page, dialog, `integrations-${device}.png`);
       expect(await layoutProblems(page, 'dialog')).toEqual([]);
     });
 
@@ -43,7 +44,7 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       await expect(dialog.getByText('Shown once.')).toBeVisible();
       await expect(dialog.locator('pre').first()).toContainText('Bearer dok_FICTIONAL_secret_shown_once_0000');
       await expect(dialog.getByRole('list', { name: 'Agent keys' })).toContainText('read + investigate');
-      await expect(dialog).toHaveScreenshot(`integrations-new-key-${device}.png`);
+      await expectStableShot(page, dialog, `integrations-new-key-${device}.png`);
       await dialog.getByRole('button', { name: 'I have saved it' }).click();
       await expect(secret).toHaveCount(0);
       // Reopened, the secret is gone and the config shows a placeholder.
