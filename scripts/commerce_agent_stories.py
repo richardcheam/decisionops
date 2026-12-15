@@ -5,7 +5,8 @@ keyed agent MCP server (all started by `scripts/commerce_delivery_local.py --age
 
 1. MCP client story. A scripted MCP client with a delegated key asks what needs attention,
    investigates FR-10501, receives a proposal with a one-time approval link, an approver approves
-   it in a real browser (Playwright), a person confirms it separately, and the case resolves.
+   it in a real browser (Playwright), the same approver then presses a separate "Confirm and create"
+   button (its own request), and the case resolves.
 2. Webhook story. A script plays a helpdesk: signed intake messages arrive, the case opens and is
    investigated (a manager switched webhook auto-investigation on), and `proposal.ready` and
    `case.needs_triage` arrive at a local webhook receiver that prints each event.
@@ -192,7 +193,8 @@ def mcp_story(api, mcp_url, web_url, browser=True):
     else:  # the same two requests the page makes, for machines without a browser
         token = link.rsplit("/", 1)[1]
         api.call("GET", "/api/approval-links/" + token)
-        api.call("POST", "/api/approval-links/approve", {"token": token})
+        approved_link = api.call("POST", "/api/approval-links/approve", {"token": token})
+        confirm_token = approved_link["confirm_token"]
     step("approved by an approver from the link")
 
     def approved():
@@ -205,11 +207,10 @@ def mcp_story(api, mcp_url, web_url, browser=True):
     after = until("the approval to show", approved, 30)
     if after["created"]:
         raise SystemExit("Approving created something: creation must be a separate confirmation")
-    api.call(
-        "POST",
-        f"/api/cases/{after['case_id']}/execute",
-        {"operation_id": after["operation_id"]},
-    )
+    if browser:  # the page's second button, "Confirm and create", was clicked in the browser
+        pass
+    else:  # the same second request the page makes, with the token the approval returned
+        api.call("POST", "/api/approval-links/confirm", {"token": confirm_token})
     step("confirmed by a person (a separate action)")
 
     def resolved():

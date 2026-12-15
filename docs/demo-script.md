@@ -16,7 +16,7 @@ The recording follows this order. Each step names its shot; the details are belo
 3. **The same agents from an MCP client (about 60 s).** In Claude Desktop ([setup](mcp-clients.md)):
    "What needs my attention?", "Investigate FR-10502", "Give me the approval link". Open the link in
    the browser, press **Approve this proposal**, say that Claude had no such tool and approving
-   created nothing, then confirm in the Copilot.
+   created nothing, then press the second button, **Confirm and create**, on the same page.
 4. **Webhook intake (about 40 s).** Run `scripts/commerce_agent_stories.py` (or show its output): a
    helpdesk message arrives signed, the case opens, `proposal.ready` is printed by the receiver
    with its approval link. Show a French damaged-parcel message landing in "needs triage" rather

@@ -438,3 +438,82 @@ def test_the_approval_page_names_a_check_the_shop_connection_cannot_make(copilot
     assert page.status_code == 200
     assert page.text.count("Not checked for this store") == 1  # one line
     assert "refunds and replacements already made at the shop" in page.text
+
+
+def executions(engine):
+    """Queued or finished jobs that create something (the confirmation step)."""
+    with engine.connect() as c:
+        return c.scalar(
+            sa.select(sa.func.count()).select_from(db.jobs).where(db.jobs.c.action == "execute")
+        )
+
+
+def test_confirming_in_the_browser_is_a_second_separate_human_step(copilot_app):
+    engine, api = copilot_app
+    case_id, _, token, _ = approver_link(engine, api)
+    approve, confirm = "/api/approval-links/approve", "/api/approval-links/confirm"
+
+    # The page is two buttons' worth of script, no inline code, and the second appears only after the first.
+    script = api.get("/api/approval-links/page.js", headers=MANAGER).text
+    assert "Confirm and create" in script and "/api/approval-links/confirm" in script
+    page = api.get(f"/api/approval-links/{token}", headers=MANAGER).text
+    assert "<script>" not in page and "Confirm and create" in page.split("<form")[0]
+
+    # A proposal link cannot confirm, and nothing exists before a person approves.
+    assert api.post(confirm, headers=MANAGER, json={"token": token}).status_code == 409
+    assert executions(engine) == 0
+
+    approved = api.post(approve, headers=MANAGER, json={"token": token})
+    assert approved.status_code == 200, approved.text
+    confirm_token = approved.json()["confirm_token"]
+    counts = writes(engine)
+    # Approving still creates nothing: no operation, no job, no replacement order.
+    assert counts["commerce_operations"] == 0 and executions(engine) == 0
+    assert counts["commerce_replacement_orders"] == 0
+
+    # The confirmation token cannot approve, and a tampered one is refused.
+    assert api.post(approve, headers=MANAGER, json={"token": confirm_token}).status_code == 409
+    assert (
+        api.post(confirm, headers=MANAGER, json={"token": confirm_token[:-3] + "AAA"}).status_code
+        == 404
+    )
+    body = {"token": confirm_token}
+    assert api.post(confirm, json=body).status_code == 401
+    assert api.post(confirm, headers=STAFF, json=body).status_code == 403
+    assert api.post(confirm, headers=MANAGER, content=b"token=x").status_code == 415
+    forged = {**MANAGER, "Origin": "https://evil.example"}
+    assert api.post(confirm, headers=forged, json=body).status_code == 403
+    assert executions(engine) == 0
+
+    done = api.post(confirm, headers=MANAGER, json=body)
+    assert done.status_code == 202, done.text
+    assert done.json()["status"] == "confirmed" and done.json()["case_id"] == case_id
+    assert executions(engine) == 1
+    # One time only.
+    assert api.post(confirm, headers=MANAGER, json=body).status_code == 409
+    assert executions(engine) == 1
+    # It queued exactly the approved operation (the execution worker, covered elsewhere, creates it).
+    card = api.get(f"/api/copilot/cases/{case_id}", headers=MANAGER).json()["cards"][-1]
+    with engine.connect() as c:
+        job = c.execute(sa.select(db.jobs).where(db.jobs.c.action == "execute")).mappings().one()
+    assert job["case_id"] == case_id and job["operation_id"] == card["operation_id"]
+
+
+def test_a_confirmation_link_goes_stale_if_the_case_is_decided_elsewhere(copilot_app):
+    engine, api = copilot_app
+    case_id, _, token, _ = approver_link(engine, api)
+    approved = api.post("/api/approval-links/approve", headers=MANAGER, json={"token": token})
+    confirm_token = approved.json()["confirm_token"]
+    card = api.get(f"/api/copilot/cases/{case_id}", headers=MANAGER).json()["cards"][-1]
+    # The regular route confirms first; the link must not queue a second creation.
+    assert (
+        api.post(
+            f"/api/cases/{case_id}/execute",
+            headers=MANAGER,
+            json={"operation_id": card["operation_id"]},
+        ).status_code
+        == 202
+    )
+    again = api.post("/api/approval-links/confirm", headers=MANAGER, json={"token": confirm_token})
+    assert again.status_code == 202  # the same in-flight job, not a second one
+    assert executions(engine) == 1

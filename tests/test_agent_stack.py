@@ -112,4 +112,6 @@ def test_the_approval_page_has_no_inline_script_or_style():
     assert "<script>" not in html and "<style>" not in html and "style=" not in html
     assert '<script src="/api/approval-links/page.js">' in html
     assert 'href="/api/approval-links/page.css"' in html
-    assert "fetch('/api/approval-links/approve'" in agent_access.APPROVE_JS
+    script = agent_access.APPROVE_JS
+    assert "'/api/approval-links/approve'" in script and "'/api/approval-links/confirm'" in script
+    assert "fetch(path" in script and "innerHTML" not in script  # text only, never markup

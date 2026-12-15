@@ -185,8 +185,9 @@ to the address the shop holds at that moment.
 3. An approver signs in (the demo uses Basic login; production would put the page behind your
    SSO/OIDC) and presses **Approve this proposal**. That is a `POST` with JSON, an Origin check and
    the one-time token as CSRF protection. It binds the approval to the exact proposal.
-4. **Confirmation is a separate action** (`POST /api/cases/{id}/execute`, or the button in the
-   Copilot). Only then is the replacement or refund created, after the order is re-read.
+4. **Confirmation is a separate action**: the page's second button, **Confirm and create**
+   (`POST /api/approval-links/confirm` with a new one-time token that only the approval returns, the same
+   Origin and JSON checks), `POST /api/cases/{id}/execute`, or the button in the Copilot. Only then is the replacement or refund created, after the order is re-read.
 5. The result is recorded with its actor: `staff:<user>`, `mcp:<key id>` (starts only),
    `webhook:<key id>` (starts only) or `policy:<version>` (a manager's policy, inside an undo window).
 

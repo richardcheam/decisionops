@@ -117,6 +117,30 @@ def check_current(c, row):
     return case
 
 
+def check_confirmable(c, row):
+    """The approved proposal this confirmation link was minted for, still waiting to be created.
+
+    Returns the case and the approved operation ID. A confirmation link only exists after a person
+    approved through a proposal link; it can neither approve nor be used for anything else.
+    """
+    from decisionops.domain.cases import show_case
+
+    case = show_case(c, row["case_id"])
+    proposal, approval = case.get("proposal"), case.get("approval")
+    if (
+        row["kind"] != "confirm"
+        or not proposal
+        or not approval
+        or not approval.get("operation_id")
+        or proposal["id"] != row["proposal_id"]
+        or proposal["content_hash"] != row["content_hash"]
+        or case["generation"] != row["generation"]
+        or case["status"] in ("executed", "rejected", "escalated")
+    ):
+        raise LinkRefused("stale", "This proposal changed or was already created")
+    return case, approval["operation_id"]
+
+
 def consume(c, row, by, now=None):
     done = c.execute(
         db.approval_links.update()

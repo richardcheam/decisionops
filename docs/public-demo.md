@@ -12,9 +12,13 @@ only.
 The owner runs the AWS commands after checking the plan. The public stack uses
 its own Terraform state and SSH key in Stockholm.
 
+Pick the release by commit, not by tag: a commit on `main` whose CI is green. Tags are only labels, and the
+publish and release steps below are pinned to the full SHA.
+
 ```bash
 git fetch origin main --tags
-git checkout v1.0-rc
+RELEASE_SHA=<the full 40-character SHA of the chosen commit on main>
+git checkout --detach "$RELEASE_SHA"
 cd infra/terraform/public
 cp terraform.tfvars.example terraform.tfvars
 aws ssm get-parameter --region eu-north-1 \
@@ -72,12 +76,13 @@ public traces redact free text.
 sudo install -d -o "$USER" /opt/decisionops
 git clone https://github.com/richardcheam/decisionops /opt/decisionops
 cd /opt/decisionops
-git checkout --detach v1.0-rc
+RELEASE_SHA=<the same full SHA you published>
+git checkout --detach "$RELEASE_SHA"
+test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
 umask 077
 test -e "$HOME/decisionops-runtime.env" ||
   printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > "$HOME/decisionops-runtime.env"
 
-RELEASE_SHA=$(git rev-parse HEAD)
 HOSTNAME_PUBLIC="<static-ip>.sslip.io"
 APP_IMAGE="<app-reference-from-GHCR-job-summary>"
 WEB_IMAGE="<web-reference-from-GHCR-job-summary>"
@@ -161,14 +166,12 @@ claude mcp remove decisionops-showcase    # when done; also: showcase revoke KEY
 **Claude Desktop** uses the same HTTPS endpoint through `mcp-remote`, with no `--allow-http`; see the config in
 [mcp-clients.md](mcp-clients.md#connecting-to-the-public-deployment-instead-https). The
 approval link it hands back opens `https://<host>/api/approval-links/...`: sign in as `owner` with
-the showcase password and press **Approve this proposal**. That approves and creates nothing. Confirm
-the creation as `owner`:
-
-```bash
-curl -fsS -u "owner:$SHOWCASE_PASSWORD" -H 'Content-Type: application/json' \
-  -H "Origin: https://$HOSTNAME_PUBLIC" -d '{"operation_id":"OP-..."}' \
-  "https://$HOSTNAME_PUBLIC/api/cases/<case id>/execute"
-```
+the showcase password and press **Approve this proposal**. That approves and creates nothing. Only then
+does the page show a second, separate button, **Confirm and create** (its own request, with a new
+one-time token, the same Origin and JSON checks and the same `owner` login). Press it to create the
+replacement. The whole story completes in the browser; creation is still a separate human action.
+The same step is available as `POST /api/approval-links/confirm` (the body is the `confirm_token` the
+approval returned) or from the case in the Copilot.
 
 Production would put the approval page behind your single sign-on (OIDC); the one-time token, the
 Origin check and the rule that opening a link approves nothing stay the same.
@@ -225,6 +228,113 @@ the first case. Check `/status` after the investigation to see whether
 Bedrock responded. A model fallback leaves the investigation and approval flow
 available. Local rehearsal uses synthetic data and a local CA. It does not
 verify public ACME issuance or the account's Bedrock access.
+
+## Release with a database migration
+
+Most releases change no schema. Some do: migration `0039` (the **Confirm and create** step on the approval
+page) widens one check constraint, and a later release can add more. `release.sh` applies migrations on the
+**first** deployment only. On later releases it checks that the installed revision of the main schema equals the
+head of the new image, and **refuses** (restoring the previous release) when it does not, so a release with a new
+migration needs the steps below. The owner showcase has its own schema; `release.sh` upgrades that one itself
+(`showcase-setup` runs `alembic upgrade head` there), and new visitor sandboxes are built at the current head.
+
+Everything here is run on the host as the deploy user, from `/opt/decisionops`, after the
+[release checkout](#set-up-the-host-and-release). Nothing here creates or changes AWS resources except the
+optional snapshot, which is an owner-run command with your admin profile.
+
+```bash
+cd /opt/decisionops
+compose=(docker compose --env-file .env.production -f deploy/production/compose.prod.yaml)
+RELEASE_SHA=<the full SHA you published>      # the release checked out and published
+APP_IMAGE="<app-reference-from-GHCR-job-summary>"
+WEB_IMAGE="<web-reference-from-GHCR-job-summary>"
+HOSTNAME_PUBLIC="<static-ip>.sslip.io"
+```
+
+**1. Does this release have a migration?** Compare the installed revisions with the new image's head. Equal means
+no migration: skip to the normal release command and ignore the rest of this section.
+
+```bash
+psql_db() { "${compose[@]}" exec -T database psql -U decisionops -d decisionops -Atqc "$1"; }
+INSTALLED=$(psql_db 'SELECT version_num FROM alembic_version')
+INSTALLED_SHOWCASE=$(psql_db 'SELECT version_num FROM showcase.alembic_version' || true)
+NEW_HEAD=$(DECISIONOPS_APP_IMAGE="$APP_IMAGE" "${compose[@]}" run --rm --no-deps migrate alembic heads | awk 'NF { print $1 }')
+echo "installed=$INSTALLED showcase=$INSTALLED_SHOWCASE new_head=$NEW_HEAD"
+```
+
+**2. Back up first, and prove the backup reads.** Keep a copy off the host and another on it. The upload uses the
+backup profile from [operations.md](operations.md#backup-restore-and-rotation-human-run).
+
+```bash
+AWS_PROFILE=decisionops-backup DECISIONOPS_BACKUP_BUCKET="$BACKUP_BUCKET" bash deploy/production/backup.sh
+umask 077
+BACKUP="$HOME/pre-release-$(date -u +%Y%m%dT%H%M%SZ)-$INSTALLED.dump"
+"${compose[@]}" exec -T database pg_dump -U decisionops -Fc decisionops > "$BACKUP"
+"${compose[@]}" exec -T database pg_restore --list < "$BACKUP" > /dev/null && ls -l "$BACKUP"
+```
+
+Optional, from your workstation with the admin profile (a whole-disk recovery point; `INSTANCE` as in
+[Run the instance only when needed](#run-the-instance-only-when-needed)):
+
+```bash
+VOLUME=$(aws ec2 describe-instances --instance-ids "$INSTANCE" --region eu-north-1 \
+  --query 'Reservations[0].Instances[0].BlockDeviceMappings[0].Ebs.VolumeId' --output text)
+aws ec2 create-snapshot --volume-id "$VOLUME" --region eu-north-1 --description "before $RELEASE_SHA"
+```
+
+**3. Pause the app, then migrate the main schema with the new image.** Readiness checks the *exact* schema
+revision, so the old release reports not-ready as soon as the schema moves (and the new one is not ready until it
+has). Plan a short outage (a few minutes) and run steps 3 and 4 back to back, so visitors see the site as
+unavailable only briefly. No data is lost: the app is stopped, the database keeps running.
+
+```bash
+"${compose[@]}" stop frontend api reranker staff-investigator showcase-api agent-mcp webhook-worker showcase-investigator showcase-worker
+DECISIONOPS_APP_IMAGE="$APP_IMAGE" "${compose[@]}" run --rm --no-deps migrate
+psql_db 'SELECT version_num FROM alembic_version'      # must now equal $NEW_HEAD
+```
+
+**4. Release as usual.** The script now sees matching revisions, upgrades the showcase schema, starts the new
+images and checks readiness. If readiness fails it tries to restore the previous images, which cannot become
+ready on the new schema: go to *Roll back* below.
+
+```bash
+bash deploy/production/release.sh --require-sha "$RELEASE_SHA" \
+  --public "$HOSTNAME_PUBLIC" "$APP_IMAGE" "$WEB_IMAGE" < "$HOME/decisionops-runtime.env"
+```
+
+**5. Verify.**
+
+```bash
+psql_db 'SELECT version_num FROM alembic_version'                 # equals $NEW_HEAD
+psql_db 'SELECT version_num FROM showcase.alembic_version'        # equals $NEW_HEAD
+"${compose[@]}" ps                                                # every service Up / healthy
+curl -fsS "https://$HOSTNAME_PUBLIC/ready"
+```
+
+Then walk the story that the migration affects. For `0039`: with a showcase key, investigate FR-10502, open the
+approval link as `owner`, press **Approve this proposal** (nothing is created), then **Confirm and create**.
+Run the [public URL checks](#verify-the-public-url) and glance at `docker stats --no-stream` against the
+[memory limits](#memory-and-instance-size).
+
+**6. Roll back.** Either the release failed readiness or it went live and you want the previous one back. The
+previous images only run on the previous schema, and `release.sh --rollback` refuses while the schema differs, so:
+stop the app, downgrade **using the new image** (the old one does not know the new revision), then roll back the
+images.
+
+```bash
+"${compose[@]}" stop frontend api reranker staff-investigator showcase-api agent-mcp webhook-worker showcase-investigator showcase-worker
+DECISIONOPS_APP_IMAGE="$APP_IMAGE" "${compose[@]}" run --rm --no-deps migrate alembic downgrade "$INSTALLED"
+DECISIONOPS_APP_IMAGE="$APP_IMAGE" "${compose[@]}" run --rm --no-deps showcase-setup alembic downgrade "$INSTALLED_SHOWCASE"
+bash deploy/production/release.sh --rollback
+psql_db 'SELECT version_num FROM alembic_version'                 # equals $INSTALLED again
+```
+
+- The `0039` downgrade deletes unused confirmation links (they only exist between an approval and its
+  confirmation) and restores the earlier constraint. A downgrade that drops data says so in that
+  migration's `downgrade()`: read it before running.
+- *Data is wrong or missing.* Do not downgrade. Treat it as a recovery decision: stage the backup in a new
+  database as in [operations.md](operations.md#backup-restore-and-rotation-human-run), inspect it, and reconcile
+  completed business actions (replacements, claims) before starting workers on restored data.
 
 ## Memory and instance size
 
