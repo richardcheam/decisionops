@@ -1,4 +1,4 @@
-"""The production Compose memory limits follow the saved measurement (results/m17h-memory).
+"""The production Compose memory limits follow the saved measurement (results/m17i-memory).
 
 A limit below the measured peak would get a service killed under the live site's own workload; a
 service without a limit could starve the rest. Re-measure with deploy/production/memory-load.sh (see
@@ -13,7 +13,7 @@ import subprocess
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SUMMARY = ROOT / "results/m17h-memory/summary.json"
+SUMMARY = ROOT / "results/m17i-memory/summary.json"
 MIB = 1024 * 1024
 
 
@@ -78,3 +78,22 @@ def test_the_caps_together_stay_within_memory_and_swap_of_the_recommended_host()
     running = [name for name in services if name not in {"migrate", "showcase-setup", "worker"}]
     total = sum(int(services[name]["mem_limit"]) for name in running) / MIB
     assert total <= 4096 + 2048 - 820, f"the limits add up to {total:.0f} MiB"
+
+
+def test_idle_stack_is_under_one_gib_and_the_reranker_gives_its_memory_back():
+    """M17-I targets: the idle stack stays under about 1.0 GiB of containers, and the reranker service
+    (about 0.5 GiB while the model is loaded) is back near its empty size after the idle period."""
+    summary = json.loads(SUMMARY.read_text())
+    assert summary["peak_total_by_phase_mib"]["idle"] <= 1024
+    phases = summary["per_phase_peak_mib"]["reranker"]
+    assert phases["burst"] > 300, "the burst must actually have loaded the model"
+    assert phases["end"] <= 120, "the idle unload should return the model's memory"
+
+
+def test_the_burst_peak_is_recorded_honestly():
+    """The burst peak (reranker loaded) is not under 1.4 GiB: the page must say so, and t3.small must
+    not be the default, until a re-measurement changes both."""
+    summary = json.loads(SUMMARY.read_text())
+    assert summary["peak_total_mib"] > 1.4 * 1024
+    variables = (ROOT / "infra/terraform/public/variables.tf").read_text()
+    assert 'default     = "c7i-flex.large"' in variables

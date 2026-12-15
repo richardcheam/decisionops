@@ -1,0 +1,244 @@
+{
+  "containers": [
+    {
+      "service": "agent-mcp",
+      "peak_mib": 105,
+      "peak_phase": "end",
+      "cgroup_peak_mib": 107,
+      "limit_mib": 256
+    },
+    {
+      "service": "api",
+      "peak_mib": 230,
+      "peak_phase": "burst",
+      "cgroup_peak_mib": 233,
+      "limit_mib": 384
+    },
+    {
+      "service": "database",
+      "peak_mib": 203,
+      "peak_phase": "burst",
+      "cgroup_peak_mib": 266,
+      "limit_mib": 512
+    },
+    {
+      "service": "frontend",
+      "peak_mib": 23,
+      "peak_phase": "unloaded",
+      "cgroup_peak_mib": 24,
+      "limit_mib": 128
+    },
+    {
+      "service": "reranker",
+      "peak_mib": 508,
+      "peak_phase": "unloaded",
+      "cgroup_peak_mib": 565,
+      "limit_mib": 640
+    },
+    {
+      "service": "showcase-api",
+      "peak_mib": 429,
+      "peak_phase": "burst",
+      "cgroup_peak_mib": 448,
+      "limit_mib": 768
+    },
+    {
+      "service": "showcase-investigator",
+      "peak_mib": 90,
+      "peak_phase": "unloaded",
+      "cgroup_peak_mib": 98,
+      "limit_mib": 256
+    },
+    {
+      "service": "showcase-worker",
+      "peak_mib": 82,
+      "peak_phase": "unloaded",
+      "cgroup_peak_mib": 90,
+      "limit_mib": 192
+    },
+    {
+      "service": "staff-investigator",
+      "peak_mib": 128,
+      "peak_phase": "reranker",
+      "cgroup_peak_mib": 137,
+      "limit_mib": 256
+    },
+    {
+      "service": "webhook-worker",
+      "peak_mib": 42,
+      "peak_phase": "end",
+      "cgroup_peak_mib": 44,
+      "limit_mib": 128
+    }
+  ],
+  "sum_of_container_peaks_mib": 1840,
+  "peak_total_mib": 1818,
+  "peak_total_phase": "burst",
+  "peak_total_by_phase_mib": {
+    "idle": 773,
+    "visitors": 956,
+    "mcp-intake": 978,
+    "photos": 1286,
+    "reranker": 1489,
+    "burst": 1818,
+    "cooldown": 1415,
+    "unloaded": 1436,
+    "end": 1006
+  },
+  "vm_used_peak_mib": 2872,
+  "vm_other_than_containers_mib": {
+    "median": 853,
+    "max": 1071
+  },
+  "exec": {
+    "showcase-api:photos": "{'photos': 78, 'pixels': 25000000, 'bytes_each': 404554, 'rss_before_mib': 56, 'process_peak_rss_mib': 345}",
+    "api:reranker": "{'passages_scored': 2035, 'rss_before_model_mib': 66, 'rss_model_loaded_mib': 67, 'rss_after_scoring_mib': 76, 'process_peak_rss_mib': 76}"
+  },
+  "stories": {
+    "visitor_ok": 7,
+    "visitor_total": 7,
+    "visitor_replacements_created": 7,
+    "burst_visitor_ok": 7,
+    "burst_visitor_total": 7,
+    "mcp_intake_ok": 4,
+    "burst_mcp_intake_ok": 4,
+    "errors": []
+  },
+  "reranker_enabled": true,
+  "per_phase_peak_mib": {
+    "agent-mcp": {
+      "burst": 105,
+      "cooldown": 105,
+      "end": 105,
+      "idle": 102,
+      "mcp-intake": 103,
+      "photos": 103,
+      "reranker": 104,
+      "unloaded": 105,
+      "visitors": 103
+    },
+    "api": {
+      "burst": 230,
+      "cooldown": 169,
+      "end": 178,
+      "idle": 114,
+      "mcp-intake": 163,
+      "photos": 187,
+      "reranker": 222,
+      "unloaded": 178,
+      "visitors": 164
+    },
+    "database": {
+      "burst": 203,
+      "cooldown": 186,
+      "end": 183,
+      "idle": 82,
+      "mcp-intake": 176,
+      "photos": 177,
+      "reranker": 196,
+      "unloaded": 186,
+      "visitors": 175
+    },
+    "frontend": {
+      "burst": 20,
+      "cooldown": 19,
+      "end": 23,
+      "idle": 18,
+      "mcp-intake": 19,
+      "photos": 19,
+      "reranker": 19,
+      "unloaded": 23,
+      "visitors": 19
+    },
+    "reranker": {
+      "burst": 496,
+      "cooldown": 495,
+      "end": 78,
+      "idle": 62,
+      "mcp-intake": 62,
+      "photos": 62,
+      "reranker": 495,
+      "unloaded": 508,
+      "visitors": 62
+    },
+    "showcase-api": {
+      "burst": 429,
+      "cooldown": 97,
+      "end": 97,
+      "idle": 103,
+      "mcp-intake": 115,
+      "photos": 426,
+      "reranker": 132,
+      "unloaded": 110,
+      "visitors": 102
+    },
+    "showcase-investigator": {
+      "burst": 90,
+      "cooldown": 90,
+      "end": 90,
+      "idle": 88,
+      "mcp-intake": 89,
+      "photos": 89,
+      "reranker": 90,
+      "unloaded": 90,
+      "visitors": 88
+    },
+    "showcase-worker": {
+      "burst": 82,
+      "cooldown": 82,
+      "end": 82,
+      "idle": 82,
+      "mcp-intake": 82,
+      "photos": 82,
+      "reranker": 82,
+      "unloaded": 82,
+      "visitors": 82
+    },
+    "staff-investigator": {
+      "burst": 128,
+      "cooldown": 128,
+      "end": 128,
+      "idle": 91,
+      "mcp-intake": 127,
+      "photos": 128,
+      "reranker": 128,
+      "unloaded": 128,
+      "visitors": 127
+    },
+    "webhook-worker": {
+      "burst": 42,
+      "cooldown": 42,
+      "end": 42,
+      "idle": 42,
+      "mcp-intake": 42,
+      "photos": 42,
+      "reranker": 42,
+      "unloaded": 42,
+      "visitors": 42
+    }
+  },
+  "oom_kills": {
+    "agent-mcp": 0,
+    "api": 0,
+    "webhook-worker": 0,
+    "reranker": 0,
+    "staff-investigator": 0,
+    "showcase-investigator": 0,
+    "showcase-api": 0,
+    "showcase-worker": 0,
+    "frontend": 0,
+    "database": 0
+  },
+  "limit_hits": {
+    "agent-mcp": 0,
+    "api": 0,
+    "webhook-worker": 0,
+    "reranker": 0,
+    "staff-investigator": 0,
+    "showcase-investigator": 0,
+    "showcase-api": 0,
+    "showcase-worker": 0,
+    "frontend": 0,
+    "database": 0
+  }
+}

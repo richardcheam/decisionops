@@ -56,7 +56,7 @@ setting() {
 }
 
 app_services() {
-  services=(api staff-investigator frontend)
+  services=(api reranker staff-investigator frontend)
   if [[ $(setting "$1" COMMERCE_PUBLIC_DEMO) != 1 ]]; then
     services+=(worker)
   fi

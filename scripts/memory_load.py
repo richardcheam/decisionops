@@ -10,9 +10,10 @@ that Compose project while it drives, in phases:
   mcp-intake   keyed MCP calls (investigate, batch) and signed helpdesk intake on the owner's showcase store
   photos       three worst-case photos (25 megapixels, just under the upload limit) through the real
                upload sanitiser inside the showcase API container, and a vision-model client import
-  reranker     the policy reranker (ONNX cross-encoder) scoring passages inside the API container
+  reranker     the policy reranker (ONNX cross-encoder) scoring passages in the shared reranker service (called from the API container)
   burst        all of the above at the same moment
   cooldown     idle again
+  unloaded     after the reranker service's idle period (--unload-wait seconds, default 330)
 
 No model is called: the rehearsal has no Bedrock credentials, so specialists fall back to rules. A
 model call adds a short HTTPS request to AWS, not memory (the Bedrock client is imported either way).
@@ -315,12 +316,11 @@ RERANK_SCRIPT = (
     RSS
     + r"""
 import resource, time
-from pathlib import Path
-from decisionops.llm.policy_models import frozen_policy_selector
-before = rss()  # the app's modules are loaded; the model is not
-contract, ranker = frozen_policy_selector(Path("/opt/decisionops-policy"))
+from decisionops.llm.policy_models import remote_policy_selector
+before = rss()  # the app's modules are loaded; the model lives in the reranker service
+contract, ranker = remote_policy_selector("http://reranker:8780")  # also checks the pinned digests
 loaded = rss()
-passages = ["Maison Paris may replace items from a paid, fully shipped order when carrier evidence confirms the parcel was lost."] * 16
+passages = ["Maison Paris may replace items from a paid, fully shipped order when carrier evidence confirms the parcel was lost."] * 5  # the frozen protocol reranks five candidates
 start = time.time(); scored = 0
 while time.time() - start < DURATION:
     ranker.score("Can a lost parcel be replaced?", passages); scored += len(passages)
@@ -365,6 +365,7 @@ def main():
     parser.add_argument("--url", required=True)
     parser.add_argument("--ca", required=True)
     parser.add_argument("--project", required=True)
+    parser.add_argument("--unload-wait", type=int, default=330)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument(
         "--visitors",
@@ -432,6 +433,23 @@ def main():
             sh("docker", "cp", str(args.model_dir / "onnx"), f"{holder}:/models/onnx")
         finally:
             sh("docker", "rm", holder, check=False)
+        # The service started with an empty volume ("no_model"); restart it to pick the files up.
+        sh("docker", "restart", stack.container("reranker"))
+        for _ in range(60):
+            health = sh(
+                "docker",
+                "exec",
+                stack.container("reranker"),
+                "python",
+                "-c",
+                "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8780/health').read().decode())",
+                check=False,
+            )
+            if '"status":"ready"' in health.replace(" ", ""):
+                break
+            time.sleep(1)
+        else:
+            raise SystemExit("The reranker service did not become ready")
         reranker = True
 
     # A tiny probe container reports the VM's /proc/meminfo (what the whole host would show).
@@ -502,6 +520,10 @@ def main():
 
         phases.mark("cooldown")
         time.sleep(12)
+        if reranker and args.unload_wait:
+            # The service unloads the model after its idle period; show what that gives back.
+            phases.mark("unloaded")
+            time.sleep(args.unload_wait)
         phases.mark("end")
         # The kernel's own high-water mark per container (includes page cache, so an upper bound).
         peaks, oom = {}, {}

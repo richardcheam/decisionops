@@ -185,7 +185,11 @@ key or integration route.
 
 Full-text lookup is available on first launch. To enable Titan V2 and the
 pinned MiniLM selector, transfer the [two pinned files](development.md#repeat-the-development-only-policy-reranker-comparison)
-to the host in a directory named `minilm`. The app checks both hashes.
+to the host in a directory named `minilm`. The reranker runs as its own small internal service
+(`reranker`, no published port, no database, no model credentials) that loads the model on the first
+request and unloads it after five idle minutes; the API calls it and falls back to full text if it is
+down. The service refuses to start on files that differ from the measured release, and the API checks
+the service's reported hashes again before it trusts a score.
 
 ```bash
 compose=(docker compose --env-file .env.production -f deploy/production/compose.prod.yaml)
@@ -193,8 +197,15 @@ docker volume inspect decisionops-production_policy_models
 docker run --rm --network none \
   -v "$PWD/minilm:/source:ro" -v decisionops-production_policy_models:/models \
   --user 0:0 --entrypoint sh "$APP_IMAGE" -c 'cp -R /source/. /models/'
+"${compose[@]}" restart reranker      # it started with an empty volume and reports "no_model"
+"${compose[@]}" exec -T reranker python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8780/health').read().decode())"
 "${compose[@]}" exec -T api python -m decisionops.store.public_policy
 ```
+
+The health line should say `"status":"ready"` and list the two pinned hashes (`"loaded":false` until
+the first policy question, and again after an idle period). The first question after an idle period
+loads the model, which takes about a second on top of the Titan call, so it can miss the 300 ms
+retrieval budget; later ones score in tens of milliseconds.
 
 The index command embeds the fixed fictional policy and shares the public
 spend caps. If the Bedrock request fails, full-text lookup remains available.
@@ -217,66 +228,74 @@ verify public ACME issuance or the account's Bedrock access.
 
 ## Memory and instance size
 
+The numbers below are the second measurement (M17-I), taken after the policy reranker moved out of the API
+into a shared internal service. The first one (M17-H, `results/m17h-memory/`) had the model inside the
+API: idle 745 MiB, burst 1795 MiB.
+
 Measured with `deploy/production/memory-load.sh`, a hook of the public rehearsal
-(`DECISIONOPS_PUBLIC_REHEARSAL_HOOK=$PWD/deploy/production/memory-load.sh bash deploy/production/rehearse.sh --public`).
+(`DECISIONOPS_PUBLIC_REHEARSAL_HOOK=$PWD/deploy/production/memory-load.sh bash deploy/production/rehearse.sh --public`,
+after building both images as `.github/workflows/production.yml` does).
 It builds the production Compose stack from the release images with everything the live site runs:
-the database, the API with the policy reranker loaded, the sandbox investigator, the owner's showcase
+the database, the API, the policy reranker service, the sandbox investigator, the owner's showcase
 (API, investigator, execution worker), the agent MCP server, the webhook worker and the web proxy. It
 samples `docker stats` about once a second and then drives, in phases: idle; seven visitor sandboxes
 (the demo admits eight and the rehearsal holds one) each running the Copilot story over HTTPS
 (attention, investigate FR-10501, approve, confirm, the lost-parcel batch, a policy question, drafts);
 keyed MCP calls and signed helpdesk intake on the showcase; three worst-case photos (25 megapixels,
-under the 5 MB upload limit) through the real sanitiser; the reranker scoring passages; and a burst
-of all of them at once (a second Copilot story per visitor, MCP, intake, photos and the reranker).
-Raw samples and the summary are in `results/m17h-memory/`; `scripts/memory_report.py` produced the
-table.
+under the 5 MB upload limit) through the real sanitiser; the reranker scoring five-passage requests through
+the service's real client; a burst of all of them at once; and a final wait of five minutes to see the model unload.
+Raw samples and the summary are in `results/m17i-memory/`; `scripts/memory_report.py` produced the table.
 
-| Container | Peak working set | Kernel peak, with page cache | Idle | Limit now |
+| Container | Peak working set | Kernel peak, with page cache | Idle | Limit |
 |---|---:|---:|---:|---:|
-| agent-mcp | 104 MiB (cooldown) | 105 MiB | 102 MiB | 256 MiB |
-| api | 724 MiB (reranker) | 768 MiB | 126 MiB | 1024 MiB |
-| database | 200 MiB (burst) | 242 MiB | 100 MiB | 512 MiB |
-| frontend | 21 MiB (burst) | 23 MiB | 17 MiB | 128 MiB |
-| showcase-api | 437 MiB (burst) | 454 MiB | 94 MiB | 768 MiB |
-| showcase-investigator | 97 MiB (photos) | 102 MiB | 91 MiB | 256 MiB |
-| showcase-worker | 89 MiB (burst) | 90 MiB | 81 MiB | 192 MiB |
-| staff-investigator | 140 MiB (burst) | 142 MiB | 91 MiB | 256 MiB |
-| webhook-worker | 44 MiB (cooldown) | 45 MiB | 44 MiB | 128 MiB |
+| agent-mcp | 105 MiB (end) | 107 MiB | 102 MiB | 256 MiB |
+| api | 230 MiB (burst) | 233 MiB | 114 MiB | 384 MiB |
+| database | 203 MiB (burst) | 266 MiB | 82 MiB | 512 MiB |
+| frontend | 23 MiB (unloaded) | 24 MiB | 18 MiB | 128 MiB |
+| reranker | 508 MiB (unloaded) | 565 MiB | 62 MiB | 640 MiB |
+| showcase-api | 429 MiB (burst) | 448 MiB | 103 MiB | 768 MiB |
+| showcase-investigator | 90 MiB (unloaded) | 98 MiB | 88 MiB | 256 MiB |
+| showcase-worker | 82 MiB (unloaded) | 90 MiB | 82 MiB | 192 MiB |
+| staff-investigator | 128 MiB (reranker) | 137 MiB | 91 MiB | 256 MiB |
+| webhook-worker | 42 MiB (end) | 44 MiB | 42 MiB | 128 MiB |
 
-- **Sum of the nine peaks: 1856 MiB. Highest total at one instant:
-  1795 MiB (1.75 GiB), in the burst.** By phase, the highest total was: idle 745, visitors 919, mcp-intake 934, photos 1262, reranker 1471, burst 1795, cooldown 953 (MiB).
+- **Sum of the ten peaks: 1840 MiB. Highest total at one instant:
+  1818 MiB (1.78 GiB), in the burst.** By phase, the highest total was: idle 773, visitors 956, mcp-intake 978, photos 1286, reranker 1489, burst 1818, cooldown 1415, unloaded 1436, end 1006 (MiB).
 - All 7 visitor stories and the 7 burst stories finished (a replacement created each time),
   all MCP and intake runs succeeded, and no container was killed for memory.
-- **The reranker is the largest single item.** In the API process the ONNX model costs about
-  450 to 460 MiB once it has scored passages (67 MiB before, 524 MiB after in the last run; 453 MiB in
-  an earlier one). The API container peaked at 724 MiB with it, against about 190 MiB without it.
-  It touched its old 768 MiB limit 233 times, so its limit is now 1 GiB. To save about 0.5 GiB, leave
-  `COMMERCE_POLICY_RERANKER_DIR` unset: full-text lookup remains.
+- **The reranker service** is 62 MiB empty, 496 MiB with the model loaded and scoring, and 78 MiB
+  again after the idle period (the service frees the model and returns the pages with `malloc_trim`). The
+  model costs about 434 MiB. Tuning ONNX Runtime (no CPU memory arena or memory pattern, one thread,
+  at most 256 tokens a pair) saved roughly 60 to 140 MiB against the old settings and changed no score on this
+  machine (largest difference 0.0 over 720 held-out pairs); the optimizer-level options do change scores, so they are not used.
 - **A worst-case photo costs about 290 MiB while it is decoded** (57 MiB before, 345 MiB at the peak
   in the showcase API). Two at once fit in its 768 MiB limit. The 25-megapixel cap in
   `decisionops/domain/evidence_images.py` is what sets this; halving it roughly halves the spike.
-- The Bedrock client is loaded in these processes in every run; a model call adds a short HTTPS
-  request, not memory. The rehearsal has no AWS credentials, so specialists used their rules fallback.
-  The webhook worker was measured idle and retrying: the SSRF guard refuses a local receiver, so no
-  delivery could succeed in the rehearsal.
+- The rehearsal has no AWS credentials, so specialists used their rules fallback, and the webhook worker
+  was measured idle and retrying (the SSRF guard refuses a local receiver).
 
-**The host.** Docker Desktop's VM showed 1023 MiB in use outside these containers (median;
-1228 MiB at most), but that VM runs Docker Desktop's own services and is not the Ubuntu
-host. For the EC2 host, **estimate about 0.8 GiB** for Ubuntu 24.04 (systemd, SSH, the SSM agent),
-the Docker daemon (264 MiB resident here, with 9 containers running) and containerd (53 MiB), one
-`containerd-shim` per container (about 15 MiB each), and kernel structures. That figure is an
-estimate, not a measurement on EC2.
+**Against the targets for fitting `t3.small`.** Idle containers under about 1.0 GiB: **met**, 773 MiB
+(0.75 GiB). Burst peak under about 1.4 GiB: **not met**, 1818 MiB
+(1.78 GiB). Moving the model into its own service does not lower the peak when a
+policy question lands during the busiest moment, because the model is needed then; it lowers the steady state
+and makes the model loadable only when asked. With the reranker off (leave `COMMERCE_POLICY_RERANKER_DIR`
+unset and do not fill the volume, so lookup is full text) the same burst would be about 1384 MiB
+(1.35 GiB), but the host still needs about 0.8 GiB (an estimate, not a measurement on EC2:
+Ubuntu, Docker, containerd and one shim per container), which is 2.2 GiB in total against about 1.9 GiB visible on `t3.small`.
+Containers cannot swap (`memswap_limit` equals `mem_limit`), so the 2 GiB swap file only absorbs host pages.
 
-Two caveats. The run was on Apple Silicon (arm64); the live host is x86-64, where Python and
-ONNX Runtime memory is usually similar and can be somewhat higher, so keep a margin. And the visitor
-count is the demo's own cap of eight: that is the worst case the site admits.
+**Recommendation: keep `c7i-flex.large` (4 GiB) as the default.** The burst plus the host is about
+2.6 GiB, 64% of 4 GiB, with the page cache and the swap file spare. To try
+`t3.small` anyway, set `instance_type = "t3.small"` and leave the reranker off; expect swapping under a burst
+and re-measure on the real instance. Options that would close more of the gap, none done here: halve the photo pixel cap (about
+150 to 200 MiB less in a burst), merge small processes (below), or serve the reranker from a hosted endpoint.
 
-**Recommendation: use `c7i-flex.large` (4 GiB), which is now the Terraform default.**
-`t3.small` (2 GiB, about 1.9 GiB visible) would be over the line on every reading: the stack idles
-at 745 MiB, so idle plus the host is about 1.5 GiB, and the burst peak plus the host is about
-2.6 GiB. Even without the reranker the peak is about
-2.1 GiB. On 4 GiB the same peak plus the host is about
-64% of memory, which leaves the page cache and the swap file spare.
+**Merging the showcase processes: not done.** The showcase investigator (88 MiB), execution worker
+(82 MiB), agent MCP server and webhook worker are 0.3 GiB between them. Folding them into one process would save only the
+duplicated interpreter and imports (an estimated 100 to 150 MiB), and it is not safe: `public_demo()` reads a
+process-wide environment variable and visitor sandboxes must hold no keys (M17-F, with tests that check it), the
+CLI guard needs the `showcase` `search_path`, and one crashing worker would take the MCP endpoint down with it.
+The main `worker` does not run in public mode, so there is nothing to merge it into.
 
 Memory limits are set per container in `deploy/production/compose.prod.yaml` from these peaks (each at
 least 1.25 times its peak; `tests/test_memory_limits.py` checks this against the saved measurement).
@@ -293,7 +312,44 @@ family below it, so expect roughly $0.09 an hour, **about $65 a month**, which i
 more** than `t3.small`. Check the [EC2 on-demand price list](https://aws.amazon.com/ec2/pricing/on-demand/)
 for eu-north-1 before you apply. The AWS Free Plan covers an eligible type until its credits or
 six months run out. Add the 30 GB gp3 volume, the public IPv4 address, transfer and model use as
-before.
+before. If you stop the instance between demos (next section), compute is not billed while it is off.
+
+## Run the instance only when needed
+
+The public stack can be stopped between demos. Everything below is run by the owner with an admin AWS
+profile; nothing here creates or changes infrastructure, and the Terraform plan does not change.
+
+```bash
+export AWS_PROFILE=<admin-profile> AWS_REGION=eu-north-1
+INSTANCE=$(terraform -chdir=infra/terraform/public output -raw instance_id)
+
+aws ec2 stop-instances  --instance-ids "$INSTANCE"
+aws ec2 wait instance-stopped --instance-ids "$INSTANCE"
+
+aws ec2 start-instances --instance-ids "$INSTANCE"
+aws ec2 wait instance-running --instance-ids "$INSTANCE"
+curl -fsS "$(terraform -chdir=infra/terraform/public output -raw public_url)/ready"   # allow a minute or two
+```
+
+- **The URL stays the same.** The address is an Elastic IP associated with the instance, so it survives a
+  stop and start, and so does the `sslip.io` name made from it. Do not release the address. Caddy's
+  certificates live in the `caddy_data` volume on the disk, so HTTPS comes back without a new request.
+- **The stack comes back by itself** when Docker starts at boot (`systemctl is-enabled docker` should say
+  `enabled`; the services use `restart: unless-stopped`). Visitor sandboxes are temporary and may have
+  expired while it was off. If `/ready` does not answer after a few minutes, run `"${compose[@]}" ps` on the host.
+- **A stopped instance still costs the disk and the address, not compute.** Instance hours stop; the 30 GB gp3 volume and
+  the public IPv4 address keep billing.
+
+| Item | Running, per hour | Stopped, per month | Source and confidence |
+|---|---:|---:|---|
+| `c7i-flex.large` instance | about $0.09 | $0 | Derived from a third-party `c7i.large` price ($0.0955/h) less the flex discount; **not confirmed** from AWS for eu-north-1: check the [EC2 on-demand price list](https://aws.amazon.com/ec2/pricing/on-demand/) |
+| Public IPv4 address (Elastic IP) | $0.005 | about $3.65 | [VPC pricing](https://aws.amazon.com/vpc/pricing/): billed whether or not it is attached |
+| 30 GB gp3 volume | about $0.0033 | about $2.40 | $0.08 per GB-month baseline from the [EBS volume types page](https://aws.amazon.com/ebs/volume-types/); Stockholm not confirmed, check [EBS pricing](https://aws.amazon.com/ebs/pricing/) |
+| **Total** | **about $0.10** | **about $6** | Add transfer, model use (capped at $5 a month by default) and tax |
+
+  A day of demos (say 8 hours) is under $1; leaving it running for a 730-hour month is about $70.
+- **Free Plan.** Stopped hours do not use the plan's instance hours, but the disk and the address still draw on
+  the credits; the plan's period does not pause.
 
 ## Estimate and teardown
 

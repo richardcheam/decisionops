@@ -18,6 +18,9 @@ LOCAL_EMBEDDING = "qwen3-embedding:0.6b"
 BEDROCK_EMBEDDING = "amazon.titan-embed-text-v2:0"
 RERANKER_ID = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 RERANKER_WEIGHTS = "onnx/model_quint8_avx2.onnx"
+MAX_TOKENS = 256
+RERANK_TIMEOUT = 5.0
+RERANK_RESPONSE_BYTES = 64 * 1024
 DIMENSIONS = 1024
 EMBED_TIMEOUT = 30.0
 EMBED_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -114,7 +117,9 @@ def _cross_encoder(directory: Path, weights: str):
     from tokenizers import Tokenizer
 
     tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))
-    tokenizer.enable_truncation(max_length=384)
+    # The longest (question, clause) pair in the frozen sets is 117 tokens, so this cap changes no
+    # measured decision; it bounds the memory and time of an unexpectedly long passage.
+    tokenizer.enable_truncation(max_length=MAX_TOKENS)
     padding = next(
         (
             (tokenizer.token_to_id(token), token)
@@ -127,7 +132,13 @@ def _cross_encoder(directory: Path, weights: str):
         raise ValueError("Policy reranker tokenizer is missing a padding token")
     tokenizer.enable_padding(pad_id=padding[0], pad_token=padding[1])
     options = ort.SessionOptions()
-    options.intra_op_num_threads = 2
+    # Memory over speed: no arena that keeps the peak of every earlier call, no pattern cache, one
+    # thread (five short passages score in tens of milliseconds, well inside the 300 ms budget).
+    options.enable_cpu_mem_arena = False
+    options.enable_mem_pattern = False
+    options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+    options.intra_op_num_threads = 1
+    options.inter_op_num_threads = 1
     session = ort.InferenceSession(
         str(directory / weights),
         sess_options=options,
@@ -162,15 +173,78 @@ class LocalReranker:
         return logits.reshape(-1).tolist()
 
 
-@lru_cache(maxsize=4)
-def frozen_policy_selector(directory: Path):
+def _frozen_contract():
     manifest = Path(__file__).resolve().parents[2] / "data/policies/v2/titan-retest.json"
-    contract = json.loads(manifest.read_text())
+    return json.loads(manifest.read_text())
+
+
+def artifact_digests(directory: Path) -> dict[str, str]:
+    result = {}
     for name in (RERANKER_WEIGHTS, "tokenizer.json"):
         with (directory / name).open("rb") as artifact:
-            if file_digest(artifact, "sha256").hexdigest() != contract["artifact_sha256"][name]:
-                raise ValueError("Policy selector weights do not match the measured release")
+            result[name] = file_digest(artifact, "sha256").hexdigest()
+    return result
+
+
+@lru_cache(maxsize=4)
+def frozen_policy_selector(directory: Path):
+    contract = _frozen_contract()
+    if artifact_digests(directory) != contract["artifact_sha256"]:
+        raise ValueError("Policy selector weights do not match the measured release")
     return contract, LocalReranker(directory, contract["reranker"])
+
+
+class RemoteReranker:
+    """Scores passages in the shared internal reranker service (decisionops.llm.rerank_service).
+
+    Any failure is an OSError, so policy lookup falls back to full text exactly as it does when the
+    model cannot score in this process.
+    """
+
+    def __init__(self, base_url: str, timeout: float = RERANK_TIMEOUT):
+        url = urlsplit(base_url)
+        if (
+            url.scheme != "http"
+            or not url.hostname
+            or url.username is not None
+            or url.password is not None
+            or url.query
+            or url.fragment
+            or url.path not in ("", "/")
+        ):
+            raise ValueError("The reranker service address must be a plain internal http URL")
+        self.base_url = f"http://{url.netloc}"
+        self.timeout = timeout
+
+    def _call(self, method: str, path: str, body: dict | None = None) -> dict:
+        try:
+            with httpx.Client(
+                timeout=self.timeout, follow_redirects=False, trust_env=False
+            ) as client:
+                response = client.request(method, self.base_url + path, json=body)
+            if response.status_code != 200 or len(response.content) > RERANK_RESPONSE_BYTES:
+                raise OSError(f"Reranker service answered {response.status_code}")
+            return response.json()
+        except (httpx.HTTPError, ValueError) as error:
+            raise OSError("Reranker service unavailable") from error
+
+    def digests(self) -> dict[str, str]:
+        return self._call("GET", "/health")["artifact_sha256"]
+
+    def score(self, query: str, passages: list[str]) -> list[float]:
+        scores = self._call("POST", "/score", {"query": query, "passages": passages})["scores"]
+        if not isinstance(scores, list) or len(scores) != len(passages):
+            raise OSError("Reranker service returned the wrong number of scores")
+        return [float(value) for value in scores]
+
+
+def remote_policy_selector(base_url: str):
+    """The frozen contract and a client, after the service proves it holds the pinned artifacts."""
+    contract = _frozen_contract()
+    client = RemoteReranker(base_url)
+    if client.digests() != contract["artifact_sha256"]:
+        raise ValueError("Policy selector weights do not match the measured release")
+    return contract, client
 
 
 @dataclass(frozen=True)
@@ -180,6 +254,7 @@ class PolicyModelSettings:
     ollama_url: str = "http://127.0.0.1:11434"
     bedrock_region: str = "eu-north-1"
     reranker_dir: str | None = None
+    reranker_url: str | None = None
     reranker_model: str = RERANKER_ID
     reranker_weights: str = RERANKER_WEIGHTS
 
@@ -191,6 +266,7 @@ class PolicyModelSettings:
             ollama_url=os.getenv("COMMERCE_OLLAMA_URL", "http://127.0.0.1:11434"),
             bedrock_region=os.getenv("COMMERCE_POLICY_BEDROCK_REGION", "eu-north-1"),
             reranker_dir=os.getenv("COMMERCE_POLICY_RERANKER_DIR") or None,
+            reranker_url=os.getenv("COMMERCE_POLICY_RERANKER_URL") or None,
             reranker_model=os.getenv("COMMERCE_POLICY_RERANKER_MODEL", RERANKER_ID),
             reranker_weights=os.getenv("COMMERCE_POLICY_RERANKER_WEIGHTS", RERANKER_WEIGHTS),
         )

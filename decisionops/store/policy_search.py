@@ -381,7 +381,11 @@ def rank_policy_passages(query, candidates, reranker, *, headers=False, cutoff=N
 
 
 def _titan_policy_search(connection, query, scope, settings):
-    from decisionops.llm.policy_models import BedrockEmbedder, frozen_policy_selector
+    from decisionops.llm.policy_models import (
+        BedrockEmbedder,
+        frozen_policy_selector,
+        remote_policy_selector,
+    )
     from decisionops.llm.public_bedrock import (
         PublicBedrockEmbedder,
         local_bedrock,
@@ -391,14 +395,19 @@ def _titan_policy_search(connection, query, scope, settings):
 
     if scope["limit"] <= 0:
         return []
-    if not settings.reranker_dir or (public_demo() and not public_models()):
+    if not (settings.reranker_dir or settings.reranker_url) or (
+        public_demo() and not public_models()
+    ):
         return None
     edition = connection.execute(ACTIVE_VERSION, scope).mappings().one_or_none()
     if edition is None:
         return []
     if scope["policy_version"] is not None and scope["policy_version"] != edition["version"]:
         return []
-    protocol, reranker = frozen_policy_selector(Path(settings.reranker_dir).expanduser())
+    if settings.reranker_url:
+        protocol, reranker = remote_policy_selector(settings.reranker_url)
+    else:
+        protocol, reranker = frozen_policy_selector(Path(settings.reranker_dir).expanduser())
     embedder = (
         PublicBedrockEmbedder()
         if public_demo() or local_bedrock()
@@ -472,7 +481,7 @@ def configured_search_policy(
         try:
             if public_demo():
                 result = None
-                if public_models() and settings.reranker_dir:
+                if public_models() and (settings.reranker_dir or settings.reranker_url):
                     from decisionops.domain.policy_binding import DEMO_POLICY
 
                     if store_id == DEMO_POLICY["store_id"]:

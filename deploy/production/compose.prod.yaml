@@ -108,23 +108,43 @@ services:
     profiles: [maintenance]
 
   api:
-    # Measured peak 724 MiB with the policy reranker loaded (the model adds 450 to 460 MiB; 233 limit
-    # hits at 768m, so this has headroom). Without the reranker the peak was about 190 MiB.
-    mem_limit: 1024m
-    memswap_limit: 1024m
+    # The reranker no longer loads in this process (M17-I). Measured peak 230 MiB.
+    mem_limit: 384m
+    memswap_limit: 384m
     <<: *runtime
     networks: [default, app_egress]
-    volumes: [policy_models:/opt/decisionops-policy:ro]
     environment:
       <<: *public_environment
       COMMERCE_ORIGINS: ${DECISIONOPS_ORIGIN:-http://127.0.0.1:${DECISIONOPS_PREVIEW_PORT:-8180}}
       COMMERCE_SPLIT_HEALTH_PROBES: "1"
-      COMMERCE_POLICY_RERANKER_DIR: /opt/decisionops-policy
+      # The reranker is a shared internal service (below); without it, policy lookup is full text.
+      COMMERCE_POLICY_RERANKER_URL: http://reranker:8780
       COMMERCE_SANDBOX_CLIENT_HEADER: ${COMMERCE_SANDBOX_CLIENT_HEADER:-}
       COMMERCE_STAFF_USERNAME: operator
       COMMERCE_STAFF_PASSWORD: ${COMMERCE_STAFF_PASSWORD:-}
       COMMERCE_STAFF_INVESTIGATION_MODE: rules
     command: [python, -B, -m, uvicorn, "decisionops.api.app:create_app", --factory, --host, "0.0.0.0", --port, "8000", --no-proxy-headers, --no-access-log]
+
+  reranker:
+    # The policy reranker, loaded once and shared (decisionops.llm.rerank_service): lazy load on the
+    # first request, unload after COMMERCE_RERANKER_IDLE_SECONDS idle. Internal network only, no
+    # published port, no database, no model credentials. It refuses to start on weights that differ
+    # from the measured release (the callers check the digests too).
+    # Measured: 62 MiB empty, 508 MiB peak with the model loaded and scoring, 78 MiB after the idle unload.
+    mem_limit: 640m
+    memswap_limit: 640m
+    <<: *runtime
+    volumes: [policy_models:/opt/decisionops-policy:ro]
+    environment:
+      LANGSMITH_TRACING: "false"
+      COMMERCE_POLICY_RERANKER_DIR: /opt/decisionops-policy
+      COMMERCE_RERANKER_IDLE_SECONDS: ${COMMERCE_RERANKER_IDLE_SECONDS:-300}
+    command: [python, -B, -m, uvicorn, "decisionops.llm.rerank_service:create_app", --factory, --host, "0.0.0.0", --port, "8780", --no-proxy-headers, --no-access-log]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8780/health',timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
   worker:
     mem_limit: 256m

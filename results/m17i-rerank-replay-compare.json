@@ -1,0 +1,26 @@
+{
+ "heldout": {
+  "pairs": 720,
+  "max_abs_score_difference": 0,
+  "cutoff_flips": 0,
+  "untuned_differences_from_stored": [
+   "heldout-037",
+   "heldout-053"
+  ],
+  "tuned_differences_from_stored": [
+   "heldout-037",
+   "heldout-053"
+  ],
+  "untuned_closest_to_cutoff": 0.04979662597179413,
+  "stored_score_max_abs_diff": null
+ },
+ "dev": {
+  "pairs": 225,
+  "max_abs_score_difference": 0,
+  "cutoff_flips": 0,
+  "untuned_differences_from_stored": [],
+  "tuned_differences_from_stored": [],
+  "untuned_closest_to_cutoff": 0.07793420553207397,
+  "stored_score_max_abs_diff": 0.8839512467384338
+ }
+}
