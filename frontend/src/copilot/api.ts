@@ -21,7 +21,7 @@ export type EvidenceCard = {
   items: { variant: string; quantity: number; unit_price_minor: number; available: number | null }[];
   stock_checked?: boolean; carrier_checked?: boolean;
   carrier: { status: string; at: string; verified: boolean } | null | false | [];
-  evidence_current: boolean; facts: { name: string; value: boolean | null }[]; citation: Citation | null;
+  evidence_current: boolean; recorded_at_creation?: boolean; facts: { name: string; value: boolean | null }[]; citation: Citation | null;
 };
 export type ProposalCard = {
   type: "proposal"; case_id: string; order: string; action: string; items: Record<string, number>; status: string;

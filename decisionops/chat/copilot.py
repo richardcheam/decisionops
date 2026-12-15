@@ -609,7 +609,10 @@ def evidence_card(c, store, case_id):
                 "variant": row["variant_id"],
                 "quantity": case["request"]["items"][row["variant_id"]],
                 "unit_price_minor": row["unit_price_minor"],
-                "available": stock.get(row["variant_id"]) if stock_checked else None,
+                # After creation the live count already includes this replacement: do not show it as evidence.
+                "available": stock.get(row["variant_id"])
+                if stock_checked and not (run or {}).get("settled")
+                else None,
             }
             for row in lines
         ],
@@ -622,6 +625,8 @@ def evidence_card(c, store, case_id):
         },
         "carrier_checked": carrier_checked,
         "evidence_current": current,
+        # True once the replacement exists: these are the conditions as checked before it was created.
+        "recorded_at_creation": bool(run and run.get("settled")),
         "facts": [
             {"name": REQUIREMENT_LABELS.get(name, name.replace("_", " ")), "value": value}
             for name, value in facts.items()
@@ -1000,11 +1005,25 @@ def _batch_row(c, policy, row, as_of):
             "changed": investigation["changed_since_approval"],
         }
     if investigation and investigation["unverified"]:
-        entry["note"] = "The records do not show: " + ", ".join(investigation["unverified"])
+        entry["note"] = (
+            "Not checked yet: "
+            + ", ".join(_plain_unknown(name) for name in investigation["unverified"])
+            + ". Open the case to decide."
+        )
     return "needs_you", entry
 
 
 # --- drafts --------------------------------------------------------------------
+
+
+def _plain_unknown(label):
+    """A condition the run could not verify, in words a person can act on."""
+    text = label[:1].lower() + label[1:]
+    return {
+        "no previous compensation": "compensation history",
+        "in stock": "stock",
+        "not a repeat claimer": "the customer's earlier claims",
+    }.get(text, text)
 
 
 def reply_drafts(c, store, case_ids):
@@ -1355,7 +1374,9 @@ def _message(
     steps = [
         {
             "who": "Copilot",
-            "what": "chose " + (", ".join(LABELS[t].lower() for t in tools) or "no tool"),
+            # What this turn is, in plain words: the request it answers and the reads it chose.
+            "what": "Your request: "
+            + (", ".join(LABELS[t].lower() for t in tools) or "no records needed"),
             "meta": (model_name or "model") + f" · {elapsed} ms" if chooser == "model" else "rules",
             "state": "done",
         }
