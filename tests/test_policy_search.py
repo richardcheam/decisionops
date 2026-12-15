@@ -264,3 +264,48 @@ def test_default_titan_selects_citations_and_preserves_a_genuine_refusal(indexed
     indexed_clause = replace(indexed[1], clause_id="incomplete-clause")
     index_policy_clauses(connection, [indexed_clause])
     assert len(configured_search_policy(connection, "colis endommagés", **scope)) == 2
+
+
+def test_an_unreachable_reranker_service_falls_back_to_full_text(indexed, monkeypatch):
+    from decisionops.llm import policy_models
+    from decisionops.store.policy_search import configured_search_policy
+
+    def unavailable(url):
+        raise OSError("Reranker service unavailable")
+
+    monkeypatch.delenv("COMMERCE_POLICY_SEARCH_MODE", raising=False)
+    monkeypatch.delenv("COMMERCE_POLICY_RERANKER_DIR", raising=False)
+    monkeypatch.setenv("COMMERCE_POLICY_RERANKER_URL", "http://reranker:8780")
+    monkeypatch.setattr(policy_models, "remote_policy_selector", unavailable)
+    monkeypatch.setattr(policy_models, "BedrockEmbedder", lambda *_: FakeEmbedder())
+    connection, _ = indexed
+    scope = dict(store_id="one", language="fr", as_of=date(2026, 8, 1))
+    assert [
+        clause.clause_id
+        for clause in configured_search_policy(connection, "colis endommagés", **scope)
+    ] == ["fr-current"]
+
+
+def test_the_service_url_selects_citations_like_the_in_process_model(indexed, monkeypatch):
+    from decisionops.llm import policy_models
+    from decisionops.store.policy_search import configured_search_policy
+    from evals.policy_titan_retest import load_protocol
+
+    class Remote:
+        def score(self, query, passages):
+            return [0.8 if query.startswith("mots") else 0.1] * len(passages)
+
+    monkeypatch.delenv("COMMERCE_POLICY_SEARCH_MODE", raising=False)
+    monkeypatch.delenv("COMMERCE_POLICY_RERANKER_DIR", raising=False)
+    monkeypatch.setenv("COMMERCE_POLICY_RERANKER_URL", "http://reranker:8780")
+    monkeypatch.setattr(
+        policy_models, "remote_policy_selector", lambda url: (load_protocol(), Remote())
+    )
+    monkeypatch.setattr(policy_models, "BedrockEmbedder", lambda *_: FakeEmbedder())
+    connection, _ = indexed
+    scope = dict(store_id="one", language="fr", as_of=date(2026, 8, 1))
+    assert [
+        clause.clause_id
+        for clause in configured_search_policy(connection, "mots différents", **scope)
+    ] == ["fr-current"]
+    assert configured_search_policy(connection, "colis endommagés", **scope) == []

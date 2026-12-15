@@ -955,3 +955,28 @@ Memory is cgroup usage including charged file cache. Query memory is the largest
 [SIFT1M ground truth](https://github.com/erikbern/ann-benchmarks#data-sets)
 
 ![Recall and latency by engine and filter](assets/m11-scale-recall-latency.svg)
+
+## Reranker memory tuning check (M17-I)
+
+The policy reranker now runs with ONNX Runtime set for memory (no CPU memory arena or memory pattern, one thread,
+pairs capped at 256 tokens) and as a shared internal service. This check replays only the second stage on the
+candidates stored with the frozen Titan runs, so it calls no model API and changes none of the published
+retrieval results (`evals/policy_rerank_replay.py`, outputs in `results/m17i-rerank-replay-*.json`).
+
+- **Truncation cannot matter here.** The longest (question, clause) pair among the 945 dev and held-out
+  candidate pairs is 117 tokens, so a 256-token cap changes no frozen input.
+- **Tuned and untuned scores are identical** on the same machine: largest score difference
+  0 over 720 held-out and 225 dev pairs, and
+  0 flips at the frozen cutoff. Citations, refusals and wrong-version citations are
+  therefore unchanged by the tuning. The closest score to the cutoff is 0.050 on held-out and
+  0.078 on dev.
+- **The stored rows do not replay exactly on this Mac.** With the old and the new settings alike, the stored held-out citation
+  lists are reproduced except for `heldout-037`, `heldout-053`, and the stored
+  dev scores differ by up to 0.88. The stored results come from another CPU architecture, and the
+  AVX2-quantized model's kernels differ on Apple Silicon. They are the published numbers and are left as they are; the tuned and
+  untuned runs agree with each other on this machine, which is the comparison that matters here.
+- **Bedrock rerank was not evaluated.** Cohere Rerank 3.5 and Amazon Rerank 1.0 are listed by AWS for `ap-northeast-1`,
+  `ca-central-1`, `eu-central-1` and `us-west-2` (Cohere also `us-east-1`), not for `eu-north-1`
+  ([supported Regions and models](https://docs.aws.amazon.com/bedrock/latest/userguide/rerank-supported.html)).
+  Using it would send policy text to Frankfurt, a data-location decision for the owner, and would need an IAM permission
+  to invoke it (`NEEDS HUMAN`).

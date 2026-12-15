@@ -20,6 +20,7 @@ from evals.policy_retrieval import render as render_policy_retrieval
 from evals.policy_v2_followup import render as render_policy_followup
 from evals.policy_v2_report import render as render_policy_v2
 from evals.m11_scale_report import render as render_policy_scale
+from evals.policy_rerank_replay import render as render_rerank_tuning
 from evals.intake_cases import ROOT
 from evals.intake_score import score
 
@@ -327,6 +328,9 @@ def main(argv=None):
     policy_scale = render_policy_scale() if version == "v3" else ""
     if policy_scale:
         lines.extend([policy_scale.rstrip(), ""])
+    rerank_tuning = render_rerank_tuning() if version == "v3" else ""
+    if rerank_tuning:
+        lines.extend([rerank_tuning.rstrip(), ""])
     args.out.write_text("\n".join(lines), encoding="utf-8")
 
 

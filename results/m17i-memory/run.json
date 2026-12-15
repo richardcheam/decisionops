@@ -1,0 +1,198 @@
+{
+  "visitor_stories": {
+    "0": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "5": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "3": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "4": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "6": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "2": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "1": {
+      "ok": true,
+      "replacement_created": true
+    }
+  },
+  "mcp_intake": {
+    "3": {
+      "ok": true,
+      "accepted": 10
+    },
+    "2": {
+      "ok": true,
+      "accepted": 10
+    },
+    "0": {
+      "ok": true,
+      "accepted": 10
+    },
+    "1": {
+      "ok": true,
+      "accepted": 10
+    }
+  },
+  "burst_visitor_stories": {
+    "0": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "5": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "3": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "4": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "6": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "2": {
+      "ok": true,
+      "replacement_created": true
+    },
+    "1": {
+      "ok": true,
+      "replacement_created": true
+    }
+  },
+  "burst_mcp_intake": {
+    "0": {
+      "ok": true,
+      "accepted": 10
+    },
+    "2": {
+      "ok": true,
+      "accepted": 10
+    },
+    "1": {
+      "ok": true,
+      "accepted": 10
+    },
+    "3": {
+      "ok": true,
+      "accepted": 10
+    }
+  },
+  "exec": {
+    "showcase-api:photos": "{'photos': 78, 'pixels': 25000000, 'bytes_each': 404554, 'rss_before_mib': 56, 'process_peak_rss_mib': 345}",
+    "api:reranker": "{'passages_scored': 2035, 'rss_before_model_mib': 66, 'rss_model_loaded_mib': 67, 'rss_after_scoring_mib': 76, 'process_peak_rss_mib': 76}"
+  },
+  "reranker_enabled": true,
+  "cgroup_peaks": {
+    "decisionops-rehearsal-ca9n3x-agent-mcp-1": 112234496,
+    "decisionops-rehearsal-ca9n3x-api-1": 244580352,
+    "decisionops-rehearsal-ca9n3x-webhook-worker-1": 46624768,
+    "decisionops-rehearsal-ca9n3x-reranker-1": 592543744,
+    "decisionops-rehearsal-ca9n3x-staff-investigator-1": 143372288,
+    "decisionops-rehearsal-ca9n3x-showcase-investigator-1": 102727680,
+    "decisionops-rehearsal-ca9n3x-showcase-api-1": 469696512,
+    "decisionops-rehearsal-ca9n3x-showcase-worker-1": 94261248,
+    "decisionops-rehearsal-ca9n3x-frontend-1": 25124864,
+    "decisionops-rehearsal-ca9n3x-database-1": 278728704
+  },
+  "memory_events": {
+    "decisionops-rehearsal-ca9n3x-agent-mcp-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-ca9n3x-api-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-ca9n3x-webhook-worker-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-ca9n3x-reranker-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-ca9n3x-staff-investigator-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-ca9n3x-showcase-investigator-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-ca9n3x-showcase-api-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-ca9n3x-showcase-worker-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-ca9n3x-frontend-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "decisionops-rehearsal-ca9n3x-database-1": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    }
+  },
+  "project": "decisionops-rehearsal-ca9n3x"
+}

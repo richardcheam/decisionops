@@ -175,6 +175,30 @@ The benchmark compared the lowest observed p95 latency among approximate setting
 
 The synthetic filters, SIFT descriptor distribution, and forced PostgreSQL HNSW plans limit transfer to production. Recheck with the production filter distribution and include the PostgreSQL planner's exact filtered path before deciding to operate a second engine.
 
+## Retrieval at scale
+
+Policy retrieval has two stages, and only the first one grows with the corpus.
+
+- **First stage (candidates).** Titan embeds the question, and PostgreSQL returns the nearest clauses in the
+  scope of the store, language and edition. This is the part that meets corpus growth. In the M11-scale benchmark
+  (`docs/evaluation.md`, "Vector search at scale") an exact scan costs 23.6 ms at the median for 100,000
+  vectors and 299.2 ms for 1,000,000, so it grows with the corpus and is only right for small ones. An HNSW
+  index keeps it flat: pgvector with float16 storage (`halfvec`) answered the unfiltered query at 5.76 ms p95 at
+  1,000,000 vectors with 98.0% recall@10 at ef=100, and stored them in 825 MiB against 1,340 MiB for float32. Selective filters are
+  where it strains (1% store filter: 46.4 ms p95 at 1,000,000 vectors against 2.49 ms for Qdrant), which is the
+  signal to quantize further, move to a disk-based ANN index, or run a dedicated engine, as "Choosing a vector
+  engine" above lays out.
+- **Second stage (reranker).** The cross-encoder only reads the top-k candidates (five in the frozen protocol),
+  so its cost is a function of k and passage length, not of corpus size: the same five short pairs whether the
+  index holds 500 clauses or 5 million. Growing the corpus does not change its memory or latency. Tokens per pair
+  are capped at 256 (the longest pair in the frozen sets is 117).
+- **In production the reranker is a shared model-serving service**, not a copy in every API process. The public
+  stack runs it as one small internal service (`decisionops.llm.rerank_service`): loaded lazily, unloaded after
+  an idle period, reachable only on the internal network, and refusing to start on weights that differ from the
+  measured release. A larger deployment would put the same call behind a hosted model-serving endpoint
+  (a GPU or autoscaled CPU pool shared by every service); the caller only needs `score(query, passages)`, and
+  falls back to full-text lookup if the service is unavailable.
+
 ## Platforms through MCP
 
 The agent does not depend on one shop or carrier. Shop and carrier data sit
