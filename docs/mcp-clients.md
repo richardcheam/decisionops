@@ -155,8 +155,9 @@ Say these to Claude, one at a time:
    if asked. The page shows the proposal and one button, **Approve this proposal**. Opening the
    page approved nothing. Press the button. The page says "Approved. Nothing is created yet."
    The link works once and expires after 15 minutes.
-5. **Confirm in the Copilot**: open FR-10502 there and press **Confirm and create**. Approving and
-   creating are two separate actions.
+5. **Confirm and create**: after approving, the same page shows a second button, **Confirm and create**.
+   Press it (or open FR-10502 in the Copilot and press the same button there). Approving and creating
+   are two separate actions, each its own request.
 6. **"What happened to FR-10502?"** `get_case` now shows the replacement as created.
 
 Try these too:

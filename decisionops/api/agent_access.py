@@ -63,16 +63,26 @@ class Decision(Strict):
     token: Annotated[str, Field(min_length=10, max_length=300)]
 
 
+# Two separate human actions on one page, each its own POST with the JSON content type, the Origin check
+# and a one-time token: "Approve" creates nothing, and only its response offers "Confirm and create".
 APPROVE_JS = (
-    "document.getElementById('decide').addEventListener('submit', async (e) => {"
-    "e.preventDefault();const f=e.target;f.querySelector('button').disabled=true;"
-    "const r=await fetch('/api/approval-links/approve',{method:'POST',"
-    "headers:{'Content-Type':'application/json'},"
-    "body:JSON.stringify({token:f.dataset.token})});"
-    "const j=await r.json().catch(()=>({}));"
-    "document.getElementById('result').textContent=r.ok?"
-    "'Approved. Nothing is created yet: confirm it in the Copilot.':"
-    "(j.detail||'Could not approve.');});"
+    "const post=async(path,token)=>{const r=await fetch(path,{method:'POST',"
+    "headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});"
+    "return [r,await r.json().catch(()=>({}))];};"
+    "document.getElementById('decide').addEventListener('submit',async(e)=>{"
+    "e.preventDefault();const f=e.target;const out=document.getElementById('result');"
+    "f.querySelector('button').disabled=true;"
+    "const [r,j]=await post('/api/approval-links/approve',f.dataset.token);"
+    "if(!r.ok||!j.confirm_token){out.textContent=j.detail||'Could not approve.';return;}"
+    "out.textContent='Approved. Nothing is created yet.';"
+    "const b=document.createElement('button');b.type='button';b.id='confirm';"
+    "b.textContent='Confirm and create';out.after(b);"
+    "const done=document.createElement('p');done.id='confirmed';done.setAttribute('role','status');"
+    "b.after(done);"
+    "b.addEventListener('click',async()=>{b.disabled=true;"
+    "const [c,k]=await post('/api/approval-links/confirm',j.confirm_token);"
+    "if(c.ok){done.textContent='Confirmed. The replacement is being created.';}"
+    "else{done.textContent=k.detail||'Could not confirm.';}});});"
 )
 PAGE_CSS = (
     "body{font:16px system-ui;max-width:34rem;margin:3rem auto;padding:0 1rem}"
@@ -258,7 +268,8 @@ def install(router, *, store_id, transaction, authorize_case, approver, mutation
                 if card.get("notice")
                 else ""
             )
-            + "<p>Approving does not create anything. Creation is a separate confirmation.</p>",
+            + "<p>Approving does not create anything. Creation is a separate confirmation: "
+            "after you approve, a second button, Confirm and create, appears.</p>",
             token=token,
         )
 
@@ -289,11 +300,49 @@ def install(router, *, store_id, transaction, authorize_case, approver, mutation
                 reason=None,
                 override_code=None,
             )
+            # Approving creates nothing. It only lets this same page offer the separate confirmation,
+            # with its own one-time token, bound to the same case, proposal and content.
+            confirm_token = approval_links.mint(
+                c,
+                store_id,
+                row["case_id"],
+                "confirm",
+                row["content_hash"],
+                generation=row["generation"],
+                proposal_id=row["proposal_id"],
+                by=actor,
+            )
         try:
             resume_review(engine, result)
         except CheckpointFailure:
             logging.getLogger(__name__).warning("Could not resume reviewed case checkpoint")
-        return {"status": "approved", "case_id": row["case_id"], "next": "confirm in the Copilot"}
+        return {
+            "status": "approved",
+            "case_id": row["case_id"],
+            "next": "confirm and create",
+            "confirm_token": confirm_token,
+        }
+
+    @router.post("/approval-links/confirm", status_code=202, dependencies=[Depends(mutation)])
+    def confirm_link(body: Decision, actor: str = Depends(approver)):
+        """The second, separate human step: queue creation of the approved operation."""
+        from decisionops.domain.jobs import enqueue
+
+        with transaction() as c:
+            try:
+                row = approval_links.resolve(c, body.token, store_id)
+                _, operation_id = approval_links.check_confirmable(c, row)
+            except LinkRefused as problem:
+                raise HTTPException(
+                    STATUS[problem.reason], WORDS.get(problem.reason, "This link is not valid.")
+                ) from None
+            authorize_case(c, row["case_id"], True)
+            approval_links.consume(c, row, actor)
+            try:
+                job = enqueue(c, row["case_id"], "execute", operation_id)
+            except ValueError as problem:
+                raise HTTPException(409, str(problem)) from None
+        return {"status": "confirmed", "case_id": row["case_id"], "job_id": job["id"]}
 
 
 def _draft_hash(card):

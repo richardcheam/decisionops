@@ -112,7 +112,7 @@ Record these two after the Copilot story, in this order. Both run unattended in 
 agent server listens on `COMMERCE_DEMO_MCP_PORT` (default 8766); set the same value when you start
 and stop the stack. Issue a key with the investigate scope, then say: "What needs my attention?",
 "Investigate FR-10502", "Show me FR-10502 with the approval link". Open the link, press **Approve
-this proposal**, then confirm in the Copilot. The Copilot story uses FR-10501, so use FR-10502 to
+this proposal**, then the page's second button, **Confirm and create**. The Copilot story uses FR-10501, so use FR-10502 to
 FR-10504 in the same take, or reset the seed between takes.
 
 **From a helpdesk.** Run `.venv/bin/python -B scripts/commerce_agent_stories.py`. It prints each
