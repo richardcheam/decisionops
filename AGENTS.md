@@ -189,6 +189,11 @@ in `docs/operations.md`), then confirm the new run is green.
   (M5d), it records both steps separately under `actor = policy:<version>`, inside the
   undo window.
 - Customer-facing text never contains staff notes, policy internals, tool names or raw ids.
+- The Copilot's model may phrase a reply but never supplies a fact (M19-A). It sees only a fact sheet built by code from
+  this turn's tool results (customer-written text left out), and `chat/grounding.verify` rejects any reply that names an
+  order, case, amount, currency, date, count, condition, status or policy clause that is not in that sheet; a rejected,
+  failed or slow reply is replaced by the fixed wording and the rejection is shown in the activity panel. Refusals run
+  before any model, and the reply step has no tool.
 - Never fabricate results. Every number in docs, README, UI or CV text is produced by a
   script from saved run outputs. Never hand-edit a results table.
 - Tests never call paid or remote model APIs. Use fakes and local doubles. Live-model runs
