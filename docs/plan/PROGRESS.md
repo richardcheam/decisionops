@@ -1311,3 +1311,9 @@ Passes serially
   the activity panel, instructions passed beside (never inside) the fact sheet and recorded on the turn and the `copilot_reply`
   trace node, a fixed "did not check" sentence when the budget runs out. `docs/architecture.md` has the supervisor diagram.
   Labelling file for the owner: `results/m19-b-labelling/` (20 replies, live Nova Micro, $0.0011). Tests: `tests/test_supervisor.py` (23).
+- **M19-B bug (French policy in a multi-part request).** The Policy lookup specialist received the whole message, and its language
+  guess (accents and a few words) chose English for "montre FR-10501 et la politique de remplacement". Now it receives only its own
+  sub-request (`intent.policy_part`: the part naming policy, order numbers removed) in the language of the whole message
+  (`is_french`). The lexical stage needs two matching terms, so a thin sub-request such as "la politique de remplacement" gets the
+  case's own topic from its shipment record ("colis perdu perte confirmée") when an order is in focus. Retrieval itself is unchanged.
+  Tests (EN and FR, order + policy, must return a clause id): `tests/test_supervisor.py`; they failed before the fix.

@@ -158,6 +158,23 @@ def mentioned_tools(text):
     return [name for name, pattern in LEXICON if re.search(pattern, folded)]
 
 
+SPLIT = re.compile(r"\s*(?:[,;]|\b(?:and|et|then|puis|ensuite|plus|also|aussi)\b)\s*")
+NUMBERS = re.compile(r"\bfr-\d{5}\b|(?<![\w-])\d{5}(?![\w-])", re.I)
+
+
+def policy_part(text):
+    """The part of a multi-part request that is the policy question, without order numbers.
+
+    "montre FR-10501 et la politique de remplacement" gives "la politique de remplacement": the
+    policy specialist searches with its own sub-request, not with the other specialists' words.
+    """
+    policy = dict(LEXICON)["search_policy"]
+    parts = [part for part in SPLIT.split(text) if part and part.strip()]
+    kept = [part for part in parts if re.search(policy, fold(part))]
+    chosen = " ".join(kept) if kept else text
+    return " ".join(NUMBERS.sub(" ", chosen).split()) or text
+
+
 def classify(text, *, has_target=False, selected=False):
     """`has_target`: a resolved order reference. `selected`: the session has a selected case."""
     folded = fold(text)

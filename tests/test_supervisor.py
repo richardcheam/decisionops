@@ -269,3 +269,47 @@ def test_a_refusal_still_runs_before_any_model_or_specialist(copilot_app):
     assert reply["chooser"] == "refused" and reply["tools"] == []
     assert model.asked == 0 and reply["budget"]["specialist_calls"] == 0
     assert reply["specialists"] == []
+
+
+# --- the policy specialist gets only its own sub-request --------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("montre FR-10501 et la politique de remplacement", "la politique de remplacement"),
+        ("show the evidence for FR-10501 and the replacement policy", "the replacement policy"),
+        (
+            "what is the replacement policy for lost parcels?",
+            "what is the replacement policy for lost parcels?",
+        ),
+        (
+            "montre les preuves de 10501, puis les regles de remboursement",
+            "les regles de remboursement",
+        ),
+        ("show FR-10501", "show"),  # no policy part: only the order number is removed
+    ],
+)
+def test_the_policy_specialist_receives_only_its_own_sub_request(text, expected):
+    from decisionops.chat.intent import policy_part
+
+    assert policy_part(text) == expected
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "show the evidence for FR-10501 and the replacement policy",
+        "montre FR-10501 et la politique de remplacement",
+        "montre les preuves de FR-10501 et la politique de remplacement pour un colis perdu",
+    ],
+)
+def test_a_multi_part_request_with_an_order_and_a_policy_returns_a_clause_id(copilot_app, message):
+    engine, api = copilot_app
+    say = chat(api, MANAGER)
+    reply = say(message)
+    policy = [card for card in reply["cards"] if card["type"] == "policy"]
+    assert policy, reply["text"]
+    assert policy[0]["citations"][0]["clause_id"]
+    assert [card["type"] for card in reply["cards"]].count("evidence") == 1
+    assert "I found no store policy clause" not in (reply["text"] or "")

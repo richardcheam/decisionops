@@ -9,6 +9,7 @@ send and file are UI buttons that call the existing endpoints directly.
 
 from contextlib import nullcontext
 import logging
+import re
 from datetime import datetime
 from time import monotonic
 from typing import Literal
@@ -19,7 +20,15 @@ import sqlalchemy as sa
 from decisionops.chat.actions import resolve_order_references
 from decisionops.chat import guide, memory, specialists
 from decisionops.chat.turn_budget import LOOP_OUTPUT_TOKENS, TurnBudget
-from decisionops.chat.intent import REFUSAL, classify, decide, mentioned_tools
+from decisionops.chat.intent import (
+    REFUSAL,
+    classify,
+    decide,
+    fold,
+    is_french,
+    mentioned_tools,
+    policy_part,
+)
 from decisionops.chat.staff import _save, authorized_case, select
 from decisionops.domain.cases import clock
 from decisionops.domain.policy_reasons import plain as plain_reason
@@ -284,6 +293,19 @@ def _order(c, case_id):
         .join(db.cases, db.cases.c.order_id == db.orders.c.id)
         .where(db.cases.c.id == case_id)
     )
+
+
+def _policy_topic(c, case_id, french):
+    """Words for what this case is about, written by code from its shipment record."""
+    status = c.scalar(
+        sa.select(db.shipments.c.carrier_status)
+        .join(db.cases, db.cases.c.order_id == db.shipments.c.order_id)
+        .where(db.cases.c.id == case_id)
+        .limit(1)
+    )
+    if status == "lost":
+        return "colis perdu perte confirmée" if french else "lost parcel confirmed loss"
+    return "colis commande" if french else "parcel order"
 
 
 def _short(number):
@@ -1265,7 +1287,16 @@ def _run_tool(ctx, name):
         case_id = ctx.case() if ctx.references else None
         if case_id:
             order = _order(c, case_id)
-        result = StaffReads(c, ctx.store, now=ctx.now).search_policy(ctx.text, order=order)
+        # Only this specialist's own sub-request, in the language of the whole message.
+        french = is_french(fold(ctx.text)) and not re.search(r"\bin english\b", ctx.text, re.I)
+        question = policy_part(ctx.text)
+        if case_id and len(re.findall(r"\w{4,}", fold(question))) < 4:
+            # "la politique de remplacement" alone is too thin for the lexical stage (two matching
+            # terms are required). With an order in focus, add that case's own topic, from its record.
+            question += " " + _policy_topic(c, case_id, french)
+        result = StaffReads(c, ctx.store, now=ctx.now).search_policy(
+            question, order=order, language="fr" if french else None
+        )
         if not result["citations"]:
             return [], "I found no store policy clause for that."
         return [{"type": "policy", "citations": result["citations"]}], None
