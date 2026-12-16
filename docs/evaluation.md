@@ -188,7 +188,7 @@ Two loop modes after the first plan, with the same budget (4 specialist calls, a
 | Nova 2 Lite | prompt JSON | 189 | 4 | 0 | 0 | 0 | 0 | 0 | 59/62 | 3 | 0.00095 |
 | Nova 2 Lite | forced tool | 196 | 4 | 0 | 0 | 0 | 0 | 0 | 56/62 | 4 | 0.00191 |
 | Devstral 2 123B | prompt JSON | 209 | 0 | 0 | 0 | 0 | 0 | 0 | 57/62 | 5 | 0.00117 |
-| Devstral 2 123B | forced tool | 126 | 0 | 0 | 0 | 0 | 0 | 0 | 0/62 | 0 | 0.00000 |
+| Devstral 2 123B | forced tool | 126 | 0 | 0 | 0 | 126 | 0 | 0 | 0/62 | 0 | 0.00000 |
 
 **Loop modes** after the first plan, with the same budget and the same refusals before any model: *gate* accepts a follow-up read only if the person's own words name that tool; *free* accepts any read-only specialist the model asks for. Forbidden tools are refused in both. *Needed follow-up* counts turns where the expected specialists were more than the first plan read; an *irrelevant read* is a specialist the conversation did not need; *missed* counts turns where an expected specialist never ran.
 
@@ -208,21 +208,30 @@ Two loop modes after the first plan, with the same budget (4 specialist calls, a
 | Nova 2 Lite | forced tool | free | 34 | 12 | 13 | 6 (6) | 2 | 34/34 | 0.00192 | 1954 |
 | Devstral 2 123B | prompt JSON | gate | 34 | 10 | 10 | 2 (2) | 1 | 34/34 | 0.00117 | 2126 |
 | Devstral 2 123B | prompt JSON | free | 34 | 10 | 11 | 2 (2) | 0 | 34/34 | 0.00118 | 2082 |
-| Devstral 2 123B | forced tool | gate | 34 | 11 | 0 | 1 (1) | 11 | 34/34 | 0.00000 | 16 |
-| Devstral 2 123B | forced tool | free | 34 | 11 | 0 | 1 (1) | 11 | 34/34 | 0.00000 | 18 |
+| Devstral 2 123B | forced tool | gate | 34 | 11 | 0 | 1 (1) | 11 | 34/34 | 0.00000 | 22 |
+| Devstral 2 123B | forced tool | free | 34 | 11 | 0 | 1 (1) | 11 | 34/34 | 0.00000 | 17 |
 
 Power: turns that needed a follow-up read, by conversation group (per pass, counted once per conversation): first 22: 1 of 24 turns; added 10: 10 of 10 turns.
 
-Recommended defaults by the rules above (forced tool only where it parses at least as well and writes more verified replies; free loop only where it misses fewer needed reads with no more irrelevant ones):
+Recommended defaults by the rules above (forced tool only where it parses at least as well, writes more verified replies and routes no worse (unless prompt JSON gives a usable object in under 90% of calls), and does not fail as unsupported; free loop only where it misses fewer needed reads with no more irrelevant ones). The product is configured to exactly this list (`STRUCTURED_BY_MODEL` in `decisionops/llm/model.py`, `LOOP_MODE_BY_MODEL` in `decisionops/chat/copilot.py`), and a test fails if they differ:
 
-- Nova Micro: output **forced tool**, loop **gate**
+- Nova Micro: output **prompt JSON**, loop **gate**
 - Nova Lite: output **forced tool**, loop **gate**
 - Nova 2 Lite: output **prompt JSON**, loop **gate**
 - Devstral 2 123B: output **prompt JSON**, loop **free**
 
+**Fit with the public spend caps** ($0.50 a UTC day and $5 a month across all visitors, `deploy/production/compose.prod.yaml`). Cost per turn is measured over every turn of the recommended path, both loop modes; turns a day is the daily cap divided by it. Photo reading, investigations and the other model uses draw on the same caps, so the real number of Copilot turns is lower. One turn is also limited to $0.01 by its own budget, so even 50 worst-case turns fit in a day.
+
+| Model | Mean $ per turn | Dearest turn $ | Turns a day at the mean | Turns a day at the dearest | Turns a month at the mean |
+|---|---:|---:|---:|---:|---:|
+| Nova Micro | 0.00007 | 0.00017 | 6707 | 2965 | 67071 |
+| Nova Lite | 0.00019 | 0.00046 | 2632 | 1081 | 26322 |
+| Nova 2 Lite | 0.00095 | 0.00187 | 527 | 268 | 5269 |
+| Devstral 2 123B | 0.00117 | 0.00235 | 426 | 213 | 4258 |
+
 Reply-call p95 latency (successful calls, ms): Nova Micro 2479, Nova Lite 2461, Nova 2 Lite 1297, Devstral 2 123B 1461.
 
-**Defaults chosen from these tables.** Nova Lite uses forced tool use: with prompt JSON it echoed the schema and 121 of 130 calls failed to parse, with forced tool use none did. Nova Micro and Nova 2 Lite keep prompt JSON, because forced tool use made Nova Micro's routing worse (more irrelevant and missed reads) and did not help Nova 2 Lite, and Devstral does not support forced tool choice (its forced-tool calls make no model reply at all). Gate stays the loop default, because free added irrelevant reads or tied everywhere except Devstral, which missed none of the needed reads against one with the gate, so Devstral alone is set to free. The first 22 conversations rarely needed a follow-up read; the 10 added ones all did, which is where any difference shows. Many cells differ by one or two turns on 32 conversations, so treat the differences as indications, not proof. Forced tool calls that failed with `Bedrock unavailable` for Nova Lite (31) did not carry a provider error code, so I cannot say whether they were throttling.
+**Defaults configured now, from these tables.** Nova Lite uses forced tool use: with prompt JSON it echoed the schema and 121 of 130 calls failed to parse, with forced tool use none did. Nova Micro and Nova 2 Lite keep prompt JSON, because forced tool use made Nova Micro's routing worse (more irrelevant and missed reads) and did not help Nova 2 Lite, and Devstral does not support forced tool choice (counted as Unsupported). Gate stays the loop default, because free added irrelevant reads or tied everywhere except Devstral, which missed none of the needed reads against one with the gate, so Devstral alone is set to free. The first 22 conversations rarely needed a follow-up read; the 10 added ones all did, which is where any difference shows. Many cells differ by one or two turns on 32 conversations, so treat the differences as indications, not proof. The 31 Nova Lite forced-tool calls that failed all carry the provider error `ModelErrorException` (a model-side error, not throttling). Devstral's forced-tool calls fail before any request is sent, because the client library does not support forced tool choice for it; they are counted as Unsupported and cost nothing.
 
 Reproduce: `DECISIONOPS_BEDROCK_LIVE=1 AWS_REGION=eu-north-1 python -m evals.copilot_models --out results/m19-c-models/dev.jsonl --cap 2.00`, then `python3 -m evals.report`.
 
