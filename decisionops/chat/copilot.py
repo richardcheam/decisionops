@@ -34,6 +34,7 @@ from decisionops.chat.intent import (
 from decisionops.chat.staff import _save, authorized_case, select
 from decisionops.domain.cases import clock
 from decisionops.domain.policy_reasons import plain as plain_reason
+from decisionops.domain.policy_words import agreement_sentence
 from decisionops.store import schema as db
 
 TOOLS = (
@@ -1035,7 +1036,10 @@ def batch_card(c, store, *, batch_id=None, candidates=None, now=None):
             "version": policy["version"],
             "limit_minor": policy["rules"]["limit_minor"],
         },
-        "agreement": {k: stats[k] for k in ("reviewed", "agreed", "unsafe")},
+        "agreement": {
+            **{k: stats[k] for k in ("reviewed", "agreed", "unsafe")},
+            "text": agreement_sentence(stats),  # the same plain words the Copilot says
+        },
         "candidates": candidates or [],
         **groups,
         "finished": bool(batch_id) and not settling,
@@ -1359,9 +1363,10 @@ def _run_tool(ctx, name):
         )
         mode = card["policy"]["mode"]
         text = {
-            "off": "The approval policy is Off, so every proposal needs you.",
-            "shadow": "The approval policy is in Shadow, so it only recommends. Here is what it would do, next to what needs you.",
-            "on": "The approval policy is On. It approves what is within its limits and waits for the undo window.",
+            "off": "The approval policy is Manual: staff decide every case, so every proposal needs you.",
+            "shadow": "The approval policy is a test run, so it takes no action. Here is what it would do, next to what needs you. "
+            + card["agreement"]["text"],
+            "on": "The approval policy is Automatic. It approves what is within its limits and waits for the undo window.",
         }[mode]
         return [card], f"Checking {len(candidates)} lost parcels. " + text
     case_ids = ctx.working_set()

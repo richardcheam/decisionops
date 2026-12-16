@@ -1,5 +1,6 @@
 """Evaluate and summarize deterministic approval policy decisions."""
 
+import os
 from math import sqrt
 
 from decisionops.domain.eligibility import REQUIREMENTS
@@ -58,7 +59,15 @@ def shadow_statistics(observations):
     unsafe = sum(row["policy"] == "would_approve" and row["human"] == "reject" for row in paired)
     count = len(paired)
     if not count:
-        return {"reviewed": 0, "agreed": 0, "unsafe": 0, "agreement": None, "interval_95": None}
+        return {
+            "reviewed": 0,
+            "agreed": 0,
+            "unsafe": 0,
+            "agreement": None,
+            "interval_95": None,
+            "minimum_reviewed": minimum_reviewed(),
+            "unsafe_rate_below": None,
+        }
     rate = agreed / count
     z = 1.959963984540054
     scale = 1 + z * z / count
@@ -70,16 +79,36 @@ def shadow_statistics(observations):
         "unsafe": unsafe,
         "agreement": rate,
         "interval_95": [max(0, center - margin), min(1, center + margin)],
+        "minimum_reviewed": minimum_reviewed(),
+        # With no unsafe case in `count`, the rule of three: the unsafe rate is below about 3/count (95%).
+        "unsafe_rate_below": 3 / count if not unsafe else None,
     }
 
 
-def activation_blockers(statistics):
-    """Explain why a shadow report is not ready to activate."""
+DEFAULT_MINIMUM_REVIEWED = 50
+
+
+def minimum_reviewed():
+    """Reviewed test-run decisions needed before the policy may go On without an override (operator setting)."""
+    raw = os.environ.get("COMMERCE_POLICY_MIN_REVIEWED", "")
+    if not raw:
+        return DEFAULT_MINIMUM_REVIEWED
+    if not raw.isdecimal() or not 1 <= int(raw) <= 1000:
+        raise ValueError("COMMERCE_POLICY_MIN_REVIEWED must be a whole number from 1 to 1000")
+    return int(raw)
+
+
+def activation_blockers(statistics, minimum=None):
+    """Explain why a shadow report is not ready to activate: too few reviewed decisions, or any unsafe one."""
+    minimum = minimum_reviewed() if minimum is None else minimum
+    blockers = []
     if statistics["reviewed"] == 0:
-        return ["no_reviewed_shadow_decisions"]
+        blockers.append("no_reviewed_shadow_decisions")
+    elif statistics["reviewed"] < minimum:
+        blockers.append("too_few_reviewed_shadow_decisions")
     if statistics["unsafe"]:
-        return ["unsafe_shadow_approvals"]
-    return []
+        blockers.append("unsafe_shadow_approvals")
+    return blockers
 
 
 def authorize_mode_change(current, new_mode, statistics, *, override_reason=None):

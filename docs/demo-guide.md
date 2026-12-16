@@ -56,8 +56,8 @@ Type each line, or press its suggestion chip:
 3. **“Handle the simple lost-parcel cases”.** These words are an explicit
    command, so the checks start. Without the command, the card offers a
    **Check** button instead. The batch card shows what the approval policy
-   would resolve (Shadow) or has resolved (On), next to what needs you. Open
-   the policy from the header badge to switch Off, Shadow or On, set the limit
+   would resolve (test run) or has resolved (Automatic), next to what needs you. Open
+   the policy from the header badge to switch between Manual, Test run and Automatic, set the limit
    in euros and the undo window in minutes.
 4. **“Why is FR-10508 different?”** The conflict card lists each source and
    the findings **grouped by source**: the customer’s photo of the delivery
@@ -201,18 +201,19 @@ docker compose --env-file /dev/null -p "$COMMERCE_DEMO_PROJECT" \
   around the recording timestamp, then the blocked investigation trace.
   Budget for Nova and up to three Pixtral reads (notice, proof, signature).
 
-### 4. Compare the approval policy in Shadow mode
+### 4. Compare the approval policy in a test run
 
-- **Staff.** Open **Approval policy**, select **Shadow**, and save. Investigate
+- **Staff.** Open **Approval policy**, select **Test run (no actions)**, and save. The test run is shadow mode: the policy records what it would approve and takes no action. Investigate
   `FR-10503` and `FR-10504`. Approve each exact proposal as the staff member,
-  then open **Shadow results** to compare the rule’s recommendation with your
-  review. Set an undo window before collecting the Shadow samples. Keep it unchanged
-  for On. To show automatic confirmation, choose **On** using the eligible
-  shadow results or record the reason for an explicit fictional-demo override.
+  then open **Test run results** to compare the rule’s recommendation with your
+  review. Set an undo window before collecting the test-run samples. Keep it unchanged
+  for Automatic. To show automatic confirmation, choose **Automatic** once at least 50 test-run
+  cases are reviewed with none unsafe (the panel shows "Reviewed N/50 · unsafe 0"), or record the reason
+  for an explicit fictional-demo override.
   Investigate the fresh `FR-10521` and show the undo window before confirmation.
-  Return the policy to **Off** afterward. Optional: set **Approvals per day** to 1
+  Return the policy to **Manual** afterward. Optional: set **Approvals per day** to 1
   under **Brakes**, investigate a second eligible case, and show that the policy drops
-  to **Shadow** with a notice and that only a manager can switch it back On.
+  to **Test run** with a notice and that only a manager can switch it back to Automatic.
 - **Customer, Camille.** Open `FR-10521` and show its confirmed customer
   update after the undo window.
 - **What runs.** Nova helps gather evidence. The versioned policy, enabled by
