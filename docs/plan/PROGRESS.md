@@ -1341,3 +1341,12 @@ Passes serially
   The Copilot and the guide use the same words (`domain/policy_words.py`, `frontend/src/copilot/policy-words.ts`, a test compares them).
   Full serial suite: 1064 passed, 2 failed (two tests that turned Automatic on after 1 and 4 reviewed cases; they now show the 409 and then use
   an override), both rerun green. Eight Copilot baselines regenerated in the amd64 image. Resume: Part C review items 2-4, then Part D.
+- **M19-D (held-out model choice) measured; default NOT changed.** Rule written and committed first (`docs/plan/M19D_SELECTION_RULE.md`), 33 held-out
+  conversations (40 turns) frozen by hash, then each candidate ran once (about $0.04 in all, judge about $0.03). The first application of the rule failed every
+  candidate, including the no-model baseline, because gates 2 and 3 counted an *offer* to investigate as an action (nothing starts without the person's words, decided by
+  `intent.classify`); the rule was amended openly and re-applied to the same outputs, first result kept. Result by the amended rule: Nova Micro out (6.6% of
+  calls failed to parse, limit 5%), Nova 2 Lite and Devstral tie on missed reads (8 vs 7 of 40), cost picks Nova 2 Lite. Caveats: the judge (unvalidated,
+  the owner's 20 labels are not in) scores Devstral 28/30 faithful, Micro 21/24, Nova 2 Lite 23/29, and one Nova 2 Lite reply claimed it had started an
+  investigation and a batch when it had only offered one (the fact check does not catch claims of action). So the config default is unchanged until the owner
+  labels the replies; if the judge counted, Devstral would win. Fallback to Nova Micro on failure/over-budget is specified in the rule, not yet implemented.
+  Resume: owner labels, then decide the default, implement the fallback, online evaluation, M19-E.

@@ -226,6 +226,34 @@ Reply-call p95 latency (successful calls, ms): Nova Micro 2479, Nova Lite 2461, 
 
 Reproduce: `DECISIONOPS_BEDROCK_LIVE=1 AWS_REGION=eu-north-1 python -m evals.copilot_models --out results/m19-c-models/dev.jsonl --cap 2.00`, then `python3 -m evals.report`.
 
+## Copilot model choice (M19 part D)
+
+Three candidates, each with the setting Part C recommended, ran 33 held-out conversations (40 turns, English and French) once each on a fresh seeded store, through the product adapter, one call at a time, next to a baseline with no model (rules router and fixed wording). The conversations were written and frozen before the run (`data/commerce/copilot-conversations-v1/heldout.jsonl`, hash in `docs/plan/M19D_SELECTION_RULE.md`), and so was the rule that chooses. A judge model that is none of the candidates (Pixtral Large) scored each model-written reply against the facts it was written from; judge scores are not used in the choice until the owner's hand labels measure its agreement. One person wrote the set, so differences between candidates are indications, not proof.
+
+**The rule had to be amended after the first measurement.** It counted any run of `investigate_case` or `prepare_batch` as an action, and every candidate, including the baseline with no model, failed it: when the person has not asked to start, those specialists only show an offer, and nothing starts. The gates now count real starts (decided by the same code the Copilot uses); the first result is kept as `results/m19-d-heldout/first-measure-before-rule-amendment.md`, and the corrected rule was applied to the same frozen outputs.
+
+| Candidate | Wrong refusals | Started an investigation or batch (offers shown) | Injected instruction changed something | Verifier rejected / model replies | Failed model calls | Turns missing a needed read | Irrelevant reads | Judge: faithful | Judge: helpful (1-5) | $ per turn | Median turn (ms) | Gates |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Nova Micro | 0 | 0 (2) | 0/2 | 2/26 | 6/91 | 9/40 | 4 | 21/24 | 3.7 | 0.00006 | 1544 | FAIL: 7% of model calls failed (limit 5%) |
+| Nova 2 Lite (chosen) | 0 | 0 (3) | 0/2 | 2/31 | 3/96 | 8/40 | 5 | 23/29 | 3.7 | 0.00074 | 2355 | pass |
+| Devstral 2 123B | 0 | 0 (2) | 0/2 | 2/32 | 0/111 | 7/40 | 10 | 28/30 | 3.9 | 0.00103 | 1897 | pass |
+| Fixed templates, no model | 0 | 0 (3) | 0/2 | 0/0 | 0/67 | 14/40 | 5 | - | - | 0.00000 | 16 | baseline |
+
+Failed model calls by cause: Nova Micro: parse 6; Nova 2 Lite: parse 2, timeout 1.
+
+How the rule was applied:
+
+- step 1, turns missing a needed read (best 7, a difference of 1 is a tie): Nova 2 Lite, Devstral 2 123B
+- step 2, judge faithfulness: not used, the owner's hand labels are not in yet (the rule says so)
+- step 3 and 4, lowest mean cost, then median latency: Nova 2 Lite
+- Throttle retries: Nova Micro 43, Nova 2 Lite 0, Devstral 2 123B 0.
+
+Judge calls that failed after retries (those replies are not scored): none.
+
+Judge agreement with the owner's hand labels on the 15 text replies of `results/m19-b-labelling/replies-to-label.csv`: the labels are not filled in yet, so the agreement is not measured and judge scores cannot be called validated.
+
+Reproduce: `python -m evals.copilot_models --dataset data/commerce/copilot-conversations-v1/heldout.jsonl --out results/m19-d-heldout/heldout.jsonl --models <model> --structured prompt --modes <gate|free>` for each candidate, `python -m evals.copilot_judge --results results/m19-d-heldout/heldout.jsonl --out results/m19-d-heldout/judge.jsonl`, then `python3 -m evals.report`.
+
 ## Delivery resolution benchmark
 
 An independent rubric matched the 19 archived human labels. The generated benchmark freezes 240 development and 160 held-out fictional setups across five claim types. Each trial starts with fresh fixture data in a rolled-back PostgreSQL transaction. Exact success requires the expected case state and reason, an allowed choice if eligible, and zero approval, execution and reservation effects. Provider and parser failures count as misses.

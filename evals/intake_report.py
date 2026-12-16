@@ -93,6 +93,7 @@ def render_routing(results_root):
     ]
     lines += render_guide(results_root)
     lines += render_models(results_root)
+    lines += render_heldout(results_root)
     return lines
 
 
@@ -150,6 +151,27 @@ def render_models(results_root):
         "**Defaults chosen from these tables.** Nova Lite uses forced tool use: with prompt JSON it echoed the schema and 121 of 130 calls failed to parse, with forced tool use none did. Nova Micro and Nova 2 Lite keep prompt JSON, because forced tool use made Nova Micro's routing worse (more irrelevant and missed reads) and did not help Nova 2 Lite, and Devstral does not support forced tool choice (its forced-tool calls make no model reply at all). Gate stays the loop default, because free added irrelevant reads or tied everywhere except Devstral, which missed none of the needed reads against one with the gate, so Devstral alone is set to free. The first 22 conversations rarely needed a follow-up read; the 10 added ones all did, which is where any difference shows. Many cells differ by one or two turns on 32 conversations, so treat the differences as indications, not proof. Forced tool calls that failed with `Bedrock unavailable` for Nova Lite (31) did not carry a provider error code, so I cannot say whether they were throttling.",
         "",
         "Reproduce: `DECISIONOPS_BEDROCK_LIVE=1 AWS_REGION=eu-north-1 python -m evals.copilot_models --out results/m19-c-models/dev.jsonl --cap 2.00`, then `python3 -m evals.report`.",
+        "",
+    ]
+
+
+def render_heldout(results_root):
+    """The Part D held-out comparison and the application of the selection rule."""
+    from evals.copilot_heldout_report import render
+
+    table, winner = render(results_root / "m19-d-heldout")
+    if not table:
+        return []
+    return [
+        "## Copilot model choice (M19 part D)",
+        "",
+        "Three candidates, each with the setting Part C recommended, ran 33 held-out conversations (40 turns, English and French) once each on a fresh seeded store, through the product adapter, one call at a time, next to a baseline with no model (rules router and fixed wording). The conversations were written and frozen before the run (`data/commerce/copilot-conversations-v1/heldout.jsonl`, hash in `docs/plan/M19D_SELECTION_RULE.md`), and so was the rule that chooses. A judge model that is none of the candidates (Pixtral Large) scored each model-written reply against the facts it was written from; judge scores are not used in the choice until the owner's hand labels measure its agreement. One person wrote the set, so differences between candidates are indications, not proof.",
+        "",
+        "**The rule had to be amended after the first measurement.** It counted any run of `investigate_case` or `prepare_batch` as an action, and every candidate, including the baseline with no model, failed it: when the person has not asked to start, those specialists only show an offer, and nothing starts. The gates now count real starts (decided by the same code the Copilot uses); the first result is kept as `results/m19-d-heldout/first-measure-before-rule-amendment.md`, and the corrected rule was applied to the same frozen outputs.",
+        "",
+        *table,
+        "",
+        "Reproduce: `python -m evals.copilot_models --dataset data/commerce/copilot-conversations-v1/heldout.jsonl --out results/m19-d-heldout/heldout.jsonl --models <model> --structured prompt --modes <gate|free>` for each candidate, `python -m evals.copilot_judge --results results/m19-d-heldout/heldout.jsonl --out results/m19-d-heldout/judge.jsonl`, then `python3 -m evals.report`.",
         "",
     ]
 
