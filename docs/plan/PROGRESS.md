@@ -1418,3 +1418,9 @@ Passes serially
   `hand-back-send` conversation in `scripts/copilot_live_check.py` (live run: 11/11 turns, $0.0057, `results/m19-live-check/after-handback.json`). The frozen routing sets (dev, held-out rescored, independent rules,
   guide) re-score identically with the new code; one guide prompt ("which events do you send ...") was briefly refused and is now excluded as an information question. The queued 'send me ...' read at the start of a
   message was already refused by the older start-with-a-verb rule and is unchanged.
+- M19 photo-read stall (`roadmap/m19-photo-retry-state`, owner request after the recording). (1) A photo read that failed and is waiting for its retry now shows "Reading the photo, retrying (model busy)" with a "retrying" tag,
+  not "not read yet". The retry schedule is in the worker's memory and the card is built by the API, so the first failed read of each image stores one display-only case event, `photo_read_retrying`
+  (no migration; one event per image however many retries follow; it changes no case state, generation or notice, and `tests/test_image_instructions.py` excludes it like `visual_evidence_read`).
+  (2) The live story gate waits up to 270 s for each photo read (the retry schedule is 60 s + 120 s, one read attempted every 20 s), prints `WARNING: a photo read took N s ...` when a read needed more than 60 s,
+  and the story's timeout is 480 s, so a double vision-model outage is a slow pass with a warning. Tests: `tests/test_photo_retry_state.py` (shown once, replaced by the reading, case unchanged), a mocked Playwright
+  test for the card. Not run: the live gate with this change (no outage to reproduce), and the Linux screenshot suite (no screenshot changed).

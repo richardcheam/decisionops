@@ -75,7 +75,7 @@ def state(engine):
         kinds = sorted(
             c.execute(
                 sa.select(db.case_events.c.case_id, db.case_events.c.kind).where(
-                    db.case_events.c.kind != "visual_evidence_read"
+                    db.case_events.c.kind.not_in(("visual_evidence_read", "photo_read_retrying"))
                 )
             ).all()
         )
