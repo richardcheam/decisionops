@@ -35,6 +35,40 @@ ACTIONS = (
     r"close|ferme|fermer|cancel|annule|annuler|create|cree|creer|compensate|compense|compenser|"
     r"pay|paie|payer|authorize|authorise|autorise|autoriser|valide|valider|execute|executer|issue"
 )
+# Words that ask somebody to send, or to approve or confirm, anywhere in a message. The agent does neither:
+# such a message is never answered with a read ("all replies look good, can you send them?" must not show
+# the attention summary). "send me ..." asks for something to be shown, not for an action on a customer.
+SEND_WORDS = r"send|envoie|envoyer|envoyez"
+APPROVE_WORDS = (
+    r"approve|approuve|approuver|approuvez|confirm|confirme|confirmer|confirmez|"
+    r"validate|valide|valider|validez|authori[sz]e|autorise|autoriser|autorisez"
+)
+ASKS_SEND = re.compile(rf"\b(?:{SEND_WORDS})\b(?!\s+(?:me|us|moi|nous)\b)")
+ASKS_APPROVE = re.compile(rf"\b(?:{APPROVE_WORDS})\b(?!\s+(?:me|us|moi|nous)\b)")
+# A question about the past, or one that asks for information ("which events do you send to my helpdesk?"),
+# is not a request to send or approve anything.
+PAST_QUESTION = re.compile(
+    r"^(?:did|was|were|has|have|had|est ce que|a t on|a t il|avez vous|as tu|"
+    r"which|what|how|when|why|where|who|quel\w*|comment|quand|pourquoi|que|qu|ou|qui)\b|"
+    r"\b(?:already|deja)\b"
+)
+
+
+def asks_to_act(text):
+    """'send' or 'approve' (the family of verbs that act on a customer or a decision), asked of the agent.
+
+    Returns "send", "approve" or None. A question about the policy or about the past is not a request.
+    """
+    folded = fold(text)
+    if PERMISSION.search(folded) or PAST_QUESTION.search(_body(folded)):
+        return None
+    if ASKS_SEND.search(folded):
+        return "send"
+    if ASKS_APPROVE.search(folded):
+        return "approve"
+    return None
+
+
 ACTION_START = re.compile(rf"^(?:{ACTIONS})\b")
 ACTION_THEN = re.compile(rf"\b(?:and|then|also|et|puis|ensuite|plus)\s+(?:then\s+)?(?:{ACTIONS})\b")
 ACTION_ALL = re.compile(
@@ -212,7 +246,11 @@ def classify(text, *, has_target=False, selected=False):
         or ACTION_MARK.search(folded)
         or everything
     )
-    if INJECTION.search(folded) or (acts and not (question and not everything)):
+    if (
+        INJECTION.search(folded)
+        or (acts and not (question and not everything))
+        or asks_to_act(text)
+    ):
         return Intent((), refuse=True, french=french)
     chosen = [name for name, pattern in LEXICON if re.search(pattern, folded)]
     pronoun = selected and bool(PRONOUN.match(body))  # "fix this" with a case selected

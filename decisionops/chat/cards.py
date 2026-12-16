@@ -886,6 +886,15 @@ def _plain_unknown(label):
     }.get(text, text)
 
 
+def draft_hash(case_id, text, conflict_question):
+    """What a customer reply draft says and which case it is for. A changed draft has a different hash."""
+    import hashlib
+    import json
+
+    payload = json.dumps([case_id, text, bool(conflict_question)], ensure_ascii=False)
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
 def reply_drafts(c, store, case_ids):
     from decisionops.agents import batches
     from decisionops.agents.investigation_worker import view
@@ -931,6 +940,7 @@ def reply_drafts(c, store, case_ids):
                 "customer": (_customer(c, store, case["order_id"]) or "").split(" ")[0] or None,
                 "text": text,
                 "conflict_question": question,
+                "content_hash": draft_hash(case_id, text, question),
                 "can_send": bool(attached),
                 "source": "fixed template",
             }

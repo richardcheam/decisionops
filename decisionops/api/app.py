@@ -123,6 +123,15 @@ class CopilotCheck(StrictBody):
     request_id: Annotated[str, Field(min_length=1, max_length=96)]
 
 
+class SendDraft(StrictBody):
+    case_id: Annotated[str, Field(min_length=1, max_length=128)]
+    content_hash: Annotated[str, Field(min_length=64, max_length=64, pattern="^[0-9a-f]{64}$")]
+
+
+class SendDrafts(StrictBody):
+    drafts: Annotated[list[SendDraft], Field(min_length=1, max_length=10)]
+
+
 class ConversationMessage(StrictBody):
     message: Annotated[str, Field(min_length=1, max_length=2000)]
     request_id: Annotated[str, Field(min_length=1, max_length=128)]
@@ -663,6 +672,18 @@ def create_app(
                 return copilot.check_missing(c, engine, store_id, case_id, body.request_id, actor)
         except ValueError as error:
             raise HTTPException(409, str(error)) from None
+
+    @router.post("/copilot/send-drafts", dependencies=[Depends(mutation)])
+    def copilot_send_drafts(body: SendDrafts, actor: str = Depends(staff)):
+        """ "Send all": a person presses it. Each draft is sent only if it still says what they saw."""
+        from decisionops.chat import handback
+
+        with transaction() as c:
+            return {
+                "results": handback.send_checked(
+                    c, store_id, actor, [draft.model_dump() for draft in body.drafts]
+                )
+            }
 
     @router.get("/copilot/batches/{batch_id}")
     def copilot_batch(batch_id: str, actor: str = Depends(staff)):

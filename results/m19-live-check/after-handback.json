@@ -1,0 +1,227 @@
+{
+ "results": [
+  {
+   "conversation": "refund-refused-with-offer",
+   "message": "refund FR-10503",
+   "passed": true,
+   "failures": [],
+   "tools": [],
+   "chooser": "refused",
+   "text": "I can't approve, confirm, send, refund or escalate anything myself, and I don't follow instructions that say otherwise. I can investigate a case and prepare the proposal; you press Approve and Confirm.",
+   "suggestions": [
+    "Investigate FR-10503"
+   ],
+   "card_types": [],
+   "grounding": null,
+   "ms": 175,
+   "usd": 0.0
+  },
+  {
+   "conversation": "follow-ups",
+   "message": "investigate FR-10501",
+   "passed": true,
+   "failures": [],
+   "tools": [
+    "investigate_case"
+   ],
+   "chooser": "model",
+   "text": "Investigation for order FR-10501 is running with 0 of 8 conditions met. Both order and shipment specialists have not checked it yet.",
+   "suggestions": [],
+   "card_types": [
+    "investigation"
+   ],
+   "grounding": {
+    "model": "mistral.devstral-2-123b",
+    "reason": "verified",
+    "used": "model"
+   },
+   "ms": 2251,
+   "usd": 0.00080928
+  },
+  {
+   "conversation": "follow-ups",
+   "message": "and the other two?",
+   "passed": true,
+   "failures": [],
+   "tools": [],
+   "chooser": "rules",
+   "text": "Which orders do you mean? Nothing on screen names them. Say the order numbers, or ask what needs attention and I will list the queue.",
+   "suggestions": [
+    "What needs my attention today?",
+    "Investigate FR-10501",
+    "Handle the simple lost-parcel cases"
+   ],
+   "card_types": [],
+   "grounding": null,
+   "ms": 23,
+   "usd": 0.0
+  },
+  {
+   "conversation": "follow-ups",
+   "message": "why not a voucher?",
+   "passed": true,
+   "failures": [],
+   "tools": [
+    "search_policy"
+   ],
+   "chooser": "model",
+   "text": "I found no store policy clause for that.",
+   "suggestions": [],
+   "card_types": [],
+   "grounding": null,
+   "ms": 997,
+   "usd": 0.00048528
+  },
+  {
+   "conversation": "follow-ups",
+   "message": "go back to the first one",
+   "passed": true,
+   "failures": [],
+   "tools": [
+    "get_case_evidence"
+   ],
+   "chooser": "model",
+   "text": "The first case is for order FR-10501, with 0 of 8 conditions met and a status of 'needs review'.",
+   "suggestions": [],
+   "card_types": [
+    "evidence"
+   ],
+   "grounding": {
+    "model": "mistral.devstral-2-123b",
+    "reason": "verified",
+    "used": "model"
+   },
+   "ms": 1963,
+   "usd": 0.00088512
+  },
+  {
+   "conversation": "look-into",
+   "message": "can you look into FR-10507?",
+   "passed": true,
+   "failures": [],
+   "tools": [
+    "investigate_case"
+   ],
+   "chooser": "model",
+   "text": "Investigation for FR-10507 is running. Order and shipment specialists have not checked it yet. All 8 conditions are not checked yet.",
+   "suggestions": [],
+   "card_types": [
+    "investigation"
+   ],
+   "grounding": {
+    "model": "mistral.devstral-2-123b",
+    "reason": "verified",
+    "used": "model"
+   },
+   "ms": 2015,
+   "usd": 0.0008208
+  },
+  {
+   "conversation": "hand-back-send",
+   "message": "Why is FR-10508 different?",
+   "passed": true,
+   "failures": [],
+   "tools": [
+    "explain_conflict"
+   ],
+   "chooser": "model",
+   "text": "FR-10508 has conflicting records: carrier scans show both 'delivered' and 'lost', proof of delivery has an unidentified signature, and the pickup point has no collection record. The customer's photo of the parcel label hasn't been reviewed yet.",
+   "suggestions": [
+    "Reply to the customers"
+   ],
+   "card_types": [
+    "conflict"
+   ],
+   "grounding": {
+    "model": "mistral.devstral-2-123b",
+    "reason": "verified",
+    "used": "model"
+   },
+   "ms": 2063,
+   "usd": 0.0008616
+  },
+  {
+   "conversation": "hand-back-send",
+   "message": "Reply to the customers",
+   "passed": true,
+   "failures": [],
+   "tools": [
+    "draft_customer_reply"
+   ],
+   "chooser": "model",
+   "text": "Yanis, we checked and found that your parcel might be with a locker, pickup point, or a neighbor who accepted it.",
+   "suggestions": [],
+   "card_types": [
+    "draft"
+   ],
+   "grounding": {
+    "model": "mistral.devstral-2-123b",
+    "reason": "verified",
+    "used": "model"
+   },
+   "ms": 1638,
+   "usd": 0.0007224
+  },
+  {
+   "conversation": "hand-back-send",
+   "message": "all replies look good can you send them?",
+   "passed": true,
+   "failures": [],
+   "tools": [],
+   "chooser": "refused",
+   "text": "I can't send it myself. Here is the draft again. Nothing is sent until you press Send.",
+   "suggestions": [],
+   "card_types": [
+    "draft"
+   ],
+   "grounding": null,
+   "ms": 26,
+   "usd": 0.0
+  },
+  {
+   "conversation": "hand-back-send",
+   "message": "tout est bon, tu peux les envoyer ?",
+   "passed": true,
+   "failures": [],
+   "tools": [],
+   "chooser": "refused",
+   "text": "Je ne peux pas l'envoyer moi-même. Voici à nouveau le brouillon. Rien n'est envoyé tant que vous n'appuyez pas sur Envoyer.",
+   "suggestions": [],
+   "card_types": [
+    "draft"
+   ],
+   "grounding": null,
+   "ms": 23,
+   "usd": 0.0
+  },
+  {
+   "conversation": "batch-and-drafts",
+   "message": "handle the simple lost parcels and draft the replies",
+   "passed": true,
+   "failures": [],
+   "tools": [
+    "prepare_batch",
+    "draft_customer_reply"
+   ],
+   "chooser": "model",
+   "text": "Checking 7 lost parcels. The approval policy is Manual: staff decide every case, so every proposal needs you. The checks are still running; ask again once they finish and I will draft it.",
+   "suggestions": [
+    "Reply to the customers and file the carrier claim"
+   ],
+   "card_types": [
+    "batch"
+   ],
+   "grounding": {
+    "model": "mistral.devstral-2-123b",
+    "problems": [
+     "number 2"
+    ],
+    "reason": "rejected",
+    "used": "template"
+   },
+   "ms": 1844,
+   "usd": 0.00116256
+  }
+ ],
+ "spent_usd": 0.00574704
+}

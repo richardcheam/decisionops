@@ -1406,3 +1406,15 @@ Passes serially
   one session each (a first check of run 4 seconds after the run showed one trace without a single root; it was gone on the re-check, so it was ingestion lag). Files in `results/m19-final-gate/`.
   Overall photo-read gate failures: 1 in 4 runs of this code (0 in 2 since the log line). Not changed: the retry delays and the story's 120 s wait.
   CI note: `commerce.yml` does not log in to Docker Hub (only `production.yml` logs in to ghcr.io with `GHCR_TOKEN`); Docker Hub rate limits hit the `pgvector` service pull on `main` after PR #78.
+
+- M19 hand-back (`roadmap/m19-handback`, owner request, done before the recording because the demo story sends replies). Live use: after drafting replies, "all replies look good can you send them?" answered with the
+  attention summary. (1) `intent.asks_to_act(text)` finds the verb family that acts (send / approve / confirm / validate, English and French) anywhere in a message, except in a policy question, a question about the past
+  or one that asks for information ("which events do you send to my helpdesk?"); `classify` refuses such a message, so it is never answered with a read. (2) If the conversation's last turn showed drafts (or an
+  investigation or proposal), `chat/handback.py` rebuilds those same cards now and the turn answers in fixed wording ("I can't send them myself", "Je ne peux pas les envoyer moi-même") with `Send all (N)` plus a
+  Send on each, or the proposals with their Approve buttons (creation stays a separate confirmation). No model, no tool. (3) `POST /api/copilot/send-drafts` (a signed-in person's press, 10 drafts at most, a strict body
+  of case id and hash) re-reads each draft and sends it through the existing `send_staff_reply` only if its content hash is unchanged; a changed or missing draft is reported and not sent. Sends use the request identity
+  `draft-<hash>`, so Send all followed by Send on one card is one message, not two; an edited draft is a different message with its own identity. New in the draft card: `content_hash`.
+  Tests: `tests/test_handback.py` (6; the exact English and French sentences, nothing sent without a press, changed draft, idempotence, proposals, signed-in only), a mocked Playwright spec (`handback.spec.ts`), and a
+  `hand-back-send` conversation in `scripts/copilot_live_check.py` (live run: 11/11 turns, $0.0057, `results/m19-live-check/after-handback.json`). The frozen routing sets (dev, held-out rescored, independent rules,
+  guide) re-score identically with the new code; one guide prompt ("which events do you send ...") was briefly refused and is now excluded as an information question. The queued 'send me ...' read at the start of a
+  message was already refused by the older start-with-a-verb rule and is unchanged.
