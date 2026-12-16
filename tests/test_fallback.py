@@ -133,3 +133,49 @@ def test_the_fallback_never_adds_a_tool_the_person_did_not_ask_for(copilot_app):
     assert not any(
         card.get("batch_id") for card in reply["cards"]
     )  # a batch card without an id is only the offer
+
+
+def test_the_reply_model_never_replaces_the_model_that_runs_investigations(copilot_app):
+    """Found by the live gate: the chain's model (Devstral) reached `enqueue` as the investigation's model, so the graph
+    saw a model other than its own metered one and quietly used the mock specialist for every decision."""
+    import sqlalchemy as sa
+
+    from decisionops.chat import copilot
+    from decisionops.store import schema as db
+
+    engine, api = copilot_app
+    identity = api.post("/api/conversations", json={}, headers=MANAGER).json()["id"]
+    with engine.begin() as c:
+        row = dict(
+            c.execute(sa.select(db.conversations).where(db.conversations.c.id == identity))
+            .mappings()
+            .one()
+        )
+        both = copilot.Context(
+            c,
+            engine,
+            row,
+            "hello",
+            "r",
+            role="approver",
+            mode="llm",
+            model_name="eu.amazon.nova-micro-v1:0",
+            reply_model="mistral.devstral-2-123b",
+        )
+        plain = copilot.Context(
+            c,
+            engine,
+            row,
+            "hello",
+            "r",
+            role="approver",
+            mode="llm",
+            model_name="eu.amazon.nova-micro-v1:0",
+        )
+    assert (both.model_name, both.reply_model) == (
+        "eu.amazon.nova-micro-v1:0",
+        "mistral.devstral-2-123b",
+    )
+    assert plain.reply_model == plain.model_name == "eu.amazon.nova-micro-v1:0"
+    assert copilot.loop_mode(both.reply_model) == "free"
+    assert copilot.loop_mode(both.model_name) == "gate"

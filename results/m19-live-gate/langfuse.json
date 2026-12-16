@@ -1,0 +1,29 @@
+{
+  "window": [
+    "2026-12-16T16:44:54Z",
+    null
+  ],
+  "traces": 20,
+  "observations": 301,
+  "root_names": {
+    "Photo reading": 5,
+    "DecisionOps investigation": 10,
+    "Copilot turn": 5
+  },
+  "copilot_turns": 5,
+  "sessions": 1,
+  "generation_names": {
+    "model: eu.mistral.pixtral-large-2502-v1:0": 5,
+    "model: eu.amazon.nova-micro-v1:0": 44,
+    "model: mistral.devstral-2-123b": 15
+  },
+  "problems": {
+    "traces without exactly one root": 0,
+    "root names outside the allowlist": 0,
+    "root names starting 'model:'": 0,
+    "generations that are roots": 0,
+    "names empty or containing Unknown": 0,
+    "Copilot turns without a session id": 0,
+    "Copilot turns missing against the expected count": 0
+  }
+}

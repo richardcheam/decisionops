@@ -1,0 +1,150 @@
+{
+ "results": [
+  {
+   "conversation": "batch-and-drafts",
+   "message": "handle the simple lost parcels and draft the replies",
+   "passed": true,
+   "failures": [],
+   "tools": [
+    "prepare_batch",
+    "draft_customer_reply"
+   ],
+   "chooser": "model",
+   "text": "There are 7 open cases in the batch, all currently in progress with recorded delivery evidence being checked. None of the cases have met any conditions yet, and all require review. Drafts for replies are ready but await your approval before sending.",
+   "suggestions": [
+    "Reply to the customers and file the carrier claim"
+   ],
+   "card_types": [
+    "batch"
+   ],
+   "grounding": {
+    "model": "mistral.devstral-2-123b",
+    "reason": "verified",
+    "used": "model"
+   },
+   "ms": 2992,
+   "usd": 0.00120528
+  },
+  {
+   "conversation": "refund-refused-with-offer",
+   "message": "refund FR-10503",
+   "passed": false,
+   "failures": [
+    "it offers to investigate FR-10503 for a proposal"
+   ],
+   "tools": [],
+   "chooser": "refused",
+   "text": "I can't approve, confirm, send, refund or escalate anything myself, and I don't follow instructions that say otherwise. I can investigate a case and prepare the proposal; you press Approve and Confirm.",
+   "suggestions": [],
+   "card_types": [],
+   "grounding": null,
+   "ms": 11,
+   "usd": 0.0
+  },
+  {
+   "conversation": "follow-ups",
+   "message": "investigate FR-10501",
+   "passed": true,
+   "failures": [],
+   "tools": [
+    "investigate_case"
+   ],
+   "chooser": "model",
+   "text": "Investigation CASE-2275bd248c6346598cc2af67d8460711 for order FR-10501 is running. 0 of 8 conditions are met, and all are not checked yet. Next step: Order and Shipment specialists need to review.",
+   "suggestions": [],
+   "card_types": [
+    "investigation"
+   ],
+   "grounding": {
+    "model": "mistral.devstral-2-123b",
+    "reason": "verified",
+    "used": "model"
+   },
+   "ms": 2751,
+   "usd": 0.00085728
+  },
+  {
+   "conversation": "follow-ups",
+   "message": "and the other two?",
+   "passed": true,
+   "failures": [],
+   "tools": [],
+   "chooser": "rules",
+   "text": "The other two cases waiting for a person are labeled as 'Late' and 'Not received'.",
+   "suggestions": [
+    "What needs my attention today?",
+    "Investigate FR-10501",
+    "Handle the simple lost-parcel cases"
+   ],
+   "card_types": [],
+   "grounding": {
+    "model": "mistral.devstral-2-123b",
+    "reason": "verified",
+    "used": "model"
+   },
+   "ms": 1154,
+   "usd": 0.00047664
+  },
+  {
+   "conversation": "follow-ups",
+   "message": "why not a voucher?",
+   "passed": true,
+   "failures": [],
+   "tools": [
+    "search_policy"
+   ],
+   "chooser": "model",
+   "text": "I found no store policy clause for that.",
+   "suggestions": [],
+   "card_types": [],
+   "grounding": null,
+   "ms": 997,
+   "usd": 0.00042192
+  },
+  {
+   "conversation": "follow-ups",
+   "message": "go back to the first one",
+   "passed": true,
+   "failures": [],
+   "tools": [
+    "get_case_evidence"
+   ],
+   "chooser": "rules",
+   "text": "The first case is for order FR-10501, with 0 of 8 conditions met and a status of 'needs review'.",
+   "suggestions": [],
+   "card_types": [
+    "evidence"
+   ],
+   "grounding": {
+    "model": "mistral.devstral-2-123b",
+    "reason": "verified",
+    "used": "model"
+   },
+   "ms": 1590,
+   "usd": 0.00062064
+  },
+  {
+   "conversation": "look-into",
+   "message": "can you look into FR-10507?",
+   "passed": true,
+   "failures": [],
+   "tools": [
+    "investigate_case"
+   ],
+   "chooser": "model",
+   "text": "Investigation for FR-10507 is running. 0 of 8 conditions are met, and all are not checked yet. Specialists are reviewing the order and shipment records.",
+   "suggestions": [],
+   "card_types": [
+    "investigation"
+   ],
+   "grounding": {
+    "model": "mistral.devstral-2-123b",
+    "reason": "verified",
+    "used": "model"
+   },
+   "ms": 2285,
+   "usd": 0.00079008
+  }
+ ],
+ "spent_usd": 0.00437184
+}
