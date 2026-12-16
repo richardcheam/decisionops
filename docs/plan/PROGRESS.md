@@ -1334,3 +1334,7 @@ Passes serially
   "Bedrock unavailable" carry no provider code, cause unknown. Earlier runs are kept as `dev-first-no-error-capture.jsonl`,
   `dev-second-evidence-adapter.jsonl`, `dev-third-incomplete-error-capture.jsonl` (superseded, not used in the report). Reply reserve stays 3 s
   (measured reply p95: 2.5 s Micro/Lite, 1.3 s Nova 2 Lite, 1.5 s Devstral). Resume: part D.
+- **Delivery browser flake (stale case link).** In CI the test "staff can sign in from a bookmark for a case that no longer exists" once failed because the
+  alert "That case link is no longer available" was not found. Hypothesis (not confirmed from the logs): the automatic selection of the first case cleared the
+  error after it was set. `selectCase` now leaves the error alone when the selection is automatic. The delivery browser journey passes (13/13) locally; the
+  race itself was not reproduced.
