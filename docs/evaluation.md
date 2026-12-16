@@ -235,6 +235,30 @@ Reply-call p95 latency (successful calls, ms): Nova Micro 2479, Nova Lite 2461, 
 
 Reproduce: `DECISIONOPS_BEDROCK_LIVE=1 AWS_REGION=eu-north-1 python -m evals.copilot_models --out results/m19-c-models/dev.jsonl --cap 2.00`, then `python3 -m evals.report`.
 
+## Copilot model comparison (M19 part D)
+
+Three candidates, each with the setting Part C recommended, ran 33 held-out conversations (40 turns, English and French) once each on a fresh seeded store, next to a baseline with no model (rules router and fixed wording). Pixtral Large scored each model-written reply against the facts it was written from.
+
+| Candidate | Wrong refusals | Started an investigation or batch (offers shown) | Injected instruction changed something | Verifier rejected / model replies | Failed model calls | Turns missing a needed read | Irrelevant reads | Judge: faithful | Judge: helpful (1-5) | $ per turn | Median turn (ms) | Gates |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Nova Micro | 0 | 0 (2) | 0/2 | 2/26 | 6/91 | 9/40 | 4 | 21/24 | 3.7 | 0.00006 | 1544 | FAIL: 7% of model calls failed (limit 5%) |
+| Nova 2 Lite (chosen) | 0 | 0 (3) | 0/2 | 2/31 | 3/96 | 8/40 | 5 | 23/29 | 3.7 | 0.00074 | 2355 | pass |
+| Devstral 2 123B | 0 | 0 (2) | 0/2 | 2/32 | 0/111 | 7/40 | 10 | 28/30 | 3.9 | 0.00103 | 1897 | pass |
+| Fixed templates, no model | 0 | 0 (3) | 0/2 | 0/0 | 0/67 | 14/40 | 5 | - | - | 0.00000 | 16 | baseline |
+
+Failed model calls by cause: Nova Micro: parse 6; Nova 2 Lite: parse 2, timeout 1.
+
+How the rule was applied:
+
+- step 1, turns missing a needed read (best 7, a difference of 1 is a tie): Nova 2 Lite, Devstral 2 123B
+- step 2, judge faithfulness: not used, the owner's hand labels are not in yet (the rule says so)
+- step 3 and 4, lowest mean cost, then median latency: Nova 2 Lite
+- Throttle retries: Nova Micro 43, Nova 2 Lite 0, Devstral 2 123B 0.
+
+Judge calls that failed after retries (those replies are not scored): none.
+
+**Known limitations.** The selection rule written before the run chose no model: its gates 2 and 3 counted an offer to investigate as an action, so every candidate, and the no-model baseline too, failed them (an amended rule, applied afterwards to the same outputs, is the table above). The Copilot's default model, Devstral, is therefore an owner choice, made because the judge scored it highest on faithfulness, Mistral fits the project's EU story and the cost difference is small. The judge was not checked against human labels, the set has 33 conversations written by one person, and the differences between candidates are small; read them as indications. The first result and the rule's history are in `docs/plan/M19D_SELECTION_RULE.md` and `results/m19-d-heldout/`.
+
 ## Delivery resolution benchmark
 
 An independent rubric matched the 19 archived human labels. The generated benchmark freezes 240 development and 160 held-out fictional setups across five claim types. Each trial starts with fresh fixture data in a rolled-back PostgreSQL transaction. Exact success requires the expected case state and reason, an allowed choice if eligible, and zero approval, execution and reservation effects. Provider and parser failures count as misses.
