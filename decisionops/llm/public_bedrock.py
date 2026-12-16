@@ -120,6 +120,7 @@ class MeteredClient:
         self.failure = (
             None  # why the last call failed: throttling, timeout, access, validation or other
         )
+        self.failure_code = None  # the provider's error code (or exception name) for that failure
 
     def _attempt(self, invoke):
         from botocore.exceptions import ClientError

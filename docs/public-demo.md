@@ -102,7 +102,10 @@ The app reserves the maximum priced request before calling Bedrock and then
 settles against reported token usage. The defaults are $0.50 per UTC day and
 $5 per UTC month across all visitors. An ambiguous timeout retains its
 reservation. The limits govern only model usage estimated from the configured
-rates. Confirm current account rates before enabling public models. For a
+rates. With Devstral as the Copilot model (about $0.0012 a turn, $0.0024 for the dearest measured turn, one turn capped at $0.01), the $0.50 daily cap
+allows about 426 turns a day and the $5 monthly cap about 4,250 a month, which is the cap that binds (about 137 turns a day on average); photo reading
+and investigations draw on the same caps. The numbers are generated in `docs/evaluation.md` ("Fit with the public spend caps"). Nova Micro, the current
+Copilot default, costs about a sixteenth of that. Confirm current account rates before enabling public models. For a
 rules-only release, add `COMMERCE_PUBLIC_BEDROCK=0` to the secret file.
 
 ## The owner showcase store (MCP and signed intake)
