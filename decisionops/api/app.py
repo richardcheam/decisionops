@@ -68,6 +68,7 @@ class ApprovalPolicyRules(StrictBody):
     daily_total_minor: Annotated[int, Field(ge=1, le=1_000_000)] = 30000
     customer_daily_count: Annotated[int, Field(ge=1, le=100)] = 1
     undo_pause_threshold: Annotated[int, Field(ge=1, le=100)] = 3
+    hourly_count: Annotated[int, Field(ge=1, le=1000)] = 5
 
 
 class ApprovalPolicyUpdate(StrictBody):

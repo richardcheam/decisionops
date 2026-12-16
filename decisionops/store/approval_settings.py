@@ -125,6 +125,7 @@ def save(connection, store_id, actor, mode, rules, expected_version, override_re
         ("daily_total_minor", 1_000_000),
         ("customer_daily_count", 100),
         ("undo_pause_threshold", 100),
+        ("hourly_count", 1000),
     ):
         value = rules[field]
         if type(value) is not int or not 1 <= value <= maximum:

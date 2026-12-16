@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Dialog } from "./dialog";
 
 type Mode = "off" | "shadow" | "on";
-type Caps = {daily_count: number; daily_total_minor: number; customer_daily_count: number; undo_pause_threshold: number};
+type Caps = {daily_count: number; daily_total_minor: number; customer_daily_count: number; undo_pause_threshold: number; hourly_count: number};
 type Rules = {actions: string[]; limit_minor: number; undo_minutes: number} & Partial<Caps>;
 type Notice = {id: string; kind: string; created_at: string; details: {reason: string; version: number}};
 const PAUSE_REASONS: Record<string, string> = {
@@ -10,6 +10,7 @@ const PAUSE_REASONS: Record<string, string> = {
   daily_total: "the daily value cap was reached",
   customer_cap: "one customer reached the daily cap",
   staff_undo_rate: "staff undid several automatic approvals",
+  rate_spike: "automatic approvals came faster than usual",
 };
 type Policy = {version: number; mode: Mode; rules: Rules};
 type Dashboard = {
@@ -70,7 +71,7 @@ export function ApprovalPolicyPanel({request, onClose}: {
       <label>Undo window in minutes <input type="number" min={1} max={60} required value={rules.undo_minutes} onChange={event => setRules({...rules, undo_minutes: Number(event.target.value)})} /></label>
       {rules.daily_count !== undefined && <fieldset><legend>Brakes: automatic approval pauses to Shadow at these caps</legend>
         {([["daily_count", "Approvals per day"], ["daily_total_minor", "Total per day in euro cents"],
-          ["customer_daily_count", "Approvals per customer per day"], ["undo_pause_threshold", "Staff undos that pause it"]] as const).map(([key, label]) =>
+          ["customer_daily_count", "Approvals per customer per day"], ["undo_pause_threshold", "Staff undos that pause it"], ["hourly_count", "Approvals per hour"]] as const).map(([key, label]) =>
           <label key={key}>{label} <input type="number" min={1} required value={rules[key]} onChange={event => setRules({...rules, [key]: Number(event.target.value)})} /></label>)}
       </fieldset>}
       {mode === "on" && <label>Manager override reason, if needed <textarea maxLength={500} value={override} onChange={event => setOverride(event.target.value)} /></label>}

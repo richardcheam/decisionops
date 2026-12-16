@@ -26,7 +26,7 @@ export type EvidenceCard = {
 export type ProposalCard = {
   type: "proposal"; case_id: string; order: string; action: string; items: Record<string, number>; status: string;
   generation: number; proposal_id: string; content_hash: string; approved_by: "you" | "approval policy" | null;
-  approved_at: string | null; operation_id: string | null; created: boolean; undo_due_at: string | null; can_approve: boolean; notice?: string | null;
+  approved_at: string | null; operation_id: string | null; created: boolean; undo_due_at: string | null; can_approve: boolean; notice?: string | null; policy_note?: string | null;
 };
 export type BatchRow = {
   case_id: string; order: string; note: string; by?: "you" | "policy"; action?: string;
