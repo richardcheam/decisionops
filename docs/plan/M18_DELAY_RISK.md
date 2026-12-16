@@ -1,5 +1,7 @@
 # M18 · Delivery-delay risk that updates as the parcel moves (v2)
 
+Exploration findings and plan additions: docs/data/m18-exploration-notes.md
+
 Read this file, `AGENTS.md`, `docs/architecture.md` and the end of
 `docs/plan/PROGRESS.md`. Do this milestone after M17 and the demo recording.
 

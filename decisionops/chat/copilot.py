@@ -8,6 +8,7 @@ send and file are UI buttons that call the existing endpoints directly.
 """
 
 from contextlib import nullcontext
+import logging
 from datetime import datetime
 from time import monotonic
 from typing import Literal
@@ -43,6 +44,8 @@ LABELS = {
     "draft_carrier_claim": "Drafting the carrier claim",
 }
 CASE_TOOLS = {"investigate_case", "get_case_evidence", "explain_conflict"}
+LOGGER = logging.getLogger(__name__)
+
 REQUIREMENT_LABELS = {
     "paid": "Paid",
     "shipped": "Shipped",
@@ -1285,6 +1288,88 @@ def _guide_turn(ctx, found, request_id, text):
     return _save(ctx.c, ctx.conversation, request_id, text, result)
 
 
+def _turn_facts(ctx, case_ids, cards, with_attention):
+    """Facts for the reply that no single card carries: where each case stands, and the queue."""
+    facts = {}
+    cases = []
+    for case_id in case_ids[:4]:
+        proposal = proposal_card(ctx.c, case_id, ctx.role)
+        investigation = investigation_card(ctx.c, case_id)
+        status = ctx.c.scalar(sa.select(db.cases.c.status).where(db.cases.c.id == case_id))
+        entry = {"case_status": str(status).replace("_", " ")}
+        if proposal:
+            entry["proposal"] = {
+                "order": proposal["order"],
+                "status": str(proposal["status"]).replace("_", " "),
+                "created": bool(proposal["created"]),
+                "action": proposal["action"],
+            }
+        if investigation:
+            entry["order"] = investigation["order"]
+            entry["conditions_met"] = investigation["met"]
+            entry["conditions_total"] = investigation["conditions"]
+            entry["not_checked_yet"] = investigation["unverified"]
+        cases.append(entry)
+    if cases:
+        facts["cases"] = cases
+    if with_attention:
+        attention = attention_summary(ctx.c, ctx.store, now=ctx.now)
+        waiting = [
+            case
+            for case in attention["cases"]
+            if case["status"] in ("awaiting review", "needs review")
+        ]
+        facts["queue"] = {
+            "open_cases": attention["total"],
+            "waiting_for_a_person": len(waiting),
+            "groups": attention["groups"],
+            "orders_waiting_for_a_person": [case["order"] for case in waiting],
+            "found_before_the_customer_wrote": attention["detected_before_contact"],
+        }
+    return facts
+
+
+def _grounded_reply(
+    ctx, text, cards, template, case_ids, chooser, fallback_kind, model_name, extract
+):
+    """The verified model wording for this turn's results, else the template. (reply, record)."""
+    if extract is None or chooser == "refused" or ctx.unknown:
+        return template, None
+    if not cards and not fallback_kind:
+        return template, None
+    from decisionops.agents.observability import current_turn, model_trace_config, traced_node
+    from decisionops.chat import grounding
+
+    facts = _turn_facts(ctx, case_ids, cards, with_attention=bool(fallback_kind))
+    turn = current_turn()
+    with traced_node(*turn, 1, "copilot_reply") if turn else nullcontext():
+        reply, record = grounding.grounded(
+            extract,
+            text,
+            cards,
+            template,
+            french=classify(text).french,
+            config=model_trace_config(node="copilot_reply", model=model_name),
+            extra=facts,
+        )
+    if record["reason"] == "rejected":
+        LOGGER.warning("Reply rejected by the fact check: %s", record["problems"])
+    return reply, record
+
+
+def _grounding_step(record):
+    done = record["used"] == "model"
+    return {
+        "who": "Reply check",
+        "what": "every fact in the reply matches the records"
+        if done
+        else "used the standard wording"
+        + (": " + "; ".join(record["problems"][:3]) if record.get("problems") else ""),
+        "meta": "rules",
+        "state": "done",
+    }
+
+
 def suggestions(cards):
     chips = []
     for card in cards:
@@ -1418,6 +1503,23 @@ def _message(
             ]
         )
     )
+    reply, record = _grounded_reply(
+        ctx,
+        text,
+        cards,
+        " ".join(texts) or None,
+        case_ids,
+        chooser,
+        fallback_kind,
+        model_name,
+        extract,
+    )
+    if record:
+        steps.append(_grounding_step(record))
+        if progress:
+            progress(steps[-1])
+        if record["used"] == "model":
+            texts = [reply]
     result = {
         "intent": "copilot",
         "text": " ".join(texts) or None,
@@ -1426,6 +1528,7 @@ def _message(
         "cards": cards,
         "case_ids": case_ids,
         "activity": steps,
+        **({"grounding": record} if record else {}),
         "suggestions": fallback_chips if fallback_kind else suggestions(cards),
         **({"guide": fallback_kind} if fallback_kind else {}),
         "selected_case_id": ctx.conversation["selected_case_id"],
