@@ -15,10 +15,9 @@ test('public visitor reports a parcel and sees its approved replacement', async 
     await staff.goto('/');
     await staff.getByRole('button', { name: 'Try demo', exact: true }).click();
     await staff.waitForURL('**/copilot');
-    // The demo opens the Copilot; this journey drives the frozen classic workspace.
-    await staff.goto('/staff/classic');
-    const queue = staff.getByRole('region', { name: 'Delivery cases' });
-    await expect(queue).toContainText(order, { timeout: 30_000 });
+    // The demo opens the Copilot: the staff side of this journey is the Copilot.
+    await staff.getByRole('button', { name: 'What needs my attention today?' }).click();
+    await expect(staff.getByRole('region', { name: 'Open exceptions' })).toContainText(order.slice(1), { timeout: 30_000 });
 
     const customer = await visitor.newPage();
     await customer.goto('/customer');
@@ -37,35 +36,29 @@ test('public visitor reports a parcel and sees its approved replacement', async 
     await expect(customer.getByRole('log')).toContainText(/case|reported/i);
     await customer.getByRole('button', { name: 'My cases', exact: true }).click();
 
-    await queue.getByRole('button').filter({ hasText: order }).click();
-    const panel = staff.getByTestId('selected-case');
-    await expect(panel).toHaveAttribute('data-case-id', caseId);
     await expect(customer.getByRole('region', { name: 'Your case updates' })).toContainText(caseId);
     expect((await outsider.request.post('/demo-api/session', { headers: { Origin: origin! }, data: {} })).status()).toBe(201);
     expect((await outsider.request.get('/api/cases/' + caseId)).status()).toBe(404);
 
-    const start = staff.waitForResponse(response => response.url().endsWith("/shipment-investigation") && response.request().method() === "POST");
-    await panel.getByRole('button', { name: 'Investigate shipment', exact: true }).click();
-    expect((await start).status()).toBe(202);
-    const approve = staff.getByRole('button', { name: 'Approve replacement', exact: true }).last();
-    await expect(approve).toBeVisible({ timeout: 60_000 });
+    await staff.getByLabel('Message the agent').fill('Investigate ' + order.slice(1));
+    await staff.keyboard.press('Enter');
+    const proposal = staff.getByRole('region', { name: 'Proposal ' + order.slice(1) });
+    await expect(proposal).toBeVisible({ timeout: 60_000 });
     const path = '/api/cases/' + caseId;
     const before = await (await visitor.request.get(path)).json();
     expect(before.approval).toBeNull();
     expect(before.operation).toBeNull();
-    await approve.click();
     const approval = staff.waitForRequest(request => request.url().endsWith('/review') && request.method() === 'POST');
-    await staff.getByRole('dialog').getByRole('button', { name: 'Confirm approval', exact: true }).click();
+    await proposal.getByRole('button', { name: 'Approve this exact proposal' }).click();
     expect((await approval).postDataJSON()).toMatchObject({
       proposal_id: before.proposal.id,
       generation: before.generation,
       content_hash: before.proposal.content_hash,
     });
-    await expect(panel.getByRole('button', { name: 'Create replacement', exact: true })).toBeVisible();
+    await expect(proposal).toContainText('Approved by you');
     expect((await (await visitor.request.get(path)).json()).operation).toBeNull();
-    await panel.getByRole('button', { name: 'Create replacement', exact: true }).click();
-    await staff.getByRole('dialog').getByRole('button', { name: 'Confirm replacement', exact: true }).click();
-    await expect(panel.getByRole('heading', { name: 'Replacement confirmed' })).toBeVisible({ timeout: 30_000 });
+    await proposal.getByRole('button', { name: /Confirm and create/ }).click();
+    await expect(proposal).toContainText('Replacement created', { timeout: 45_000 });
     await expect(customer.getByRole('region', { name: 'Your case updates' })).toContainText(/replacement.*created/i, { timeout: 20_000 });
     const final = await (await visitor.request.get(path)).json();
     expect((await visitor.request.post(path + '/execute', {

@@ -3,10 +3,28 @@ import { createPortal } from "react-dom";
 import type { Request } from "./api";
 import { MODE_LINES, MODE_NAMES, activationProgress, agreementSentence, needsOverride, type Mode, type Statistics } from "./policy-words";
 
-type Rules = { actions: string[]; limit_minor: number; undo_minutes: number };
+// The brakes: when one is reached the system lowers Automatic to a test run (never the other way round).
+const BRAKES = [
+  ["daily_count", "Approvals per day"],
+  ["daily_total_minor", "Total per day in euro cents"],
+  ["customer_daily_count", "Approvals per customer per day"],
+  ["undo_pause_threshold", "Staff undos that pause it"],
+  ["hourly_count", "Approvals per hour"],
+] as const;
+type Brake = typeof BRAKES[number][0];
+type Rules = { actions: string[]; limit_minor: number; undo_minutes: number } & Partial<Record<Brake, number>>;
+type Notice = { id: string; kind: string; details: { reason: string; version: number } };
+const PAUSE_REASONS: Record<string, string> = {
+  daily_count: "the daily count cap was reached",
+  daily_total: "the daily value cap was reached",
+  customer_cap: "one customer reached the daily cap",
+  staff_undo_rate: "staff undid several automatic approvals",
+  rate_spike: "automatic approvals came faster than usual",
+};
 type Dashboard = {
   policy: { version: number; mode: Mode; rules: Rules };
   shadow: { statistics: Statistics };
+  notices?: Notice[];
 };
 
 const MODES: { value: Mode; label: string; line: string }[] = (["off", "shadow", "on"] as Mode[]).map(value => ({ value, label: MODE_NAMES[value], line: MODE_LINES[value] }));
@@ -19,6 +37,7 @@ export function PolicyPanel({ request, preset, onClose, onSaved }: { request: Re
   const [actions, setActions] = useState<string[]>([]);
   const [limit, setLimit] = useState("30");
   const [undo, setUndo] = useState("10");
+  const [brakes, setBrakes] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -38,13 +57,16 @@ export function PolicyPanel({ request, preset, onClose, onSaved }: { request: Re
       setActions(current.policy.rules.actions);
       setLimit(String(current.policy.rules.limit_minor / 100));
       setUndo(String(current.policy.rules.undo_minutes));
+      setBrakes(Object.fromEntries(BRAKES.filter(([key]) => current.policy.rules[key] !== undefined).map(([key]) => [key, String(current.policy.rules[key])])));
     } catch (failure) { setError((failure as Error).message); }
   }
   useEffect(() => { void load(); }, []);
 
+  const brakeValues = Object.fromEntries(Object.entries(brakes).map(([key, value]) => [key, Number(value)]));
+  const brakesValid = Object.values(brakeValues).every(value => Number.isInteger(value) && value >= 1);
   const euros = Number(limit.replace(",", "."));
   const minutes = Number(undo);
-  const valid = actions.length > 0 && Number.isFinite(euros) && euros >= 0.01 && euros <= 30 && Number.isInteger(minutes) && minutes >= 1 && minutes <= 60;
+  const valid = brakesValid && actions.length > 0 && Number.isFinite(euros) && euros >= 0.01 && euros <= 30 && Number.isInteger(minutes) && minutes >= 1 && minutes <= 60;
   const stats = dashboard?.shadow.statistics;
   const needsReason = mode === "on" && dashboard?.policy.mode !== "on" && needsOverride(stats);
 
@@ -55,7 +77,8 @@ export function PolicyPanel({ request, preset, onClose, onSaved }: { request: Re
     try {
       await request("/api/approval-policy", {
         mode,
-        rules: { actions, limit_minor: Math.round(euros * 100), undo_minutes: minutes },
+        // The brake caps travel with every save, so saving the limit never resets them to the defaults.
+        rules: { ...brakeValues, actions, limit_minor: Math.round(euros * 100), undo_minutes: minutes },
         expected_version: dashboard.policy.version,
         override_reason: reason.trim() || null,
       });
@@ -96,6 +119,14 @@ export function PolicyPanel({ request, preset, onClose, onSaved }: { request: Re
               <span aria-hidden="true">min</span></span>
             <small>1 to 60 minutes.</small></label>
         </div>
+        {Object.keys(brakes).length > 0 && <fieldset className="cp-fieldset"><legend>Brakes: Automatic pauses to a test run at these caps</legend>
+          <div className="cp-fields">{BRAKES.filter(([key]) => brakes[key] !== undefined).map(([key, label]) =>
+            <label className="cp-field" key={key}>{label}
+              <span className="cp-input"><input inputMode="numeric" aria-label={label} value={brakes[key]}
+                onChange={event => setBrakes({ ...brakes, [key]: event.target.value })} /></span></label>)}</div>
+        </fieldset>}
+        {dashboard.notices?.filter(notice => notice.kind === "approval_policy_paused").slice(0, 3).map(notice =>
+          <p className="cp-error" role="alert" key={notice.id}>Automatic approval was paused to a test run (version {notice.details.version}): {PAUSE_REASONS[notice.details.reason] ?? notice.details.reason}. Only a manager can switch it back on.</p>)}
         {stats && <p className="cp-muted">{agreementSentence(stats)}</p>}
         {stats && <p className="cp-muted" data-testid="activation-progress">{activationProgress(stats)}</p>}
         {needsReason && <label className="cp-field">Manager override reason

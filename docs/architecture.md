@@ -154,15 +154,15 @@ the policy and cannot save settings; only a manager raises it again. A recheck t
 replaces an approval does not count twice, and changing a cap does not discard the
 Shadow evidence (it only depends on actions, amount limit and undo window).
 
-The investigation worker scans for new parcel problems every 15 minutes. Staff
-can also choose **Run sweep now** in **Operations**. The first scheduled run
+The investigation worker scans for new parcel problems every 15 minutes. A manager
+can also run it now with `POST /api/operations/sweep`. The first scheduled run
 leaves existing seeded cases for staff to handle. New cases enter the same
 bounded investigation queue. Owners with an order reference receive a fixed
 in-app notice when the sweep detects a problem before a customer report.
 
 Staff can review and file a claim with the fictional carrier from a case. The
 draft uses the parcel and verified loss or damage evidence. Filing checks the
-current draft hash and saves one receipt. Operations totals come from saved
+current draft hash and saves one receipt. The operations totals (`GET /api/operations`) come from saved
 cases, completed actions and carrier receipts. No carrier claim in the demo
 represents a transfer of real money.
 

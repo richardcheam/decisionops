@@ -41,8 +41,7 @@ curl --fail --silent --show-error http://127.0.0.1:18133/health
 
 Open `/copilot` in the staff window and `/customer` in a separate browser profile.
 Sign in as the fictional staff account `visitor` and customer `camille` with demo
-password `12345`. Confirm that the staff account can open **Approval policy** and
-**Operations**. Start in Off mode. Close credential prompts before recording.
+password `12345`. Confirm that the staff account can open **Approval policy**. Start in Manual mode. Close credential prompts before recording.
 
 Prime the sweep once. Prepare one new verified loss event for an eligible fictional
 parcel with no existing case, as described in the [scheduled sweep acceptance
@@ -66,16 +65,20 @@ provider and the fixture preparation alongside the rehearsal.
 The automated check is `scripts/commerce_copilot_browser.py`. See the
 [demo guide](demo-guide.md#the-three-minute-copilot-story).
 
-## Classic shots (frozen workspace at `/staff/classic`)
+## More shots (in the Copilot)
+
+These were first written for the earlier staff workspace, which was removed. Each shot is now done in the Copilot: tap
+**Investigate FR-…**, **Approve this exact proposal**, **Confirm and create**, the **Approval policy** badge, and the draft
+and claim cards. Two things are API calls only: running the sweep on demand and the recovered-amount totals.
 
 | Shot | Staff window | Customer window | Timed check |
 | --- | --- | --- | --- |
 | Manual resolution | Open Lyon order `FR-10501`. Investigate the report and show the eligibility records. Approve the replacement, then confirm creation in a separate action. | As Camille, open the order in **My orders**, choose **Report a problem**, submit the draft in **Shop support**, and match the case reference. Refresh **My cases** after confirmation. | 12.6 s, compact two-window browser journey |
-| Proactive detection | Let the scheduled sweep pick up the prepared carrier loss. When demonstrating the same path on demand, use **Operations → Run sweep now** and identify the manual trigger in the narration. Show that the new case came from the sweep. | Sign into the new parcel’s fictional customer account. Show the fixed notice received before any customer report. | 2.86 s, combined sweep and claim API fixture |
+| Proactive detection | Let the scheduled sweep pick up the prepared carrier loss. When demonstrating the same path on demand, call `POST /api/operations/sweep` and identify the manual trigger in the narration. Show that the new case came from the sweep. | Sign into the new parcel’s fictional customer account. Show the fixed notice received before any customer report. | 2.86 s, combined sweep and claim API fixture |
 | Evidence conflict | Open the Saint-Denis conflict. Use **Read carrier note** and the photo evidence control. Show each source, labelled findings, the conflict and which fact staff still need to verify. | Show the conflict owner’s case without internal evidence or policy notes. | 4.9 s, conflict browser journey. Evidence fixtures took 4.31 s and 2.40 s |
 | Shadow and automation | Switch **Approval policy** to Test run before investigating low-risk samples. Complete the eligible staff reviews and show the comparable decisions, disagreements and would-be-unsafe count. Switch to Automatic using enough reviewed test-run results (50 by default) or clearly show an audited override on the isolated fictional store. Show the policy’s separate approval, undo window and confirmed outcome on a fresh qualifying case. | Show the notification and eventual new case state for the automatically resolved parcel. | 2.63 s, paired shadow and confirmation API fixture |
 | Human selects a resolution | Return to a difficult case. Establish the missing fact, open the eligible resolution choices and explain the selection. Approve that proposal and confirm it separately when supported. Leave genuine conflicts in review. | Show the corresponding customer update. | 2.22 s, exact resolution and authorization API fixture |
-| Carrier recovery | Open **Carrier claim** for the verified loss. Review the draft, file it explicitly, show the fictional receipt, and open **Operations** to display the recovered amount. | End on the customer’s resolution without exposing staff or carrier internals. | Included in the 2.86 s sweep and claim fixture |
+| Carrier recovery | Open **Carrier claim** for the verified loss. Review the draft, file it explicitly, show the fictional receipt, and read the recovered amount from `GET /api/operations`. | End on the customer’s resolution without exposing staff or carrier internals. | Included in the 2.86 s sweep and claim fixture |
 
 ## Rehearsal record
 

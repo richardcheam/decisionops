@@ -53,7 +53,6 @@ jobs:
       - name: Delivery browser verification
         run: |
           .venv/bin/python -B scripts/commerce_customer_browser.py --compact
-          .venv/bin/python -B scripts/commerce_delivery_browser.py
       - name: Pinned retail benchmark smoke with fake models
         shell: bash
         run: |

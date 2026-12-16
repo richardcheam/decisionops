@@ -58,7 +58,7 @@ it can act only for eligible cases within its configured limits. The
 policy records an exact approval, waits through an undo window and
 rechecks the evidence before confirmation. Staff can file a separate carrier
 claim against a verified loss or damage record and see the fictional
-receipt in Operations.
+receipt in the operations totals.
 
 A staff policy question follows a read-only retrieval path. Source clauses
 carry their store, language and edition. The evaluation tests hard scope
