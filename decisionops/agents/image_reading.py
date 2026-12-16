@@ -19,6 +19,14 @@ ACTOR = "system:photo-reader"
 THRESHOLD = 0.8
 RETRY_AFTER_SECONDS = 300
 RETRY_FIRST_SECONDS = 60  # a throttled vision model usually recovers within a minute
+ERROR_TEXT_CHARS = 200
+
+
+def error_text(error):
+    """The exception's message for the log: one line, cut short. Never the image or the model's reply."""
+    return " ".join(str(error).split())[:ERROR_TEXT_CHARS]
+
+
 _failed = {}  # image id -> (when it failed, how long to wait before asking again)
 _last_call = [-1e9]
 
@@ -108,6 +116,7 @@ def read_pending(
                         "event": "photo_read_failed",
                         "kind": row["kind"],
                         "error_kind": type(error).__name__,
+                        "error": error_text(error),
                         "retry_in_seconds": delay,
                     }
                 ),
