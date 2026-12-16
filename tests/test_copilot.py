@@ -568,11 +568,11 @@ def test_activity_reports_charged_model_cost_per_step_from_the_ledger(copilot_ap
             sa.select(db.adaptive_runs.c.id).where(db.adaptive_runs.c.case_id == case_id)
         )
         order_call = calls(c, run_id, "order")[0]["id"]
-    from decisionops.chat import copilot
+    from decisionops.chat import cards
 
     with engine.connect() as c:
         schema = c.scalar(sa.text("SELECT current_schema()"))
-    monkeypatch.setattr(copilot, "LEDGER_SCHEMA", schema)
+    monkeypatch.setattr(cards, "LEDGER_SCHEMA", schema)
     ledger = PublicModelBudget(engine, "1", "1", control_schema=schema)
     model = "eu.amazon.nova-micro-v1:0"
     settled = ledger.reserve(
