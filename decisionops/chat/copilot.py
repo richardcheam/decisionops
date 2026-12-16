@@ -9,6 +9,7 @@ send and file are UI buttons that call the existing endpoints directly.
 
 from contextlib import nullcontext
 import logging
+import os
 import re
 from datetime import datetime
 from time import monotonic
@@ -99,7 +100,9 @@ class Choice(BaseModel):
 
 class Plan(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    tools: list[Choice] = Field(max_length=2)
+    # A model may list more than two for a multi-part request. The first plan keeps two (`decide`); the rest
+    # are for the follow-up loop, which the person's words or the free mode may then accept.
+    tools: list[Choice] = Field(max_length=4)
     target: str | None = Field(default=None, pattern=r"^FR-\d{5}$")
 
 
@@ -178,6 +181,20 @@ class NextRead(BaseModel):
     tool: str | None = None
 
 
+# How the follow-up loop is limited. "gate": a follow-up read must be named by the person's own words.
+# "free": any read-only specialist, within the same budget. Forbidden tools are refused in both.
+# `LOOP_MODE` forces one (the evaluation does); otherwise the model's entry below, else "gate".
+LOOP_MODE = os.environ.get("COMMERCE_COPILOT_LOOP_MODE") or None
+# Measured in M19 part C: a free read-only follow-up beat the wording gate only for Devstral (it missed 0 needed
+# reads against 1, with the same irrelevant reads); everywhere else it added irrelevant reads or tied.
+LOOP_MODE_BY_MODEL = {"mistral.devstral-2-123b": "free"}
+
+
+def loop_mode(model_name):
+    mode = LOOP_MODE or LOOP_MODE_BY_MODEL.get(model_name or "", "gate")
+    return mode if mode in ("gate", "free") else "gate"
+
+
 NEXT_PROMPT = (
     "You help a store employee. The Copilot already ran some read tools for their message. Say whether "
     "ONE more read tool is needed to answer it, or null if the answer is complete. Tools: "
@@ -212,7 +229,7 @@ def _follow_up(ctx, extract, text, used, cards, budget):
     if tool not in specialists.LOOP_TOOLS:
         return None  # an action or a start is never a loop step
     # Code decides whether the person's own words ask for it: a model cannot widen the turn on its own.
-    if tool not in mentioned_tools(text):
+    if loop_mode(ctx.model_name) == "gate" and tool not in mentioned_tools(text):
         return None
     if tool in CASE_TOOLS and not (ctx.references or ctx.conversation["selected_case_id"]):
         return None
@@ -1563,6 +1580,7 @@ def _message(
     extract=None,
     now=None,
     progress=None,
+    priced_as=None,
 ):
     previous = (
         c.execute(
@@ -1616,7 +1634,8 @@ def _message(
         progress(steps[0])
     cards, texts = [], []
     fallback_kind, fallback_chips = None, []
-    budget = TurnBudget(model_name)
+    # `priced_as`: the evaluation drives a fixture investigation (no model) but prices the turn as the model under test.
+    budget = TurnBudget(priced_as or model_name)
     if ctx.unknown:
         texts.append("I could not find that order number in this store.")
         tools = []
@@ -1639,6 +1658,7 @@ def _message(
             }
         )
     ran = []
+    planned = list(tools)
 
     def delegate(name):
         if not budget.can_call_specialist():
@@ -1674,7 +1694,7 @@ def _message(
             more = _follow_up(ctx, extract, text, set(ran), cards, budget)
             if more is None:
                 break
-            if not budget.can_call_specialist():
+            if not budget.can_call_specialist(follow_up=True):
                 budget.skip(LABELS[more].lower())  # wanted, and the budget was spent
                 break
             delegate(more)
@@ -1733,6 +1753,7 @@ def _message(
         "intent": "copilot",
         "text": " ".join(texts) or None,
         "tools": list(dict.fromkeys(ran)),
+        "planned": planned,
         "chooser": chooser,
         "cards": cards,
         "case_ids": case_ids,

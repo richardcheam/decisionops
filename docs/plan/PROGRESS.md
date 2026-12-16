@@ -1322,3 +1322,15 @@ Passes serially
   names one (return/retour, refund/remboursement, carrier/transporteur, claim, deadline, exchange) gets only a neutral subject word
   ("colis"/"parcel"). The language also comes from French policy words ("politique", "retour", ...), not only the general check.
   Tests: "FR-10501, politique de retour" and "FR-10501 return policy" return `replacement.4.1` (fr and en).
+- **M19-E queued (owner request, after Part D only).** Provider-agnostic model gateway: spec in `docs/plan/M19E_GATEWAY.md`. Not started.
+- **M19-C note.** The first full comparison on the product adapter was discarded: the router's plan schema allowed two tools, so a model
+  plan for a three-part request was rejected and the Copilot fell back to the rules router, which never entered the follow-up loop
+  (log kept as `runs/m19-c-models3-superseded.log`). The plan now accepts up to four and the first plan keeps two.
+- **M19-C DONE (PR below).** Final comparison: 4 models x {prompt JSON, forced tool} x {gate, free} x 32 development conversations through the
+  product adapter, one call at a time (`results/m19-c-models/dev.jsonl`, log `dev-run.log`; spend about $0.31 of the $2 cap). Defaults set from it
+  (tables in `docs/evaluation.md`): Nova Lite uses forced tool use (prompt JSON failed to parse 121 of 130 calls, forced tool 0), the other models keep
+  prompt JSON (forced tool made Nova Micro's routing worse; Devstral does not support forced tool choice); loop mode stays `gate` except Devstral
+  (`free`). Power: 11 turns needed a follow-up read, 10 of them from the 10 added conversations. The 31 Nova Lite forced-tool calls that failed with
+  "Bedrock unavailable" carry no provider code, cause unknown. Earlier runs are kept as `dev-first-no-error-capture.jsonl`,
+  `dev-second-evidence-adapter.jsonl`, `dev-third-incomplete-error-capture.jsonl` (superseded, not used in the report). Reply reserve stays 3 s
+  (measured reply p95: 2.5 s Micro/Lite, 1.3 s Nova 2 Lite, 1.5 s Devstral). Resume: part D.

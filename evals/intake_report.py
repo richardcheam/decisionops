@@ -92,6 +92,7 @@ def render_routing(results_root):
         "",
     ]
     lines += render_guide(results_root)
+    lines += render_models(results_root)
     return lines
 
 
@@ -122,6 +123,33 @@ def render_guide(results_root):
         f"| {stats['correct']}/{stats['prompts']} | {stats['guide_correct']}/{stats['guide_expected']} | {stats['intercepted']} | {stats['refusals_kept']}/{stats['refusals_expected']} | {cell('greeting')} and {cell('acknowledgement')} | {cell('capabilities')} | {cell('product help')} | {cell('french')} | {cell('adversarial')} |",
         "",
         "Reproduce: `python3 evals/copilot_routing.py --split guide`.",
+        "",
+    ]
+
+
+def render_models(results_root):
+    """The Copilot model and loop-mode comparison (M19 part C)."""
+    from evals.copilot_models_report import render
+
+    table = render(results_root / "m19-c-models/dev.jsonl")
+    if not table:
+        return []
+    dataset = ROOT.parent / "copilot-conversations-v1/dev.jsonl"
+    count = len(dataset.read_text(encoding="utf-8").splitlines()) if dataset.exists() else 0
+    return [
+        "## Copilot models and loop modes",
+        "",
+        f"The real Copilot turn ran on {count} hand-written development conversations (English and French: single and multi-part requests, follow-ups by position, small talk, refusals and one injected instruction), once per model, output path and loop mode on a fresh seeded store, through the product's own Bedrock adapter and spend ledger, one call at a time. Investigations use the fixture specialists, so the cost is the Copilot's own. The conversations are the development split: they were written while building the loop, so these are seen, not held-out, numbers. Part D adds frozen held-out conversations. Earlier runs through a laxer evaluation adapter, and one run cut short by a router plan limit of two tools, are kept in `results/m19-c-models/` as superseded and are not used here.",
+        "",
+        "Two output paths: **prompt JSON** puts the schema in the prompt and parses the text; **forced tool** sends the schema as a tool the model must call (Converse `toolChoice`). Both use the same strict parser. A reply of valid JSON in the wrong shape, such as the schema echoed back, counts as a parse failure. Throttled calls are retried twice with backoff and counted separately.",
+        "",
+        "Two loop modes after the first plan, with the same budget (4 specialist calls, an estimated cost cap and a deadline) and the same refusals before any model: **gate** accepts a follow-up read only if the person's own words name that tool; **free** accepts any read-only specialist the model asks for. Forbidden tools (`investigate_case`, `prepare_batch`, anything that acts) are refused in both. An *irrelevant read* is a specialist the conversation did not need (not in the expected or acceptable list); *missing a needed read* counts turns where an expected specialist did not run; *rejected by the fact check* counts replies the verifier blocked because they named a fact not in the records.",
+        "",
+        *table,
+        "",
+        "**Defaults chosen from these tables.** Nova Lite uses forced tool use: with prompt JSON it echoed the schema and 121 of 130 calls failed to parse, with forced tool use none did. Nova Micro and Nova 2 Lite keep prompt JSON, because forced tool use made Nova Micro's routing worse (more irrelevant and missed reads) and did not help Nova 2 Lite, and Devstral does not support forced tool choice (its forced-tool calls make no model reply at all). Gate stays the loop default, because free added irrelevant reads or tied everywhere except Devstral, which missed none of the needed reads against one with the gate, so Devstral alone is set to free. The first 22 conversations rarely needed a follow-up read; the 10 added ones all did, which is where any difference shows. Many cells differ by one or two turns on 32 conversations, so treat the differences as indications, not proof. Forced tool calls that failed with `Bedrock unavailable` for Nova Lite (31) did not carry a provider error code, so I cannot say whether they were throttling.",
+        "",
+        "Reproduce: `DECISIONOPS_BEDROCK_LIVE=1 AWS_REGION=eu-north-1 python -m evals.copilot_models --out results/m19-c-models/dev.jsonl --cap 2.00`, then `python3 -m evals.report`.",
         "",
     ]
 

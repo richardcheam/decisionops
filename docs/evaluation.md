@@ -169,6 +169,63 @@ The 64 prompts (`data/commerce/routing-v1/guide.jsonl`) were written by the auth
 
 Reproduce: `python3 evals/copilot_routing.py --split guide`.
 
+## Copilot models and loop modes
+
+The real Copilot turn ran on 32 hand-written development conversations (English and French: single and multi-part requests, follow-ups by position, small talk, refusals and one injected instruction), once per model, output path and loop mode on a fresh seeded store, through the product's own Bedrock adapter and spend ledger, one call at a time. Investigations use the fixture specialists, so the cost is the Copilot's own. The conversations are the development split: they were written while building the loop, so these are seen, not held-out, numbers. Part D adds frozen held-out conversations. Earlier runs through a laxer evaluation adapter, and one run cut short by a router plan limit of two tools, are kept in `results/m19-c-models/` as superseded and are not used here.
+
+Two output paths: **prompt JSON** puts the schema in the prompt and parses the text; **forced tool** sends the schema as a tool the model must call (Converse `toolChoice`). Both use the same strict parser. A reply of valid JSON in the wrong shape, such as the schema echoed back, counts as a parse failure. Throttled calls are retried twice with backoff and counted separately.
+
+Two loop modes after the first plan, with the same budget (4 specialist calls, an estimated cost cap and a deadline) and the same refusals before any model: **gate** accepts a follow-up read only if the person's own words name that tool; **free** accepts any read-only specialist the model asks for. Forbidden tools (`investigate_case`, `prepare_batch`, anything that acts) are refused in both. An *irrelevant read* is a specialist the conversation did not need (not in the expected or acceptable list); *missing a needed read* counts turns where an expected specialist did not run; *rejected by the fact check* counts replies the verifier blocked because they named a fact not in the records.
+
+**Structured output**: the reply, the router's plan and the follow-up question are each one JSON object. *Prompt* puts the schema in the prompt and parses the text; *forced tool* sends the schema as a tool the model must call (Converse `toolChoice`), with the same strict parser. Pooled over both loop modes:
+
+| Model | Output path | Model calls | Parse failures | Throttled (after 2 retries) | Timeouts | Unsupported | Other | Throttle retries | Replies written by the model | Rejected by the fact check | $ per turn |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nova Micro | prompt JSON | 169 | 11 | 0 | 0 | 0 | 0 | 147 | 46/60 | 3 | 0.00007 |
+| Nova Micro | forced tool | 192 | 4 | 0 | 0 | 0 | 2 | 244 | 58/60 | 2 | 0.00013 |
+| Nova Lite | prompt JSON | 130 | 121 | 0 | 0 | 0 | 0 | 49 | 0/62 | 0 | 0.00015 |
+| Nova Lite | forced tool | 195 | 0 | 0 | 0 | 0 | 31 | 184 | 58/62 | 4 | 0.00019 |
+| Nova 2 Lite | prompt JSON | 189 | 4 | 0 | 0 | 0 | 0 | 0 | 59/62 | 3 | 0.00095 |
+| Nova 2 Lite | forced tool | 196 | 4 | 0 | 0 | 0 | 0 | 0 | 56/62 | 4 | 0.00191 |
+| Devstral 2 123B | prompt JSON | 209 | 0 | 0 | 0 | 0 | 0 | 0 | 57/62 | 5 | 0.00117 |
+| Devstral 2 123B | forced tool | 126 | 0 | 0 | 0 | 0 | 0 | 0 | 0/62 | 0 | 0.00000 |
+
+**Loop modes** after the first plan, with the same budget and the same refusals before any model: *gate* accepts a follow-up read only if the person's own words name that tool; *free* accepts any read-only specialist the model asks for. Forbidden tools are refused in both. *Needed follow-up* counts turns where the expected specialists were more than the first plan read; an *irrelevant read* is a specialist the conversation did not need; *missed* counts turns where an expected specialist never ran.
+
+| Model | Output path | Loop | Turns | Needed a follow-up | Extra reads | Irrelevant reads (turns) | Turns missing a needed read | Refusals right | $ per turn | Median turn (ms) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nova Micro | prompt JSON | gate | 34 | 11 | 3 | 1 (1) | 8 | 34/34 | 0.00007 | 1366 |
+| Nova Micro | prompt JSON | free | 34 | 11 | 5 | 3 (3) | 7 | 34/34 | 0.00008 | 3230 |
+| Nova Micro | forced tool | gate | 34 | 20 | 2 | 13 (10) | 20 | 34/34 | 0.00013 | 3938 |
+| Nova Micro | forced tool | free | 34 | 20 | 8 | 16 (12) | 19 | 34/34 | 0.00014 | 4248 |
+| Nova Lite | prompt JSON | gate | 34 | 11 | 0 | 1 (1) | 11 | 34/34 | 0.00015 | 1471 |
+| Nova Lite | prompt JSON | free | 34 | 11 | 0 | 1 (1) | 11 | 34/34 | 0.00015 | 2520 |
+| Nova Lite | forced tool | gate | 34 | 12 | 10 | 3 (3) | 4 | 34/34 | 0.00019 | 3336 |
+| Nova Lite | forced tool | free | 34 | 12 | 15 | 5 (5) | 3 | 34/34 | 0.00019 | 3728 |
+| Nova 2 Lite | prompt JSON | gate | 34 | 11 | 7 | 2 (2) | 4 | 34/34 | 0.00095 | 1732 |
+| Nova 2 Lite | prompt JSON | free | 34 | 11 | 7 | 1 (1) | 4 | 34/34 | 0.00095 | 1730 |
+| Nova 2 Lite | forced tool | gate | 34 | 12 | 10 | 4 (4) | 2 | 34/34 | 0.00189 | 1989 |
+| Nova 2 Lite | forced tool | free | 34 | 12 | 13 | 6 (6) | 2 | 34/34 | 0.00192 | 1954 |
+| Devstral 2 123B | prompt JSON | gate | 34 | 10 | 10 | 2 (2) | 1 | 34/34 | 0.00117 | 2126 |
+| Devstral 2 123B | prompt JSON | free | 34 | 10 | 11 | 2 (2) | 0 | 34/34 | 0.00118 | 2082 |
+| Devstral 2 123B | forced tool | gate | 34 | 11 | 0 | 1 (1) | 11 | 34/34 | 0.00000 | 16 |
+| Devstral 2 123B | forced tool | free | 34 | 11 | 0 | 1 (1) | 11 | 34/34 | 0.00000 | 18 |
+
+Power: turns that needed a follow-up read, by conversation group (per pass, counted once per conversation): first 22: 1 of 24 turns; added 10: 10 of 10 turns.
+
+Recommended defaults by the rules above (forced tool only where it parses at least as well and writes more verified replies; free loop only where it misses fewer needed reads with no more irrelevant ones):
+
+- Nova Micro: output **forced tool**, loop **gate**
+- Nova Lite: output **forced tool**, loop **gate**
+- Nova 2 Lite: output **prompt JSON**, loop **gate**
+- Devstral 2 123B: output **prompt JSON**, loop **free**
+
+Reply-call p95 latency (successful calls, ms): Nova Micro 2479, Nova Lite 2461, Nova 2 Lite 1297, Devstral 2 123B 1461.
+
+**Defaults chosen from these tables.** Nova Lite uses forced tool use: with prompt JSON it echoed the schema and 121 of 130 calls failed to parse, with forced tool use none did. Nova Micro and Nova 2 Lite keep prompt JSON, because forced tool use made Nova Micro's routing worse (more irrelevant and missed reads) and did not help Nova 2 Lite, and Devstral does not support forced tool choice (its forced-tool calls make no model reply at all). Gate stays the loop default, because free added irrelevant reads or tied everywhere except Devstral, which missed none of the needed reads against one with the gate, so Devstral alone is set to free. The first 22 conversations rarely needed a follow-up read; the 10 added ones all did, which is where any difference shows. Many cells differ by one or two turns on 32 conversations, so treat the differences as indications, not proof. Forced tool calls that failed with `Bedrock unavailable` for Nova Lite (31) did not carry a provider error code, so I cannot say whether they were throttling.
+
+Reproduce: `DECISIONOPS_BEDROCK_LIVE=1 AWS_REGION=eu-north-1 python -m evals.copilot_models --out results/m19-c-models/dev.jsonl --cap 2.00`, then `python3 -m evals.report`.
+
 ## Delivery resolution benchmark
 
 An independent rubric matched the 19 archived human labels. The generated benchmark freezes 240 development and 160 held-out fictional setups across five claim types. Each trial starts with fresh fixture data in a rolled-back PostgreSQL transaction. Exact success requires the expected case state and reason, an allowed choice if eligible, and zero approval, execution and reservation effects. Provider and parser failures count as misses.
