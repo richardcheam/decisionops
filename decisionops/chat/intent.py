@@ -152,6 +152,12 @@ def _body(folded):
     return folded
 
 
+def mentioned_tools(text):
+    """Every read tool the words themselves ask for, with no cap (the first plan keeps two)."""
+    folded = fold(text)
+    return [name for name, pattern in LEXICON if re.search(pattern, folded)]
+
+
 def classify(text, *, has_target=False, selected=False):
     """`has_target`: a resolved order reference. `selected`: the session has a selected case."""
     folded = fold(text)

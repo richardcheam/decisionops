@@ -1303,3 +1303,11 @@ Passes serially
   text. Before/after on the seeded sweep cases: identical decisions (3 approve, 1 manual `value_outside_policy`),
   `results/m19-policy-check/`; `make eval` 24 passed; `evals.report --check` passes. No existing eval set runs the policy on
   model-read evidence, so there is no before/after difference to report there.
+
+- **M19-B (branch `roadmap/m19-b-supervisor`).** Supervisor framing in code: `chat/specialists.py` (six named specialists over the
+  existing tools, honest labels, versioned just-in-time instructions, `LOOP_TOOLS` read-only), `chat/turn_budget.py`
+  (4 specialist calls, $0.01 estimated, 20 s), `chat/memory.py` (identifiers only: "it", "the second one", "le deuxième"),
+  a read-only follow-up loop in `copilot._message` accepted only when the person's words name the tool, delegation steps in
+  the activity panel, instructions passed beside (never inside) the fact sheet and recorded on the turn and the `copilot_reply`
+  trace node, a fixed "did not check" sentence when the budget runs out. `docs/architecture.md` has the supervisor diagram.
+  Labelling file for the owner: `results/m19-b-labelling/` (20 replies, live Nova Micro, $0.0011). Tests: `tests/test_supervisor.py` (23).

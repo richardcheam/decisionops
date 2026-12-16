@@ -1,0 +1,90 @@
+"""What a Copilot turn may remember from the last few turns: which order "it" or "the second one" is.
+
+Only identifiers are kept (order numbers a turn listed or focused on). Nothing a turn found is
+carried forward: when a follow-up names an order this way, every tool reads it again. A reference
+resolves only to an order the conversation itself showed, so a pronoun can never reach an order the
+person has not seen, and with nothing to point at it resolves to nothing (the Copilot asks which).
+"""
+
+import re
+
+import sqlalchemy as sa
+
+from decisionops.chat.intent import fold
+from decisionops.store import schema as db
+
+TURNS = 3
+ORDINALS = {
+    "first": 0, "1st": 0, "premier": 0, "premiere": 0, "1er": 0,
+    "second": 1, "2nd": 1, "deuxieme": 1, "seconde": 1, "2eme": 1,
+    "third": 2, "3rd": 2, "troisieme": 2, "3eme": 2,
+    "fourth": 3, "4th": 3, "quatrieme": 3,
+    "last": -1, "dernier": -1, "derniere": -1,
+}  # fmt: skip
+ORDINAL = re.compile(
+    r"\b(?:the |le |la |l )?("
+    + "|".join(ORDINALS)
+    + r")(?: one| order| case| commande| dossier|)\b"
+)
+SAME = re.compile(
+    r"\b(?:it|that|this|that one|this one|that order|this order|that case|this case|the same(?: one| order)?|"
+    r"celui ci|celle ci|celui la|celle la|cette commande|ce dossier|la meme|le meme|ca)\b"
+)
+NUMBER = re.compile(r"FR-\d{5}", re.I)
+
+
+def listed_orders(cards):
+    """Order numbers a turn showed, in the order it showed them (for 'the second one')."""
+    out = []
+    for card in cards:
+        if card.get("type") == "attention":
+            out += [case["order"] for case in card.get("cases", [])]
+        elif card.get("type") == "batch":
+            out += [row["order"] for row in card.get("candidates", []) if row.get("order")]
+        elif card.get("order"):
+            out.append(card["order"])
+    return [value for value in dict.fromkeys(out) if value]
+
+
+def recent(c, conversation_id, turns=TURNS):
+    """The last few turns as identifiers only, newest first."""
+    rows = c.execute(
+        sa.select(db.conversation_messages.c.response)
+        .where(db.conversation_messages.c.conversation_id == conversation_id)
+        .order_by(db.conversation_messages.c.created_at.desc())
+        .limit(turns)
+    ).scalars()
+    return [
+        {
+            "listed": list((response or {}).get("listed_orders") or []),
+            "focus": (response or {}).get("focus_order"),
+        }
+        for response in rows
+    ]
+
+
+def resolve(text, memory):
+    """The order number the words point at ('it', 'the second one'), or None.
+
+    An explicit order number in the message is never overridden: this runs only without one.
+    """
+    folded = fold(text)
+    if NUMBER.search(text):
+        return None
+    ordinal = ORDINAL.search(folded)
+    if ordinal:
+        index = ORDINALS[ordinal.group(1)]
+        for turn in memory:
+            if turn["listed"]:
+                listed = turn["listed"]
+                if index == -1:
+                    return listed[-1]
+                return listed[index] if index < len(listed) else None
+        return None
+    if SAME.search(folded):
+        for turn in memory:
+            if turn["focus"]:
+                return turn["focus"]
+            if len(turn["listed"]) == 1:
+                return turn["listed"][0]
+    return None
