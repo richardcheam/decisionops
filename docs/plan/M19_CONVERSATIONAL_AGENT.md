@@ -124,3 +124,17 @@ Frame the Copilot explicitly as a supervisor that delegates to named specialists
 - A request that spans specialists ("investigate FR-10509 and draft the customer reply") is planned and delegated in one turn.
 - Acting stays with the person or the approval policy: no specialist can approve, create or send (a test tries every name).
 - `docs/architecture.md` gets the supervisor diagram.
+
+## Additions from production practice (owner, 16 Dec 2026)
+
+1. **Just-in-time instructions (Parts A and B).** Each specialist's tool result carries its own short guidance for the reply
+   (for example: never claim creation without an operation id; describe unverified conditions as "not checked yet"). The
+   Copilot's base prompt stays small. The trace logs which instructions were attached to each reply.
+2. **Judge calibration (Part D).** Report the LLM judge's agreement with the owner's hand labels (the 20 checked replies, plus
+   the open Langfuse labelling queue from M6 if the owner completes it) as the ceiling for every judge-based score.
+3. **Online evaluation (after Part D).** Sample live Copilot turns (for example 10%) for automatic judging. Add a small
+   monitoring view: verifier rejection rate, template fallbacks, refusals, cost and latency per turn, with an alert threshold
+   on the rejection rate. Record the prompt version and the model version on every trace.
+
+Note for later, not to be built now: business-editable procedures, in the spirit of Decagon's Agent Operating Procedures,
+validated by code against the safety invariants (an edit may narrow what the agent does, never widen what it may act on).
