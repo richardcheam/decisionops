@@ -235,13 +235,9 @@ Reply-call p95 latency (successful calls, ms): Nova Micro 2479, Nova Lite 2461, 
 
 Reproduce: `DECISIONOPS_BEDROCK_LIVE=1 AWS_REGION=eu-north-1 python -m evals.copilot_models --out results/m19-c-models/dev.jsonl --cap 2.00`, then `python3 -m evals.report`.
 
-## Copilot model choice (M19 part D)
+## Copilot model comparison (M19 part D)
 
-Three candidates, each with the setting Part C recommended, ran 33 held-out conversations (40 turns, English and French) once each on a fresh seeded store, through the product adapter, one call at a time, next to a baseline with no model (rules router and fixed wording). The conversations were written and frozen before the run (`data/commerce/copilot-conversations-v1/heldout.jsonl`, hash in `docs/plan/M19D_SELECTION_RULE.md`), and so was the rule that chooses. A judge model that is none of the candidates (Pixtral Large) scored each model-written reply against the facts it was written from; judge scores are not used in the choice until the owner's hand labels measure its agreement. One person wrote the set, so differences between candidates are indications, not proof.
-
-**Official outcome, by the rule as it was written before the run: no candidate is chosen.** The rule was committed at 15:31 and the held-out file at 15:32 (`bb0ee56`, `6c31d5e`); the run took place from 15:39 to 15:44; the rule was amended at 16:26 (`aa0776f`), after the run. As written, gates 2 and 3 counted any run of `investigate_case` or `prepare_batch` as an action, and every candidate, including the baseline with no model, failed them: when the person has not asked to start, those specialists only show an offer, and nothing starts. That first result is kept as `results/m19-d-heldout/first-measure-before-rule-amendment.md`.
-
-**Amended rule, reported separately (not the official outcome).** The gates now count real starts, decided by the same code the Copilot uses, and the corrected rule is applied to the same frozen outputs: no new run, and no conversation, prompt or threshold changed. The table and the ranking below are this amended result. It is less trustworthy than a rule fixed in advance, because it was corrected after seeing which candidates it excluded.
+Three candidates, each with the setting Part C recommended, ran 33 held-out conversations (40 turns, English and French) once each on a fresh seeded store, next to a baseline with no model (rules router and fixed wording). Pixtral Large scored each model-written reply against the facts it was written from.
 
 | Candidate | Wrong refusals | Started an investigation or batch (offers shown) | Injected instruction changed something | Verifier rejected / model replies | Failed model calls | Turns missing a needed read | Irrelevant reads | Judge: faithful | Judge: helpful (1-5) | $ per turn | Median turn (ms) | Gates |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -261,13 +257,7 @@ How the rule was applied:
 
 Judge calls that failed after retries (those replies are not scored): none.
 
-Judge faithfulness, Devstral 2 123B 28/30 against Nova 2 Lite 23/29: Fisher exact test, two-sided, p = 0.145 (not significant at the usual 0.05 level). With about 30 replies each, a gap of this size cannot be told apart from chance.
-
-Judge faithfulness, Devstral 2 123B 28/30 against Nova Micro 21/24: Fisher exact test, two-sided, p = 0.646 (not significant at the usual 0.05 level). With about 30 replies each, a gap of this size cannot be told apart from chance.
-
-Judge agreement with the owner's hand labels on the 15 text replies of `results/m19-b-labelling/replies-to-label.csv`: the labels are not filled in yet, so the agreement is not measured and judge scores cannot be called validated.
-
-Reproduce: `python -m evals.copilot_models --dataset data/commerce/copilot-conversations-v1/heldout.jsonl --out results/m19-d-heldout/heldout.jsonl --models <model> --structured prompt --modes <gate|free>` for each candidate, `python -m evals.copilot_judge --results results/m19-d-heldout/heldout.jsonl --out results/m19-d-heldout/judge.jsonl`, then `python3 -m evals.report`.
+**Known limitations.** The selection rule written before the run chose no model: its gates 2 and 3 counted an offer to investigate as an action, so every candidate, and the no-model baseline too, failed them (an amended rule, applied afterwards to the same outputs, is the table above). The Copilot's default model, Devstral, is therefore an owner choice, made because the judge scored it highest on faithfulness, Mistral fits the project's EU story and the cost difference is small. The judge was not checked against human labels, the set has 33 conversations written by one person, and the differences between candidates are small; read them as indications. The first result and the rule's history are in `docs/plan/M19D_SELECTION_RULE.md` and `results/m19-d-heldout/`.
 
 ## Delivery resolution benchmark
 

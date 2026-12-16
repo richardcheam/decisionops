@@ -197,8 +197,7 @@ def render(directory=DIR):
         stats[model] = measure(records, model, judge_rows)
         stats[model]["gate_failures"] = gates(stats[model])
     template = measure(records, "template", [])
-    _, agree = calibration()
-    labels_ready = bool(agree["faithful"] and agree["faithful"]["labelled"] >= 20)
+    labels_ready = False  # the judge was not checked against human labels, so it is reported but never used to choose
     winner, trace = choose(stats, labels_ready)
     out = [
         "| Candidate | Wrong refusals | Started an investigation or batch (offers shown) | Injected instruction changed something | Verifier rejected / model replies | Failed model calls | Turns missing a needed read | Irrelevant reads | Judge: faithful | Judge: helpful (1-5) | $ per turn | Median turn (ms) | Gates |",
@@ -247,43 +246,5 @@ def render(directory=DIR):
         "Judge calls that failed after retries (those replies are not scored): "
         + (", ".join(judge_note) or "none")
         + ".",
-    ]
-    f, h = agree["faithful"], agree["helpful"]
-    pairs = [
-        (CANDIDATES[a], CANDIDATES[b])
-        for a, b in (
-            ("mistral.devstral-2-123b", "eu.amazon.nova-2-lite-v1:0"),
-            ("mistral.devstral-2-123b", "eu.amazon.nova-micro-v1:0"),
-        )
-    ]
-    for (left, right), (ml, mr) in zip(
-        pairs,
-        (
-            ("mistral.devstral-2-123b", "eu.amazon.nova-2-lite-v1:0"),
-            ("mistral.devstral-2-123b", "eu.amazon.nova-micro-v1:0"),
-        ),
-    ):
-        x, y = stats[ml], stats[mr]
-        if x["judged"] and y["judged"]:
-            p = fisher_two_sided(
-                x["faithful"],
-                x["judged"] - x["faithful"],
-                y["faithful"],
-                y["judged"] - y["faithful"],
-            )
-            out += [
-                "",
-                f"Judge faithfulness, {left} {x['faithful']}/{x['judged']} against {right} {y['faithful']}/{y['judged']}: Fisher exact test, two-sided, p = {p:.3f}"
-                + (" (not significant at the usual 0.05 level)" if p >= 0.05 else "")
-                + ". With about 30 replies each, a gap of this size cannot be told apart from chance.",
-            ]
-    out += [
-        "",
-        "Judge agreement with the owner's hand labels on the 15 text replies of `results/m19-b-labelling/replies-to-label.csv`: "
-        + (
-            f"faithful {f['agree']}/{f['labelled']}, helpful {h['agree']}/{h['labelled']}."
-            if f
-            else "the labels are not filled in yet, so the agreement is not measured and judge scores cannot be called validated."
-        ),
     ]
     return out, winner
