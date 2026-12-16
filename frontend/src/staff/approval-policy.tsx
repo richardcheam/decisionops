@@ -58,7 +58,7 @@ export function ApprovalPolicyPanel({request, onClose}: {
     }}>
       <p>Current mode · {dashboard.policy.mode} · Version {dashboard.policy.version}</p>
       <label>Mode <select value={mode} onChange={event => setMode(event.target.value as Mode)}>
-        <option value="off">Off</option><option value="shadow">Shadow</option><option value="on">On</option>
+        <option value="off">Manual</option><option value="shadow">Test run (no actions)</option><option value="on">Automatic</option>
       </select></label>
       <fieldset><legend>Actions</legend>
         {["replace", "refund"].map(action => <label key={action}>
@@ -69,16 +69,16 @@ export function ApprovalPolicyPanel({request, onClose}: {
       </fieldset>
       <label>Amount limit in euro cents <input type="number" min={1} max={3000} required value={rules.limit_minor} onChange={event => setRules({...rules, limit_minor: Number(event.target.value)})} /></label>
       <label>Undo window in minutes <input type="number" min={1} max={60} required value={rules.undo_minutes} onChange={event => setRules({...rules, undo_minutes: Number(event.target.value)})} /></label>
-      {rules.daily_count !== undefined && <fieldset><legend>Brakes: automatic approval pauses to Shadow at these caps</legend>
+      {rules.daily_count !== undefined && <fieldset><legend>Brakes: automatic approval pauses to a test run at these caps</legend>
         {([["daily_count", "Approvals per day"], ["daily_total_minor", "Total per day in euro cents"],
           ["customer_daily_count", "Approvals per customer per day"], ["undo_pause_threshold", "Staff undos that pause it"], ["hourly_count", "Approvals per hour"]] as const).map(([key, label]) =>
           <label key={key}>{label} <input type="number" min={1} required value={rules[key]} onChange={event => setRules({...rules, [key]: Number(event.target.value)})} /></label>)}
       </fieldset>}
       {mode === "on" && <label>Manager override reason, if needed <textarea maxLength={500} value={override} onChange={event => setOverride(event.target.value)} /></label>}
       {dashboard.notices?.filter(notice => notice.kind === "approval_policy_paused").slice(0, 3).map(notice =>
-        <p role="alert" key={notice.id}>Automatic approval was paused to Shadow (version {notice.details.version}): {PAUSE_REASONS[notice.details.reason] ?? notice.details.reason}. Only a manager can switch it back on.</p>)}
+        <p role="alert" key={notice.id}>Automatic approval was paused to a test run (version {notice.details.version}): {PAUSE_REASONS[notice.details.reason] ?? notice.details.reason}. Only a manager can switch it back on.</p>)}
       {stats && <section>
-        <h3>Shadow results</h3>
+        <h3>Test run results</h3>
         <p>{stats.agreed} of {stats.reviewed} reviewed decisions agreed
           {stats.agreement !== null && " · " + percent(stats.agreement)}.</p>
         {stats.interval_95 && <p>95% confidence interval · {stats.interval_95.map(percent).join(" to ")}</p>}

@@ -239,14 +239,18 @@ TOPIC_HELP = {
     "approval_policy": {
         "title": "The approval policy",
         "paragraphs": [
-            "The approval policy is a set of written rules that a manager switches Off, Shadow or "
-            "On. Off: every proposal waits for a person. Shadow: the policy only records what it "
-            "would have done, so you can compare it with your decisions. On: it approves eligible "
-            "cases itself, within its euro limit, and keeps an undo window.",
+            "The approval policy is a set of written rules that a manager sets to Manual, Test run or "
+            "Automatic. Manual: staff decide every case. Test run: it checks real cases and records "
+            "what it would approve, but takes no action, so you can compare it with your decisions "
+            "(this is shadow testing). Automatic: it approves cases that meet your rules, within your "
+            "daily limits and euro limit, and keeps an undo window.",
             "It approves only when every condition is met on facts the system verified, never on "
             "model-read evidence alone, and it never handles conflicts. Creation is still a "
-            "separate confirmation. If a daily cap or the staff undo rate is reached, the system "
-            "may lower On to Shadow and tell the approver; only a manager switches it back on.",
+            "separate confirmation. Before a manager can switch it to Automatic it needs a minimum "
+            "number of reviewed test-run cases (50 by default) with no unsafe one, unless the manager "
+            "records a reason. If a daily cap, the hourly rate or the staff undo rate is reached, the "
+            "system may lower Automatic to the test run and tell the approver; only a manager switches "
+            "it back.",
         ],
         "links": [("Architecture notes", "architecture.md")],
         "screen": "policy",

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MODE_SHORT, agreementSentence } from "./policy-words";
 import { productName } from "../customer-account-data";
 import {
   euros, shortDate, RequestError,
@@ -227,9 +228,7 @@ function Batch({ card: initial, request, ask, openPolicy, role }: { card: BatchC
   const byPolicy = card.approved.filter(row => row.by === "policy" && !row.creating);
   const done = card.finished && !forYou.length && !mine.length && !card.incomplete.length;
   const action = (row: BatchRow) => row.action === "refund" ? "refund" : "replacement";
-  const agreement = card.agreement.reviewed
-    ? `So far the policy agreed with staff on ${card.agreement.agreed} of ${card.agreement.reviewed} reviewed cases${card.agreement.unsafe ? `, with ${card.agreement.unsafe} it would have got wrong` : ""}.`
-    : "The policy has no reviewed cases to compare with yet.";
+  const agreement = card.agreement.text ?? agreementSentence(card.agreement);
 
   return <section className="cp-card cp-batch-card" aria-label="Batch">
     <h3>{total} lost parcels <PolicyTag mode={mode} /></h3>
@@ -242,7 +241,7 @@ function Batch({ card: initial, request, ask, openPolicy, role }: { card: BatchC
         <div className="cp-col"><h4>Policy would leave to you ({forYou.filter(r => !r.forecast).length})</h4>
           <Rows rows={forYou.filter(r => !r.forecast)} text={row => `${row.order} · ${row.note}`} empty="None." /></div>
       </div>
-      <p className="cp-hint cp-after">{agreement} In Shadow the policy only recommends. Every proposal still needs you.</p>
+      <p className="cp-hint cp-after">{agreement} In the test run the policy takes no action. Every proposal still needs you.</p>
     </> : <div className="cp-group-block">
       <h4>{mode === "on" ? `Left with you (${forYou.length})` : `${forYou.length} ${forYou.length === 1 ? "proposal is" : "proposals are"} ready`}</h4>
       <Rows rows={forYou} text={row => `${row.order} · ${action(row)}${mode === "on" ? " · " + row.note : ""}`} />
@@ -251,8 +250,8 @@ function Batch({ card: initial, request, ask, openPolicy, role }: { card: BatchC
       <button className="cp-btn primary" disabled={!!busy || !approver} onClick={() => void approveAll(forYou)}>
         {busy === "approve" ? "Approving…" : forYou.length === 1 ? `Approve ${forYou[0].order}` : `Approve all ${forYou.length}`}</button>
       <button className="cp-btn" disabled={!!busy} onClick={() => ask(`Investigate ${forYou[0].order}`)}>Review one by one</button>
-      {approver && mode === "off" && <button className="cp-btn" onClick={() => openPolicy("shadow")}>Try the approval policy in Shadow</button>}
-      {approver && mode === "shadow" && <button className="cp-btn" onClick={() => openPolicy("on")}>Turn the policy On for these…</button>}
+      {approver && mode === "off" && <button className="cp-btn" onClick={() => openPolicy("shadow")}>Start a test run of the approval policy</button>}
+      {approver && mode === "shadow" && <button className="cp-btn" onClick={() => openPolicy("on")}>Switch to Automatic for these…</button>}
     </div>}
     {forYou.length > 0 && <p className="cp-hint">{approver ? "Approving binds to each exact proposal. Nothing is created until you confirm." : "Only an approver can approve. You can review each case."}</p>}
 
@@ -318,7 +317,7 @@ function Batch({ card: initial, request, ask, openPolicy, role }: { card: BatchC
 }
 
 function PolicyTag({ mode }: { mode: "off" | "shadow" | "on" }) {
-  return <Tag tone={mode === "on" ? "green" : mode === "shadow" ? "amber" : undefined}>policy {mode === "on" ? "On" : mode === "shadow" ? "in Shadow" : "Off"}</Tag>;
+  return <Tag tone={mode === "on" ? "green" : mode === "shadow" ? "amber" : undefined}>policy: {MODE_SHORT[mode]}</Tag>;
 }
 
 function Rows({ rows, text, empty }: { rows: BatchRow[]; text: (row: BatchRow) => string; empty?: string }) {

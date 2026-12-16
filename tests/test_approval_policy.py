@@ -53,10 +53,76 @@ def test_activation_requires_reviewed_shadow_results_or_an_audited_override():
         )
         assert override["override_reason"]
         assert override["blockers"]
-    assert authorize_mode_change("shadow", "on", {"reviewed": 4, "unsafe": 0}) == {
+    assert authorize_mode_change("shadow", "on", {"reviewed": 50, "unsafe": 0}) == {
         "override_reason": None,
         "blockers": [],
     }
+
+
+def test_the_policy_needs_fifty_reviewed_test_run_cases_and_no_unsafe_one(monkeypatch):
+    import pytest
+
+    from decisionops.domain.approval_policy import (
+        DEFAULT_MINIMUM_REVIEWED,
+        activation_blockers,
+        authorize_mode_change,
+        minimum_reviewed,
+    )
+
+    monkeypatch.delenv("COMMERCE_POLICY_MIN_REVIEWED", raising=False)
+    assert DEFAULT_MINIMUM_REVIEWED == minimum_reviewed() == 50
+    assert activation_blockers({"reviewed": 49, "unsafe": 0}) == [
+        "too_few_reviewed_shadow_decisions"
+    ]
+    with pytest.raises(ValueError, match="shadow"):
+        authorize_mode_change("shadow", "on", {"reviewed": 49, "unsafe": 0})
+    assert activation_blockers({"reviewed": 50, "unsafe": 0}) == []
+    assert authorize_mode_change("shadow", "on", {"reviewed": 50, "unsafe": 0})["blockers"] == []
+    for reviewed in (50, 200):  # any unsafe case blocks, however many were reviewed
+        assert activation_blockers({"reviewed": reviewed, "unsafe": 1}) == [
+            "unsafe_shadow_approvals"
+        ]
+    assert activation_blockers({"reviewed": 10, "unsafe": 2}) == [
+        "too_few_reviewed_shadow_decisions",
+        "unsafe_shadow_approvals",
+    ]
+    assert activation_blockers({"reviewed": 0, "unsafe": 0}) == ["no_reviewed_shadow_decisions"]
+    # A manager override with a recorded reason stays as it was, and is recorded.
+    override = authorize_mode_change(
+        "shadow", "on", {"reviewed": 49, "unsafe": 0}, override_reason="Reviewed the cases by hand"
+    )
+    assert override["override_reason"] and override["blockers"] == [
+        "too_few_reviewed_shadow_decisions"
+    ]
+
+
+def test_the_minimum_is_an_operator_setting_with_safe_bounds(monkeypatch):
+    import pytest
+
+    from decisionops.domain.approval_policy import activation_blockers, minimum_reviewed
+
+    monkeypatch.setenv("COMMERCE_POLICY_MIN_REVIEWED", "5")
+    assert minimum_reviewed() == 5
+    assert activation_blockers({"reviewed": 5, "unsafe": 0}) == []
+    assert activation_blockers({"reviewed": 4, "unsafe": 0}) == [
+        "too_few_reviewed_shadow_decisions"
+    ]
+    for bad in ("0", "-1", "1001", "many", "2.5"):
+        monkeypatch.setenv("COMMERCE_POLICY_MIN_REVIEWED", bad)
+        with pytest.raises(ValueError, match="COMMERCE_POLICY_MIN_REVIEWED"):
+            minimum_reviewed()
+
+
+def test_the_shadow_report_carries_the_minimum_and_the_rule_of_three(monkeypatch):
+    from decisionops.domain.approval_policy import shadow_statistics
+
+    monkeypatch.delenv("COMMERCE_POLICY_MIN_REVIEWED", raising=False)
+    clean = [{"policy": "would_approve", "human": "approve"}] * 30
+    report = shadow_statistics(clean)
+    assert report["minimum_reviewed"] == 50 and report["unsafe_rate_below"] == 3 / 30
+    unsafe = shadow_statistics([*clean, {"policy": "would_approve", "human": "reject"}])
+    assert unsafe["unsafe_rate_below"] is None
+    assert shadow_statistics([])["minimum_reviewed"] == 50
 
 
 def test_a_repeat_claimer_is_never_auto_approved_even_with_the_policy_on():

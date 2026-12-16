@@ -252,14 +252,16 @@ def test_policy_sweep_records_shadow_decisions_or_confirms_only_ready_cases(
         assert disagreement["human_reason"] == "Verified loss and clean compensation history"
         assert dashboard["statistics"]["unsafe"] == 0
         assert len(dashboard["observations"]) == 12
+        on = {**settings, "mode": "on", "expected_version": 1}
+        # Four reviewed cases are fewer than the minimum, so Automatic needs a recorded reason.
+        refused = api.post(
+            "/api/approval-policy", auth=manager, json={**on, "override_reason": None}
+        )
+        assert refused.status_code == 409, refused.text
         enabled = api.post(
             "/api/approval-policy",
             auth=manager,
-            json={
-                **settings,
-                "mode": "on",
-                "expected_version": 1,
-            },
+            json={**on, "override_reason": "Isolated fictional acceptance run"},
         )
         assert enabled.status_code == 200, enabled.text
     else:

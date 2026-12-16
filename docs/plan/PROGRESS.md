@@ -1340,3 +1340,10 @@ Passes serially
   harness had lost the error; rerun at $0, earlier records kept as `dev-devstral-forced-before-fix.jsonl`); the 31 Nova Lite failures carry `ModelErrorException`
   (the code was recorded, I had misread it as missing). (4) Public caps fit: Devstral about 426 turns a day at the mean, 213 at the dearest turn, 4,258 a month
   (the $5 monthly cap binds, about 137 a day); table generated in `docs/evaluation.md`. Part D decides the Copilot default model by a rule written before the run.
+- **Approval policy wording and activation minimum DONE (PR below).** Labels only: Manual / Test run (no actions) / Automatic (FR: Manuel / Test (aucune action) /
+  Automatique); code, API and audit keep off/shadow/on. Automatic without an override needs `COMMERCE_POLICY_MIN_REVIEWED` reviewed test-run cases
+  (default 50, operator setting only, no panel control) and 0 unsafe; the override with a recorded reason is unchanged. The panel shows
+  "Reviewed N/50 · unsafe 0 · with 0 unsafe in N cases, the unsafe rate is below ~3/N (95%)" from N = 10 and "too few cases to estimate yet" below.
+  The Copilot and the guide use the same words (`domain/policy_words.py`, `frontend/src/copilot/policy-words.ts`, a test compares them).
+  Full serial suite: 1064 passed, 2 failed (two tests that turned Automatic on after 1 and 4 reviewed cases; they now show the 409 and then use
+  an override), both rerun green. Eight Copilot baselines regenerated in the amd64 image. Resume: Part C review items 2-4, then Part D.
