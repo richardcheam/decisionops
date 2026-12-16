@@ -51,6 +51,8 @@ export type DraftCard = {
   customer?: string | null; conflict_question?: boolean; can_send?: boolean;
   amount_minor?: number; currency?: string; content_hash?: string; filed?: boolean; receipt_status?: string | null;
 };
+// "Send all (N)": one press, each draft sent only if it still says what the person saw (its hash).
+export type SendAllCard = { type: "send_all"; count: number; items: { case_id: string; order: string; content_hash: string }[] };
 export type PolicyCard = { type: "policy"; citations: Citation[] };
 export type CapabilitiesCard = {
   type: "capabilities"; title: string; lines: string[]; examples: { label: string; message: string }[]; note: string;
@@ -59,7 +61,7 @@ export type HelpCard = {
   type: "help"; topic: string; title: string; paragraphs: string[]; notice: string | null;
   links: ({ kind: "doc"; label: string; href: string } | { kind: "screen"; label: string; action: "integrations" | "policy" })[];
 };
-export type Card = CapabilitiesCard | HelpCard | AttentionCard | InvestigationCard | EvidenceCard | ProposalCard | BatchCard | ConflictCard | DraftCard | PolicyCard;
+export type Card = CapabilitiesCard | HelpCard | AttentionCard | InvestigationCard | EvidenceCard | ProposalCard | BatchCard | ConflictCard | DraftCard | SendAllCard | PolicyCard;
 
 export type CopilotReply = {
   text: string | null; tools: string[]; chooser: "model" | "rules"; cards: Card[];

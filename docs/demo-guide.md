@@ -76,7 +76,11 @@ Type each line, or press its suggestion chip:
 5. **“Reply to the customers and file the carrier claim”.** Replies come from
    fixed templates and appear only where a customer conversation exists. The
    claim appears once a replacement has been created for a verified loss.
-   Press **Send reply** and **File claim** yourself.
+   Press **Send reply** and **File claim** yourself. Optional: type "all replies
+   look good, can you send them?" (or in French, "tout est bon, tu peux les
+   envoyer ?"). The agent says it cannot send them itself and shows the same
+   drafts again, with **Send all (N)** and a **Send reply** on each. A draft that
+   changed since you saw it is not sent by Send all.
 
 `scripts/commerce_copilot_browser.py` runs this story in Chromium against a
 freshly seeded local stack with fixture specialists, and checks that it

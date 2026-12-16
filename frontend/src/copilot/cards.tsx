@@ -3,7 +3,7 @@ import { MODE_SHORT, agreementSentence } from "./policy-words";
 import { productName } from "../customer-account-data";
 import {
   euros, shortDate, RequestError,
-  type AttentionCard, type BatchCard, type CapabilitiesCard, type HelpCard, type BatchRow, type Card, type Citation, type ConflictCard, type DraftCard,
+  type AttentionCard, type BatchCard, type CapabilitiesCard, type HelpCard, type BatchRow, type Card, type Citation, type ConflictCard, type DraftCard, type SendAllCard,
   type EvidenceCard, type InvestigationCard, type PolicyCard, type ProposalCard, type Request,
 } from "./api";
 
@@ -372,8 +372,11 @@ function Draft({ card, request }: { card: DraftCard } & Pick<Props, "request">) 
   const [text, setText] = useState(card.text);
   const [state, setState] = useState<"draft" | "busy" | "done">(card.filed ? "done" : "draft");
   const [error, setError] = useState("");
-  const [requestId] = useState(() => crypto.randomUUID());
+  const [randomId] = useState(() => crypto.randomUUID());
   const claim = card.kind === "carrier_claim";
+  // The draft as shown is sent under an identity made from its hash, the same one "Send all" uses, so pressing
+  // both is one send. A draft the person edited is a different message and gets its own identity.
+  const requestId = !claim && card.content_hash && text.trim() === card.text.trim() ? "draft-" + card.content_hash.slice(0, 48) : randomId;
   async function submit() {
     setState("busy"); setError("");
     try {
@@ -394,6 +397,33 @@ function Draft({ card, request }: { card: DraftCard } & Pick<Props, "request">) 
           {claim ? "File claim" : "Send reply"}</button>}
       <span className="cp-hint">{claim ? "Nothing is filed until you press File." : card.can_send ? "Nothing is sent until you press Send." : "No customer conversation is attached to this case."}</span>
     </div>
+    {error && <p className="cp-error" role="alert">{error}</p>}
+  </section>;
+}
+
+function SendAll({ card, request }: { card: SendAllCard } & Pick<Props, "request">) {
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const [results, setResults] = useState<{ case_id: string; status: "sent" | "changed" | "failed" }[]>([]);
+  const [error, setError] = useState("");
+  const orders = Object.fromEntries(card.items.map(item => [item.case_id, item.order]));
+  async function sendAll() {
+    setState("busy"); setError("");
+    try {
+      const reply = await request<{ results: { case_id: string; status: "sent" | "changed" | "failed" }[] }>("/api/copilot/send-drafts",
+        { drafts: card.items.map(({ case_id, content_hash }) => ({ case_id, content_hash })) });
+      setResults(reply.results); setState("done");
+    } catch (failure) { setError((failure as Error).message); setState("idle"); }
+  }
+  const sent = results.filter(result => result.status === "sent").length;
+  return <section className="cp-card" aria-label="Send all replies">
+    <h3>Send all replies <Tag tone={state === "done" ? "green" : undefined}>{state === "done" ? `${sent} of ${card.count} sent` : "waiting for you"}</Tag></h3>
+    <div className="cp-actions">
+      {state === "done" ? <span className="cp-btn done" role="status">✓ {sent} of {card.count} sent</span>
+        : <button className="cp-btn primary" disabled={state === "busy"} onClick={() => void sendAll()}>{state === "busy" ? "Sending…" : `Send all (${card.count})`}</button>}
+      <span className="cp-hint">Sends each reply exactly as shown above. A reply that changed since is not sent; send it from its own card.</span>
+    </div>
+    {results.filter(result => result.status !== "sent").map(result => <p key={result.case_id} className="cp-error" role="alert">
+      {orders[result.case_id]}: {result.status === "changed" ? "this reply changed, so it was not sent. Check it and send it from its own card." : "this reply could not be sent. Send it from its own card."}</p>)}
     {error && <p className="cp-error" role="alert">{error}</p>}
   </section>;
 }
@@ -437,6 +467,7 @@ export function CardView({ card, ...props }: { card: Card } & Props) {
     case "batch": return <Batch card={card} {...props} />;
     case "conflict": return <Conflict card={card} request={props.request} />;
     case "draft": return <Draft card={card} request={props.request} />;
+    case "send_all": return <SendAll card={card} request={props.request} />;
     case "policy": return <Policy card={card} />;
   }
 }

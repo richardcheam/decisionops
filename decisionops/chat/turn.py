@@ -8,10 +8,11 @@ from time import monotonic
 import sqlalchemy as sa
 
 from decisionops.chat.actions import resolve_order_references
-from decisionops.chat import guide, memory, specialists
+from decisionops.chat import guide, handback, memory, specialists
 from decisionops.chat.turn_budget import TurnBudget
 from decisionops.chat.intent import (
     REFUSAL,
+    asks_to_act,
     classify,
     fold,
     french_policy_question,
@@ -369,6 +370,38 @@ def _ask_which(ctx, text, request_id):
     return _save(ctx.c, ctx.conversation, request_id, text, result)
 
 
+def _hand_back(ctx, text, request_id, wanted, shown):
+    """The person asked the agent to send or approve what it just showed: say it cannot, show the same cards again.
+
+    Fixed wording, no model, no tool. The cards come back as they are now, so a changed draft or case shows
+    its current state. Nothing is sent, approved or created here.
+    """
+    french = classify(text).french
+    step = {
+        "who": "Copilot",
+        "what": "hands the request back to you (it cannot "
+        + ("send" if wanted == "send" else "approve")
+        + " anything itself)",
+        "meta": "rules",
+        "state": "done",
+    }
+    shown_orders = [card["order"] for card in shown if card.get("order")]
+    result = {
+        "intent": "copilot",
+        "text": handback.wording(wanted, french, shown),
+        "tools": [],
+        "chooser": "refused",
+        "cards": shown,
+        "case_ids": [card["case_id"] for card in shown if card.get("case_id")],
+        "activity": [step],
+        "suggestions": [],
+        "guide": "hand_back",
+        "listed_orders": shown_orders,
+        "selected_case_id": ctx.conversation["selected_case_id"],
+    }
+    return _save(ctx.c, ctx.conversation, request_id, text, result)
+
+
 def _turn_facts(ctx, case_ids, cards, with_attention):
     """Facts for the reply that no single card carries: where each case stands, and the queue."""
     facts = {}
@@ -614,6 +647,15 @@ def _message(
     found = None if ctx.references else guide.recognise(text)
     if found:
         return _guide_turn(ctx, found, request_id, text)
+    wanted = asks_to_act(text)
+    if wanted:
+        # Asked to send or approve: the agent cannot. If it just showed drafts or proposals, hand them back.
+        shown = handback.rebuild(
+            c, ctx.store, ctx.role, handback.last_cards(c, conversation["id"]), wanted
+        )
+        named = {reference.lstrip("#") for reference in ctx.references}
+        if shown and (not named or named & {card.get("order") for card in shown}):
+            return _hand_back(ctx, text, request_id, wanted, shown)
     context = memory.planner_context(c, conversation["id"])
     if not ctx.references and not ctx.unknown and memory.points_at_unseen(text, context):
         return _ask_which(ctx, text, request_id)
