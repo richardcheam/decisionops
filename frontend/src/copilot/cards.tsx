@@ -141,6 +141,7 @@ function Proposal({ card, request, refresh }: { card: ProposalCard } & Pick<Prop
     </div>
     {card.undo_due_at && <p className="cp-hint cp-after">The approval policy confirms at {shortDate(card.undo_due_at)} unless someone undoes it.</p>}
     {card.notice && !card.created && <p className="cp-hint cp-after" role="note">{card.notice}</p>}
+    {card.policy_note && !card.created && <p className="cp-hint cp-after" role="note">{card.policy_note}</p>}
     {!card.can_approve && !card.created && <p className="cp-hint cp-after">An approver must approve and confirm this proposal.</p>}
     <p className="cp-hint cp-after">{card.created
       ? "Created. The conditions above are the ones checked before it was created; later records do not change them."

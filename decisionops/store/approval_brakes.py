@@ -1,5 +1,6 @@
 """Read the ledger of automatic approvals and pause the policy when a cap is reached."""
 
+from datetime import timedelta
 import uuid
 
 import sqlalchemy as sa
@@ -51,7 +52,30 @@ def usage(connection, store_id, key, now, case_id=None):
         if key
         else 0
     )
-    return {"count": count, "total_minor": int(total), "undone": undone, "customer_count": customer}
+    hour_ago = now - timedelta(hours=1)
+    made = [ledger.c.store_id == store_id, ledger.c.status.in_(("active", "undone"))]
+    if case_id:
+        made.append(
+            ~ledger.c.review_id.in_(
+                sa.select(db.reviews.c.id).where(db.reviews.c.case_id == case_id)
+            )
+        )
+    hour_count = connection.scalar(
+        sa.select(sa.func.count()).where(*made, ledger.c.created_at > hour_ago)
+    )
+    earlier = connection.scalar(
+        sa.select(sa.func.count()).where(
+            *made, ledger.c.created_at > now - timedelta(days=7), ledger.c.created_at <= hour_ago
+        )
+    )
+    return {
+        "count": count,
+        "total_minor": int(total),
+        "undone": undone,
+        "customer_count": customer,
+        "hour_count": hour_count,
+        "week_hourly_avg": earlier / (7 * 24 - 1),
+    }
 
 
 def record_approval(connection, store_id, case_id, review_id, key, amount_minor, now):

@@ -1287,3 +1287,19 @@ Passes serially
   Refused turns, turns without a model and unknown-order turns never compose. Tests: `tests/test_grounding.py` (25, verifier first),
   `tests/test_grounded_turns.py` (6 real turns with a fake model). Live check, Nova Micro, 3 conversations (queue EN, queue FR, "what
   is the issue with FR-10504 order?"): all verified, $0.000063 (`results/m19-a-live-probe/`). AGENTS.md invariant added.
+
+- **M19 policy check (branch `roadmap/m19-a2-policy-reasons`).** Audit of what auto-approval checks and where each value comes from:
+  paid (payments, shop record), shipped (fulfilment, shop record), loss_confirmed (carrier status record AND the verified carrier
+  event timeline must say "lost", code comparison), quantities_valid (order manifest against the request, code), no_previous_compensation
+  (own resolutions plus the shop's recorded compensations, deduplicated), no_repeat_claimer (customer/guest history), stock_available
+  (shop inventory), policy_permits (versioned store policy, code), evidence_conflict (carrier event timeline projection, code); plus
+  amount within the limit and in EUR, action and claim type supported, adapter checks available, and the brakes. No model-read finding
+  (photo, carrier note, message) fed any of them, but `model_only=False` was hard-coded. Now `model_read_basis` reads each condition's
+  `source_id` and any condition not backed by a `postgres-` read (or met with no recorded read) makes the case manual with "Needs human:
+  model-read evidence". A model-read "carrier confirmed lost" at confidence 1.0 does not auto-approve (the test fails without the guard).
+  New brake `rate_spike` (`hourly_count`, default 5; or at least 3 this hour and more than 3x the 7-day hourly average), audited as
+  `system:brake:rate_spike`; other caps and the undo window unchanged. Plain reasons: `domain/policy_reasons.py` maps every manual
+  and brake reason to one sentence, shown in the batch rows and a proposal card note and appended to the Copilot reply as fixed
+  text. Before/after on the seeded sweep cases: identical decisions (3 approve, 1 manual `value_outside_policy`),
+  `results/m19-policy-check/`; `make eval` 24 passed; `evals.report --check` passes. No existing eval set runs the policy on
+  model-read evidence, so there is no before/after difference to report there.

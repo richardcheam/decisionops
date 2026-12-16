@@ -87,6 +87,30 @@ def cancel_approval(
     _cancel(connection, pending, actor, "staff_undo", now)
 
 
+def model_read_basis(assessment):
+    """Required conditions that do not rest on a system of record or a code check.
+
+    Each condition's read carries the id of its source. Only the database reads (`postgres-...`,
+    which hold the shop's, the carrier's and our own records, or the result of code compared with
+    them) count. A condition with no such read, or one whose source is anything else (a model's
+    reading of a photo, a carrier note or a customer message), is returned, however confident it was.
+    """
+    from decisionops.domain.eligibility import REQUIREMENTS
+
+    assessment = assessment or {}
+    reads = {record.get("requirement"): record for record in assessment.get("read_tools", ())}
+    facts = assessment.get("facts", {})
+    basis = []
+    for name in REQUIREMENTS:
+        record = reads.get(name)
+        if record is not None:
+            if not str(record.get("source_id", "")).startswith("postgres-"):
+                basis.append(name)
+        elif facts.get(name) is True:  # a "met" condition that no recorded read supports
+            basis.append(name)
+    return basis
+
+
 def policy_disposition(connection, case, policy, proposal, now):
     """Read-only: what this policy version decides for the exact proposal now."""
     case_id = case["id"]
@@ -107,7 +131,8 @@ def policy_disposition(connection, case, policy, proposal, now):
             amount_minor=evidence["item_value_minor"],
             currency=evidence["currency"],
             conflict=evidence["facts"].get("evidence_conflict"),
-            model_only=False,  # Every input above came from fresh deterministic database reads.
+            # True when any required condition rests only on something a model read.
+            model_only=bool(model_read_basis(fresh)),
             unavailable=unavailable,
         )
     return decision

@@ -164,13 +164,16 @@ in `docs/operations.md`), then confirm the new run is green.
   1. an authenticated human, through an explicit action;
   2. the deterministic approval policy (milestone M5d). It is versioned Python/config
      written by people and switched off / shadow / on only by an authenticated manager.
-     The one exception is a brake (M15b-2): when a daily cap or the staff-undo threshold is
-     reached, the system may lower it from On to Shadow, recorded as an immutable policy
+     The one exception is a brake (M15b-2): when a daily cap, the hourly rate limit (or three times the
+     7-day hourly average) or the staff-undo threshold is reached, the system may lower it from On to Shadow, recorded as an immutable policy
      version with `actor = system:brake:<reason>`, an audit event and a notice to the approver.
      The system never raises it, and never saves any other setting; only a manager switches
      it back On.
      It auto-approves only when all conditions are met and the case is within its limits.
-     It never treats model-read evidence as the sole basis, and never handles conflicts.
+     It never treats model-read evidence as the sole basis (each required condition must come from a
+     database read of a system of record, else the case goes to a person as "needs human: model-read
+     evidence"), and never handles conflicts. Every reason it leaves a case to a person has one fixed plain
+     sentence (`domain/policy_reasons.py`) shown on the card and said by the Copilot.
      It records `actor = policy:<version>`, binds to the exact proposal like a human
      would, and keeps an undo window.
   The scheduled sweep (M5e) may open cases and send customers **fixed templates** about

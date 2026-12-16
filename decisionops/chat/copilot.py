@@ -21,6 +21,7 @@ from decisionops.chat import guide
 from decisionops.chat.intent import REFUSAL, classify, decide
 from decisionops.chat.staff import _save, authorized_case, select
 from decisionops.domain.cases import clock
+from decisionops.domain.policy_reasons import plain as plain_reason
 from decisionops.store import schema as db
 
 TOOLS = (
@@ -692,6 +693,7 @@ def proposal_card(c, case_id, role):
         or None,
         "can_approve": role == "approver",
         "notice": _check_notice(c, case["order_id"]),
+        "policy_note": _policy_note(c, case_id),
     }
 
 
@@ -943,6 +945,29 @@ def batch_card(c, store, *, batch_id=None, candidates=None, now=None):
     }
 
 
+def _policy_note(c, case_id, role_policy=None):
+    """Why the approval policy leaves this proposal to a person, in one sentence, else None.
+
+    Silent while the policy is off or when it would approve: only a manual decision needs saying.
+    """
+    from decisionops.domain.investigations import load_proposal
+    from decisionops.platforms.snapshot import unavailable_notice
+    from decisionops.store.approval_automation import policy_disposition
+    from decisionops.store.approval_settings import current
+
+    case = c.execute(sa.select(db.cases).where(db.cases.c.id == case_id)).mappings().one()
+    if case["status"] != "awaiting_review" or not case["proposal_id"]:
+        return None
+    store_id = c.scalar(sa.select(db.orders.c.store_id).where(db.orders.c.id == case["order_id"]))
+    policy = role_policy or current(c, store_id)
+    if policy["mode"] == "off":
+        return None
+    decision = policy_disposition(c, case, policy, load_proposal(c, case["proposal_id"]), clock(c))
+    if decision["decision"] != "manual":
+        return None
+    return plain_reason(decision["reason"], unavailable_notice(decision.get("unavailable") or []))
+
+
 def _batch_row(c, policy, row, as_of):
     from decisionops.domain.investigations import load_proposal
     from decisionops.platforms.snapshot import unavailable_notice
@@ -996,8 +1021,9 @@ def _batch_row(c, policy, row, as_of):
             "proposal_id": proposal["id"],
             "content_hash": proposal["content_hash"],
             "forecast": decision["decision"] in ("would_approve", "approve"),
-            "note": unavailable_notice(decision.get("unavailable") or [])
-            or decision["reason"].replace("_", " "),
+            "note": plain_reason(
+                decision["reason"], unavailable_notice(decision.get("unavailable") or [])
+            ),
             "notice": unavailable_notice(decision.get("unavailable") or []),
         }
     investigation = investigation_card(c, case_id)
@@ -1520,6 +1546,11 @@ def _message(
             progress(steps[-1])
         if record["used"] == "model":
             texts = [reply]
+    # The policy's reason for leaving a proposal to a person is fixed wording, said whatever the reply.
+    for card in cards:
+        note = card.get("policy_note")
+        if note and note not in texts:
+            texts.append(note)
     result = {
         "intent": "copilot",
         "text": " ".join(texts) or None,
