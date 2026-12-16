@@ -1389,3 +1389,12 @@ Passes serially
   automatic pause were editable only in the classic panel. The panel now shows the caps and any pause notice and sends the caps it loaded (`policy-brakes.spec.ts`).
   **Dropped, with no screen left:** running the sweep on demand (`POST /api/operations/sweep`) and the recovered-amount totals (`GET /api/operations`) remain API calls and are documented as such;
   the batch board and the case timeline of the classic panel are covered by the Copilot's batch and case cards. Local: customer browser journeys 24 passed, 2 skipped by profile; CI rehearsal passed.
+
+- M19 final gate on `fa7a08c` (16 Dec 2026, bedrock, Devstral chain). Recording stack `decisionops-recording` reset and rebuilt (`make demo-reset`, `make demo-scenarios`, port 18146): `{"status":"ready","mode":"bedrock"}`.
+  **Live gate** (`--live-bedrock`, cap $1): run 1 failed at the FR-10508 customer label photo (still "not read yet" after 120 s; the worker log shows the first label and signature reads raised
+  `ValueError`, retry in 60 s; the error text is not logged, so the cause is still unknown). Run 2, unchanged code, passed: story 69 s, 4 operations, 1 claim, 34/34 specialist decisions from the model,
+  0 fallbacks, $0.023265; MCP story 16 s, webhook story 7 s. **Langfuse** for run 2 (20 s after): 0 unnamed or "Unknown" traces, 0 `model:` roots, 0 generation roots, 0 Copilot turns without a session id,
+  5 of 5 turns. **Scripted conversations** (`scripts/copilot_live_check.py`): 7/7, $0.0042 (`results/m19-live-check/on-fa7a08c.json`). Files: `results/m19-final-gate/`.
+  The photo-read flake is now 2 failures in about 8 live runs; both passed on rerun. Next step if it recurs: log the error message (sanitised, truncated) in the `photo_read_failed` line.
+  The Claude Desktop guide is marked untested in the README and `docs/mcp-clients.md`. The carrier/photo conflict card is covered by `test_fr_10508_is_a_customer_photo_against_the_carriers_proof_of_delivery`
+  and `photo-text.spec.ts` (no new test needed). Disk on this Mac was down to 1.2 GiB: I removed my own build cache, the two rehearsal images and old run logs (about 2.7 GB); Docker volumes untouched.
