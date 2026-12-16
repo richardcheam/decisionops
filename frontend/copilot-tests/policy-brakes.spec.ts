@@ -34,12 +34,17 @@ test('the policy panel edits the brakes, keeps the caps on every save and shows 
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => saves.length).toBe(1);
   expect(saves[0].rules).toMatchObject({ ...RULES, undo_minutes: 15 });
-  // Changing a brake sends the new value; a value below 1 cannot be saved.
+  // Changing a brake sends the new value with the other caps as they are. (The panel reloads after a save, and the mock
+  // serves the original rules again, so only the caps are asserted: the undo window depends on when the reload lands.)
+  // The button reads "Saving…" until the save and the reload after it are both done.
+  await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+  await expect(dialog.getByLabel('Undo window in minutes')).toHaveValue('10');
   await dialog.getByLabel('Approvals per hour').fill('7');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => saves.length).toBe(2);
-  // (The mock serves the original rules again after a save, so the undo window is back to 10 here.)
-  expect(saves[1].rules).toMatchObject({ ...RULES, hourly_count: 7 });
+  const { undo_minutes: _ignored, ...caps } = RULES;
+  expect(saves[1].rules).toMatchObject({ ...caps, hourly_count: 7 });
+  await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
   await dialog.getByLabel('Approvals per day').fill('0');
   await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 });
