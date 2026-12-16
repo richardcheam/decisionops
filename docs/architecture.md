@@ -74,6 +74,48 @@ worker lease. The legacy branch projects existing rules jobs and simulated
 Decisions runs through the same gates. Regenerate the diagram with
 `.venv/bin/python scripts/export_workflow_diagram.py`.
 
+## The Copilot as a supervisor of named specialists (M19-B)
+
+The Copilot is a manager: it calls specialists as tools and always writes the reply itself. A specialist
+never takes over the conversation, and none can approve, confirm, create, send or file. Acting stays with
+a person or the deterministic approval policy. The set is the one that already existed, named for what it
+does (`decisionops/chat/specialists.py`) and labelled by what really did the work.
+
+```mermaid
+flowchart LR
+  P[Person] -->|message| C[Copilot: supervisor]
+  C -->|refusal rules run first, no model| R[Fixed refusal]
+  C --> T[Triage - rules]
+  C --> I[Investigation agents - AI agent, rules join]
+  C --> E[Evidence reader - rules, code comparison]
+  C --> L[Policy lookup - retrieval]
+  C --> M[Communication - templates]
+  C --> V[Recovery - rules]
+  T & I & E & L & M & V -->|cards, facts, short instructions| C
+  C -->|fact sheet only| W[Reply wording - AI model]
+  W --> K{Fact check}
+  K -->|every fact in the sheet| O[Reply]
+  K -->|anything invented| F[Fixed wording]
+  O & F --> P
+```
+
+- **Delegation.** The activity panel shows each turn as the Copilot delegating to the specialists it used, with
+  one line per specialist (`rules`, `retrieval`, `templates`, `AI agent`, `fixture agents`). A request that spans
+  several specialists ("investigate FR-10509 and draft the customer reply") is planned and delegated in one turn.
+- **Read-only loop.** After the first plan a model may ask for one more read tool at a time. Code accepts it only
+  if the person's own words name that tool and it is a read tool (`LOOP_TOOLS`: never `investigate_case` or
+  `prepare_batch`, which only the person's words can start). A turn has a budget (`chat/turn_budget.py`): at most 4
+  specialist calls, an estimated model cost of $0.01 including the reply, and 20 seconds. When it runs out the
+  Copilot answers with what it found and says what it did not check.
+- **Just-in-time instructions.** Each specialist carries its own short, versioned instructions
+  (for example "never claim creation without a created proposal"). They reach the reply model next to, not inside,
+  the fact sheet, so they can never allow a fact. The turn records which ones were attached (`instructions` on the
+  turn, and as the input of the `copilot_reply` trace node).
+- **Memory.** Only identifiers: the order numbers the last three turns listed or focused on, so "it", "that order" or
+  "the second one" resolve to an order this conversation showed. A fact is never carried between turns: every tool
+  reads again, and with nothing to point at the Copilot asks which order.
+- **Every reply** still goes through the grounded-reply verifier (M19-A).
+
 ## Approval policy, detection and recovery
 
 Managers can leave the policy off, observe it in shadow mode, or enable it.

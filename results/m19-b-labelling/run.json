@@ -1,0 +1,9 @@
+{
+  "model": "eu.amazon.nova-micro-v1:0",
+  "tokens": {
+    "in": 20895,
+    "out": 1831
+  },
+  "cost_usd": 0.001072322,
+  "replies": 20
+}

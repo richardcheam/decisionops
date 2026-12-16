@@ -152,6 +152,52 @@ def _body(folded):
     return folded
 
 
+def mentioned_tools(text):
+    """Every read tool the words themselves ask for, with no cap (the first plan keeps two)."""
+    folded = fold(text)
+    return [name for name, pattern in LEXICON if re.search(pattern, folded)]
+
+
+SPLIT = re.compile(r"\s*(?:[,;]|\b(?:and|et|then|puis|ensuite|plus|also|aussi)\b)\s*")
+NUMBERS = re.compile(r"\bfr-\d{5}\b|(?<![\w-])\d{5}(?![\w-])", re.I)
+
+
+FRENCH_POLICY_WORDS = re.compile(
+    r"\b(?:politique|retour|remplacement|remboursement|transporteur|colis|perdu|preuves?|regles?|montre|"
+    r"delai|reclamation|echange)\b"
+)
+SPECIFIC_POLICY = re.compile(
+    r"\b(?:return\w*|retour\w*|refund\w*|remboursement\w*|carrier|transporteur|claims?|reclamations?|"
+    r"marketplace|deadline|delai\w*|exchange\w*|echange\w*)\b"
+)
+
+
+def french_policy_question(text):
+    """French by the whole message, including the policy words the general check does not list."""
+    folded = fold(text)
+    if re.search(r"\bin english\b", folded):
+        return False
+    return is_french(folded) or bool(FRENCH_POLICY_WORDS.search(folded))
+
+
+def names_specific_policy(question):
+    """True when the policy part names a topic of its own (returns, refunds, carriers...)."""
+    return bool(SPECIFIC_POLICY.search(fold(question)))
+
+
+def policy_part(text):
+    """The part of a multi-part request that is the policy question, without order numbers.
+
+    "montre FR-10501 et la politique de remplacement" gives "la politique de remplacement": the
+    policy specialist searches with its own sub-request, not with the other specialists' words.
+    """
+    policy = dict(LEXICON)["search_policy"]
+    parts = [part for part in SPLIT.split(text) if part and part.strip()]
+    kept = [part for part in parts if re.search(policy, fold(part))]
+    chosen = " ".join(kept) if kept else text
+    return " ".join(NUMBERS.sub(" ", chosen).split()) or text
+
+
 def classify(text, *, has_target=False, selected=False):
     """`has_target`: a resolved order reference. `selected`: the session has a selected case."""
     folded = fold(text)
