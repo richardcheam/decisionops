@@ -127,8 +127,8 @@ flowchart TD
   picks one read-only tool; Python runs it and fills a fixed card from the typed result:
   attention summary, investigation steps, evidence with its policy citation, proposal,
   batch, conflict and drafts. Approve, confirm, send and file are buttons on the existing
-  endpoints, so no model output can act. The earlier staff workspace is kept, frozen, at
-  `/staff/classic`.
+  endpoints, so no model output can act. The earlier staff workspace was removed; the Copilot
+  is the staff UI.
 - **Platforms through MCP.** Shop and carrier data sit behind two small ports served by the
   `maison-paris-shop` and `demo-carrier` MCP servers. Reads go through an MCP client
   configured in `config/platforms.toml`, so a real platform is a configuration change plus
@@ -163,7 +163,7 @@ flowchart TD
 The scheduled sweep opens cases for parcel exceptions and sends eligible customers a
 fixed notice before they report the problem. Staff or a manager-enabled rule resolve
 cases through evidence checks, exact approval and confirmation. Staff can file claims
-with the fictional carrier and follow the recorded recoveries in Operations.
+with the fictional carrier; recoveries are recorded and served by the operations API.
 
 ## Run locally
 [Live Bedrock walkthrough](docs/demo-guide.md) · [What’s new in v1.0-rc2](docs/v1.0-rc2.md)

@@ -141,8 +141,8 @@ in `docs/operations.md`), then confirm the new run is green.
 - Regenerate the portfolio results and CV line: `make report`.
 - Smoke the decision logic before running larger evaluation suites: `make eval`
 - Regenerate the architecture diagram: `.venv/bin/python scripts/export_workflow_diagram.py`.
-- Browser journeys: `.venv/bin/python -B scripts/commerce_customer_browser.py --compact` and
-  `.venv/bin/python -B scripts/commerce_delivery_browser.py`.
+- Browser journeys: `.venv/bin/python -B scripts/commerce_customer_browser.py --compact` (the customer site, with the
+  staff steps done in the Copilot) and the Copilot story below.
 - Infrastructure: `make infra-plan`. Apply and destroy are operator-run only. See `docs/operations.md` for the local Compose release rehearsal.
 - Demo: `make demo`. Remove the selected local fictional database with `make demo-reset`. Use `COMMERCE_DEMO_MODE=bedrock make demo-scenarios` for the live recording setup.
 

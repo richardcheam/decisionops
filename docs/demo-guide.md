@@ -83,8 +83,10 @@ freshly seeded local stack with fixture specialists, and checks that it
 creates exactly one replacement and one claim. Add `--recording` for the
 `make demo-scenarios` seed, or `--serve` to keep the stack open.
 
-The classic workspace is frozen at `/staff/classic` and is no longer linked.
-The scenarios below describe it.
+The earlier staff workspace was removed. The scenarios below are done in the Copilot: where they used to name a
+screen, they now name the Copilot step. Two things have no screen any more and are API calls: running the sweep on
+demand (`POST /api/operations/sweep`) and the recovered-amount totals (`GET /api/operations`). The brake caps and the
+reason for an automatic pause are in the **Approval policy** panel.
 
 ### Reading Langfuse and costs
 
@@ -141,9 +143,9 @@ verified separately through the same metered adapter.
 
 - **Customer, Camille.** Open **My orders → FR-10501 → Report a problem** and
   submit the missing-parcel report. Keep its case reference visible.
-- **Staff.** Open the same order. Select **Investigate shipment**. When the
-  proposal is ready, select **Approve replacement → Confirm approval**. Then
-  select **Create replacement → Confirm replacement**.
+- **Staff.** In the Copilot, tap **Investigate FR-10501**. When the proposal is
+  ready, press **Approve this exact proposal**. Then press **Confirm and create
+  replacement** (a separate action).
 - **What runs.** Nova Micro routes the customer request and helps the order
   specialist pick payment and compensation reads and the shipment specialist
   pick shipment and carrier reads. The coordinator joins those records with
@@ -154,7 +156,7 @@ verified separately through the same metered adapter.
   **Add photos (optional, up to 3)** choose what the photo shows and attach a
   JPEG, PNG or WebP (HEIC is refused with a message; location data is removed).
   Submit the report. The worker reads the photo when the case opens; show it
-  in the Copilot or classic evidence list as a **Customer photo**, marked
+  in the Copilot evidence list as a **Customer photo**, marked
   model-read with a confidence, or “not read yet” when no vision model is set
   up. Nothing in a photo can approve or create anything.
 - **Show.** In Langfuse, open the matching lost-shipment investigation and its
@@ -170,8 +172,9 @@ docker compose --env-file /dev/null -p "$COMMERCE_DEMO_PROJECT" \
   exec -T api python -m decisionops.store.recording_seed --arm-loss
 ```
 
-- **Staff.** Open **Operations → Run sweep now**, or leave the scheduled sweep
-  to pick it up. Open `FR-10522` once the case appears.
+- **Staff.** Leave the scheduled sweep to pick it up (a manager can run it now
+  with `POST /api/operations/sweep`). Ask **What needs my attention today?** and
+  open `FR-10522` once the case appears.
 - **Customer, Alex.** Open updates and show the fixed message from the shop.
   The customer did not have to file a report.
 - **What runs.** The sweep checks verified parcel records and uses a fixed
@@ -187,7 +190,8 @@ docker compose --env-file /dev/null -p "$COMMERCE_DEMO_PROJECT" \
   (the seed attaches it as Yanis’s) and the carrier’s proof of delivery with
   its signature, which the worker fetches through the carrier port. Staff
   cannot upload evidence; **Ask the customer for a photo** sends one fixed
-  message. Show **Show photo** on each, then choose **Investigate shipment**.
+  message. Show each photo's source on the evidence card, then ask **Why is FR-10508
+  different?**
 - **Customer, Yanis.** Open the same order’s case. Show that the shop is
   checking the tracking and has not promised a replacement.
 - **What runs.** Nova interprets the signed dispatcher note. Tesseract reads
@@ -246,9 +250,9 @@ docker compose --env-file /dev/null -p "$COMMERCE_DEMO_PROJECT" \
 ### 6. File a fictional carrier claim
 
 - **Staff.** Return to `FR-10522`, approve its replacement and confirm creation.
-  In **Carrier claim**, review the draft and
-  click **File claim with fictional carrier**. Show the accepted receipt, then
-  open **Operations** to show the recorded recovery.
+  Say **Reply to the customers and file the carrier claim**, review the claim
+  card and press **File claim**. Show the accepted receipt; the recovered amount
+  is in `GET /api/operations`.
 - **Customer, Alex.** End on the shop’s message. Internal claim amounts and
   recovery records stay on the staff side.
 - **What runs.** A deterministic service rechecks the verified carrier loss

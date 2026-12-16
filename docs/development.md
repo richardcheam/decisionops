@@ -22,7 +22,6 @@ owns a separate schema and the browser runners build and use the real app.
 
 ```bash
 .venv/bin/python -B scripts/commerce_customer_browser.py --compact
-.venv/bin/python -B scripts/commerce_delivery_browser.py
 ```
 
 Set `COMMERCE_BROWSER_PATH` to a Chromium-compatible executable if you use a
@@ -34,7 +33,7 @@ and the browser journey. If sign-in fails, compare the account configured in
 
 ## Ops Copilot checks
 
-Staff home is `/copilot`. The frozen classic workspace is at `/staff/classic`.
+Staff home is `/copilot` (`/staff` opens the same page). The earlier staff workspace was removed.
 
 - Visual and layout checks with a mocked API (no backend, no paid calls):
   `npm --prefix frontend run test:copilot`. Screenshots cover every card type,

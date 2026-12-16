@@ -7,14 +7,12 @@ import "./tokens.css";
 import "./style.css";
 import "./product.css";
 import { CustomerPortal } from "./customer";
-import { StaffWorkspace } from "./staff/workspace";
 import { DemoEntry, type DemoSession } from "./demo";
 import { Copilot } from "./copilot/copilot";
 
 const path = window.location.pathname.replace(/\/+$/, "") || "/";
 const isCustomer = path === "/customer";
-const isClassic = path === "/staff/classic";
-const STAFF_PATHS = ["/staff", "/copilot", "/staff/classic"];
+const STAFF_PATHS = ["/staff", "/copilot"];
 const requestedTheme = new URLSearchParams(window.location.search).get("theme");
 
 const defaultTheme = "light";
@@ -50,8 +48,6 @@ function App() {
     return <DemoEntry session={demo} destination={isCustomer || STAFF_PATHS.includes(path) ? location.pathname + location.search : "/copilot"} />;
   }
   if (isCustomer) return <CustomerPortal demo={demo ?? undefined} />;
-  // The classic workspace is frozen at /staff/classic and is not linked from navigation.
-  if (isClassic) return <StaffWorkspace demo={demo ?? undefined} />;
   return <Copilot demo={!!demo} />;
 }
 

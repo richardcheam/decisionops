@@ -18,12 +18,16 @@ async function customerLogin(page: Page, user='camille', password=camillePasswor
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Your orders', exact: true })).toBeVisible();
 }
-async function staffLogin(page: Page) {
-  await page.goto('/staff/classic');
+async function copilotLogin(page: Page) {
+  await page.goto('/copilot');
   await page.getByLabel('Username', { exact: true }).fill(staffUsername);
   await page.getByLabel('Password', { exact: true }).fill(staffPassword);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Delivery cases', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Message the agent')).toBeVisible();
+}
+async function copilotSend(page: Page, text: string) {
+  await page.getByLabel('Message the agent').fill(text);
+  await page.keyboard.press('Enter');
 }
 async function openSupport(page: Page) {
   const launcher = page.getByRole('button', { name: 'Ask assistant' });
@@ -44,81 +48,6 @@ async function customerAsk(page: Page, message: string) {
   expect(response.ok()).toBeTruthy();
   return chatResponse(page, response);
 }
-async function staffAsk(page: Page, message: string) {
-  const launcher = page.getByRole('button', { name: /Ask assistant/ });
-  if (await launcher.getAttribute('aria-expanded') === 'false') await launcher.click();
-  await page.getByLabel('Message', { exact: true }).fill(message);
-  const reply = page.waitForResponse(r => /\/api\/conversations\/[^/]+\/messages$/.test(r.url()) && r.request().method() === 'POST');
-  await page.getByRole('button', { name: 'Send message', exact: true }).click();
-  expect((await reply).ok()).toBeTruthy();
-}
-
-async function captureDecision(page: Page, state: string, button: string) {
-  const previous = page.viewportSize();
-  const panel = page.getByTestId('selected-case');
-  const action = panel.getByRole('button', { name: button, exact: true });
-  const assistant = page.getByRole('button', { name: /Ask assistant/ });
-  const assistantWasOpen = await assistant.getAttribute('aria-expanded') === 'true';
-  if (assistantWasOpen) await assistant.click();
-  for (const width of [1440, 1100]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(action).toBeInViewport({ ratio: 1 });
-    await expect(panel.getByRole('region', { name: 'Recommended next step' }).locator('button.primary')).toHaveCount(1);
-    const queue = page.getByRole('region', { name: 'Delivery cases' });
-    await expect(queue).toHaveCSS('position', 'sticky');
-    await expect(queue).toHaveCSS('min-width', '0px');
-    const evidence = (await panel.locator('.staff-case-evidence').boundingBox())!;
-    const decision = (await panel.locator('.staff-case-decision').boundingBox())!;
-    if (width === 1440) expect(decision.x).toBeGreaterThan(evidence.x);
-    else expect(decision.y).toBeLessThan(evidence.y);
-    await page.screenshot({ path: `artifacts/customer-results/${state}-${width}.png` });
-  }
-  if (previous) await page.setViewportSize(previous);
-  if (assistantWasOpen) await assistant.click();
-}
-
-test('the polished queue shows each distinct demo case and a copied case ID', async ({ page, context }, info) => {
-  test.skip(!compactDemo, 'Distinct names and products belong to the compact demo.');
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await staffLogin(page);
-  const queue = page.getByRole('region', { name: 'Delivery cases' });
-  const tabs = queue.getByLabel('Case views');
-  await expect(tabs).toHaveCSS('display', 'grid');
-  const tabsFit = await tabs.getByRole('button').evaluateAll(buttons =>
-    buttons.every(button => button.scrollWidth <= button.clientWidth));
-  expect(tabsFit).toBe(true);
-  const selected = page.getByTestId('selected-case');
-  const decision = selected.getByRole('region', { name: 'Recommended next step' });
-  for (const [city, order, customer, item] of [
-    ['lyon', '#FR-10482', 'Camille Martin', 'Canvas tote'],
-    ['lille', '#FR-10486', 'Alex Bernard', 'Linen shirt'],
-    ['saint-denis', '#FR-10479', 'Chloé Laurent', 'Leather pouch'],
-  ]) {
-    const row = queue.getByRole('button', { name: new RegExp('^' + order) });
-    await expect(row).toContainText(customer + ' · ' + item);
-    await row.click();
-    await expect(selected.getByRole('heading', { name: order, exact: true })).toBeVisible();
-    await expect(selected.locator('.caseheader')).toContainText(customer);
-    const primary = decision.locator('button.primary');
-    await expect(primary).toHaveCount(1);
-    await expect(primary).toHaveCSS('background-color', 'rgb(0, 113, 227)');
-    await expect(primary).toHaveCSS('color', 'rgb(255, 255, 255)');
-    if (city === 'saint-denis') {
-      const timeline = selected.getByRole('region', { name: 'Timeline' });
-      await expect(timeline.getByText('Conflict', { exact: true })).toHaveCount(2);
-      const lostDate = await timeline.getByRole('listitem').filter({ hasText: 'Marked lost by carrier' }).locator('time').innerText();
-      await expect(decision).toContainText('Carrier marked it lost on ' + lostDate + ', but also shows a delivery.');
-    }
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: info.outputPath(city + '.png') });
-  }
-  await selected.getByRole('button', { name: 'Copy case ID' }).click();
-  await expect(selected.getByText('Copied', { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await selected.getAttribute('data-case-id'));
-});
-
 test('customer Lyon report reaches the same staff case and original conversation shows only verified replacement', async ({ browser, request }) => {
   const customerContext = await browser.newContext();
   const staffContext = await browser.newContext();
@@ -152,63 +81,36 @@ test('customer Lyon report reaches the same staff case and original conversation
     const repeat = await customerAsk(customer, 'My parcel never arrived. Please report it missing.');
     expect(repeat.case_id).toBe(filed.case_id);
 
-    await staffLogin(staff);
-    await staffAsk(staff, 'What can you help me?');
-    await expect(staff.getByRole('log')).toContainText('delivery totals');
-    await expect(staff.getByRole('log')).toContainText('investigate a case');
-    const queue = staff.getByRole('region', { name: 'Delivery cases', exact: true });
+    await copilotLogin(staff);
     if (compactDemo) {
-      await expect(queue.locator('.staff-case-rows').getByRole('button')).toHaveCount(3);
-      await expect(queue).toContainText('#FR-10486');
-      await expect(queue).toContainText('#FR-10479');
+      await staff.getByRole('button', { name: 'What needs my attention today?' }).click();
+      const open = staff.getByRole('region', { name: 'Open exceptions' });
+      await expect(open).toContainText('FR-10482');
+      await expect(open).toContainText('FR-10486');
+      await expect(open).toContainText('FR-10479');
       await customer.getByRole('button', { name: 'My orders', exact: true }).click();
       const orders = customer.getByRole('region', { name: 'Your orders' });
       await expect(orders.getByRole('button', { name: 'Open order #FR-10482', exact: true })).toBeVisible();
       await expect(orders.getByRole('button', { name: 'Open order #FR-10479', exact: true })).toHaveCount(0);
     }
-    await queue.getByRole('button').filter({ hasText: '#FR-10482' }).click();
-    // The workspace reveals the case only after it has loaded, so wait for the load first.
-    await expect(staff.getByTestId('selected-case')).toHaveAttribute('data-case-id', filed.case_id, { timeout: 15_000 });
-    await expect(staff.getByRole('region', { name: 'Selected case', exact: true })
-      .getByRole('heading', { name: '#FR-10482', exact: true })).toBeInViewport({ timeout: 10_000 });
-    await expect(staff.getByRole('heading', { name: 'Timeline', exact: true }).locator('..')).toContainText('My parcel never arrived. Please report it missing.');
-    await staffAsk(staff, 'Which parcels are late?');
-    await expect(staff.getByRole('log')).toContainText('overdue parcels in the exception queue');
-    const investigate = staff.getByRole('button', { name: 'Investigate shipment', exact: true });
-    await expect(investigate).toBeVisible();
-    await captureDecision(staff, 'not-investigated', 'Investigate shipment');
-    const started = staff.waitForResponse(response => /\/api\/conversations\/[^/]+\/messages$/.test(response.url()) && response.request().method() === 'POST');
-    await investigate.click();
-    expect((await started).ok()).toBeTruthy();
-    await expect(staff.getByRole('button', { name: 'Approve replacement', exact: true })).toBeVisible({ timeout: 60_000 });
-    await expect(staff.getByLabel('Investigation progress')).toContainText('Replacement proposal ready for review');
-    await expect(staff.getByLabel('Investigation progress')).toContainText('Checked:');
-    const conditions = staff.getByRole('region', { name: 'Conditions' });
-    await expect(conditions.getByText('8 of 8 met')).toBeVisible();
-    await expect(conditions.getByText('8 met · show')).toBeVisible();
-    await captureDecision(staff, 'ready-to-approve', 'Approve replacement');
+    await copilotSend(staff, 'Investigate FR-10482');
+    const proposal = staff.getByRole('region', { name: 'Proposal FR-10482' });
+    await expect(proposal).toBeVisible({ timeout: 60_000 });
     const headers = auth(staffUsername, staffPassword);
     const before = await (await request.get('/api/cases/' + filed.case_id, { headers })).json();
     expect(before.approval).toBeNull();
     expect(before.operation).toBeNull();
-    await staffAsk(staff, "What's still missing?");
-    const afterStatus = await (await request.get('/api/cases/' + filed.case_id, { headers })).json();
-    expect(afterStatus.proposal.id).toBe(before.proposal.id);
-    expect(afterStatus.generation).toBe(before.generation);
-    await staff.getByRole('button', { name: 'Approve replacement', exact: true }).click();
-    const approval = staff.getByRole('dialog');
-    await expect(approval).not.toContainText(before.proposal.content_hash);
     const approvalRequest = staff.waitForRequest(row => row.url().endsWith('/review') && row.method() === 'POST');
-    await approval.getByRole('button', { name: 'Confirm approval', exact: true }).click();
+    await proposal.getByRole('button', { name: 'Approve this exact proposal' }).click();
     expect((await approvalRequest).postDataJSON()).toMatchObject({
       proposal_id: before.proposal.id, generation: before.generation, content_hash: before.proposal.content_hash,
-     });
+    });
+    await expect(proposal).toContainText('Approved by you');
     expect((await (await request.get('/api/cases/' + filed.case_id, { headers })).json()).operation).toBeNull();
     const awaitingView = await (await request.get('/customer-api/conversations/' + conversationID, { headers: auth('camille', camillePassword) })).json();
     expect(awaitingView.cases.find((row: { case_id: string }) => row.case_id === filed.case_id).replacement_created).toBe(false);
-    await staff.getByRole('button', { name: 'Create replacement', exact: true }).click();
-    await staff.getByRole('button', { name: 'Confirm replacement', exact: true }).click();
-    await expect(staff.getByRole('heading', { name: 'Replacement confirmed', exact: true })).toBeVisible({ timeout: 30_000 });
+    await proposal.getByRole('button', { name: /Confirm and create/ }).click();
+    await expect(proposal).toContainText('Replacement created', { timeout: 45_000 });
     await customer.getByRole('button', { name: 'My cases', exact: true }).click();
     await expect(caseCard).toContainText(/replacement.*created/i, { timeout: 15_000 });
     await expect(caseCard).toContainText(/not.*shipped|hasn.t.*shipped/i);
@@ -225,70 +127,6 @@ test('customer Lyon report reaches the same staff case and original conversation
     const finalCase = await (await request.get('/api/cases/' + filed.case_id, { headers })).json();
     expect((await request.post('/api/cases/' + filed.case_id + '/execute', { headers, data: { operation_id: finalCase.operation.operation_id } })).status()).toBe(409);
   } finally { await customerContext.close(); await staffContext.close(); }
-});
-
-for (const scenario of [
-  {
-    order: 'OVERDUE', city: 'Lille',
-    carrier: 'In transit',
-  },
-  {
-    order: 'CONFLICT', city: 'Saint-Denis',
-    carrier: 'Marked lost by carrier',
-  },
-]) {
-  test(`${scenario.city} carrier evidence leaves the case for staff without a replacement`, async ({ page, request }) => {
-    await staffLogin(page);
-    const queue = page.getByRole('region', { name: 'Delivery cases', exact: true });
-    await queue.getByRole('button', { name: new RegExp(scenario.order === "OVERDUE" ? "^#FR-10486" : "^#FR-10479") }).click();
-    const selected = page.getByRole('region', { name: 'Selected case', exact: true });
-    await expect(selected.getByRole('heading', { name: scenario.order === "OVERDUE" ? "#FR-10486" : "#FR-10479", exact: true })).toBeVisible();
-    await expect(selected).toContainText(scenario.city);
-    await expect(selected.getByRole('region', { name: 'Timeline' })).toContainText(scenario.carrier);
-
-    await selected.getByRole('button', { name: 'Investigate shipment', exact: true }).click();
-    const decision = selected.getByRole('region', { name: 'Recommended next step' });
-    const heading = scenario.order === 'CONFLICT' ? 'Carriers disagree on this parcel' : 'Can’t propose a fix yet';
-    await expect(decision.getByRole('heading', { name: heading })).toBeVisible({ timeout: 60_000 });
-    await expect(selected.getByRole('region', { name: 'Conditions' })).toContainText('Carrier confirms loss');
-    await expect(decision).toContainText(scenario.order === 'CONFLICT' ? 'Check with the carrier before promising a replacement.' :
-      'Ask the carrier for a tracking update or proof of delivery.');
-    if (scenario.order === 'OVERDUE') await captureDecision(page, 'blocked', 'Check again');
-    await expect(selected.getByRole('button', { name: 'Approve replacement', exact: true })).toHaveCount(0);
-    await expect(selected.getByRole('button', { name: 'Create replacement', exact: true })).toHaveCount(0);
-
-    const headers = auth(staffUsername, staffPassword);
-    const cases = await (await request.get('/api/cases', { headers })).json();
-    const row = cases.find((candidate: { order_id: string }) => candidate.order_id === scenario.order);
-    expect(row).toBeTruthy();
-    const detail = await (await request.get('/api/cases/' + row.id, { headers })).json();
-    expect(detail.status).toBe('needs_review');
-    expect(detail.assessment.facts.loss_confirmed).toBeNull();
-    expect(detail.proposal).toBeNull();
-    expect(detail.approval).toBeNull();
-    expect(detail.operation).toBeNull();
-  });
-}
-
-test('staff proxy outage offers a safe retry and clears the password', async ({ page }) => {
-  await page.route('**/api/session', route => route.fulfill({
-    status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>',
-  }));
-  await page.goto('/staff/classic');
-  await page.getByLabel('Username', { exact: true }).fill(staffUsername);
-  const password = page.getByLabel('Password', { exact: true });
-  await password.fill('fictional-proxy-outage-only');
-  const signIn = page.getByRole('button', { name: 'Sign in', exact: true });
-  await signIn.click();
-  const alert = page.getByRole('alert');
-  await expect(alert).toContainText('Try again');
-  await expect(alert).not.toContainText(/Bad gateway|PostgreSQL|database|migration|JSON/);
-  await expect(password).toHaveValue('');
-
-  await page.unroute('**/api/session');
-  await password.fill(staffPassword);
-  await signIn.click();
-  await expect(page.getByRole('region', { name: 'Delivery overview' })).toBeVisible();
 });
 
 async function customerLoginAfterReload(page: Page) {
@@ -335,8 +173,6 @@ test('customer ownership and staff permissions hold, including split shipments i
 });
 
 test('missing selection and ambiguous references require a fresh parcel choice before reporting', async ({ page, request }) => {
-  await page.goto('/staff/classic');
-  await expect(page.getByRole('link', { name: 'Customer help', exact: true })).toHaveAttribute('href', '/customer');
   await customerLogin(page);
   const initial = await customerAsk(page, 'My parcel never arrived. Please report it missing.');
   expect(initial.intent).toBe('clarify');
@@ -497,16 +333,14 @@ test('a staff reply reaches Camille in the original conversation without reloadi
     await openCustomerOrder(customer, '#FR-10482');
     const report = await customerAsk(customer, 'My parcel never arrived');
     expect(report.case_id).toBeTruthy();
-    await staffLogin(staff);
-    const cases = staff.getByRole('region', {name: 'Delivery cases', exact: true});
-    await cases.getByRole('button', {name: 'All', exact: true}).click();
-    await cases.getByRole('button').filter({ hasText: '#FR-10482' }).click();
-    await staff.getByRole('button', { name: 'Reply to Camille', exact: true }).click();
-    const dialog = staff.getByRole('dialog', { name: 'Reply to Camille' });
+    await copilotLogin(staff);
+    await copilotSend(staff, 'Draft the customer reply for FR-10482');
+    const draft = staff.getByRole('region', { name: 'Reply FR-10482' });
+    await expect(draft).toBeVisible({ timeout: 30_000 });
     const text = 'We’re checking the parcel with the carrier and will update you here.';
-    await dialog.getByRole('textbox').fill(text);
-    await dialog.getByRole('button', { name: 'Send to Camille', exact: true }).click();
-    await expect(staff.getByRole('status').filter({hasText: 'Sent to Camille'})).toBeVisible();
+    await draft.getByRole('textbox').fill(text);
+    await draft.getByRole('button', { name: 'Send reply', exact: true }).click();
+    await expect(draft.getByRole('status')).toContainText('Sent');
     await expect(customer.getByRole('log')).toContainText(text, {timeout: 10_000});
     await expect(customer.getByRole('log')).toContainText('From the Maison Paris team');
     await expect(customer.locator('.customer-update-toast')).toContainText('New message from Maison Paris', {timeout: 10_000});
