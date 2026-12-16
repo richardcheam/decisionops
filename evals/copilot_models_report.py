@@ -69,7 +69,16 @@ def merge(rows):
     """Pool several cells (the two loop modes) into one."""
     total = {
         k: sum(r[k] for r in rows)
-        for k in ("turns", "calls", "retries", "answered", "model_replies", "rejected")
+        for k in (
+            "turns",
+            "calls",
+            "retries",
+            "answered",
+            "model_replies",
+            "rejected",
+            "missed_turns",
+            "irrelevant_reads",
+        )
     }
     total["failed"] = {kind: sum(r["failed"][kind] for r in rows) for kind in KINDS}
     total["cost"] = sum(r["cost_per_turn_usd"] * r["turns"] for r in rows) / max(1, total["turns"])
@@ -92,6 +101,9 @@ def power(records):
     return counts
 
 
+PROMPT_USABLE = 0.9  # below this share of usable replies, prompt JSON is not a working baseline
+
+
 def parsed(pooled):
     """The share of model calls that returned a usable object (not a parse, unsupported or other failure)."""
     bad = sum(pooled["failed"][kind] for kind in ("parse", "unsupported", "other"))
@@ -99,7 +111,9 @@ def parsed(pooled):
 
 
 def recommend(stats):
-    """Structured output: forced tool use only where it parses at least as well and verifies more replies.
+    """Structured output: forced tool use only where it parses at least as well, verifies more replies and does not
+    route worse (no more missed needed reads, no more irrelevant reads, pooled over both loop modes), unless prompt JSON
+    is not usable at all (under 90% of calls give a usable object), when routing under it says nothing.
     Loop mode: free only where it misses fewer needed reads and reads no more irrelevant ones than the gate."""
     structured, loop = {}, {}
     for model in dict.fromkeys(m for m, _, _ in stats):
@@ -111,6 +125,14 @@ def recommend(stats):
                 "tool"
                 if parsed(t) >= parsed(p)
                 and t["model_replies"] > p["model_replies"]
+                and (
+                    parsed(p)
+                    < PROMPT_USABLE  # prompt JSON mostly fails, so its routing numbers say nothing
+                    or (
+                        t["missed_turns"] <= p["missed_turns"]
+                        and t["irrelevant_reads"] <= p["irrelevant_reads"]
+                    )
+                )
                 and t["failed"]["unsupported"] == 0
                 else "prompt"
             )
@@ -127,6 +149,37 @@ def recommend(stats):
             else "gate"
         )
     return structured, loop
+
+
+DAILY_USD, MONTHLY_USD = 0.50, 5.0  # the public caps in deploy/production/compose.prod.yaml
+
+
+def budget_fit(records, structured, models):
+    """How many Copilot turns the public spend caps allow, per model, from the measured cost of a turn."""
+    rows = []
+    for model in models:
+        costs = [
+            t["cost_nanos"] / 1e9
+            for r in records
+            if r["model"] == model
+            and r.get("structured", "prompt") == structured[model]
+            and not r.get("error")
+            for t in r["turns"]
+        ]
+        if not costs:
+            continue
+        mean, worst = sum(costs) / len(costs), max(costs)
+        rows.append(
+            f"| {SHORT[model]} | {mean:.5f} | {worst:.5f} | {DAILY_USD / mean:.0f} | {DAILY_USD / worst:.0f} | {MONTHLY_USD / mean:.0f} |"
+        )
+    return [
+        "",
+        f"**Fit with the public spend caps** (${DAILY_USD:.2f} a UTC day and ${MONTHLY_USD:.0f} a month across all visitors, `deploy/production/compose.prod.yaml`). Cost per turn is measured over every turn of the recommended path, both loop modes; turns a day is the daily cap divided by it. Photo reading, investigations and the other model uses draw on the same caps, so the real number of Copilot turns is lower. One turn is also limited to $0.01 by its own budget, so even 50 worst-case turns fit in a day.",
+        "",
+        "| Model | Mean $ per turn | Dearest turn $ | Turns a day at the mean | Turns a day at the dearest | Turns a month at the mean |",
+        "|---|---:|---:|---:|---:|---:|",
+        *rows,
+    ]
 
 
 def render(path=RESULT):
@@ -174,13 +227,14 @@ def render(path=RESULT):
         + "; ".join(f"{name}: {need} of {turns} turns" for name, (turns, need) in counts.items())
         + ".",
         "",
-        "Recommended defaults by the rules above (forced tool only where it parses at least as well and writes more verified replies; free loop only where it misses fewer needed reads with no more irrelevant ones):",
+        "Recommended defaults by the rules above (forced tool only where it parses at least as well, writes more verified replies and routes no worse (unless prompt JSON gives a usable object in under 90% of calls), and does not fail as unsupported; free loop only where it misses fewer needed reads with no more irrelevant ones). The product is configured to exactly this list (`STRUCTURED_BY_MODEL` in `decisionops/llm/model.py`, `LOOP_MODE_BY_MODEL` in `decisionops/chat/copilot.py`), and a test fails if they differ:",
         "",
         *[
             f"- {SHORT[m]}: output **{'forced tool' if structured[m] == 'tool' else 'prompt JSON'}**, loop **{loop[m]}**"
             for m in models
         ],
     ]
+    lines += budget_fit(records, structured, models)
     p95 = {SHORT[m]: max(stats[k]["reply_p95_ms"] for k in stats if k[0] == m) for m in models}
     lines += [
         "",

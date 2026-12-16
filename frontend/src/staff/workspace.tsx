@@ -436,7 +436,8 @@ export function StaffWorkspace({ demo }: { demo?: DemoSession }) {
     selectionFlight.current = true;
     const selection = (async () => {
       setBusy(true);
-      setError("");
+      // The automatic selection of the first case must not wipe a notice already shown (a stale case link).
+      if (!automatic) setError("");
       const binding = await request<{selected_case_id: string}>("/api/conversations/" + conversationId + "/select", {case_id: id});
       setStaleEvidence(null);
       setSelected(binding.selected_case_id);

@@ -1334,6 +1334,16 @@ Passes serially
   "Bedrock unavailable" carry no provider code, cause unknown. Earlier runs are kept as `dev-first-no-error-capture.jsonl`,
   `dev-second-evidence-adapter.jsonl`, `dev-third-incomplete-error-capture.jsonl` (superseded, not used in the report). Reply reserve stays 3 s
   (measured reply p95: 2.5 s Micro/Lite, 1.3 s Nova 2 Lite, 1.5 s Devstral). Resume: part D.
+- **Delivery browser flake (stale case link).** In CI the test "staff can sign in from a bookmark for a case that no longer exists" once failed because the
+  alert "That case link is no longer available" was not found. Hypothesis (not confirmed from the logs): the automatic selection of the first case cleared the
+  error after it was set. `selectCase` now leaves the error alone when the selection is automatic. The delivery browser journey passes (13/13) locally; the
+  race itself was not reproduced.
+- **M19-C review items 2-4 DONE.** (2) The report's recommended list is now the configured defaults: forced tool use needs better parsing, more verified
+  replies and no worse routing, unless prompt JSON is unusable (under 90% usable calls, as for Nova Lite); a test compares the list with `STRUCTURED_BY_MODEL`
+  and `LOOP_MODE_BY_MODEL`. (3) Devstral's forced-tool calls are Unsupported (the gateway object had no failure state before its first request, so my
+  harness had lost the error; rerun at $0, earlier records kept as `dev-devstral-forced-before-fix.jsonl`); the 31 Nova Lite failures carry `ModelErrorException`
+  (the code was recorded, I had misread it as missing). (4) Public caps fit: Devstral about 426 turns a day at the mean, 213 at the dearest turn, 4,258 a month
+  (the $5 monthly cap binds, about 137 a day); table generated in `docs/evaluation.md`. Part D decides the Copilot default model by a rule written before the run.
 - **Approval policy wording and activation minimum DONE (PR below).** Labels only: Manual / Test run (no actions) / Automatic (FR: Manuel / Test (aucune action) /
   Automatique); code, API and audit keep off/shadow/on. Automatic without an override needs `COMMERCE_POLICY_MIN_REVIEWED` reviewed test-run cases
   (default 50, operator setting only, no panel control) and 0 unsafe; the override with a recorded reason is unchanged. The panel shows
@@ -1349,3 +1359,19 @@ Passes serially
   (none unless the owner asks). Queued after M19 closes: **Deployment profiles** (`DECISIONOPS_PROFILE` = `eu-sovereign` | `aws` selecting the model provider
   for every model-using component; README table of what runs where, stating that the app is hosted on AWS and Bedrock-EU is data residency, not sovereignty;
   the live story gate once per profile with cost and median latency; keys for a new provider are NEEDS HUMAN; no AWS resources created).
+- **M19-D (held-out model choice) measured; default NOT changed.** Rule written and committed first (`docs/plan/M19D_SELECTION_RULE.md`), 33 held-out
+  conversations (40 turns) frozen by hash, then each candidate ran once (about $0.04 in all, judge about $0.03). The first application of the rule failed every
+  candidate, including the no-model baseline, because gates 2 and 3 counted an *offer* to investigate as an action (nothing starts without the person's words, decided by
+  `intent.classify`); the rule was amended openly and re-applied to the same outputs, first result kept. Result by the amended rule: Nova Micro out (6.6% of
+  calls failed to parse, limit 5%), Nova 2 Lite and Devstral tie on missed reads (8 vs 7 of 40), cost picks Nova 2 Lite. Caveats: the judge (unvalidated,
+  the owner's 20 labels are not in) scores Devstral 28/30 faithful, Micro 21/24, Nova 2 Lite 23/29, and one Nova 2 Lite reply claimed it had started an
+  investigation and a batch when it had only offered one (the fact check does not catch claims of action). So the config default is unchanged until the owner
+  labels the replies; if the judge counted, Devstral would win. Fallback to Nova Micro on failure/over-budget is specified in the rule, not yet implemented.
+  Resume: owner labels, then decide the default, implement the fallback, online evaluation, M19-E.
+- **M19-D follow-up (owner, 16 Dec 2026).** (1) The rule was amended after the run (rule 15:31, held-out file 15:32, run 15:39-15:44, amendment 16:26).
+  The official outcome is therefore the original rule's: no candidate is chosen (every candidate, and the no-model baseline, failed gates 2 and 3 as
+  measured); the amended result is reported separately in `docs/evaluation.md`. (2) Judge faithfulness Devstral 28/30 vs Nova 2 Lite 23/29: Fisher exact,
+  two-sided, p = 0.145, not significant (vs Nova Micro 21/24: p = 0.646). **Decision (owner), conditional:** after the owner labels the 15 text replies, if the
+  judge agrees with the human on at least 12 of 15, Devstral becomes the Copilot default (faithfulness over the cost difference), otherwise Nova 2 Lite per
+  the rule; in both cases Nova Micro is the fallback only. Cost difference as measured: Devstral $0.00103 vs Nova 2 Lite $0.00074 a turn, about $0.29 per 1,000
+  turns (the owner's figure was about $0.23). The default is not changed until the labels are in; the fallback is not yet implemented.
