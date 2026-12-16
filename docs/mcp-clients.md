@@ -1,7 +1,9 @@
 # Try the agent story from an MCP client (Claude Code or Claude Desktop)
 
+> **Status.** Claude Code: tested end to end by the owner. **Claude Desktop: untested.** Section 3b follows the `mcp-remote` bridge's documentation and has not been run, so expect to adjust it.
+
 This guide connects a real MCP client to the **agent MCP server**: [Claude Code](#3a-connect-claude-code)
-(the CLI, which speaks HTTP directly) or [Claude Desktop](#3b-connect-claude-desktop) (through a small
+(the CLI, which speaks HTTP directly) or [Claude Desktop](#3b-connect-claude-desktop-untested) (through a small
 bridge). Run the story yourself before recording: *what needs my attention → investigate FR-10502 → a
 proposal with an approval link → approve it in the browser → confirm it → resolved*.
 
@@ -86,7 +88,7 @@ Claude Code asks you to approve tool calls the first time; approve the read tool
 still cannot approve a proposal: there is no such tool. The key in the command appears in your shell
 history, so use a short-lived key with a small daily cap and revoke it afterwards.
 
-## 3b. Connect Claude Desktop
+## 3b. Connect Claude Desktop (untested)
 
 Claude Desktop starts local MCP servers from `claude_desktop_config.json` (on macOS:
 `~/Library/Application Support/Claude/claude_desktop_config.json`; or Settings → Developer → Edit
