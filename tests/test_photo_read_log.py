@@ -30,6 +30,8 @@ def test_a_failed_photo_read_logs_the_message_not_only_the_type(monkeypatch, cap
         raise ValueError("Model did not return an evidence JSON object")
 
     monkeypatch.setattr(image_reading, "read_visual_bytes", fail)
+    noted = []
+    monkeypatch.setattr(image_reading, "note_retrying", lambda engine, row: noted.append(row["id"]))
     monkeypatch.setattr(image_reading, "_failed", {})
     monkeypatch.setattr(image_reading, "_last_call", [0.0])
     assert image_reading.read_pending(Engine(), "demo-store", object(), limit=1) == []
@@ -37,3 +39,4 @@ def test_a_failed_photo_read_logs_the_message_not_only_the_type(monkeypatch, cap
     assert line["event"] == "photo_read_failed" and line["error_kind"] == "ValueError"
     assert line["error"] == "Model did not return an evidence JSON object"
     assert line["retry_in_seconds"] == 60
+    assert noted == ["IMG-1"]

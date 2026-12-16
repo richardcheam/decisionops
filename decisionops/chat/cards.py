@@ -639,20 +639,32 @@ def _findings(c, case_id):
                     "label": "carrier record",
                 }
             )
+    retrying = set(
+        c.execute(
+            sa.select(db.case_events.c.details["image_id"].astext).where(
+                db.case_events.c.case_id == case_id,
+                db.case_events.c.kind == "photo_read_retrying",
+            )
+        ).scalars()
+    )
     unread = c.execute(
-        sa.select(db.evidence_images.c.source, db.evidence_images.c.kind)
+        sa.select(db.evidence_images.c.id, db.evidence_images.c.source, db.evidence_images.c.kind)
         .outerjoin(db.visual_evidence, db.visual_evidence.c.image_id == db.evidence_images.c.id)
         .where(db.evidence_images.c.case_id == case_id, db.visual_evidence.c.id.is_(None))
         .order_by(db.evidence_images.c.created_at)
     ).tuples()
-    for source, kind in unread:
+    for image_id, source, kind in unread:
+        waiting = image_id in retrying
         findings.append(
             {
                 "source": _photo_label(source, kind),
                 "field": "photo",
-                "value": "not read yet, please look at it",
+                "value": "Reading the photo, retrying (model busy)"
+                if waiting
+                else "not read yet, please look at it",
                 "confidence": None,
                 "needs_staff_review": True,
+                "label": "retrying" if waiting else "unread",
             }
         )
     return [

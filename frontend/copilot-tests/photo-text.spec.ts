@@ -41,6 +41,30 @@ test('findings are grouped by source and the carrier record is not shown as mode
   await expect(card.getByLabel('Carrier photo (proof of delivery)')).toContainText('code-verified');
 });
 
+// The read is waiting to be retried (the vision model was busy): the card says so, not "not read yet".
+test('a photo whose read is waiting to retry says so', async ({ page }) => {
+  await mockApi(page);
+  const card = (REPLIES['Why is FR-10508 different?'] as { cards: { findings: Record<string, unknown>[] }[] }).cards[0];
+  const waiting = [
+    { source: 'Customer photo (parcel label)', field: 'Photo', value: 'Reading the photo, retrying (model busy)', confidence: null, needs_staff_review: true, quote: null, label: 'retrying' },
+    { source: 'Carrier photo (signature)', field: 'Photo', value: 'not read yet, please look at it', confidence: null, needs_staff_review: true, quote: null, label: 'unread' },
+  ];
+  await page.route('**/api/conversations/*/copilot', route => route.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ text: 'The records for FR-10508 disagree, so this case needs you.', tools: [], chooser: 'rules', cards: [{ ...card, findings: waiting }], suggestions: [], activity: [] }) }));
+  await page.goto('/copilot');
+  await page.getByLabel('Username').fill('operator');
+  await page.getByLabel('Password').fill('fictional');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel('Message the agent').fill('Why is FR-10508 different?');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const conflict = page.getByRole('region', { name: 'Conflict FR-10508' });
+  const retrying = conflict.getByLabel('Customer photo (parcel label)');
+  await expect(retrying).toContainText('Reading the photo, retrying (model busy)');
+  await expect(retrying).toContainText('retrying');
+  await expect(retrying).not.toContainText('not read yet');
+  await expect(conflict.getByLabel('Carrier photo (signature)')).toContainText('not read yet');
+});
+
 test('Ask the customer for a photo is one explicit press and says when it was sent', async ({ page }) => {
   const card = await open(page, null);
   let sent = 0;

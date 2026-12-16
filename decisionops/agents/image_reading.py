@@ -27,6 +27,38 @@ def error_text(error):
     return " ".join(str(error).split())[:ERROR_TEXT_CHARS]
 
 
+def note_retrying(engine, row):
+    """Remember, once per image, that its read is waiting to be retried, so the evidence card can say so.
+
+    The retry schedule lives in this worker's memory and the card is built by the API, so the state is stored
+    as a case event. One event per image, however many retries follow. Display only: it changes nothing.
+    """
+    try:
+        with engine.begin() as connection:
+            if connection.scalar(
+                sa.select(sa.literal(1)).where(
+                    sa.exists().where(
+                        db.case_events.c.case_id == row["case_id"],
+                        db.case_events.c.kind == "photo_read_retrying",
+                        db.case_events.c.details["image_id"].astext == row["id"],
+                    )
+                )
+            ):
+                return
+            event(
+                connection,
+                row["case_id"],
+                "photo_read_retrying",
+                {"image_id": row["id"], "kind": row["kind"], "source": row["source"]},
+                clock(connection),
+            )
+    except sa.exc.SQLAlchemyError as error:
+        print(
+            json.dumps({"event": "photo_retry_note_failed", "error_kind": type(error).__name__}),
+            flush=True,
+        )
+
+
 _failed = {}  # image id -> (when it failed, how long to wait before asking again)
 _last_call = [-1e9]
 
@@ -122,6 +154,7 @@ def read_pending(
                 ),
                 flush=True,
             )
+            note_retrying(engine, row)
             continue
         with engine.begin() as connection:
             if connection.scalar(
