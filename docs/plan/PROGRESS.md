@@ -1334,6 +1334,10 @@ Passes serially
   "Bedrock unavailable" carry no provider code, cause unknown. Earlier runs are kept as `dev-first-no-error-capture.jsonl`,
   `dev-second-evidence-adapter.jsonl`, `dev-third-incomplete-error-capture.jsonl` (superseded, not used in the report). Reply reserve stays 3 s
   (measured reply p95: 2.5 s Micro/Lite, 1.3 s Nova 2 Lite, 1.5 s Devstral). Resume: part D.
+- **Delivery browser flake (stale case link).** In CI the test "staff can sign in from a bookmark for a case that no longer exists" once failed because the
+  alert "That case link is no longer available" was not found. Hypothesis (not confirmed from the logs): the automatic selection of the first case cleared the
+  error after it was set. `selectCase` now leaves the error alone when the selection is automatic. The delivery browser journey passes (13/13) locally; the
+  race itself was not reproduced.
 - **M19-C review items 2-4 DONE.** (2) The report's recommended list is now the configured defaults: forced tool use needs better parsing, more verified
   replies and no worse routing, unless prompt JSON is unusable (under 90% usable calls, as for Nova Lite); a test compares the list with `STRUCTURED_BY_MODEL`
   and `LOOP_MODE_BY_MODEL`. (3) Devstral's forced-tool calls are Unsupported (the gateway object had no failure state before its first request, so my
