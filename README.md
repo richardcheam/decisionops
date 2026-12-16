@@ -26,7 +26,7 @@ flowchart LR
 - **From an assistant.** A manager issues a per-store key (read-only by default). The assistant asks
   what needs attention, starts an investigation, and hands back a proposal with an approval link.
   It cannot approve, confirm, execute, escalate or send: no such tool exists.
-  [Try it with Claude Code or Claude Desktop](docs/mcp-clients.md).
+  [Try it with Claude Code or Claude Desktop](docs/mcp-clients.md) (Claude Code is tested end to end; the Claude Desktop guide is **untested**).
 - **From a helpdesk.** Signed messages and carrier events open or update cases. Every message gets
   an answer: a case, a "needs triage" case for a person, or a reasoned decline. None is dropped.
 - **Through webhooks.** `case.opened`, `case.needs_triage`, `proposal.ready` (with an approval link),
