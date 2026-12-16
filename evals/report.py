@@ -7,11 +7,7 @@ from tempfile import TemporaryDirectory
 from evals.cascade_report import chart as cascade_chart
 from evals.end_state_report import ROOT, pass_chart, read_study
 from evals.intake_report import main as render_report
-from evals.portfolio_report import (
-    detailed as detailed_headlines,
-    render as render_portfolio,
-    replace_section,
-)
+from evals.portfolio_report import render as render_portfolio, replace_section
 from evals.judgement_report import chart as judgement_chart
 from evals.router_metrics import chart as router_chart
 
@@ -25,11 +21,7 @@ def main():
     with TemporaryDirectory() as sandbox:
         report = Path(sandbox) / "evaluation.md"
         render_report(["--out", str(report)])
-        outputs = {
-            ROOT / "docs/evaluation.md": report.read_text().rstrip("\n")
-            + "\n\n"
-            + detailed_headlines()
-        }
+        outputs = {ROOT / "docs/evaluation.md": report.read_text()}
     cascade = cascade_chart()
     if cascade:
         outputs[ROOT / "docs/assets/cascade-pareto.svg"] = cascade
