@@ -1522,14 +1522,33 @@ def _grounded_reply(
         )
     if record["reason"] == "rejected":
         LOGGER.warning("Reply rejected by the fact check: %s", record["problems"])
-    return reply, record
+    return reply, {**record, **model_chain()}
+
+
+def _short_model(name):
+    """A model id as people say it: eu.amazon.nova-micro-v1:0 is Nova Micro, mistral.devstral-2-123b is Devstral."""
+    text = (name or "a model").lower()
+    for key, label in (
+        ("devstral", "Devstral"),
+        ("nova-micro", "Nova Micro"),
+        ("nova-2-lite", "Nova 2 Lite"),
+    ):
+        if key in text:
+            return label
+    return name or "a model"
 
 
 def _grounding_step(record):
     done = record["used"] == "model"
+    failed = record.get("fell_back_from")
+    note = (
+        f" ({_short_model(record.get('model'))} answered after {', '.join(_short_model(m) for m in failed)} failed)"
+        if done and failed
+        else ""
+    )
     return {
         "who": "Reply check",
-        "what": "every fact in the reply matches the records"
+        "what": ("every fact in the reply matches the records" + note)
         if done
         else "used the standard wording"
         + (": " + "; ".join(record["problems"][:3]) if record.get("problems") else ""),
@@ -1558,8 +1577,21 @@ def suggestions(cards):
     return list(dict.fromkeys(chips))[:3]
 
 
+def model_chain():
+    """Which model of the chain answered this request, and which ones failed before it (see chat/fallback.py)."""
+    from decisionops.chat import fallback
+
+    answered, failed = fallback.answered_by()
+    if answered is None and not failed:
+        return {}  # no model chain in this turn (a plain model, or none)
+    return {"model": answered, **({"fell_back_from": list(failed)} if failed else {})}
+
+
 def message(c, engine, conversation, text, request_id, **options):
     """One Copilot turn. It is the single named trace root for everything it asks a model."""
+    from decisionops.chat import fallback
+
+    fallback.reset()
     from decisionops.agents.observability import traced_turn
 
     with traced_turn(

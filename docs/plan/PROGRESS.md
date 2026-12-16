@@ -1351,6 +1351,14 @@ Passes serially
   The Copilot and the guide use the same words (`domain/policy_words.py`, `frontend/src/copilot/policy-words.ts`, a test compares them).
   Full serial suite: 1064 passed, 2 failed (two tests that turned Automatic on after 1 and 4 reviewed cases; they now show the 409 and then use
   an override), both rerun green. Eight Copilot baselines regenerated in the amd64 image. Resume: Part C review items 2-4, then Part D.
+- **M19 closing decisions (owner, 16 Dec 2026): portfolio focus.** The project is a portfolio piece: evaluation supports the headline numbers only; effort goes to a
+  working, polished end-to-end system. **Devstral is the Copilot's default model** (owner decision: the judge preferred it on faithfulness, Mistral fits the EU story,
+  the cost difference is negligible), with the chain Devstral -> Nova Micro -> fixed wording (`decisionops/chat/fallback.py`, tests in `tests/test_fallback.py`).
+  The original selection rule chose no model (its gates 2 and 3 failed every candidate, the no-model baseline too), so the default is an owner choice, stated as a
+  known limitation in `docs/evaluation.md`. Dropped: further gate investigation, a fresh held-out set, judge calibration against hand labels, significance tests
+  (none unless the owner asks). Queued after M19 closes: **Deployment profiles** (`DECISIONOPS_PROFILE` = `eu-sovereign` | `aws` selecting the model provider
+  for every model-using component; README table of what runs where, stating that the app is hosted on AWS and Bedrock-EU is data residency, not sovereignty;
+  the live story gate once per profile with cost and median latency; keys for a new provider are NEEDS HUMAN; no AWS resources created).
 - **M19-D (held-out model choice) measured; default NOT changed.** Rule written and committed first (`docs/plan/M19D_SELECTION_RULE.md`), 33 held-out
   conversations (40 turns) frozen by hash, then each candidate ran once (about $0.04 in all, judge about $0.03). The first application of the rule failed every
   candidate, including the no-model baseline, because gates 2 and 3 counted an *offer* to investigate as an action (nothing starts without the person's words, decided by

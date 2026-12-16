@@ -26,6 +26,7 @@ from decisionops.domain.cases import (
     identifier,
 )
 from decisionops.chat.actions import ModelActionAdapter, ModelUnavailable
+from decisionops.chat.fallback import FallbackModel
 from decisionops.domain.jobs import enqueue, get_job
 from decisionops.domain.execution import reconcile
 from decisionops.domain.read_tools import AssessmentRequest
@@ -178,6 +179,7 @@ def create_app(
         raise ValueError("Unknown staff investigation mode")
     model = None
     model_name = None
+    copilot_model = None
     if staff_investigation_mode == "llm":
         if any(
             adapter is not None
@@ -189,6 +191,9 @@ def create_app(
 
         model = PublicBedrockModel() if bedrock else ChatModel.from_environment()
         model_name = model.model
+        # The Copilot's own model chain: Devstral first (owner decision, see docs/plan/PROGRESS.md), then Nova Micro,
+        # then its fixed wording. The other roles (investigations, the staff assistant) keep their models.
+        copilot_model = FallbackModel([PublicBedrockModel("large"), model]) if bedrock else model
 
         def route_with_metrics(request):
             from decisionops.chat.calibration import VARIANTS, admit, reference, routing_profile
@@ -602,8 +607,8 @@ def create_app(
                     body.request_id,
                     role=accounts[actor]["role"],
                     mode=staff_investigation_mode,
-                    model_name=model_name,
-                    extract=model.extract_json if model else None,
+                    model_name=copilot_model.model if copilot_model else model_name,
+                    extract=copilot_model.extract_json if copilot_model else None,
                     now=demo_clock() if demo_clock else None,
                     progress=progress,
                 )
