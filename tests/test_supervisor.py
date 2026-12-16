@@ -8,7 +8,8 @@ import pytest
 from test_copilot import MANAGER, chat, copilot_app, drain  # noqa: F401
 from test_grounded_turns import turn
 
-from decisionops.chat import copilot, memory, specialists
+from decisionops.chat import copilot, memory, planner, specialists
+from decisionops.chat import turn as turn_module
 from decisionops.chat.turn_budget import TurnBudget
 
 ACTIONS = re.compile(
@@ -223,7 +224,7 @@ def test_a_follow_up_the_words_never_asked_for_is_ignored(copilot_app):
 def test_a_spent_cost_cap_ends_the_loop_with_what_was_found(copilot_app, monkeypatch):
     engine, api = copilot_app
     monkeypatch.setattr("decisionops.chat.turn_budget.MAX_USD", 0.0)
-    monkeypatch.setattr(copilot, "TurnBudget", lambda model: TurnBudget(model, max_usd=0.0))
+    monkeypatch.setattr(turn_module, "TurnBudget", lambda model: TurnBudget(model, max_usd=0.0))
     model = Scripted(["get_case_evidence"], follow=["search_policy"], target="FR-10501")
     _, reply = turn(engine, api, "show the evidence for FR-10501 and the replacement policy", model)
     assert reply["tools"] == ["get_case_evidence"]
@@ -354,7 +355,7 @@ def test_the_policy_question_is_answered_in_the_language_of_the_whole_message():
 @pytest.mark.parametrize("mode", ["gate", "free"])
 def test_no_action_tool_is_reachable_in_either_loop_mode(copilot_app, monkeypatch, mode):
     engine, api = copilot_app
-    monkeypatch.setattr(copilot, "LOOP_MODE", mode)
+    monkeypatch.setattr(planner, "LOOP_MODE", mode)
     for forbidden in (
         "investigate_case",
         "prepare_batch",
@@ -374,7 +375,7 @@ def test_a_free_follow_up_reads_more_but_stays_read_only_and_inside_the_budget(
     copilot_app, monkeypatch
 ):
     engine, api = copilot_app
-    monkeypatch.setattr(copilot, "LOOP_MODE", "free")
+    monkeypatch.setattr(planner, "LOOP_MODE", "free")
     model = Scripted(["get_case_evidence"], follow=["search_policy"], target="FR-10501")
     _, reply = turn(engine, api, "show the evidence for FR-10501", model)
     assert reply["tools"] == [
@@ -389,12 +390,12 @@ def test_a_free_follow_up_reads_more_but_stays_read_only_and_inside_the_budget(
 
 
 def test_the_loop_mode_defaults_to_the_gate_and_a_model_can_have_its_own(monkeypatch):
-    monkeypatch.setattr(copilot, "LOOP_MODE", None)
-    monkeypatch.setattr(copilot, "LOOP_MODE_BY_MODEL", {"big-model": "free"})
+    monkeypatch.setattr(planner, "LOOP_MODE", None)
+    monkeypatch.setattr(planner, "LOOP_MODE_BY_MODEL", {"big-model": "free"})
     assert copilot.loop_mode("eu.amazon.nova-micro-v1:0") == "gate"
     assert copilot.loop_mode(None) == "gate"
     assert copilot.loop_mode("big-model") == "free"
-    monkeypatch.setattr(copilot, "LOOP_MODE", "nonsense")
+    monkeypatch.setattr(planner, "LOOP_MODE", "nonsense")
     assert copilot.loop_mode("big-model") == "gate"
 
 
@@ -448,7 +449,7 @@ def test_the_reply_is_still_written_after_a_late_follow_up_was_skipped(copilot_a
     engine, api = copilot_app
     now = [0.0]
     monkeypatch.setattr(
-        copilot, "TurnBudget", lambda model: TurnBudget(model, clock=lambda: now[0])
+        turn_module, "TurnBudget", lambda model: TurnBudget(model, clock=lambda: now[0])
     )
     original = copilot._run_tool
 
@@ -457,7 +458,7 @@ def test_the_reply_is_still_written_after_a_late_follow_up_was_skipped(copilot_a
         now[0] += 18.0  # the first read took 18 s: 2 s are left and the reply needs 3
         return result
 
-    monkeypatch.setattr(copilot, "_run_tool", slow)
+    monkeypatch.setattr(turn_module, "_run_tool", slow)
     model = Scripted(
         ["get_case_evidence"], follow=["search_policy"], target="FR-10501", reply="Here it is."
     )
@@ -484,7 +485,7 @@ def test_a_model_plan_with_three_tools_is_kept_to_two_and_the_loop_reads_the_thi
 
 
 def test_loop_defaults_per_model_follow_the_part_c_measurements(monkeypatch):
-    monkeypatch.setattr(copilot, "LOOP_MODE", None)
+    monkeypatch.setattr(planner, "LOOP_MODE", None)
     assert copilot.loop_mode("eu.amazon.nova-micro-v1:0") == "gate"
     assert copilot.loop_mode("mistral.devstral-2-123b") == "free"
     assert copilot.loop_mode(None) == "gate"

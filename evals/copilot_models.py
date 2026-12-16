@@ -117,7 +117,7 @@ def run_pass(model, structured, mode, rows, ledger, catalog, done):
 
     from decisionops.agents.graph import graph_schema
     from decisionops.api.app import create_app
-    from decisionops.chat import copilot
+    from decisionops.chat import copilot, planner
     from decisionops.llm.public_bedrock import MeteredClient, PublicBedrockModel, runtime_client
     from decisionops.store import schema as db
     from decisionops.store.database import database_engine
@@ -138,7 +138,7 @@ def run_pass(model, structured, mode, rows, ledger, catalog, done):
     adapter = PublicBedrockModel(gateway=gateway)
     adapter.model, adapter.structured = model, structured
     templates = model == "template"  # the baseline: rules router and fixed wording, no model call
-    copilot.LOOP_MODE = mode
+    planner.LOOP_MODE = mode
     out = []
     try:
         config = Config(str(ROOT / "alembic.ini"))
@@ -241,7 +241,7 @@ def run_pass(model, structured, mode, rows, ledger, catalog, done):
                     {"model": model, "structured": structured, "mode": mode, "id": row["id"], "kind": row["kind"], "language": row["language"], "turns": turns}
                 )  # fmt: skip
     finally:
-        copilot.LOOP_MODE = None
+        planner.LOOP_MODE = None
         engine.dispose()
         with admin.begin() as c:
             for name in (graph_schema(schema), schema):
