@@ -137,6 +137,7 @@ def run_pass(model, structured, mode, rows, ledger, catalog, done):
     gateway = MeteredClient(runtime_client(6.0), ledger, prices)
     adapter = PublicBedrockModel(gateway=gateway)
     adapter.model, adapter.structured = model, structured
+    templates = model == "template"  # the baseline: rules router and fixed wording, no model call
     copilot.LOOP_MODE = mode
     out = []
     try:
@@ -163,6 +164,8 @@ def run_pass(model, structured, mode, rows, ledger, catalog, done):
                     retries, failure = gateway.retries, None
                     before = ledger.actual
                     try:
+                        if templates:
+                            raise ValueError("fixed templates only")
                         result = adapter.extract_json(
                             prompt, payload, schema, timeout=min(timeout, 15)
                         )
@@ -176,6 +179,9 @@ def run_pass(model, structured, mode, rows, ledger, catalog, done):
                             }
                         return result
                     except Exception as error:
+                        if templates:
+                            failure = {"kind": "template", "text": "no model by design"}
+                            raise
                         code = f" [{gateway.failure_code}]" if gateway.failure_code else ""
                         failure = {
                             "kind": failure_kind(error, gateway),
@@ -190,6 +196,12 @@ def run_pass(model, structured, mode, rows, ledger, catalog, done):
                                 "cost_nanos": ledger.actual - before,
                                 "retries": gateway.retries - retries,
                                 "error": failure,
+                                # the facts the reply was written from (customer text is never in them)
+                                **(
+                                    {"facts": payload.get("FACTS")}
+                                    if purpose(prompt) == "reply"
+                                    else {}
+                                ),
                             }
                         )
 
@@ -244,6 +256,9 @@ def main(argv=None):
     parser.add_argument("--models", nargs="*", default=list(MODELS))
     parser.add_argument("--structured", nargs="*", default=list(STRUCTURED))
     parser.add_argument("--modes", nargs="*", default=list(MODES))
+    parser.add_argument(
+        "--dataset", type=Path, default=DATASET, help="conversations (dev.jsonl or heldout.jsonl)"
+    )
     parser.add_argument("--limit", type=int, default=None, help="first N conversations (a probe)")
     args = parser.parse_args(argv)
     if os.environ.get("DECISIONOPS_BEDROCK_LIVE") != "1":
@@ -251,7 +266,7 @@ def main(argv=None):
     from decisionops.llm.spend import model_catalog
 
     catalog = model_catalog(ROOT / "config/model_costs.toml")
-    rows = [json.loads(line) for line in DATASET.read_text(encoding="utf-8").splitlines()]
+    rows = [json.loads(line) for line in args.dataset.read_text(encoding="utf-8").splitlines()]
     rows = rows[: args.limit] if args.limit else rows
     ledger = EvalLedger(args.cap)
     args.out.parent.mkdir(parents=True, exist_ok=True)
