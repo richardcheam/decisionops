@@ -1334,3 +1334,10 @@ Passes serially
   "Bedrock unavailable" carry no provider code, cause unknown. Earlier runs are kept as `dev-first-no-error-capture.jsonl`,
   `dev-second-evidence-adapter.jsonl`, `dev-third-incomplete-error-capture.jsonl` (superseded, not used in the report). Reply reserve stays 3 s
   (measured reply p95: 2.5 s Micro/Lite, 1.3 s Nova 2 Lite, 1.5 s Devstral). Resume: part D.
+- **Approval policy wording and activation minimum DONE (PR below).** Labels only: Manual / Test run (no actions) / Automatic (FR: Manuel / Test (aucune action) /
+  Automatique); code, API and audit keep off/shadow/on. Automatic without an override needs `COMMERCE_POLICY_MIN_REVIEWED` reviewed test-run cases
+  (default 50, operator setting only, no panel control) and 0 unsafe; the override with a recorded reason is unchanged. The panel shows
+  "Reviewed N/50 · unsafe 0 · with 0 unsafe in N cases, the unsafe rate is below ~3/N (95%)" from N = 10 and "too few cases to estimate yet" below.
+  The Copilot and the guide use the same words (`domain/policy_words.py`, `frontend/src/copilot/policy-words.ts`, a test compares them).
+  Full serial suite: 1064 passed, 2 failed (two tests that turned Automatic on after 1 and 4 reviewed cases; they now show the 409 and then use
+  an override), both rerun green. Eight Copilot baselines regenerated in the amd64 image. Resume: Part C review items 2-4, then Part D.
