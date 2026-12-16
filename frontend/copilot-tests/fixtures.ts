@@ -33,11 +33,11 @@ const policy = (mode: string) => ({ mode, version: 2, limit_minor: 3000 });
 const groups = { candidates: [], approved: [], created: [], incomplete: [], needs_you: [], in_progress: [], finished: true };
 const incompleteRow = { case_id: 'C9', order: 'FR-10509', note: 'The refund and replacement history needs checking.', unverified: ['No previous compensation'], changed: [] };
 const blocked = { case_id: 'C7', order: 'FR-10507', note: 'Compensation has already been recorded.' };
-const batch = { type: 'batch', batch_id: 'BATCH-SHADOW', policy: policy('shadow'), agreement: { reviewed: 18, agreed: 18, unsafe: 0 }, ...groups,
+const batch = { type: 'batch', batch_id: 'BATCH-SHADOW', policy: policy('shadow'), agreement: { reviewed: 18, agreed: 18, unsafe: 0, text: 'In the test run, the policy agreed with your team on 18 of 18 cases. It would have approved 0 cases your team rejected.' }, ...groups,
   ready: [ready(1, true), ready(2, true), ready(3, true), ready(4, false, 'value outside policy')], needs_you: [blocked] };
-const batchOff = { type: 'batch', batch_id: 'BATCH-OFF', policy: policy('off'), agreement: { reviewed: 0, agreed: 0, unsafe: 0 }, ...groups,
+const batchOff = { type: 'batch', batch_id: 'BATCH-OFF', policy: policy('off'), agreement: { reviewed: 0, agreed: 0, unsafe: 0, text: 'The test run has no reviewed cases to compare with yet.' }, ...groups,
   ready: [ready(1, false), ready(2, false), ready(3, false), ready(4, false)], incomplete: [incompleteRow], needs_you: [blocked] };
-const batchOn = { type: 'batch', batch_id: 'BATCH-ON', policy: policy('on'), agreement: { reviewed: 18, agreed: 18, unsafe: 0 }, ...groups, finished: false,
+const batchOn = { type: 'batch', batch_id: 'BATCH-ON', policy: policy('on'), agreement: { reviewed: 18, agreed: 18, unsafe: 0, text: 'In the test run, the policy agreed with your team on 18 of 18 cases. It would have approved 0 cases your team rejected.' }, ...groups, finished: false,
   ready: [ready(4, false, 'value outside policy')],
   approved: [{ case_id: 'C2', order: 'FR-10502', note: 'Approved by the policy', by: 'policy', action: 'replace', operation_id: 'OP-2', undo_due_at: '2026-12-09T10:07:30Z', creating: false }],
   created: [{ case_id: 'C1', order: 'FR-10501', note: 'Replacement recorded', by: 'policy' }],
@@ -90,10 +90,10 @@ export const REPLIES: Record<string, unknown> = {
   'What needs my attention today?': reply('14 delivery exceptions are open. 3 were detected before the customer contacted us.', [attention],
     ['Investigate FR-10501', 'Handle the simple lost-parcel cases', 'Why is FR-10508 different?']),
   'Investigate FR-10501': reply('Investigation started. The order and shipment specialists read the records in parallel.', [investigation, evidence, proposal]),
-  'Handle the simple lost-parcel cases': reply('Checking 4 lost parcels. The approval policy is in Shadow, so it only recommends.', [batch],
+  'Handle the simple lost-parcel cases': reply('Checking 4 lost parcels. The approval policy is a test run, so it takes no action.', [batch],
     ['Reply to the customers and file the carrier claim']),
-  'Handle them with the policy Off': reply('Checked 7 lost parcels. The approval policy is Off, so every proposal needs you.', [batchOff]),
-  'Handle them with the policy On': reply('The approval policy is On. It approves what is within its limits and waits for the undo window.', [batchOn]),
+  'Handle them with the policy Off': reply('Checked 7 lost parcels. The approval policy is Manual: staff decide every case, so every proposal needs you.', [batchOff]),
+  'Handle them with the policy On': reply('The approval policy is Automatic. It approves what is within its limits and waits for the undo window.', [batchOn]),
   'Why is FR-10508 different?': reply('The records for FR-10508 disagree, so this case needs you.', [conflict], ['Reply to the customers']),
   'Reply to the customers and file the carrier claim': reply('1 reply drafted from fixed templates. Nothing is sent until you press Send.', drafts),
   'What does the policy say about lost parcels?': reply(null, [{ type: 'policy', citations: [citation] }]),
@@ -117,7 +117,7 @@ export async function mockApi(page: Page) {
     if (path === '/api/cases/CASE-8/ask-customer-photo') return json(route, { status: 'sent' });
     if (path.startsWith('/api/copilot/batches/')) return json(route, batches[path.split('/').pop()!]);
     if (path === '/api/approval-policy') return json(route, { policy: { version: 2, mode: 'shadow', rules: { actions: ['replace', 'refund'], limit_minor: 3000, undo_minutes: 10 } },
-      shadow: { statistics: { reviewed: 18, agreed: 18, unsafe: 0 } } });
+      shadow: { statistics: { reviewed: 18, agreed: 18, unsafe: 0, minimum_reviewed: 50 } } });
     return json(route, { detail: 'not mocked' }, 404);
   });
 }

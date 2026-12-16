@@ -118,7 +118,11 @@ flowchart LR
 
 ## Approval policy, detection and recovery
 
-Managers can leave the policy off, observe it in shadow mode, or enable it.
+Managers can leave the policy off, observe it in shadow mode, or enable it. People read these as Manual, Test run
+(no actions) and Automatic; "test run" is shadow mode, as in shadow testing. The code, the API and the audit log keep
+`off`, `shadow` and `on`, and the words live in `domain/policy_words.py`. Switching on without an override needs a
+minimum of reviewed test-run decisions (`COMMERCE_POLICY_MIN_REVIEWED`, default 50) and no unsafe one; a manager
+override with a recorded reason stays possible.
 Shadow mode records what the current policy would do for each completed check.
 The agreement rate uses exact proposals that also received a human review.
 When enabled, the worker can approve a low-value, clearly evidenced loss.

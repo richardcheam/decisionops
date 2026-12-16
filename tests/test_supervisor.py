@@ -488,3 +488,17 @@ def test_loop_defaults_per_model_follow_the_part_c_measurements(monkeypatch):
     assert copilot.loop_mode("eu.amazon.nova-micro-v1:0") == "gate"
     assert copilot.loop_mode("mistral.devstral-2-123b") == "free"
     assert copilot.loop_mode(None) == "gate"
+
+
+def test_the_configured_defaults_are_the_ones_the_part_c_report_recommends():
+    """The report's list and the product configuration cannot drift apart."""
+    from pathlib import Path
+
+    from decisionops.llm.model import STRUCTURED_BY_MODEL
+    from evals.copilot_models_report import RESULT, load, recommend, summarize
+
+    if not Path(RESULT).exists():
+        pytest.skip("no saved Part C run")
+    structured, loop = recommend(summarize(load(RESULT))[0])
+    assert {m: v for m, v in structured.items() if v == "tool"} == STRUCTURED_BY_MODEL
+    assert {m: v for m, v in loop.items() if v == "free"} == copilot.LOOP_MODE_BY_MODEL

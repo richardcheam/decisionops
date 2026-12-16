@@ -96,13 +96,15 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       await open(page);
       await page.getByRole('button', { name: /Approval policy/ }).click();
       const dialog = page.getByRole('dialog', { name: 'Approval policy' });
-      await expect(dialog.getByRole('radio', { name: 'Shadow' })).toHaveAttribute('aria-checked', 'true');
+      await expect(dialog.getByRole('radio', { name: 'Test run (no actions)' })).toHaveAttribute('aria-checked', 'true');
+      await expect(dialog.getByTestId('activation-progress')).toHaveText('Reviewed 18/50 · unsafe 0 · with 0 unsafe in 18 cases, the unsafe rate is below ~3/18 (95%)');
       await expect(dialog.getByLabel('Limit per case in euros')).toHaveValue('30');
       await expect(dialog.getByRole('button', { name: 'Save' })).toBeInViewport();
       await expectStableShot(page, dialog, `policy-panel-${device}.png`);
       expect(await layoutProblems(page, 'dialog')).toEqual([]);
-      await dialog.getByRole('radio', { name: 'On' }).click();
-      await expect(dialog.getByText('The policy approves eligible cases')).toBeVisible();
+      await dialog.getByRole('radio', { name: 'Automatic' }).click();
+      await expect(dialog.getByText('Approves cases that meet your rules')).toBeVisible();
+      await expect(dialog.getByText('Manager override reason')).toBeVisible();
     });
   });
 }

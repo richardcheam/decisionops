@@ -1,3 +1,4 @@
+import { MODE_SHORT } from "./policy-words";
 import { useEffect, useRef, useState } from "react";
 import type { ChatUpdate } from "../chat-stream";
 import {
@@ -158,7 +159,7 @@ export function Copilot({ demo }: { demo?: boolean }) {
 
   const last = [...messages].reverse().find(m => m.role === "agent" && !m.pending && !m.error) as Extract<Message, { role: "agent" }> | undefined;
   const chips = last?.suggestions.length ? last.suggestions : messages.length ? [] : START;
-  const modeLabel = { off: "Off", shadow: "Shadow", on: "On" }[context.policy_mode];
+  const modeLabel = MODE_SHORT[context.policy_mode];
   const cardProps = {
     request, refresh, ask: (text: string) => void send(text), openPolicy: (preset?: "off" | "shadow" | "on") => setPolicyOpen({ preset }), role: context.role,
     openScreen: (screen: "integrations" | "policy") => screen === "policy" ? setPolicyOpen({}) : setIntegrationsOpen(true),

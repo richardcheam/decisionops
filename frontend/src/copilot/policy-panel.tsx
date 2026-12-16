@@ -1,19 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Request } from "./api";
+import { MODE_LINES, MODE_NAMES, activationProgress, agreementSentence, needsOverride, type Mode, type Statistics } from "./policy-words";
 
-type Mode = "off" | "shadow" | "on";
 type Rules = { actions: string[]; limit_minor: number; undo_minutes: number };
 type Dashboard = {
   policy: { version: number; mode: Mode; rules: Rules };
-  shadow: { statistics: { reviewed: number; agreed: number; unsafe: number } };
+  shadow: { statistics: Statistics };
 };
 
-const MODES: { value: Mode; label: string; line: string }[] = [
-  { value: "off", label: "Off", line: "Every proposal waits for a person." },
-  { value: "shadow", label: "Shadow", line: "The policy only recommends, so you can compare it with your decisions." },
-  { value: "on", label: "On", line: "The policy approves eligible cases within its limits, after the undo window." },
-];
+const MODES: { value: Mode; label: string; line: string }[] = (["off", "shadow", "on"] as Mode[]).map(value => ({ value, label: MODE_NAMES[value], line: MODE_LINES[value] }));
 const ACTIONS = [{ value: "replace", label: "Replacement" }, { value: "refund", label: "Refund" }];
 
 export function PolicyPanel({ request, preset, onClose, onSaved }: { request: Request; preset?: Mode; onClose: () => void; onSaved: (mode: Mode) => void }) {
@@ -50,7 +46,7 @@ export function PolicyPanel({ request, preset, onClose, onSaved }: { request: Re
   const minutes = Number(undo);
   const valid = actions.length > 0 && Number.isFinite(euros) && euros >= 0.01 && euros <= 30 && Number.isInteger(minutes) && minutes >= 1 && minutes <= 60;
   const stats = dashboard?.shadow.statistics;
-  const needsReason = mode === "on" && dashboard?.policy.mode !== "on" && (!stats?.reviewed || stats.unsafe > 0);
+  const needsReason = mode === "on" && dashboard?.policy.mode !== "on" && needsOverride(stats);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -100,10 +96,11 @@ export function PolicyPanel({ request, preset, onClose, onSaved }: { request: Re
               <span aria-hidden="true">min</span></span>
             <small>1 to 60 minutes.</small></label>
         </div>
-        {stats && <p className="cp-muted">Shadow so far: the policy agreed with staff on {stats.agreed} of {stats.reviewed} reviewed cases{stats.unsafe ? `, and ${stats.unsafe} would have been unsafe` : ""}.</p>}
+        {stats && <p className="cp-muted">{agreementSentence(stats)}</p>}
+        {stats && <p className="cp-muted" data-testid="activation-progress">{activationProgress(stats)}</p>}
         {needsReason && <label className="cp-field">Manager override reason
           <textarea maxLength={500} required value={reason} onChange={event => setReason(event.target.value)}
-            placeholder="Why turn it On before clean Shadow results?" /></label>}
+            placeholder="Why switch to Automatic before enough clean test-run results?" /></label>}
         {error && <p className="cp-error" role="alert">{error}</p>}
         {saved && <p className="cp-saved" role="status">Saved. Version {dashboard.policy.version}.</p>}
       </>}

@@ -36,7 +36,7 @@ export type BatchRow = {
 };
 export type BatchCard = {
   type: "batch"; batch_id: string | null; policy: { mode: "off" | "shadow" | "on"; version: number; limit_minor: number };
-  agreement: { reviewed: number; agreed: number; unsafe: number };
+  agreement: { reviewed: number; agreed: number; unsafe: number; text?: string };
   candidates: { case_id: string; order: string; status: string }[];
   ready: BatchRow[]; approved: BatchRow[]; created: BatchRow[]; incomplete: BatchRow[];
   needs_you: BatchRow[]; in_progress: BatchRow[]; finished: boolean;

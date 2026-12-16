@@ -92,7 +92,17 @@ class DeliveryTests(unittest.TestCase):
             dashboard = shadow_report(c, store)
             self.assertEqual(dashboard["statistics"]["agreed"], 1)
             self.assertEqual(dashboard["observations"][0]["human_reason"], "Verified carrier loss")
-            save(c, store, "manager", "on", DEFAULT_RULES, shadow["version"])
+            with self.assertRaises(ValueError):  # one reviewed case is fewer than the minimum
+                save(c, store, "manager", "on", DEFAULT_RULES, shadow["version"])
+            save(
+                c,
+                store,
+                "manager",
+                "on",
+                DEFAULT_RULES,
+                shadow["version"],
+                override_reason="Isolated fictional acceptance run",
+            )
             updated = investigate_case(c, case["id"], NOW)
             self.assertEqual(updated["status"], "awaiting_review")
             self.assertEqual(advance(c, store, NOW)["decision"], "approve")
