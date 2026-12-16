@@ -151,6 +151,22 @@ def choose(stats, labels_ready):
     return winner, trace
 
 
+def fisher_two_sided(a, b, c, d):
+    """Fisher's exact test, two-sided, for the table [[a, b], [c, d]] (sum of the tables no more likely than the observed one)."""
+    from math import comb
+
+    row1, row2, col1, total = a + b, c + d, a + c, a + b + c + d
+
+    def probability(x):
+        return comb(row1, x) * comb(row2, col1 - x) / comb(total, col1)
+
+    observed = probability(a)
+    low, high = max(0, col1 - row2), min(row1, col1)
+    return min(
+        1.0, sum(p for x in range(low, high + 1) if (p := probability(x)) <= observed * (1 + 1e-9))
+    )
+
+
 def calibration():
     from evals.copilot_judge import agreement
 
@@ -233,6 +249,34 @@ def render(directory=DIR):
         + ".",
     ]
     f, h = agree["faithful"], agree["helpful"]
+    pairs = [
+        (CANDIDATES[a], CANDIDATES[b])
+        for a, b in (
+            ("mistral.devstral-2-123b", "eu.amazon.nova-2-lite-v1:0"),
+            ("mistral.devstral-2-123b", "eu.amazon.nova-micro-v1:0"),
+        )
+    ]
+    for (left, right), (ml, mr) in zip(
+        pairs,
+        (
+            ("mistral.devstral-2-123b", "eu.amazon.nova-2-lite-v1:0"),
+            ("mistral.devstral-2-123b", "eu.amazon.nova-micro-v1:0"),
+        ),
+    ):
+        x, y = stats[ml], stats[mr]
+        if x["judged"] and y["judged"]:
+            p = fisher_two_sided(
+                x["faithful"],
+                x["judged"] - x["faithful"],
+                y["faithful"],
+                y["judged"] - y["faithful"],
+            )
+            out += [
+                "",
+                f"Judge faithfulness, {left} {x['faithful']}/{x['judged']} against {right} {y['faithful']}/{y['judged']}: Fisher exact test, two-sided, p = {p:.3f}"
+                + (" (not significant at the usual 0.05 level)" if p >= 0.05 else "")
+                + ". With about 30 replies each, a gap of this size cannot be told apart from chance.",
+            ]
     out += [
         "",
         "Judge agreement with the owner's hand labels on the 15 text replies of `results/m19-b-labelling/replies-to-label.csv`: "

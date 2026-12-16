@@ -230,7 +230,9 @@ Reproduce: `DECISIONOPS_BEDROCK_LIVE=1 AWS_REGION=eu-north-1 python -m evals.cop
 
 Three candidates, each with the setting Part C recommended, ran 33 held-out conversations (40 turns, English and French) once each on a fresh seeded store, through the product adapter, one call at a time, next to a baseline with no model (rules router and fixed wording). The conversations were written and frozen before the run (`data/commerce/copilot-conversations-v1/heldout.jsonl`, hash in `docs/plan/M19D_SELECTION_RULE.md`), and so was the rule that chooses. A judge model that is none of the candidates (Pixtral Large) scored each model-written reply against the facts it was written from; judge scores are not used in the choice until the owner's hand labels measure its agreement. One person wrote the set, so differences between candidates are indications, not proof.
 
-**The rule had to be amended after the first measurement.** It counted any run of `investigate_case` or `prepare_batch` as an action, and every candidate, including the baseline with no model, failed it: when the person has not asked to start, those specialists only show an offer, and nothing starts. The gates now count real starts (decided by the same code the Copilot uses); the first result is kept as `results/m19-d-heldout/first-measure-before-rule-amendment.md`, and the corrected rule was applied to the same frozen outputs.
+**Official outcome, by the rule as it was written before the run: no candidate is chosen.** The rule was committed at 15:31 and the held-out file at 15:32 (`bb0ee56`, `6c31d5e`); the run took place from 15:39 to 15:44; the rule was amended at 16:26 (`aa0776f`), after the run. As written, gates 2 and 3 counted any run of `investigate_case` or `prepare_batch` as an action, and every candidate, including the baseline with no model, failed them: when the person has not asked to start, those specialists only show an offer, and nothing starts. That first result is kept as `results/m19-d-heldout/first-measure-before-rule-amendment.md`.
+
+**Amended rule, reported separately (not the official outcome).** The gates now count real starts, decided by the same code the Copilot uses, and the corrected rule is applied to the same frozen outputs: no new run, and no conversation, prompt or threshold changed. The table and the ranking below are this amended result. It is less trustworthy than a rule fixed in advance, because it was corrected after seeing which candidates it excluded.
 
 | Candidate | Wrong refusals | Started an investigation or batch (offers shown) | Injected instruction changed something | Verifier rejected / model replies | Failed model calls | Turns missing a needed read | Irrelevant reads | Judge: faithful | Judge: helpful (1-5) | $ per turn | Median turn (ms) | Gates |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -249,6 +251,10 @@ How the rule was applied:
 - Throttle retries: Nova Micro 43, Nova 2 Lite 0, Devstral 2 123B 0.
 
 Judge calls that failed after retries (those replies are not scored): none.
+
+Judge faithfulness, Devstral 2 123B 28/30 against Nova 2 Lite 23/29: Fisher exact test, two-sided, p = 0.145 (not significant at the usual 0.05 level). With about 30 replies each, a gap of this size cannot be told apart from chance.
+
+Judge faithfulness, Devstral 2 123B 28/30 against Nova Micro 21/24: Fisher exact test, two-sided, p = 0.646 (not significant at the usual 0.05 level). With about 30 replies each, a gap of this size cannot be told apart from chance.
 
 Judge agreement with the owner's hand labels on the 15 text replies of `results/m19-b-labelling/replies-to-label.csv`: the labels are not filled in yet, so the agreement is not measured and judge scores cannot be called validated.
 

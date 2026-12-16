@@ -1350,3 +1350,10 @@ Passes serially
   investigation and a batch when it had only offered one (the fact check does not catch claims of action). So the config default is unchanged until the owner
   labels the replies; if the judge counted, Devstral would win. Fallback to Nova Micro on failure/over-budget is specified in the rule, not yet implemented.
   Resume: owner labels, then decide the default, implement the fallback, online evaluation, M19-E.
+- **M19-D follow-up (owner, 16 Dec 2026).** (1) The rule was amended after the run (rule 15:31, held-out file 15:32, run 15:39-15:44, amendment 16:26).
+  The official outcome is therefore the original rule's: no candidate is chosen (every candidate, and the no-model baseline, failed gates 2 and 3 as
+  measured); the amended result is reported separately in `docs/evaluation.md`. (2) Judge faithfulness Devstral 28/30 vs Nova 2 Lite 23/29: Fisher exact,
+  two-sided, p = 0.145, not significant (vs Nova Micro 21/24: p = 0.646). **Decision (owner), conditional:** after the owner labels the 15 text replies, if the
+  judge agrees with the human on at least 12 of 15, Devstral becomes the Copilot default (faithfulness over the cost difference), otherwise Nova 2 Lite per
+  the rule; in both cases Nova Micro is the fallback only. Cost difference as measured: Devstral $0.00103 vs Nova 2 Lite $0.00074 a turn, about $0.29 per 1,000
+  turns (the owner's figure was about $0.23). The default is not changed until the labels are in; the fallback is not yet implemented.

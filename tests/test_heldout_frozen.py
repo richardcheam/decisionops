@@ -21,3 +21,11 @@ def test_the_rules_thresholds_are_the_ones_the_report_applies():
     assert "At most **10%**" in rule and report.MAX_REJECTED == 0.10
     assert "At most **5%**" in rule and report.MAX_FAILED_CALLS == 0.05
     assert report.MIN_TURNS_AT_DEAREST == 100 and "at least\n100" in rule
+
+
+def test_fisher_exact_matches_the_textbook_tea_tasting_table():
+    from evals.copilot_heldout_report import fisher_two_sided
+
+    assert abs(fisher_two_sided(3, 1, 1, 3) - 0.4857142857) < 1e-9
+    assert fisher_two_sided(5, 0, 0, 5) < 0.01
+    assert fisher_two_sided(4, 4, 4, 4) == 1.0
