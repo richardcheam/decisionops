@@ -1,9 +1,24 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { hiddenButtons, layoutProblems } from '../copilot-tests/layout';
 
 const username = process.env.COMMERCE_STAFF_USERNAME || 'operator';
 const password = process.env.COMMERCE_STAFF_PASSWORD;
 if (!password) throw new Error('Set an explicit fictional COMMERCE_STAFF_PASSWORD');
+
+// A photo read that fails is retried after 60 s, then after 120 s (decisionops/agents/image_reading.py), and one
+// read is attempted every 20 s. The wait is longer than that whole schedule (180 s plus the spacing and the call),
+// so two outages of the vision model in a row make a slow pass with a warning, not a failure. A read that comes
+// after the first retry delay is reported as a warning in the run output.
+const PHOTO_READ_WAIT = 270_000;
+const FIRST_RETRY_MS = 60_000;
+async function photoRead(locator: Locator, text: string) {
+  const started = Date.now();
+  await expect(locator).toContainText(text, { timeout: PHOTO_READ_WAIT });
+  const waited = Date.now() - started;
+  if (waited > FIRST_RETRY_MS) {
+    console.log(`WARNING: a photo read took ${Math.round(waited / 1000)} s, so the vision model was busy and a retry was needed`);
+  }
+}
 
 test('the demo story runs end to end in /copilot', async ({ page }) => {
   const failures: string[] = [];
@@ -78,9 +93,9 @@ test('the demo story runs end to end in /copilot', async ({ page }) => {
   // The model only transcribes the address; code compares it with the order and flags the carrier's photo.
   // Needs a vision model, so only in a live run (COMMERCE_STORY_PHOTO_READS=1).
   if (process.env.COMMERCE_STORY_PHOTO_READS === '1') {
-    await expect(conflict.getByLabel('Carrier photo (proof of delivery)')).toContainText('different from the order address', { timeout: 120_000 });
+    await photoRead(conflict.getByLabel('Carrier photo (proof of delivery)'), 'different from the order address');
     await expect(conflict.getByLabel('Carrier photo (proof of delivery)')).toContainText('code-verified');
-    await expect(conflict.getByLabel('Customer photo (parcel label)')).toContainText('same as the order address', { timeout: 120_000 });
+    await photoRead(conflict.getByLabel('Customer photo (parcel label)'), 'same as the order address');
   }
   // Staff do not upload evidence: the only photo action is to ask the customer, one press.
   expect(await conflict.getByRole('button').allTextContents()).toEqual(['Ask the customer for a photo']);

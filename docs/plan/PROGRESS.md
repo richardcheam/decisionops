@@ -1406,3 +1406,10 @@ Passes serially
   one session each (a first check of run 4 seconds after the run showed one trace without a single root; it was gone on the re-check, so it was ingestion lag). Files in `results/m19-final-gate/`.
   Overall photo-read gate failures: 1 in 4 runs of this code (0 in 2 since the log line). Not changed: the retry delays and the story's 120 s wait.
   CI note: `commerce.yml` does not log in to Docker Hub (only `production.yml` logs in to ghcr.io with `GHCR_TOKEN`); Docker Hub rate limits hit the `pgvector` service pull on `main` after PR #78.
+
+- M19 photo-read stall (`roadmap/m19-photo-retry-state`, owner request after the recording). (1) A photo read that failed and is waiting for its retry now shows "Reading the photo, retrying (model busy)" with a "retrying" tag,
+  not "not read yet". The retry schedule is in the worker's memory and the card is built by the API, so the first failed read of each image stores one display-only case event, `photo_read_retrying`
+  (no migration; one event per image however many retries follow; it changes no case state, generation or notice, and `tests/test_image_instructions.py` excludes it like `visual_evidence_read`).
+  (2) The live story gate waits up to 270 s for each photo read (the retry schedule is 60 s + 120 s, one read attempted every 20 s), prints `WARNING: a photo read took N s ...` when a read needed more than 60 s,
+  and the story's timeout is 480 s, so a double vision-model outage is a slow pass with a warning. Tests: `tests/test_photo_retry_state.py` (shown once, replaced by the reading, case unchanged), a mocked Playwright
+  test for the card. Not run: the live gate with this change (no outage to reproduce), and the Linux screenshot suite (no screenshot changed).
