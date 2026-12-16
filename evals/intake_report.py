@@ -379,6 +379,10 @@ def main(argv=None):
     rerank_tuning = render_rerank_tuning() if version == "v3" else ""
     if rerank_tuning:
         lines.extend([rerank_tuning.rstrip(), ""])
+    if version == "v3":
+        from evals.portfolio_report import detailed
+
+        lines.extend([detailed().rstrip(), ""])
     args.out.write_text("\n".join(lines), encoding="utf-8")
 
 
