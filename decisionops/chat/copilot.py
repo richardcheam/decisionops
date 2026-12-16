@@ -12,6 +12,7 @@ from decisionops.chat.planner import (  # noqa: F401
     LABELS,
     LOOP_MODE,
     LOOP_MODE_BY_MODEL,
+    MAX_TARGETS,
     NEXT_PROMPT,
     NextRead,
     Plan,
@@ -20,7 +21,9 @@ from decisionops.chat.planner import (  # noqa: F401
     choose,
     choose_plan,
     loop_mode,
+    plan_turn,
     route,
+    valid_targets,
 )
 from decisionops.chat.cards import (  # noqa: F401
     FIELD_LABELS,
@@ -60,6 +63,8 @@ from decisionops.chat.cards import (  # noqa: F401
 from decisionops.chat.turn import (  # noqa: F401
     Context,
     LOGGER,
+    _case_tool,
+    _each_case,
     _grounded_reply,
     _grounding_step,
     _guide_turn,
@@ -72,5 +77,6 @@ from decisionops.chat.turn import (  # noqa: F401
     _variant,
     message,
     model_chain,
+    offers,
     suggestions,
 )

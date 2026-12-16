@@ -20,7 +20,7 @@ from decisionops.chat.intent import (
 )
 from decisionops.chat.staff import _save, authorized_case, select
 from decisionops.store import schema as db
-from decisionops.chat.planner import CASE_TOOLS, LABELS, _follow_up, choose_plan
+from decisionops.chat.planner import CASE_TOOLS, LABELS, MAX_TARGETS, _follow_up, plan_turn
 from decisionops.chat.cards import (
     INVESTIGABLE,
     _order,
@@ -158,6 +158,41 @@ def _investigate(ctx, case_id):
     return case_cards(c, ctx.store, case_id, ctx.role, now=ctx.now), None
 
 
+def _case_tool(ctx, name, case_id):
+    c = ctx.c
+    if name == "investigate_case":
+        return _investigate(ctx, case_id)
+    if name == "get_case_evidence":
+        return [evidence_card(c, ctx.store, case_id)], None
+    card = conflict_card(c, case_id, ctx.now)
+    if card is None:
+        return [], f"The delivery records for {_short(_order(c, case_id))} agree."
+    return [card], f"The records for {card['order']} disagree, so this case needs you."
+
+
+def _each_case(ctx, name):
+    """One case tool for each order the person named, in the order they wrote them, at most MAX_TARGETS.
+
+    Each order is read (or started, when the words say start) on its own; an order with no single case is
+    named in the answer, and nothing about one order is carried into another.
+    """
+    cards, texts, skipped = [], [], []
+    for order in ctx.references[:MAX_TARGETS]:
+        found = ctx.cases_for(order)
+        if len(found) != 1:
+            skipped.append(order)
+            continue
+        new, said = _case_tool(ctx, name, found[0])
+        cards.extend(new)
+        if said:
+            texts.append(said)
+    if len(ctx.references) > MAX_TARGETS:
+        texts.append(f"I took the first {MAX_TARGETS} orders; ask again for the rest.")
+    if skipped:
+        texts.append("I could not pick one case for the other order; name it on its own.")
+    return cards, " ".join(dict.fromkeys(texts)) or None
+
+
 def _run_tool(ctx, name):
     c = ctx.c
     if name == "get_attention_summary":
@@ -167,18 +202,13 @@ def _run_tool(ctx, name):
         if early:
             text += f" {early} {'was' if early == 1 else 'were'} detected before the customer contacted us."
         return [card], text
+    if name in CASE_TOOLS and len(ctx.references) > 1:
+        return _each_case(ctx, name)
     if name in CASE_TOOLS:
         case_id = ctx.case()
         if case_id is None:
             return [], "Which order? Name one order number, for example FR-10501."
-        if name == "investigate_case":
-            return _investigate(ctx, case_id)
-        if name == "get_case_evidence":
-            return [evidence_card(c, ctx.store, case_id)], None
-        card = conflict_card(c, case_id, ctx.now)
-        if card is None:
-            return [], f"The delivery records for {_short(_order(c, case_id))} agree."
-        return [card], f"The records for {card['order']} disagree, so this case needs you."
+        return _case_tool(ctx, name, case_id)
     if name == "search_policy":
         from decisionops.chat.staff_reads import StaffReads
 
@@ -302,6 +332,38 @@ def _guide_turn(ctx, found, request_id, text):
         "activity": [step],
         "suggestions": chips,
         "guide": kind,
+        "selected_case_id": ctx.conversation["selected_case_id"],
+    }
+    return _save(ctx.c, ctx.conversation, request_id, text, result)
+
+
+WHICH_ORDERS = {
+    False: "Which orders do you mean? Nothing on screen names them. Say the order numbers, or ask what needs attention and I will list the queue.",
+    True: "De quelles commandes parlez-vous ? Rien à l'écran ne les désigne. Donnez les numéros de commande, ou demandez ce qui demande de l'attention et je liste la file.",
+}
+
+
+def _ask_which(ctx, text, request_id):
+    """The words point at orders no turn showed: ask, in fixed wording, and offer the queue. No model, no tool."""
+    french = classify(text).french
+    attention = attention_summary(ctx.c, ctx.store, now=ctx.now)
+    _, chips = guide.fallback(attention, ctx.role == "approver", 0, french)
+    step = {
+        "who": "Copilot",
+        "what": "asks which orders you mean (nothing on screen names them)",
+        "meta": "rules",
+        "state": "done",
+    }
+    result = {
+        "intent": "copilot",
+        "text": WHICH_ORDERS[french],
+        "tools": [],
+        "chooser": "rules",
+        "cards": [],
+        "case_ids": [],
+        "activity": [step],
+        "suggestions": chips,
+        "guide": "which_orders",
         "selected_case_id": ctx.conversation["selected_case_id"],
     }
     return _save(ctx.c, ctx.conversation, request_id, text, result)
@@ -434,6 +496,32 @@ def _grounding_step(record):
     }
 
 
+def offers(ctx, numbers, cards):
+    """One-tap "Investigate FR-xxxxx" chips for orders the person may want checked next.
+
+    Code builds the text and decides which orders qualify: the order exists in this store, its case can be
+    investigated, nothing runs for it yet, and this turn did not already show it. The person's tap sends the
+    words "Investigate FR-xxxxx", which start the work like any other request of theirs.
+    """
+    shown = {card.get("order") for card in cards if card.get("case_id")}
+    chips = []
+    for number in numbers:
+        if number in shown:
+            continue
+        references, _ = resolve_order_references(ctx.c, ctx.store, number)
+        for order in references[:1]:
+            found = ctx.cases_for(order)
+            if len(found) != 1:
+                continue
+            case = authorized_case(ctx.c, found[0], ctx.store)
+            ran = ctx.c.execute(
+                sa.select(db.adaptive_runs.c.id).where(db.adaptive_runs.c.case_id == found[0])
+            ).first()
+            if case["status"] in INVESTIGABLE and not ran:
+                chips.append(f"Investigate {number}")
+    return chips[:MAX_TARGETS]
+
+
 def suggestions(cards):
     chips = []
     for card in cards:
@@ -526,7 +614,10 @@ def _message(
     found = None if ctx.references else guide.recognise(text)
     if found:
         return _guide_turn(ctx, found, request_id, text)
-    tools, chooser, elapsed, start = choose_plan(
+    context = memory.planner_context(c, conversation["id"])
+    if not ctx.references and not ctx.unknown and memory.points_at_unseen(text, context):
+        return _ask_which(ctx, text, request_id)
+    tools, chooser, elapsed, start, targets = plan_turn(
         text,
         extract,
         model=ctx.reply_model,
@@ -534,6 +625,7 @@ def _message(
         staff_id=conversation["actor"],
         has_target=bool(ctx.references),
         selected=bool(conversation["selected_case_id"]),
+        context=context,
     )
     ctx.explicit = start  # decided by code from the person's words, never by a model alone
     steps = [
@@ -588,8 +680,12 @@ def _message(
         new, said = _run_tool(ctx, name)
         budget.specialist_called()
         ran.append(name)
-        if name.startswith("draft_") and "investigate_case" in ran and not new:
-            said = "The investigation is still running; ask again once it finishes and I will draft it."
+        if (
+            name.startswith("draft_")
+            and ("investigate_case" in ran or "prepare_batch" in ran)
+            and not new
+        ):
+            said = "The checks are still running; ask again once they finish and I will draft it."
         specialist = specialists.for_tool(name)
         step = {
             "who": specialist.name,
@@ -667,6 +763,25 @@ def _message(
         note = card.get("policy_note")
         if note and note not in texts:
             texts.append(note)
+    # One-tap offers: from the order numbers in the person's own words after a refusal (no model), else the
+    # validated targets the planner named, such as "the other two".
+    numbers = (
+        [
+            _short(_order(c, case_id))
+            for order in ctx.references
+            for case_id in ctx.cases_for(order)
+        ][:MAX_TARGETS]
+        if chooser == "refused"
+        else targets
+    )
+    chips = list(
+        dict.fromkeys(
+            [
+                *offers(ctx, numbers, cards),
+                *(fallback_chips if fallback_kind else suggestions(cards)),
+            ]
+        )
+    )[:4]
     result = {
         "intent": "copilot",
         "text": " ".join(texts) or None,
@@ -682,7 +797,7 @@ def _message(
         "listed_orders": memory.listed_orders(cards),
         "focus_order": next((card["order"] for card in cards if card.get("case_id")), None),
         **({"grounding": record} if record else {}),
-        "suggestions": fallback_chips if fallback_kind else suggestions(cards),
+        "suggestions": chips,
         **({"guide": fallback_kind} if fallback_kind else {}),
         "selected_case_id": ctx.conversation["selected_case_id"],
     }
