@@ -1334,6 +1334,12 @@ Passes serially
   "Bedrock unavailable" carry no provider code, cause unknown. Earlier runs are kept as `dev-first-no-error-capture.jsonl`,
   `dev-second-evidence-adapter.jsonl`, `dev-third-incomplete-error-capture.jsonl` (superseded, not used in the report). Reply reserve stays 3 s
   (measured reply p95: 2.5 s Micro/Lite, 1.3 s Nova 2 Lite, 1.5 s Devstral). Resume: part D.
+- **M19-C review items 2-4 DONE.** (2) The report's recommended list is now the configured defaults: forced tool use needs better parsing, more verified
+  replies and no worse routing, unless prompt JSON is unusable (under 90% usable calls, as for Nova Lite); a test compares the list with `STRUCTURED_BY_MODEL`
+  and `LOOP_MODE_BY_MODEL`. (3) Devstral's forced-tool calls are Unsupported (the gateway object had no failure state before its first request, so my
+  harness had lost the error; rerun at $0, earlier records kept as `dev-devstral-forced-before-fix.jsonl`); the 31 Nova Lite failures carry `ModelErrorException`
+  (the code was recorded, I had misread it as missing). (4) Public caps fit: Devstral about 426 turns a day at the mean, 213 at the dearest turn, 4,258 a month
+  (the $5 monthly cap binds, about 137 a day); table generated in `docs/evaluation.md`. Part D decides the Copilot default model by a rule written before the run.
 - **Approval policy wording and activation minimum DONE (PR below).** Labels only: Manual / Test run (no actions) / Automatic (FR: Manuel / Test (aucune action) /
   Automatique); code, API and audit keep off/shadow/on. Automatic without an override needs `COMMERCE_POLICY_MIN_REVIEWED` reviewed test-run cases
   (default 50, operator setting only, no panel control) and 0 unsafe; the override with a recorded reason is unchanged. The panel shows
