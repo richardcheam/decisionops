@@ -84,9 +84,9 @@ test('customer Lyon report reaches the same staff case and original conversation
     await copilotLogin(staff);
     if (compactDemo) {
       await staff.getByRole('button', { name: 'What needs my attention today?' }).click();
+      // The compact demo has three open cases: a lost parcel (Camille's), a late one and an evidence conflict.
       const open = staff.getByRole('region', { name: 'Open exceptions' });
-      await expect(open).toContainText('FR-10482');
-      await expect(open).toContainText('FR-10486');
+      for (const group of ['Lost', 'Late', 'Evidence conflict']) await expect(open).toContainText(group);
       await expect(open).toContainText('FR-10479');
       await customer.getByRole('button', { name: 'My orders', exact: true }).click();
       const orders = customer.getByRole('region', { name: 'Your orders' });
@@ -334,6 +334,9 @@ test('a staff reply reaches Camille in the original conversation without reloadi
     const report = await customerAsk(customer, 'My parcel never arrived');
     expect(report.case_id).toBeTruthy();
     await copilotLogin(staff);
+    // A draft is written from an investigated case, so the staff member investigates first.
+    await copilotSend(staff, 'Investigate FR-10482');
+    await expect(staff.getByRole('region', { name: 'Proposal FR-10482' })).toBeVisible({ timeout: 60_000 });
     await copilotSend(staff, 'Draft the customer reply for FR-10482');
     const draft = staff.getByRole('region', { name: 'Reply FR-10482' });
     await expect(draft).toBeVisible({ timeout: 30_000 });
