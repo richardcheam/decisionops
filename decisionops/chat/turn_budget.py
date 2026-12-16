@@ -11,8 +11,10 @@ from time import monotonic
 
 MAX_CALLS = 4
 MAX_USD = 0.01  # per turn, for the router, the follow-up questions and the reply together
-REPLY_RESERVE_USD = 0.002  # kept back so the reply can always be written
 DEADLINE_SECONDS = 20.0
+# Time kept back for the reply: a follow-up read is skipped when less than this is left. It is the p95
+# latency of the reply call measured in `results/m19-c-models/` (set from that run, see docs/evaluation.md).
+REPLY_RESERVE_SECONDS = 3.0
 LOOP_OUTPUT_TOKENS = 60
 REPLY_OUTPUT_TOKENS = 300
 
@@ -39,9 +41,11 @@ class TurnBudget:
         max_calls=MAX_CALLS,
         max_usd=MAX_USD,
         deadline=DEADLINE_SECONDS,
+        reply_reserve=REPLY_RESERVE_SECONDS,
         clock=monotonic,
     ):
         self.max_calls, self.max_usd, self.deadline = max_calls, max_usd, deadline
+        self.reply_reserve = reply_reserve
         self.clock, self.started = clock, clock()
         self.calls = 0
         self.spent = 0.0
@@ -56,11 +60,12 @@ class TurnBudget:
     def time_left(self):
         return self.deadline - (self.clock() - self.started)
 
-    def can_call_specialist(self):
+    def can_call_specialist(self, follow_up=False):
+        """A follow-up must leave the reply its time; the first plan only needs the deadline not to have passed."""
         if self.calls >= self.max_calls:
             self.stopped = self.stopped or "calls"
             return False
-        if self.time_left() <= 0:
+        if self.time_left() <= (self.reply_reserve if follow_up else 0):
             self.stopped = self.stopped or "time"
             return False
         return True
@@ -69,10 +74,10 @@ class TurnBudget:
         """Whether one more follow-up question fits, leaving room for the reply."""
         cost = self.estimate(payload_chars, output_tokens)
         reserve = self.estimate(2000, REPLY_OUTPUT_TOKENS)
-        if self.spent + cost + max(reserve, REPLY_RESERVE_USD * 0) > self.max_usd:
+        if self.spent + cost + reserve > self.max_usd:
             self.stopped = self.stopped or "cost"
             return False
-        if self.time_left() <= 0:
+        if self.time_left() <= self.reply_reserve:
             self.stopped = self.stopped or "time"
             return False
         return True

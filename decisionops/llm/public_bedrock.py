@@ -6,6 +6,7 @@ from functools import lru_cache
 import json
 import os
 from pathlib import Path
+from time import sleep
 
 from decisionops.llm.model import ChatModel
 from decisionops.llm.public_budget import PublicModelBudget
@@ -82,6 +83,30 @@ def attributed(run_id, step):
         ATTRIBUTION.reset(token)
 
 
+THROTTLE_BACKOFF = (0.4, 1.2)  # seconds before each of at most two retries of a throttled call
+TOOL_NAMES = {"decisionops_extraction"}
+
+
+def forced_tool(config):
+    """True only for one tool with an object schema, which the model is forced to call."""
+    if not isinstance(config, dict) or set(config) != {"tools", "toolChoice"}:
+        return False
+    tools = config["tools"]
+    if not isinstance(tools, list) or len(tools) != 1 or set(tools[0]) != {"toolSpec"}:
+        return False
+    spec = tools[0]["toolSpec"]
+    if not isinstance(spec, dict) or set(spec) - {"name", "description", "inputSchema"}:
+        return False
+    name = spec.get("name")
+    schema = spec.get("inputSchema")
+    return (
+        name in TOOL_NAMES
+        and isinstance(schema, dict)
+        and set(schema) == {"json"}
+        and config["toolChoice"] == {"tool": {"name": name}}
+    )
+
+
 class MeteredClient:
     """Expose only the two operations used by these adapters."""
 
@@ -89,9 +114,33 @@ class MeteredClient:
         self.client = client
         self.ledger = ledger
         self.prices = prices
+        self.retries = (
+            0  # throttled calls that were tried again (counted apart from the calls themselves)
+        )
+        self.failure = (
+            None  # why the last call failed: throttling, timeout, access, validation or other
+        )
+
+    def _attempt(self, invoke):
+        from botocore.exceptions import ClientError
+
+        for delay in (*THROTTLE_BACKOFF, None):
+            try:
+                return invoke()
+            except ClientError as error:
+                code = error.response.get("Error", {}).get("Code")
+                if code != "ThrottlingException" or delay is None:
+                    raise
+                self.retries += 1
+                sleep(delay)
 
     def _invoke(self, model, maximum_output, invoke, usage):
-        from botocore.exceptions import BotoCoreError, ClientError
+        from botocore.exceptions import (
+            BotoCoreError,
+            ClientError,
+            ConnectTimeoutError,
+            ReadTimeoutError,
+        )
         from sqlalchemy.exc import SQLAlchemyError
 
         maximum_input = self.prices["models"][model]["max_input_tokens"]
@@ -102,9 +151,17 @@ class MeteredClient:
             )
         except SQLAlchemyError:
             raise ValueError("Public model budget unavailable") from None
+        self.failure = self.failure_code = None
         try:
-            result = invoke()
+            result = self._attempt(invoke)
         except ClientError as error:
+            code = error.response.get("Error", {}).get("Code")
+            self.failure = {
+                "ThrottlingException": "throttling",
+                "AccessDeniedException": "access",
+                "ValidationException": "validation",
+            }.get(code, "other")
+            self.failure_code = code
             if error.response.get("Error", {}).get("Code") in {
                 "AccessDeniedException",
                 "ResourceNotFoundException",
@@ -118,7 +175,14 @@ class MeteredClient:
             else:
                 self._unavailable(reservation)
             raise ValueError("Bedrock unavailable") from None
-        except (BotoCoreError, OSError, ValueError):
+        except (BotoCoreError, OSError, ValueError) as error:
+            self.failure = (
+                "timeout"
+                if isinstance(error, (TimeoutError, ConnectTimeoutError, ReadTimeoutError))
+                or "timed out" in str(error).lower()
+                else "other"
+            )
+            self.failure_code = type(error).__name__
             self._unavailable(reservation)
             raise ValueError("Bedrock unavailable") from None
         try:
@@ -145,8 +209,10 @@ class MeteredClient:
         maximum = inferenceConfig["maxTokens"]
         if type(maximum) is not int or not 1 <= maximum <= 512:
             raise ValueError("Unbounded public output")
-        if set(request) - {"messages", "system", "additionalModelRequestFields"} or request.get(
-            "additionalModelRequestFields"
+        if (
+            set(request) - {"messages", "system", "additionalModelRequestFields", "toolConfig"}
+            or request.get("additionalModelRequestFields")
+            or ("toolConfig" in request and not forced_tool(request["toolConfig"]))
         ):
             raise ValueError("Unsupported public inference options")
         return self._invoke(
