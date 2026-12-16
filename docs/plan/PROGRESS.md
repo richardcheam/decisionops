@@ -1398,3 +1398,11 @@ Passes serially
   The photo-read flake is now 2 failures in about 8 live runs; both passed on rerun. Next step if it recurs: log the error message (sanitised, truncated) in the `photo_read_failed` line.
   The Claude Desktop guide is marked untested in the README and `docs/mcp-clients.md`. The carrier/photo conflict card is covered by `test_fr_10508_is_a_customer_photo_against_the_carriers_proof_of_delivery`
   and `photo-text.spec.ts` (no new test needed). Disk on this Mac was down to 1.2 GiB: I removed my own build cache, the two rehearsal images and old run logs (about 2.7 GB); Docker volumes untouched.
+
+- M19 photo-read flake, follow-up (16 Dec 2026, `roadmap/m19-photo-error-log`): `photo_read_failed` now logs the exception message (one line, 200 characters at most; never the image or the model's reply), with `tests/test_photo_read_log.py`.
+  Two more live gates on the code of `fa7a08c` plus that log line, both passed: run 3 story 87 s, 34/34 model answers, 0 fallbacks, $0.023526, MCP 17 s, webhook 7 s, 0 failed photo reads;
+  run 4 story 70 s, 34/34, 0 fallbacks, $0.021031, MCP 17 s, webhook 6 s, and one failed signature read: `ValueError: Bedrock unavailable`, retried after 60 s and read. That is the likely cause of the failure in
+  run 1 of the earlier gate: a throttled or unavailable vision call is retried after 60 s, then 120 s, and the story waits 120 s for the label. Langfuse for each window (bounded): 0 problems, 5 of 5 Copilot turns,
+  one session each (a first check of run 4 seconds after the run showed one trace without a single root; it was gone on the re-check, so it was ingestion lag). Files in `results/m19-final-gate/`.
+  Overall photo-read gate failures: 1 in 4 runs of this code (0 in 2 since the log line). Not changed: the retry delays and the story's 120 s wait.
+  CI note: `commerce.yml` does not log in to Docker Hub (only `production.yml` logs in to ghcr.io with `GHCR_TOKEN`); Docker Hub rate limits hit the `pgvector` service pull on `main` after PR #78.

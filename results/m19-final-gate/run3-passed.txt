@@ -1,0 +1,71 @@
+sha256:b80bfa88bf52079a7fc019edcb6b55065141608b51731c0482bf316ac85e6d84
+runtime config ok: model_costs.toml, platforms.toml
+
+> decisionops-commerce-workspace@0.1.0 build
+> tsc --noEmit && vite build
+
+You are using Node.js 20.17.0. Vite requires Node.js version 20.19+ or 22.12+. Please upgrade your Node.js version.
+vite v7.3.7 building client environment for production...
+transforming...
+✓ 50 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                       0.57 kB │ gzip:  0.34 kB
+dist/assets/jetbrains-mono-cyrillic-ext-wght-normal-EocZY2iu.woff2    2.03 kB
+dist/assets/jetbrains-mono-vietnamese-wght-normal-Bt-aOZkq.woff2      7.50 kB
+dist/assets/jetbrains-mono-greek-wght-normal-Bw9x6K1M.woff2           9.00 kB
+dist/assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2              10.25 kB
+dist/assets/inter-tight-vietnamese-wght-normal-TKKdAiBA.woff2        10.48 kB
+dist/assets/inter-greek-ext-wght-normal-DlzME5K_.woff2               11.23 kB
+dist/assets/inter-tight-greek-ext-wght-normal-DQgQPNk4.woff2         11.70 kB
+dist/assets/jetbrains-mono-cyrillic-wght-normal-D73BlboJ.woff2       12.11 kB
+dist/assets/jetbrains-mono-latin-ext-wght-normal-DBQx-q_a.woff2      15.20 kB
+dist/assets/inter-tight-cyrillic-wght-normal-BS41q_Tv.woff2          17.00 kB
+dist/assets/inter-cyrillic-wght-normal-DqGufNeO.woff2                18.75 kB
+dist/assets/inter-greek-wght-normal-CkhJZR-_.woff2                   19.00 kB
+dist/assets/inter-tight-greek-wght-normal-sS1B39LI.woff2             22.19 kB
+dist/assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2            25.96 kB
+dist/assets/inter-tight-cyrillic-ext-wght-normal-okcGN4Nq.woff2      26.66 kB
+dist/assets/jetbrains-mono-latin-wght-normal-B9CIFXIH.woff2          40.40 kB
+dist/assets/inter-tight-latin-wght-normal-DX-nOvPD.woff2             44.87 kB
+dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2                   48.26 kB
+dist/assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2               85.07 kB
+dist/assets/inter-tight-latin-ext-wght-normal-B4u9PlvR.woff2         89.80 kB
+dist/assets/index-geD225pL.css                                       82.97 kB │ gzip: 15.52 kB
+dist/assets/index-B-aoBpWw.js                                       314.66 kB │ gzip: 96.34 kB
+✓ built in 895ms
+
+Running 1 test using 1 worker
+
+{"batch_steps":["Approve all 3","Confirm and create all 3","Check the missing conditions"]}
+{"story_seconds":87}
+  ✓  1 copilot-story/story.spec.ts:8:1 › the demo story runs end to end in /copilot (1.5m)
+
+  1 passed (1.5m)
+{"step": "key issued by a manager", "key_id": "KEY-a2b03394", "scope": "investigate"}
+{"step": "tools offered", "tools": ["get_attention_summary", "get_case", "explain_conflict", "draft_customer_reply", "draft_carrier_claim", "search_policy", "investigate_case", "prepare_batch"]}
+{"step": "what needs my attention", "total": 12, "groups": [{"label": "Lost", "count": 7}, {"label": "Late", "count": 2}, {"label": "Not received", "count": 2}, {"label": "Evidence conflict", "count": 1}]}
+{"step": "investigate FR-10501", "status": "started"}
+{"step": "proposal ready", "order": "FR-10501", "action": "replace", "link_host": "http://127.0.0.1:8159", "seconds": 10}
+
+Running 1 test using 1 worker
+
+  ✓  1 agent-story/approval-link.spec.ts:11:1 › an approver approves from the one-time link, in a browser (1.8s)
+
+  1 passed (3.1s)
+{"step": "approved by an approver from the link"}
+{"step": "confirmed by a person (a separate action)"}
+{"step": "resolved", "order": "FR-10501", "status": "executed", "seconds": 17}
+{"step": "webhook configured by a manager", "auto_investigate": true}
+{"step": "helpdesk message: parcel never arrived", "status": "case_updated", "investigation": "started"}
+{"step": "helpdesk message: damaged, with a deadline", "status": "needs_triage", "claim": "damaged", "deadline": "avant vendredi", "investigation": "waiting_for_a_person"}
+{"step": "helpdesk message: unrelated", "status": "declined", "topic": "opening_hours"}
+{"webhook": "case.opened", "data": {"data": {"case_id": "CASE-5d5ee7b29e3d45c28a73273686603842", "order": "#FR-10502", "shipment_id": "PARCEL-LOST-2", "source": "helpdesk"}, "event": "case.opened", "id": "983c8f5d9b904e1e9189c28d13c9884e", "occurred_at": "2026-12-16T21:18:48.829080+00:00", "store": "demo-store"}}
+{"webhook": "case.needs_triage", "data": {"data": {"case_id": "CASE-1739f1e33c6e40fc848f21f5bb75ba7b", "claim_type": "damaged", "closed_case": false, "deadline": "avant vendredi", "order": "#FR-10513", "photos": 0, "shipment_id": "PARCEL-REGULAR-1", "urgent": true}, "event": "case.needs_triage", "id": "b7f68f04baa74ab6a63e8b65d434dbf1", "occurred_at": "2026-12-16T21:18:49.174387+00:00", "store": "demo-store"}}
+{"webhook": "case.opened", "data": {"data": {"case_id": "CASE-1739f1e33c6e40fc848f21f5bb75ba7b", "order": "FR-10513", "source": "sweep_or_intake"}, "event": "case.opened", "id": "520b9ee9160842f3a52a2ae8d8991a73", "occurred_at": "2026-12-16T21:18:49.450634+00:00", "store": "demo-store"}}
+{"webhook": "proposal.ready", "data": {"data": {"approval_link": "http://127.0.0.1:8159/api/approval-links/e55b7dd11fef5bdccdfae384dada1dff.3SlqRi7tRcATh8l18Heo29fZT0B2TOidVWzP6swgUk8", "case_id": "CASE-5d5ee7b29e3d45c28a73273686603842", "content_hash": "12f7a37a5a1c8b90078d5c6ec9b2e30c0101e8f7de0555d84614c0789f8f607b", "generation": 1, "order": "FR-10502", "proposal_id": "PROP-4e7de9cea5fd435a9f3c7c72004008e8"}, "event": "proposal.ready", "id": "66af7ed487964ea2b80962fb161472d8", "occurred_at": "2026-12-16T21:18:53.572042+00:00", "store": "demo-store"}}
+{"webhook": "customer_reply.drafted", "data": {"data": {"case_id": "CASE-5d5ee7b29e3d45c28a73273686603842", "order": "FR-10502", "source": "fixed template", "text": "Our team has reviewed your report and is checking the next steps for your delivery."}, "event": "customer_reply.drafted", "id": "c7d5fab1062940f48d1bdfff763cdb9f", "occurred_at": "2026-12-16T21:18:54.083870+00:00", "store": "demo-store"}}
+{"step": "webhooks received", "events": ["case.needs_triage", "case.opened", "customer_reply.drafted", "proposal.ready"]}
+{"mcp_story": {"seconds": 17, "tools": ["get_attention_summary", "get_case", "explain_conflict", "draft_customer_reply", "draft_carrier_claim", "search_policy", "investigate_case", "prepare_batch"], "operation": "OP-be8bd701495d402baab50e751cd787ae"}, "webhook_story": {"seconds": 7, "events": 5}, "operations": 1, "claims": 0, "investigation_actors": ["mcp:KEY-a2b03394", "webhook:ik_1dd3b4adeb67"], "specialist_decisions": 10, "model_answers": 10, "fallback_decisions": 0, "spent_usd": "0.006166"}
+{"browser": "passed", "operations": 4, "claims": 1, "specialist_decisions": 34, "model_answers": 34, "fallback_decisions": 0, "spent_usd": "0.023526"}
+EXIT=0
