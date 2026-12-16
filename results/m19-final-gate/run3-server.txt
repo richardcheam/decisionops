@@ -1,0 +1,86 @@
+{"event": "worker_started", "lease_seconds": 30}
+INFO:     Started server process [51433]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8158 (Press CTRL+C to quit)
+INFO:     127.0.0.1:54013 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54019 - "GET /copilot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54019 - "GET /assets/index-B-aoBpWw.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54020 - "GET /assets/index-geD225pL.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54019 - "GET /demo-api/session HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:54021 - "GET /api/copilot/context HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "POST /api/conversations HTTP/1.1" 201 Created
+INFO:     127.0.0.1:54021 - "POST /api/conversations/CHAT-063b6977e35e4e34ae6ea062b4a2bb21/copilot HTTP/1.1" 200 OK
+Reply rejected by the fact check: ['number 2026']
+INFO:     127.0.0.1:54021 - "POST /api/conversations/CHAT-063b6977e35e4e34ae6ea062b4a2bb21/copilot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/cases/CASE-d84fbeb4a13747c6bc88497d21f60394 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/cases/CASE-d84fbeb4a13747c6bc88497d21f60394 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/cases/CASE-d84fbeb4a13747c6bc88497d21f60394 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/cases/CASE-d84fbeb4a13747c6bc88497d21f60394 HTTP/1.1" 200 OK
+{"event": "specialists", "state": "proposed", "run_id": "ARUN-27c010a85c334406ac99f201ef1ce967"}
+INFO:     127.0.0.1:54021 - "GET /api/copilot/cases/CASE-d84fbeb4a13747c6bc88497d21f60394 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "POST /api/cases/CASE-d84fbeb4a13747c6bc88497d21f60394/review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/cases/CASE-d84fbeb4a13747c6bc88497d21f60394 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "POST /api/cases/CASE-d84fbeb4a13747c6bc88497d21f60394/execute HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:54021 - "GET /api/copilot/cases/CASE-d84fbeb4a13747c6bc88497d21f60394 HTTP/1.1" 200 OK
+{"case_id": "CASE-d84fbeb4a13747c6bc88497d21f60394", "event": "job_result", "job_id": "JOB-8e397bf122e84893bdb70dcf5481f51c", "phase": "verified"}
+INFO:     127.0.0.1:54021 - "GET /api/copilot/cases/CASE-d84fbeb4a13747c6bc88497d21f60394 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "POST /api/conversations/CHAT-063b6977e35e4e34ae6ea062b4a2bb21/copilot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+{"event": "specialists", "state": "proposed", "run_id": "ARUN-d0fce10aeb544d5dbda540627870018c"}
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+{"event": "specialists", "state": "proposed", "run_id": "ARUN-9417639222fe45cca3fa29b1219b50bf"}
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+{"event": "specialists", "state": "proposed", "run_id": "ARUN-a43985f62c504d368ab3481004afd0d6"}
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+{"event": "specialists", "state": "review", "run_id": "ARUN-cbdb53bd49cf4e2d9cb4518e5526e43b"}
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+{"event": "specialists", "state": "blocker_reported", "run_id": "ARUN-8ec8bd33014547328cad3c3b7d8daa9f"}
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+{"event": "specialists", "state": "blocker_reported", "run_id": "ARUN-504e5ddc1e434a1c8437ea8e51b41ae1"}
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "POST /api/cases/CASE-f84e7edbbbf44ea4aa2d8764d7d56eaf/review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "POST /api/cases/CASE-6bcf34726d0649ad9de3ac7c15dd817f/review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "POST /api/cases/CASE-9f60f6b61a5d4e368744b4cecd296602/review HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "POST /api/cases/CASE-f84e7edbbbf44ea4aa2d8764d7d56eaf/execute HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:54021 - "POST /api/cases/CASE-6bcf34726d0649ad9de3ac7c15dd817f/execute HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:54021 - "POST /api/cases/CASE-9f60f6b61a5d4e368744b4cecd296602/execute HTTP/1.1" 202 Accepted
+{"case_id": "CASE-f84e7edbbbf44ea4aa2d8764d7d56eaf", "event": "job_result", "job_id": "JOB-2d7cd27bf0834817ac8e4e306166ff84", "phase": "verified"}
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+{"case_id": "CASE-6bcf34726d0649ad9de3ac7c15dd817f", "event": "job_result", "job_id": "JOB-0283ef9ce1274858969241787e8e5fed", "phase": "verified"}
+{"case_id": "CASE-9f60f6b61a5d4e368744b4cecd296602", "event": "job_result", "job_id": "JOB-49ebe4f02221496fbe1fc50a8aeed013", "phase": "verified"}
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "POST /api/copilot/cases/CASE-9ed1fddd798544d5b2f069796b66b880/check-missing HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+{"event": "step", "state": "review", "run_id": "ARUN-abc799edb6a648b1a96c233e8c94c495", "call_id": "AREC-d2ee48bcd0434bdfa723c857dd6a40d2"}
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "GET /api/copilot/batches/BATCH-2acc79a70097433d9aad1a87465c17dd HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "POST /api/conversations/CHAT-063b6977e35e4e34ae6ea062b4a2bb21/copilot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "POST /api/cases/CASE-f64cdef0d6094b6f9e52f6de06155259/ask-customer-photo HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "POST /api/conversations/CHAT-063b6977e35e4e34ae6ea062b4a2bb21/copilot HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "POST /api/cases/CASE-f64cdef0d6094b6f9e52f6de06155259/customer-replies HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54021 - "POST /api/cases/CASE-d84fbeb4a13747c6bc88497d21f60394/carrier-claim HTTP/1.1" 200 OK
+{"event": "worker_stopped"}
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [51433]
