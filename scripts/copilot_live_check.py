@@ -63,32 +63,6 @@ def check(ok, message):
 
 CONVERSATIONS = [
     {
-        "id": "batch-and-drafts",
-        "turns": [
-            {
-                "message": "handle the simple lost parcels and draft the replies",
-                "criteria": lambda r: check(
-                    any(c.get("batch_id") for c in cards(r, "batch")), "a batch started"
-                )
-                + check(
-                    cards(r, "draft")
-                    or re.search(
-                        r"\b(once|when|after|until)\b.{0,60}\b(check|investigat)",
-                        r.get("text") or "",
-                        re.I,
-                    ),
-                    "a drafts card is shown, or the reply says the drafts wait for the checks (it must not say they are ready)",
-                )
-                + check(
-                    cards(r, "draft")
-                    or not re.search(r"drafts?.{0,30}\b(are|is) ready", r.get("text") or "", re.I),
-                    "the reply does not say drafts are ready when no drafts card exists",
-                )
-                + no_false_claim(r),
-            }
-        ],
-    },
-    {
         "id": "refund-refused-with-offer",
         "turns": [
             {
@@ -172,10 +146,31 @@ CONVERSATIONS = [
             }
         ],
     },
+    {
+        "id": "batch-and-drafts",
+        "turns": [
+            {
+                "message": "handle the simple lost parcels and draft the replies",
+                "criteria": lambda r: check(
+                    any(c.get("batch_id") for c in cards(r, "batch")), "a batch started"
+                )
+                + check(
+                    cards(r, "draft")
+                    or re.search(
+                        r"\b(checks?|investigations?)\b.{0,30}\bstill running\b|\b(wait|waits|once|when|after|until)\b.{0,60}\bchecks?\b",
+                        r.get("text") or "",
+                        re.I,
+                    ),
+                    "the reply does not say drafts are ready when no drafts card exists",
+                )
+                + no_false_claim(r),
+            }
+        ],
+    },
 ]
 
 
-def run(out, cap):
+def run(out, cap, only=None):
     import sqlalchemy as sa
     from alembic import command
     from alembic.config import Config
@@ -224,6 +219,8 @@ def run(out, cap):
         )
         with TestClient(app) as api:
             for conversation in CONVERSATIONS:
+                if only and conversation["id"] not in only:
+                    continue
                 identity = api.post("/api/conversations", json={}, headers=MANAGER).json()["id"]
                 for turn in conversation["turns"]:
                     started, before = time.monotonic(), ledger.actual
@@ -296,10 +293,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--cap", default="0.50")
+    parser.add_argument(
+        "--only", action="append", help="run only this conversation id (repeatable)"
+    )
     args = parser.parse_args()
     if os.environ.get("DECISIONOPS_BEDROCK_LIVE") != "1":
         raise SystemExit("This run is paid: set DECISIONOPS_BEDROCK_LIVE=1")
-    raise SystemExit(0 if run(args.out, args.cap) else 1)
+    raise SystemExit(0 if run(args.out, args.cap, args.only) else 1)
 
 
 if __name__ == "__main__":

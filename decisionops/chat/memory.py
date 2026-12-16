@@ -88,3 +88,67 @@ def resolve(text, memory):
             if len(turn["listed"]) == 1:
                 return turn["listed"][0]
     return None
+
+
+CONTEXT_MESSAGE_CHARS = 160
+CONTEXT_ORDERS = 8
+
+
+def planner_context(c, conversation_id, turns=TURNS + 1):
+    """What the planner may see besides the new message: the staff's own last messages and the orders on screen.
+
+    Built here from the stored turns, never taken from the client. Only the staff's own words (cut short)
+    and system labels travel: order number, kind and status. A card's text, a finding or anything a customer
+    wrote is never passed on, so the planner cannot be steered by it. It is for routing only: every fact in
+    the reply is still read again by a tool in this turn.
+    """
+    rows = c.execute(
+        sa.select(db.conversation_messages.c.message, db.conversation_messages.c.response)
+        .where(db.conversation_messages.c.conversation_id == conversation_id)
+        .order_by(db.conversation_messages.c.created_at.desc())
+        .limit(turns)
+    ).all()
+    messages, orders = [], {}
+    for message, response in rows:
+        messages.append((message or "")[:CONTEXT_MESSAGE_CHARS])
+        response = response or {}
+        for card in response.get("cards") or []:
+            for case in card.get("cases") or []:  # the queue card: order, kind, status
+                if case.get("order") and case["order"] not in orders:
+                    orders[case["order"]] = {
+                        "order": case["order"],
+                        "kind": case.get("kind"),
+                        "status": case.get("status"),
+                    }
+            if card.get("order") and card["order"] not in orders:
+                orders[card["order"]] = {
+                    "order": card["order"],
+                    "kind": None,
+                    "status": card.get("state") or card.get("status"),
+                }
+        for number in list(response.get("listed_orders") or []) + [response.get("focus_order")]:
+            if number and number not in orders:
+                orders[number] = {"order": number, "kind": None, "status": None}
+    return {
+        "previous_staff_messages": messages,
+        "orders_on_screen": list(orders.values())[:CONTEXT_ORDERS],
+    }
+
+
+# "and the other two?", "the rest", "les autres": a request about orders the message does not name.
+UNSEEN = re.compile(
+    r"\b(?:the )?(?:other|others|remaining|rest)(?: (?:two|three|four|ones|orders|cases|parcels))?\b"
+    r"|\b(?:les )?(?:autres|restants?|restantes?)(?: (?:deux|trois|quatre|commandes|dossiers|colis))?\b"
+)
+
+
+def points_at_unseen(text, context):
+    """True when the words point at orders ("the other two") but fewer than two orders are on screen.
+
+    With the queue on screen the planner can name them. Without it nothing identifies them, so the Copilot
+    asks (fixed wording) instead of letting a model guess which orders are meant.
+    """
+    folded = fold(text)
+    if NUMBER.search(text) or len(folded.split()) > 6 or not UNSEEN.search(folded):
+        return False  # an elliptical follow-up is short; a long question about a policy is not one
+    return len((context or {}).get("orders_on_screen") or []) < 2
