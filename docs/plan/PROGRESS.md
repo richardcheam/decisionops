@@ -1317,3 +1317,8 @@ Passes serially
   (`is_french`). The lexical stage needs two matching terms, so a thin sub-request such as "la politique de remplacement" gets the
   case's own topic from its shipment record ("colis perdu perte confirmée") when an order is in focus. Retrieval itself is unchanged.
   Tests (EN and FR, order + policy, must return a clause id): `tests/test_supervisor.py`; they failed before the fix.
+- **M19-B follow-up (thin policy queries).** With a lost-parcel order in focus, the case topic ("colis perdu perte confirmée") crowded a
+  returns question out of the top three. The topic is now added only when the policy part names no specific policy; a question that
+  names one (return/retour, refund/remboursement, carrier/transporteur, claim, deadline, exchange) gets only a neutral subject word
+  ("colis"/"parcel"). The language also comes from French policy words ("politique", "retour", ...), not only the general check.
+  Tests: "FR-10501, politique de retour" and "FR-10501 return policy" return `replacement.4.1` (fr and en).

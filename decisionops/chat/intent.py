@@ -162,6 +162,29 @@ SPLIT = re.compile(r"\s*(?:[,;]|\b(?:and|et|then|puis|ensuite|plus|also|aussi)\b
 NUMBERS = re.compile(r"\bfr-\d{5}\b|(?<![\w-])\d{5}(?![\w-])", re.I)
 
 
+FRENCH_POLICY_WORDS = re.compile(
+    r"\b(?:politique|retour|remplacement|remboursement|transporteur|colis|perdu|preuves?|regles?|montre|"
+    r"delai|reclamation|echange)\b"
+)
+SPECIFIC_POLICY = re.compile(
+    r"\b(?:return\w*|retour\w*|refund\w*|remboursement\w*|carrier|transporteur|claims?|reclamations?|"
+    r"marketplace|deadline|delai\w*|exchange\w*|echange\w*)\b"
+)
+
+
+def french_policy_question(text):
+    """French by the whole message, including the policy words the general check does not list."""
+    folded = fold(text)
+    if re.search(r"\bin english\b", folded):
+        return False
+    return is_french(folded) or bool(FRENCH_POLICY_WORDS.search(folded))
+
+
+def names_specific_policy(question):
+    """True when the policy part names a topic of its own (returns, refunds, carriers...)."""
+    return bool(SPECIFIC_POLICY.search(fold(question)))
+
+
 def policy_part(text):
     """The part of a multi-part request that is the policy question, without order numbers.
 

@@ -25,8 +25,9 @@ from decisionops.chat.intent import (
     classify,
     decide,
     fold,
-    is_french,
+    french_policy_question,
     mentioned_tools,
+    names_specific_policy,
     policy_part,
 )
 from decisionops.chat.staff import _save, authorized_case, select
@@ -1288,12 +1289,17 @@ def _run_tool(ctx, name):
         if case_id:
             order = _order(c, case_id)
         # Only this specialist's own sub-request, in the language of the whole message.
-        french = is_french(fold(ctx.text)) and not re.search(r"\bin english\b", ctx.text, re.I)
+        french = french_policy_question(ctx.text)
         question = policy_part(ctx.text)
         if case_id and len(re.findall(r"\w{4,}", fold(question))) < 4:
-            # "la politique de remplacement" alone is too thin for the lexical stage (two matching
-            # terms are required). With an order in focus, add that case's own topic, from its record.
-            question += " " + _policy_topic(c, case_id, french)
+            # A thin sub-request ("la politique de remplacement") is too short for the lexical stage, which
+            # needs two matching terms. With an order in focus, code adds words from its own record: the
+            # case's topic, or only a neutral subject word when the question names a specific policy
+            # (returns, refunds, carriers), so the case topic cannot crowd that policy out.
+            if names_specific_policy(question):
+                question += " colis" if french else " parcel"
+            else:
+                question += " " + _policy_topic(c, case_id, french)
         result = StaffReads(c, ctx.store, now=ctx.now).search_policy(
             question, order=order, language="fr" if french else None
         )

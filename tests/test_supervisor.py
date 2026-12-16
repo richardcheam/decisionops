@@ -313,3 +313,36 @@ def test_a_multi_part_request_with_an_order_and_a_policy_returns_a_clause_id(cop
     assert policy[0]["citations"][0]["clause_id"]
     assert [card["type"] for card in reply["cards"]].count("evidence") == 1
     assert "I found no store policy clause" not in (reply["text"] or "")
+
+
+@pytest.mark.parametrize(
+    "message,returns_clause",
+    [
+        ("FR-10501, politique de retour", "demo-store.fr.v100.replacement.4.1"),
+        ("FR-10501 return policy", "demo-store.en.v100.replacement.4.1"),
+    ],
+)
+def test_a_specific_policy_is_not_crowded_out_by_the_case_topic(
+    copilot_app, message, returns_clause
+):
+    """With a lost-parcel order in focus, a returns question still returns the returns clause."""
+    engine, api = copilot_app
+    reply = chat(api, MANAGER)(message)
+    ids = [
+        x["clause_id"]
+        for card in reply["cards"]
+        if card["type"] == "policy"
+        for x in card["citations"]
+    ]
+    assert returns_clause in ids, ids
+
+
+def test_the_policy_question_is_answered_in_the_language_of_the_whole_message():
+    from decisionops.chat.intent import french_policy_question, names_specific_policy
+
+    assert french_policy_question("FR-10501, politique de retour")
+    assert french_policy_question("montre FR-10501 et la politique de remplacement")
+    assert not french_policy_question("FR-10501 return policy")
+    assert not french_policy_question("la politique de retour in english")
+    assert names_specific_policy("politique de retour") and names_specific_policy("refund rules")
+    assert not names_specific_policy("la politique de remplacement")
