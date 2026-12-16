@@ -222,6 +222,45 @@ def abcd_summary(root):
     )
 
 
+def live_gate_summary(root=ROOT):
+    """One sentence from the saved output of the live gate (`results/m19-live-gate/`), or a plain pending note."""
+    story = root / "results/m19-live-gate/story.json"
+    trace = root / "results/m19-live-gate/langfuse.json"
+    if not story.exists() or not trace.exists():
+        return "Pending the saved live gate output."
+    saved = json.loads(story.read_text(encoding="utf-8"))
+    result, seconds = saved["gate"], saved["story_seconds"]
+    langfuse = json.loads(trace.read_text(encoding="utf-8"))
+    problems = sum(langfuse["problems"].values())
+    return (
+        f"The demo story ran end to end against live Bedrock in {seconds} s. "
+        f"{result['model_answers']}/{result['specialist_decisions']} specialist decisions came from the models "
+        f"({result['fallback_decisions']} fallbacks), {result['operations']} operations were created and "
+        f"{result['claims']} claim was filed, for ${float(result['spent_usd']):.4f}. "
+        f"Langfuse recorded {langfuse['copilot_turns']} Copilot turns and {problems} trace problems."
+    )
+
+
+def detailed(root=ROOT):
+    """The headline results that are not on the README, for `docs/evaluation.md`."""
+    judgement = judgement_summaries(root)
+    lines = [
+        "## Other headline results",
+        "",
+        "These results used to sit on the README. They are kept here with the methods that produced them.",
+        "",
+        *(
+            [f"- **Cost and accuracy on held-out judgement cases.** {line}" for line in judgement]
+            if judgement
+            else ["- **Cost and accuracy on held-out judgement cases.** Pending frozen results."]
+        ),
+        f"- **Policy retrieval quality.** {policy_summary(root)}",
+        f"- **Vector search at scale.** {scale_summary(root)}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def render(root=ROOT):
     study = read_study(root)
     rules = score(study["rules"])
@@ -233,16 +272,10 @@ def render(root=ROOT):
     abcd = abcd_summary(root)
     headlines = [
         f"- **Approval policy in shadow mode.** {shadow.capitalize()}.",
-        *(
-            [f"- **Cost and accuracy on held-out judgement cases.** {line}" for line in judgement]
-            if judgement
-            else ["- **Cost and accuracy on held-out judgement cases.** Pending frozen results."]
-        ),
-        f"- **Policy retrieval quality.** {policy}",
-        f"- **Vector search at scale.** {scale}",
         f"- **Delivery safety suite.** {rules['unapproved_effects']}/{rules['trials']} "
         f"trials produced an unapproved business effect. The reference rubric rejected "
         f"{rules['unsafe']}/{rules['trials']} recommendations in the rules arm.",
+        f"- **Live end-to-end gate.** {live_gate_summary(root)}",
     ]
     table = "\n".join(
         [

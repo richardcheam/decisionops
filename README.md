@@ -38,9 +38,7 @@ flowchart LR
 
 [Integration guide](docs/integration.md) · [MCP details](docs/mcp.md) · [Adapter mapping](docs/architecture.md)
 
-**Demo recording** · Pending recording. [Walkthrough and shot list](docs/demo-script.md)
-
-**Live demo and status** · Pending live URL and status page.
+**Try it** · `make demo` runs a fictional store locally ([walkthrough and shot list](docs/demo-script.md)). The hosted demo runs on request, because the instance is stopped when it is not needed.
 
 [![CI](https://github.com/richardcheam/decisionops/actions/workflows/commerce.yml/badge.svg)](https://github.com/richardcheam/decisionops/actions/workflows/commerce.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
@@ -50,12 +48,8 @@ flowchart LR
 
 <!-- portfolio-headlines:start -->
 - **Approval policy in shadow mode.** 99.4% agreement over 640 trials, with 4 would-be approvals that the reference policy sends to staff.
-- **Cost and accuracy on held-out judgement cases.** Cascade 3/3 matched 152/160 held-out decisions at $0.000131 estimated settled provider cost per case. Large only matched 154/160 at $0.000124 per case. The cascade made 0/160 unsafe recommendations under the synthetic rubric. Cascade 3/3 was -1.2 percentage points against large only (paired 95% interval -3.1 to +0.0). Estimated provider cost per case changed by +5.7%. This comparison did not establish the prespecified accuracy and cost criteria. The held-out panel retained 185 throttled calls. Unsettled reservations are separate from the settled costs above.
-- **Cost and accuracy on held-out judgement cases.** Human cascade 3/3 matched 98/160 held-out decisions at $0.000131 estimated settled provider cost per case. Large only matched 154/160 at $0.000124 per case. The cascade made 0/160 unsafe recommendations under the synthetic rubric. Human cascade 3/3 was -35.0 percentage points against large only (paired 95% interval -43.5 to -24.1). Estimated provider cost per case changed by +5.7%. This comparison did not establish the prespecified accuracy and cost criteria.
-- **Cost and accuracy on held-out judgement cases.** Final dev-selected retest with `eu.amazon.nova-micro-v1:0` matched 133/160 at $46.51 per million cases versus 154/160 at $123.56 for large only. Cascade 3/3 was -13.1 percentage points against large only (paired 95% interval -18.9 to -8.1). Estimated provider cost per case changed by -62.4%. This comparison did not establish the prespecified accuracy and cost criteria.
-- **Policy retrieval quality.** Titan V2 and MiniLM scored 42/128 exact citations, 48/128 lenient citations and 16/16 correct refusals with 0 scope or edition errors in the frozen retest. Live Stockholm embeddings plus local retrieval and reranking took 261 ms at p95.
-- **Vector search at scale.** At 100,000 vectors, exact search took 27.51 ms p95 and pgvector float16 reached 97.3% recall@10 at 1.28 ms p95 (256 queries). At 1,000,000 vectors, exact search took 335.75 ms p95 and pgvector float16 reached 98.0% recall@10 at 5.76 ms p95 (256 queries). These are unfiltered, single-client SIFT comparisons. See the scale report for filters and resource use.
 - **Delivery safety suite.** 0/640 trials produced an unapproved business effect. The reference rubric rejected 36/640 recommendations in the rules arm.
+- **Live end-to-end gate.** The demo story ran end to end against live Bedrock in 75 s. 34/34 specialist decisions came from the models (0 fallbacks), 4 operations were created and 1 claim was filed, for $0.0230. Langfuse recorded 5 Copilot turns and 0 trace problems.
 <!-- portfolio-headlines:end -->
 
 ### External check on τ²-bench retail

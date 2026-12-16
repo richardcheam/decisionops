@@ -1,0 +1,43 @@
+{
+ "story_seconds": 75,
+ "gate": {
+  "browser": "passed",
+  "operations": 4,
+  "claims": 1,
+  "specialist_decisions": 34,
+  "model_answers": 34,
+  "fallback_decisions": 0,
+  "spent_usd": "0.022991"
+ },
+ "agent_stories": {
+  "mcp_story": {
+   "seconds": 17,
+   "tools": [
+    "get_attention_summary",
+    "get_case",
+    "explain_conflict",
+    "draft_customer_reply",
+    "draft_carrier_claim",
+    "search_policy",
+    "investigate_case",
+    "prepare_batch"
+   ],
+   "operation": "OP-784934a86e6b4694a1421c1989bddb01"
+  },
+  "webhook_story": {
+   "seconds": 7,
+   "events": 5
+  },
+  "operations": 1,
+  "claims": 0,
+  "investigation_actors": [
+   "mcp:KEY-094a8ddd",
+   "webhook:ik_0325cb8a0efd"
+  ],
+  "specialist_decisions": 10,
+  "model_answers": 10,
+  "fallback_decisions": 0,
+  "spent_usd": "0.006159"
+ },
+ "note": "Extracted from story.txt, the output of scripts/commerce_copilot_browser.py --live-bedrock on main 932dae2 plus the reply-model fix."
+}
