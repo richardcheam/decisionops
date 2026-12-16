@@ -116,6 +116,14 @@ flowchart LR
   reads again, and with nothing to point at the Copilot asks which order.
 - **Every reply** still goes through the grounded-reply verifier (M19-A).
 
+### The Copilot's model chain
+
+The Copilot's own model is Devstral (`mistral.devstral-2-123b` on Bedrock). If a call to it fails for any reason (unavailable, throttled, refused by
+the spend ledger or the turn budget, a reply that does not parse), the same request goes to Nova Micro; if that also fails, the Copilot answers with its
+rules router and fixed wording, as it does with no model at all (`decisionops/chat/fallback.py`). Every answer from any model passes the same fact check, a
+fallback model is never trusted more than the first, and the activity panel says when Nova Micro answered after Devstral failed. Devstral is an owner choice
+(see "Known limitations" under "Copilot model comparison" in `docs/evaluation.md`); the other roles (investigations, the staff assistant) keep their models.
+
 ## Approval policy, detection and recovery
 
 Managers can leave the policy off, observe it in shadow mode, or enable it. People read these as Manual, Test run
