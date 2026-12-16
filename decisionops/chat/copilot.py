@@ -230,7 +230,7 @@ def _follow_up(ctx, extract, text, used, cards, budget):
     if tool not in specialists.LOOP_TOOLS:
         return None  # an action or a start is never a loop step
     # Code decides whether the person's own words ask for it: a model cannot widen the turn on its own.
-    if loop_mode(ctx.model_name) == "gate" and tool not in mentioned_tools(text):
+    if loop_mode(ctx.reply_model) == "gate" and tool not in mentioned_tools(text):
         return None
     if tool in CASE_TOOLS and not (ctx.references or ctx.conversation["selected_case_id"]):
         return None
@@ -241,12 +241,26 @@ def _follow_up(ctx, extract, text, used, cards, budget):
 
 class Context:
     def __init__(
-        self, c, engine, conversation, text, request_id, *, role, mode, model_name, now=None
+        self,
+        c,
+        engine,
+        conversation,
+        text,
+        request_id,
+        *,
+        role,
+        mode,
+        model_name,
+        now=None,
+        reply_model=None,
     ):
         self.c, self.engine, self.conversation = c, engine, conversation
         self.store, self.actor = conversation["store_id"], conversation["actor"]
         self.text, self.request_id, self.role = text, request_id, role
         self.mode, self.model_name, self.now = mode, model_name, now
+        # `model_name` names the model that runs investigations; `reply_model` the one that plans and
+        # words this turn's reply (the chain's first model). They differ with the Devstral chain.
+        self.reply_model = reply_model or model_name
         self.references, self.unknown = resolve_order_references(c, self.store, text)
         self.from_memory = None
         if not self.references and not self.unknown:
@@ -1618,6 +1632,7 @@ def _message(
     now=None,
     progress=None,
     priced_as=None,
+    reply_model=None,
 ):
     previous = (
         c.execute(
@@ -1643,6 +1658,7 @@ def _message(
         mode=mode,
         model_name=model_name,
         now=now,
+        reply_model=reply_model,
     )
     found = None if ctx.references else guide.recognise(text)
     if found:
@@ -1650,7 +1666,7 @@ def _message(
     tools, chooser, elapsed, start = choose_plan(
         text,
         extract,
-        model=model_name,
+        model=ctx.reply_model,
         case_id=conversation["selected_case_id"],
         staff_id=conversation["actor"],
         has_target=bool(ctx.references),
@@ -1663,7 +1679,9 @@ def _message(
             # What this turn is, in plain words: the request it answers and the reads it chose.
             "what": "Your request: "
             + (", ".join(LABELS[t].lower() for t in tools) or "no records needed"),
-            "meta": (model_name or "model") + f" · {elapsed} ms" if chooser == "model" else "rules",
+            "meta": (ctx.reply_model or "model") + f" · {elapsed} ms"
+            if chooser == "model"
+            else "rules",
             "state": "done",
         }
     ]
@@ -1672,7 +1690,7 @@ def _message(
     cards, texts = [], []
     fallback_kind, fallback_chips = None, []
     # `priced_as`: the evaluation drives a fixture investigation (no model) but prices the turn as the model under test.
-    budget = TurnBudget(priced_as or model_name)
+    budget = TurnBudget(priced_as or ctx.reply_model)
     if ctx.unknown:
         texts.append("I could not find that order number in this store.")
         tools = []
@@ -1769,7 +1787,7 @@ def _message(
         case_ids,
         chooser,
         fallback_kind,
-        model_name,
+        ctx.reply_model,
         extract,
         guidance=attached,
     )
