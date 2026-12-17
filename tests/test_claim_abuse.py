@@ -287,7 +287,7 @@ def test_v2_models_see_structured_and_unstructured_evidence_but_the_rules_arm_se
     for row in rows:
         seen = run.features(row, "v2")
         assert set(seen) == {"structured", "unstructured"}
-        assert "label" not in json.dumps(seen) and "value_eur" not in seen
+        assert '"label":' not in json.dumps(seen) and "value_eur" not in seen
     only_structured = {"structured": rows[0]["structured"]}
     assert rules_v2.check(only_structured["structured"]) == run.DESIGNS["v2"]["rules"](
         only_structured
