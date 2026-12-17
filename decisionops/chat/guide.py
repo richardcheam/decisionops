@@ -233,7 +233,13 @@ TOPIC_HELP = {
             "not steered by it. A proposal is handed back as a one-time approval link, and opening "
             "it approves nothing.",
         ],
-        "links": [("MCP clients guide", "mcp-clients.md"), ("MCP reference", "mcp.md")],
+        "links": [
+            (
+                "MCP clients guide",
+                "integration.md#try-the-agent-story-from-an-mcp-client-claude-code-or-claude-desktop",
+            ),
+            ("MCP reference", "integration.md#read-only-staff-mcp-reference"),
+        ],
         "screen": "integrations",
     },
     "approval_policy": {

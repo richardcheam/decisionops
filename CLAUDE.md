@@ -5,5 +5,5 @@ Follow them exactly; they apply to Claude as well as to any other coding agent.
 
 @AGENTS.md
 
-The current milestone is described in `docs/plan/M15_COPILOT.md`, and progress
-is tracked in `docs/plan/PROGRESS.md`.
+Progress is tracked in `docs/plan/PROGRESS.md` (the milestone table and what comes next). The milestone briefs,
+including the queued ones (M18, M19-E), are in `docs/plan/archive/`; `docs/plan/README.md` explains the folder.

@@ -8,8 +8,6 @@ from random import Random
 from statistics import mean
 
 from evals.metrics import bootstrap, quantile
-from evals.policy_retrieval import RESULTS as V1_RESULTS
-from evals.policy_retrieval import read_jsonl
 from evals.policy_v2_eval import (
     DEV_RESULTS,
     LADDER,
@@ -89,26 +87,6 @@ def _table(grouped, *, uncertainty=False):
             for method, points in grouped.items()
             if points
         ],
-    ]
-
-
-def _v1_reference():
-    records = [row for row in read_jsonl(V1_RESULTS) if row["method"] == "lexical"]
-    if not records:
-        raise ValueError("Missing historical v1 lexical baseline records")
-    scores = [
-        f"{sum(row[field] for row in records)}/{len(records)}"
-        for field in ("hit_at_1", "hit_at_3", "citation_correct")
-    ]
-    return [
-        "### Historical v1 baseline",
-        "",
-        "The earlier evaluation used its original corpus and question set. The paired lexical row above replays the same v1 scoring formula over the v2 corpus with the same scope as the other v2 methods.",
-        "",
-        "| Original configuration | n | Hit@1 | Hit@3 | Correct citations |",
-        "|---|---:|---:|---:|---:|",
-        "| " + " | ".join(["V1 lexical", str(len(records)), *scores]) + " |",
-        "",
     ]
 
 
@@ -206,7 +184,6 @@ def render(results_path=RESULTS, *, dev_path=DEV_RESULTS, selection_path=SELECTI
             f"Parent expansion returned verified parent context for {delivered}/{cited} cited clauses. "
             "The parent is available as evidence context. Ranking and the assistant's extractive response use the child clause.",
             "",
-            *_v1_reference(),
             "### Held-out results by question type",
             "",
             "Question groups use the same configurations as the full set. Rewriting applies to follow-ups with an identified prior policy turn.",

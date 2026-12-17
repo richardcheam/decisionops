@@ -22,9 +22,9 @@ externe sur le benchmark de vente au détail τ²-bench.
 [Résultats et limites](evaluation.md)
 
 Pour lancer la boutique fictive, démarrez Docker avec Compose et suivez le
-[guide Ollama](LOCAL_MODEL.md), puis exécutez `make demo`.
+[guide Ollama](development.md#run-with-a-model-on-your-laptop), puis exécutez `make demo`.
 Le [scénario de démonstration](demo-script.md) présente les parcours client
 et équipe dans deux fenêtres.
 
 [Documentation principale](../README.md) · [Architecture](architecture.md) ·
-[Note technique](writeup.md)
+[Note technique](case-study.md)

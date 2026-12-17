@@ -54,7 +54,7 @@ def main():
     ]
     runtime = set().union(*(set(MODULE_NAME.findall(path.read_text())) for path in manifests))
     entry_points = set(runtime)
-    # Owner-run command in docs/public-demo.md builds the optional shared policy index.
+    # Owner-run command in docs/operations.md builds the optional shared policy index.
     entry_points.add("decisionops.store.public_policy")
     for folder in ("scripts", "tests", "migrations", "evals"):
         for path in (ROOT / folder).rglob("*.py"):

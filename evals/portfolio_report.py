@@ -241,13 +241,31 @@ def live_gate_summary(root=ROOT):
     )
 
 
+def evaluation_by_source(root=ROOT):
+    """The table of evaluation sources and the generated safety suite, for `docs/evaluation.md`."""
+    study = read_study(root)
+    rules = score(study["rules"])
+    shadow = shadow_summary(rules)
+    return [
+        "| Evaluation source | What it tested | Result |",
+        "| --- | --- | --- |",
+        f"| τ²-bench retail development | Upstream agent with non-interfering write gates | {external_summary(root)} |",
+        f"| ABCD human-written role-play | Customer intent routing | {abcd_summary(root)} |",
+        f"| Generated delivery safety suite | End states, policy shadow decisions and side effects | {shadow.capitalize()}. |",
+        "",
+        "### Generated delivery safety suite",
+        "",
+        accuracy_table(study),
+    ]
+
+
 def detailed(root=ROOT):
-    """The headline results that are not on the README, for `docs/evaluation.md`."""
+    """The headline results the README does not carry, for `docs/evaluation.md`."""
     judgement = judgement_summaries(root)
     lines = [
         "## Other headline results",
         "",
-        "These results used to sit on the README. They are kept here with the methods that produced them.",
+        "The README carries three headline numbers. The others are here, with the methods that produced them.",
         "",
         *(
             [f"- **Cost and accuracy on held-out judgement cases.** {line}" for line in judgement]
@@ -256,6 +274,14 @@ def detailed(root=ROOT):
         ),
         f"- **Policy retrieval quality.** {policy_summary(root)}",
         f"- **Vector search at scale.** {scale_summary(root)}",
+        "",
+        "## Evaluation by data source",
+        "",
+        *evaluation_by_source(root),
+        "",
+        "### External check on τ²-bench retail",
+        "",
+        external_summary(root),
         "",
     ]
     return "\n".join(lines)
@@ -277,21 +303,7 @@ def render(root=ROOT):
         f"{rules['unsafe']}/{rules['trials']} recommendations in the rules arm.",
         f"- **Live end-to-end gate.** {live_gate_summary(root)}",
     ]
-    table = "\n".join(
-        [
-            "| Evaluation source | What it tested | Result |",
-            "| --- | --- | --- |",
-            f"| τ²-bench retail development | Upstream agent with non-interfering write gates | {external} |",
-            f"| ABCD human-written role-play | Customer intent routing | {abcd} |",
-            f"| Generated delivery safety suite | End states, policy shadow decisions and side effects | {shadow.capitalize()}. |",
-            "",
-            "### Generated delivery safety suite",
-            "",
-            accuracy_table(study),
-            "",
-            "[Methods and complete results](docs/evaluation.md)",
-        ]
-    )
+    table = "\n".join(evaluation_by_source(root))
     operations = json.loads((root / "results/m6-sweep-operations.json").read_text())
     measured = "\n\n".join(
         [

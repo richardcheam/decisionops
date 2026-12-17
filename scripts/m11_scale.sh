@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run as a user with Docker access. See docs/plan/M11_SCALE.md.
+# Run as a user with Docker access. See docs/plan/archive/M11_SCALE.md.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
