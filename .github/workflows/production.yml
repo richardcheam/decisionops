@@ -8,14 +8,8 @@ on:
       action:
         description: Operation to run from main
         type: choice
-        options: [verify, publish, deploy-private-preview]
+        options: [verify, publish]
         default: verify
-      app_digest:
-        description: App digest for private deployment (sha256 followed by 64 hex characters)
-        type: string
-      web_digest:
-        description: Web digest for private deployment (sha256 followed by 64 hex characters)
-        type: string
 
 permissions:
   contents: read
@@ -69,7 +63,7 @@ jobs:
         run: bash deploy/production/rehearse.sh --public
 
   app-gate:
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.DECISIONOPS_PUBLISH_IMAGES == 'true') || (github.event_name == 'workflow_dispatch' && (inputs.action == 'publish' || inputs.action == 'deploy-private-preview')))
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.DECISIONOPS_PUBLISH_IMAGES == 'true') || (github.event_name == 'workflow_dispatch' && inputs.action == 'publish'))
     uses: ./.github/workflows/ci.yml
 
   publish:
@@ -110,63 +104,3 @@ jobs:
             fi
           done
           exit "$inaccessible"
-
-  verify-release-digests:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.action == 'deploy-private-preview'
-    needs: [app-gate]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      packages: read
-    timeout-minutes: 5
-    steps:
-      - name: Match both published digests to the verified commit
-        env:
-          APP_DIGEST: ${{ inputs.app_digest }}
-          WEB_DIGEST: ${{ inputs.web_digest }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          [[ "$APP_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
-          [[ "$WEB_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
-          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          published_digest() {
-            docker buildx imagetools inspect "$registry/$1:$GITHUB_SHA" --format '{{.Manifest.Digest}}'
-          }
-          [[ "$(published_digest app)" == "$APP_DIGEST" ]]
-          [[ "$(published_digest web)" == "$WEB_DIGEST" ]]
-
-  deploy-private-preview:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.action == 'deploy-private-preview'
-    needs: [verify-infrastructure, rehearsal, verify-release-digests]
-    environment: production
-    runs-on: [self-hosted, linux, decisionops-production]
-    timeout-minutes: 15
-    concurrency: decisionops-production-preview
-    steps:
-      - name: Deploy reviewed image digests over SSH
-        env:
-          APP_DIGEST: ${{ inputs.app_digest }}
-          WEB_DIGEST: ${{ inputs.web_digest }}
-          SSH_KEY: ${{ secrets.PREVIEW_SSH_KEY }}
-          SSH_HOST: ${{ secrets.PREVIEW_SSH_HOST }}
-          SSH_KNOWN_HOSTS: ${{ secrets.PREVIEW_SSH_KNOWN_HOSTS }}
-          RUNTIME_ENV: ${{ secrets.PREVIEW_RUNTIME_ENV }}
-        run: |
-          set -euo pipefail
-          umask 077
-          [[ "$APP_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
-          [[ "$WEB_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
-          [[ "$SSH_HOST" =~ ^[a-z][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
-          test -n "$SSH_KEY" && test -n "$SSH_KNOWN_HOSTS" && test -n "$RUNTIME_ENV"
-          ssh_dir=$(mktemp -d)
-          trap 'rm -rf -- "$ssh_dir"' EXIT
-          printf '%s\n' "$SSH_KEY" > "$ssh_dir/key"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
-          printf '%s\n' "$RUNTIME_ENV" |
-            ssh -T -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
-              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
-              "$SSH_HOST" /opt/decisionops/deploy/production/release.sh \
-              --require-sha "$GITHUB_SHA" "$registry/app@$APP_DIGEST" "$registry/web@$WEB_DIGEST"
