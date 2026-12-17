@@ -9,7 +9,7 @@ MCP client such as Claude Code or Claude Desktop, from a helpdesk through a sign
 
 ![The Ops Copilot explaining a conflict between a carrier note, a customer photo and a carrier photo: findings are grouped by source and labelled code-verified or model-read.](docs/assets/copilot.png)
 
-[![CI](https://github.com/richardcheam/decisionops/actions/workflows/commerce.yml/badge.svg)](https://github.com/richardcheam/decisionops/actions/workflows/commerce.yml)
+[![CI](https://github.com/richardcheam/decisionops/actions/workflows/ci.yml/badge.svg)](https://github.com/richardcheam/decisionops/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](pyproject.toml)
 

@@ -35,7 +35,7 @@ def test_webhook_worker_and_secrets_are_wired_without_committing_any():
 
 
 def test_the_image_installs_the_mcp_group_and_the_check_imports_it():
-    dockerfile = (ROOT / "docker/Dockerfile.app").read_text()
+    dockerfile = (ROOT / "deploy/local/Dockerfile.app").read_text()
     assert "--only-group commerce-mcp" in dockerfile
     check = (ROOT / "scripts/verify_image_runtime.py").read_text()
     assert "decisionops.mcp.agent" in check and "webhook_worker" in check

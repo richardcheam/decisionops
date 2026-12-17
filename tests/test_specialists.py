@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from unittest.mock import patch
 
-import test_commerce_adaptive_core as core
+import test_agents_core as core
 
 
 @unittest.skipUnless(

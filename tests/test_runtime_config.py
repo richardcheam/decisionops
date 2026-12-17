@@ -20,11 +20,11 @@ def test_every_config_file_the_source_reads_is_in_the_runtime_list():
 
 
 def test_the_image_copies_every_runtime_config_file():
-    dockerfile = (ROOT / "docker/Dockerfile.app").read_text()
+    dockerfile = (ROOT / "deploy/local/Dockerfile.app").read_text()
     copied = set(re.findall(r"^COPY\s+config/(\S+)\s+\./config/\1\s*$", dockerfile, re.M))
     for name in runtime_config.RUNTIME_CONFIG:
         assert (ROOT / "config" / name).is_file()
-        assert name in copied, f"docker/Dockerfile.app does not copy config/{name}"
+        assert name in copied, f"deploy/local/Dockerfile.app does not copy config/{name}"
 
 
 def test_missing_or_broken_config_is_one_clear_error(tmp_path):

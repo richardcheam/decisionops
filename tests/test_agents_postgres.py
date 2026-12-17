@@ -2,7 +2,7 @@
 
 import os
 import unittest
-import test_commerce_postgres as postgres_fixture
+import test_postgres as postgres_fixture
 
 NOW = postgres_fixture.NOW
 

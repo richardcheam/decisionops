@@ -7,7 +7,7 @@ import unittest
 from decimal import Decimal
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
-import test_commerce_api_accounting as legacy
+import test_api_accounting as legacy
 
 
 @unittest.skipUnless(

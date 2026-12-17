@@ -1,7 +1,7 @@
 """Structured intake keeps clarification durable and files only explicit, owned reports."""
 
-from test_commerce_sweep_seed import sweep as sweep
-from test_commerce_intake import extraction, finding
+from test_sweep_seed import sweep as sweep
+from test_intake import extraction, finding
 
 
 def test_owned_clarification_persists_and_filing_requires_submit(sweep):  # noqa: F811

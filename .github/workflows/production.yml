@@ -8,7 +8,7 @@ on:
       action:
         description: Operation to run from main
         type: choice
-        options: [verify, publish, aws-plan, deploy-private-preview]
+        options: [verify, publish, deploy-private-preview]
         default: verify
       app_digest:
         description: App digest for private deployment (sha256 followed by 64 hex characters)
@@ -30,11 +30,6 @@ jobs:
         with:
           terraform_version: 1.12.2
           terraform_wrapper: false
-      - run: terraform -chdir=infra/terraform fmt -check -recursive
-      - run: terraform -chdir=infra/terraform init -backend=false -input=false -lockfile=readonly
-      - run: terraform -chdir=infra/terraform validate
-      - name: Plan against mock AWS providers
-        run: terraform -chdir=infra/terraform test
       - run: terraform -chdir=infra/terraform/public fmt -check -recursive
       - run: terraform -chdir=infra/terraform/public init -backend=false -input=false -lockfile=readonly
       - run: terraform -chdir=infra/terraform/public validate
@@ -60,7 +55,7 @@ jobs:
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
-      - run: docker build -f docker/Dockerfile.app -t decisionops-rehearsal-app:local .
+      - run: docker build -f deploy/local/Dockerfile.app -t decisionops-rehearsal-app:local .
       - run: docker build -f deploy/production/Dockerfile.web -t decisionops-rehearsal-web:local .
       - run: bash deploy/production/rehearse.sh
       - name: Rehearse the public demo with an exhausted budget
@@ -73,33 +68,9 @@ jobs:
           DECISIONOPS_REHEARSAL_DAILY_USD: '0.50'
         run: bash deploy/production/rehearse.sh --public
 
-  aws-plan:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.action == 'aws-plan' && vars.AWS_PLAN_ROLE_ARN != ''
-    runs-on: ubuntu-24.04
-    needs: [verify-infrastructure]
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v6
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.12.2
-      - uses: aws-actions/configure-aws-credentials@v5
-        with:
-          aws-region: eu-west-3
-          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
-      - run: terraform -chdir=infra/terraform init -backend=false -input=false -lockfile=readonly
-      - name: Read-only fresh-stack plan
-        env:
-          TF_VAR_backup_bucket_name: ${{ vars.AWS_PLAN_BACKUP_BUCKET }}
-          TF_VAR_budget_email: operator@example.invalid
-        run: terraform -chdir=infra/terraform plan -input=false -refresh=false -no-color
-
   app-gate:
     if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.DECISIONOPS_PUBLISH_IMAGES == 'true') || (github.event_name == 'workflow_dispatch' && (inputs.action == 'publish' || inputs.action == 'deploy-private-preview')))
-    uses: ./.github/workflows/commerce.yml
+    uses: ./.github/workflows/ci.yml
 
   publish:
     if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.DECISIONOPS_PUBLISH_IMAGES == 'true') || (github.event_name == 'workflow_dispatch' && inputs.action == 'publish'))
@@ -120,7 +91,7 @@ jobs:
           registry="ghcr.io/${GITHUB_REPOSITORY,,}"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           source_label="org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
-          docker buildx build --push --platform linux/amd64 --label "$source_label" -f docker/Dockerfile.app -t "$registry/app:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/app.json" .
+          docker buildx build --push --platform linux/amd64 --label "$source_label" -f deploy/local/Dockerfile.app -t "$registry/app:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/app.json" .
           docker buildx build --push --platform linux/amd64 --label "$source_label" -f deploy/production/Dockerfile.web -t "$registry/web:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/web.json" .
           printf 'Release commit: `%s`\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           docker logout ghcr.io

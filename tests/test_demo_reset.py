@@ -1,6 +1,6 @@
 """The reset is explicit, approver-only and limited to the fictional store."""
 
-from test_commerce_sweep_seed import sweep as sweep
+from test_sweep_seed import sweep as sweep
 
 
 def test_demo_reset_recreates_one_fresh_sweep(sweep, monkeypatch):  # noqa: F811

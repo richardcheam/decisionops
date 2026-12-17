@@ -130,7 +130,7 @@ in `docs/operations.md`), then confirm the new run is green.
   Check Langfuse afterwards with `scripts/verify_langfuse_traces.py <from-time> --expect-turns N`.
   The `--live-bedrock` gate first builds the app image fresh and checks it can read its runtime config
   (`scripts/verify_image_runtime.py`, also a CI step). Every file the app reads from `config/` must be listed in
-  `decisionops/runtime_config.py` and copied by `docker/Dockerfile.app`; a test keeps these in step.
+  `decisionops/runtime_config.py` and copied by `deploy/local/Dockerfile.app`; a test keeps these in step.
 - Agent stories (M17-D), no paid calls: `.venv/bin/python -B scripts/agent_stories.py` (an MCP client with a
   delegated key, a browser approval, a separate confirmation, then a signed helpdesk and a webhook receiver) on a
   disposable `COMMERCE_TEST_DATABASE_URL`; `--no-browser` approves with two HTTP requests. The live gate above also runs
@@ -207,4 +207,4 @@ in `docs/operations.md`), then confirm the new run is green.
 - Never commit secrets. Read keys only from environment variables.
 - Keep the demo store fictional ("Maison Paris", "Demo store").
 - Deleting code: only after proving it is unreachable from the running app (entry points
-  in `compose.yaml` and `docker/`), and after the `archive/pre-cleanup` tag exists.
+  in `compose.yaml` and `deploy/`), and after the `archive/pre-cleanup` tag exists.

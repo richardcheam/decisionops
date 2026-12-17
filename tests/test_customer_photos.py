@@ -5,8 +5,8 @@ from io import BytesIO
 
 from PIL import Image
 
-from test_commerce_intake import extraction
-from test_commerce_sweep_seed import sweep as sweep  # noqa: F401  (fixture)
+from test_intake import extraction
+from test_sweep_seed import sweep as sweep  # noqa: F401  (fixture)
 
 
 def jpeg(color):

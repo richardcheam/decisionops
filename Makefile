@@ -29,14 +29,14 @@ demo-reset:
 	COMMERCE_DEMO_PROJECT="$${COMMERCE_DEMO_PROJECT:-decisionops}" COMMERCE_DEMO_RESET="$${COMMERCE_DEMO_PROJECT:-decisionops}" bash scripts/demo.sh reset
 
 eval:
-	uv run --locked --group commerce python -m pytest -q -k 'workflow_registry or adaptive_evidence'
+	uv run --locked --group commerce python -m pytest -q -k 'workflow_registry or agents_evidence'
 
 report:
 	uv run --locked --all-groups python -m evals.report
 
 .PHONY: infra-plan infra-apply infra-destroy
 TERRAFORM ?= terraform
-INFRA_DIR := infra/terraform
+INFRA_DIR := infra/terraform/public
 
 infra-plan:
 	$(TERRAFORM) -chdir=$(INFRA_DIR) init

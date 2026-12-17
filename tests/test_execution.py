@@ -6,7 +6,7 @@ from pathlib import Path
 import unittest
 import uuid
 
-from test_commerce_postgres import NOW
+from test_postgres import NOW
 
 
 @unittest.skipUnless(

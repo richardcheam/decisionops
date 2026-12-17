@@ -8,7 +8,7 @@ import pytest
 
 from decisionops.llm.public_budget import PublicModelBudget
 from decisionops.llm.spend import SpendLimit
-import test_commerce_execution
+import test_execution
 
 
 class TestPublicModelBudget:
@@ -16,7 +16,7 @@ class TestPublicModelBudget:
     def isolated_schema(self, request):
         if not os.environ.get("COMMERCE_TEST_DATABASE_URL"):
             pytest.skip("PostgreSQL integration is opt-in")
-        fixture = test_commerce_execution.ExecutionRaceTests()
+        fixture = test_execution.ExecutionRaceTests()
         request.addfinalizer(fixture.doCleanups)
         fixture.setUp()
         self.engine = fixture.engine

@@ -8,7 +8,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
-import test_commerce_adaptive_core as core
+import test_agents_core as core
 
 
 @contextmanager

@@ -45,7 +45,7 @@ password `12345`. Confirm that the staff account can open **Approval policy**. S
 
 Prime the sweep once. Prepare one new verified loss event for an eligible fictional
 parcel with no existing case, as described in the [scheduled sweep acceptance
-journey](../tests/test_commerce_scheduled_sweep.py). Use isolated fixture data
+journey](../tests/test_scheduled_sweep.py). Use isolated fixture data
 and note the order number and its customer. Prepare a fictional carrier note and
 proof-of-delivery photo for the conflict case. Check that the selected local
 evidence provider or OCR can actually read the fixture. The default local text

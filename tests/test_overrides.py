@@ -1,6 +1,6 @@
 """Role-scoped overrides and delivery insights against real PostgreSQL."""
 
-from tests.test_commerce_batches import batch_app, ids_for  # noqa: F401
+from tests.test_batches import batch_app, ids_for  # noqa: F401
 
 
 def test_overrides_require_reason_and_save_exact_choices(batch_app):  # noqa: F811

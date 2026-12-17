@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from tests.test_commerce_batches import batch_app  # noqa: F401
+from tests.test_batches import batch_app  # noqa: F401
 
 
 def test_sweep_notifies_owner_and_only_staff_file_the_exact_claim(batch_app):  # noqa: F811

@@ -4,7 +4,7 @@ umask 077
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
-: "${DECISIONOPS_BACKUP_BUCKET:?Set the Lightsail bucket name}"
+: "${DECISIONOPS_BACKUP_BUCKET:?Set the backup bucket name}"
 dump=$(mktemp)
 trap 'rm -f -- "$dump"' EXIT
 

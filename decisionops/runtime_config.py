@@ -1,6 +1,6 @@
 """Files the running app reads from config/, checked when it starts and when it reports ready.
 
-Every file listed here must also be copied into the image by docker/Dockerfile.app;
+Every file listed here must also be copied into the image by deploy/local/Dockerfile.app;
 tests/test_runtime_config.py keeps the list, the source and the Dockerfile in step.
 """
 
