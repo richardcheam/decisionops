@@ -136,11 +136,12 @@ def transport_security():
 
 def resolve_mode():
     """The investigation mode and model name the main app would pick from the environment."""
-    from decisionops.llm.public_bedrock import PublicBedrockModel, local_bedrock, public_models
+    from decisionops.llm.profiles import validate as validate_profile
+    from decisionops.llm.public_bedrock import local_bedrock, public_models
 
     mode = os.environ.get("COMMERCE_STAFF_INVESTIGATION_MODE", "rules")
     if local_bedrock() or public_models():
-        return "llm", PublicBedrockModel().model
+        return "llm", validate_profile().selection["default_small"]
     if mode == "llm":
         from decisionops.llm.model import ChatModel
 

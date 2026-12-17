@@ -10,7 +10,8 @@ from threading import Event
 from decisionops.agents import checkpoints, execution_worker, graph, investigation_worker
 from decisionops.agents.observability import configured_tracer
 from decisionops.agents.runs import transaction
-from decisionops.llm.public_bedrock import catalog, public_demo, public_models
+from decisionops.llm.profiles import active as active_profile, validate as validate_profile
+from decisionops.llm.public_bedrock import public_demo, public_models
 from decisionops.store.sandbox import STORE_ID, SandboxRegistry, sandbox_control_engine
 from decisionops.store.scheduled_sweep import run as scheduled_sweep
 
@@ -23,7 +24,7 @@ def run_cycle(registry, initialized, stop):
     initialized.intersection_update(schemas)
     models = public_models()
     mode = "llm" if models else "rules"
-    model = catalog()["selection"]["default_small"] if models else None
+    model = active_profile().selection["default_small"] if models else None
     for schema in schemas:
         if stop.is_set():
             break
@@ -50,6 +51,8 @@ def main():
     args = parser.parse_args()
     if not public_demo() or os.environ.get("COMMERCE_STORE_ID", STORE_ID) != STORE_ID:
         parser.error("The sandbox worker requires public demo mode and the fictional demo-store")
+    if public_models():
+        validate_profile()
     stop = Event()
     for number in (signal.SIGINT, signal.SIGTERM):
         signal.signal(number, lambda *_: stop.set())

@@ -552,13 +552,12 @@ def work_once(engine, stop=None, step_delay=0, tracer=None):
 def photo_reader(mode):
     """The vision and text models for reading photos, or None when no vision model is set up."""
     if os.environ.get("COMMERCE_STAFF_INVESTIGATION_MODE") == "bedrock":
-        from decisionops.llm.public_bedrock import PublicBedrockModel
-
+        from decisionops.llm.profiles import role_model
         from decisionops.llm.vision_chain import VisionChain
 
         return (
-            VisionChain([PublicBedrockModel("vision"), PublicBedrockModel("vision_fallback")]),
-            PublicBedrockModel(),
+            VisionChain([role_model("vision"), role_model("vision_fallback")]),
+            role_model(),
         )
     name = os.environ.get("COMMERCE_LOCAL_VISION_MODEL")
     if mode == "llm" and name:
@@ -585,10 +584,10 @@ def main():
     mode = os.environ.get("COMMERCE_STAFF_INVESTIGATION_MODE", "rules")
     model = os.environ.get("COMMERCE_LLM_MODEL") if mode == "llm" else None
     if mode == "bedrock":
-        from decisionops.llm.public_bedrock import catalog
+        from decisionops.llm.profiles import validate
 
         mode = "llm"
-        model = catalog()["selection"]["default_small"]
+        model = validate().selection["default_small"]
     store = os.environ.get("COMMERCE_STORE_ID", "demo-store")
     reader = photo_reader(mode)
     next_sweep_probe = 0.0

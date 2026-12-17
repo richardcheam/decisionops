@@ -163,12 +163,8 @@ def create_app(
     intake_extractor=None,
 ):
     from decisionops.agents.investigation_worker import MODES
-    from decisionops.llm.public_bedrock import (
-        PublicBedrockModel,
-        local_bedrock,
-        public_demo,
-        public_models,
-    )
+    from decisionops.llm.profiles import role_model, validate as validate_profile
+    from decisionops.llm.public_bedrock import local_bedrock, public_demo, public_models
 
     public = public_demo()
     from decisionops.net.safe_http import refuse_local_receiver_in_public
@@ -176,6 +172,8 @@ def create_app(
     refuse_local_receiver_in_public()
     local_live = local_bedrock()
     bedrock = public_models() or local_live
+    if bedrock:
+        validate_profile()
     if public:
         staff_investigation_mode = "llm" if public_models() else "rules"
 
@@ -198,11 +196,11 @@ def create_app(
         from decisionops.agents.observability import model_trace_config, traced_turn
         from decisionops.llm.model import ChatModel
 
-        model = PublicBedrockModel() if bedrock else ChatModel.from_environment()
+        model = role_model() if bedrock else ChatModel.from_environment()
         model_name = model.model
         # The Copilot's own model chain: Devstral first (owner decision, see docs/plan/PROGRESS.md), then Nova Micro,
         # then its fixed wording. The other roles (investigations, the staff assistant) keep their models.
-        copilot_model = FallbackModel([PublicBedrockModel("large"), model]) if bedrock else model
+        copilot_model = FallbackModel([role_model("large"), model]) if bedrock else model
 
         def route_with_metrics(request):
             from decisionops.chat.calibration import VARIANTS, admit, reference, routing_profile
@@ -254,7 +252,7 @@ def create_app(
     larger_model = os.environ.get("COMMERCE_JUDGEMENT_LARGE_MODEL")
     if judgement_enabled and bedrock and model:
         judgement_model = model
-        judgement_large = PublicBedrockModel("large")
+        judgement_large = role_model("large")
     elif judgement_enabled and model and model.provider == "ollama":
         from decisionops.llm.model import ChatModel
 

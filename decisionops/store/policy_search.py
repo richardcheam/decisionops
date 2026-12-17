@@ -393,8 +393,14 @@ def _titan_policy_search(connection, query, scope, settings):
         public_models,
     )
 
+    from decisionops.llm import profiles
+
     if scope["limit"] <= 0:
         return []
+    if not profiles.active().dense_policy_lookup:
+        # The dense index is built with Titan embeddings. Under a profile without them, the lexical stage and the
+        # local reranker answer, which is the same path as when no reranker is configured.
+        return None
     if not (settings.reranker_dir or settings.reranker_url) or (
         public_demo() and not public_models()
     ):

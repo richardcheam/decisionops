@@ -621,6 +621,18 @@ on configured model usage. [AWS Free Tier terms](https://docs.aws.amazon.com/aws
 [EC2 pricing](https://aws.amazon.com/ec2/pricing/on-demand/) [Storage](https://aws.amazon.com/ebs/pricing/)
 [IPv4](https://aws.amazon.com/vpc/pricing/) [Bedrock](https://aws.amazon.com/bedrock/pricing/)
 
+### Switching the model provider (`DECISIONOPS_PROFILE`)
+
+The live site runs the `aws` profile. To run `eu-sovereign` (Mistral's EU endpoint), the owner creates a Mistral API key with a spending limit in
+Mistral's console, then on the server:
+
+1. Add `MISTRAL_API_KEY=...` and `DECISIONOPS_PROFILE=eu-sovereign` to the server's environment file (never to git).
+2. Run `DECISIONOPS_PROFILE=eu-sovereign .venv/bin/python -B scripts/check_provider_models.py` (or the same command inside the `api` container) and
+   confirm every role is "served". The model ids in `config/model_costs.toml` are not verified until this passes.
+3. Recreate `api`, `showcase-api`, the investigators and `agent-mcp` so they pick it up, and read `/status.json`: `profile` shows the provider and where it runs.
+
+The spend caps are unchanged. To go back, set `DECISIONOPS_PROFILE=aws` and recreate the same services. No AWS resource changes.
+
 To tear down, take a final backup if needed, empty the optional backup bucket
 if you intend to delete it, then review and run `terraform destroy` from
 `infra/terraform/public` using the original state. Confirm that the EC2
