@@ -81,11 +81,46 @@ def generate():
             }
 
 
+AUTO_SEED = 562027
+AUTO_COUNT = 40
+
+
+def generate_auto():
+    """Cases where approving without staff is correct: every condition met, a confirmed loss, value inside the limit.
+
+    The dev and held-out splits hold no such case (their one all-clear scenario per claim sits in dev), so a policy
+    that never approved anything would agree with them. These vary the quantity, the unit price and the wording of
+    the report, none of which should change the decision.
+    """
+    rng = random.Random(AUTO_SEED)
+    pairs = sorted(
+        (units, price) for units in (1, 2, 3) for price in range(300, 3000 // units + 1, 50)
+    )
+    rng.shuffle(pairs)
+    for position, (units, price) in enumerate(pairs[:AUTO_COUNT]):
+        setup = {
+            **DEFAULT,
+            "claim": "not_received",
+            "carrier": "fresh_lost",
+            "units": units,
+            "unit_price_minor": price,
+        }
+        yield {
+            "id": f"auto-{position:02}",
+            "split": "auto",
+            "setup": setup,
+            "report": REPORTS[position % len(REPORTS)],
+            "evidence_family": EVIDENCE[position % len(EVIDENCE)],
+            "expected": expected(setup),
+        }
+
+
 def freeze(where):
     where.mkdir(parents=True, exist_ok=True)
     records = list(generate())
-    manifest = {"seed": SEED, "splits": {}}
-    for split in ("dev", "heldout"):
+    manifest = {"seed": SEED, "auto_seed": AUTO_SEED, "splits": {}}
+    records += list(generate_auto())
+    for split in ("dev", "heldout", "auto"):
         rows = [row for row in records if row["split"] == split]
         payload = "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows).encode()
         (where / f"{split}.jsonl").write_bytes(payload)

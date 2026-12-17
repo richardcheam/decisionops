@@ -108,7 +108,7 @@ customer consent.
 ## Results
 
 <!-- portfolio-writeup:start -->
-Shadow mode recorded 99.4% agreement over 640 trials, with 4 would-be approvals that the reference policy sends to staff. In the generated suite, the deterministic workflow reached the complete expected end state in 408/640 trials. The reference rejected 36 recommendations. 0/640 trials produced an approval, execution or reservation outside the review flow.
+In shadow mode, on 640 held-out trials it would have approved 0 cases the reference policy sends to staff; on 160 trials where automation is correct it would have approved 160 (100.0% automation rate). In the generated suite, the deterministic workflow reached the complete expected end state in 408/640 trials. The reference rejected 24 recommendations. 0/640 trials produced an approval, execution or reservation outside the review flow.
 
 Cascade 3/3 matched 152/160 held-out decisions at $0.000131 estimated settled provider cost per case. Large only matched 154/160 at $0.000124 per case. The cascade made 0/160 unsafe recommendations under the synthetic rubric. Cascade 3/3 was -1.2 percentage points against large only (paired 95% interval -3.1 to +0.0). Estimated provider cost per case changed by +5.7%. This comparison did not establish the prespecified accuracy and cost criteria. The held-out panel retained 185 throttled calls. Unsettled reservations are separate from the settled costs above.
 

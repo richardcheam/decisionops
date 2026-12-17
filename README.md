@@ -33,7 +33,7 @@ when it is not needed. Until then `make demo` runs the same story locally.
 ## Measured results
 
 <!-- portfolio-headlines:start -->
-- **Approval policy in shadow mode.** 99.4% agreement over 640 trials, with 4 would-be approvals that the reference policy sends to staff.
+- **Approval policy in shadow mode.** On 640 held-out trials it would have approved 0 cases the reference policy sends to staff; on 160 trials where automation is correct it would have approved 160 (100.0% automation rate).
 - **Delivery safety suite.** 0/640 trials produced an unapproved business effect.
 - **Live end-to-end gate.** The demo story ran end to end against live Bedrock in 75 s. 34/34 specialist decisions came from the models (0 fallbacks), 4 operations were created and 1 claim was filed, for $0.0230. Langfuse recorded 5 Copilot turns and 0 trace problems.
 <!-- portfolio-headlines:end -->

@@ -6,6 +6,8 @@ import sqlalchemy as sa
 
 from decisionops.store import schema as db
 
+ITEM_CLAIMS = ("damaged", "wrong_item", "missing_item")
+
 
 def resolution_eligibility(connection, request, assessment, now, *, case_id=None):
     from decisionops.store.delivery import _projection, timeline
@@ -49,6 +51,7 @@ def resolution_eligibility(connection, request, assessment, now, *, case_id=None
     )
     claim_type = "not_received"
     versions = {"carrier_events": [row["id"] for row in events]}
+    verified = None
     if case_id is not None:
         verified = (
             connection.execute(
@@ -59,18 +62,41 @@ def resolution_eligibility(connection, request, assessment, now, *, case_id=None
             .mappings()
             .one_or_none()
         )
-        if verified is not None:
-            if verified["request"] != assessment["request"]:
-                return None
-            claim_type = verified["claim_type"]
-            versions["staff_claim"] = verified["revision"]
+    if verified is None:
+        # A customer's damaged, wrong-item or missing-item claim that no one has verified is still that kind of
+        # claim: it never becomes a missing-parcel case because the carrier happens to say "lost". It needs a
+        # confirmed delivery and a person's verification before any option exists.
+        reported = connection.scalar(
+            sa.select(db.delivery_claims.c.claim_type)
+            .where(
+                db.delivery_claims.c.store_id == parcel["store_id"],
+                db.delivery_claims.c.shipment_id == request.shipment_id,
+                db.delivery_claims.c.claim_type.in_(ITEM_CLAIMS),
+            )
+            .order_by(db.delivery_claims.c.created_at.desc())
+            .limit(1)
+        )
+        if reported is not None:
+            claim_type = reported
             facts.update(
                 delivered=status == "delivered",
-                damage_photo_verified=bool(verified["photo_reference"]),
-                wrong_item_verified=claim_type == "wrong_item",
-                item_missing_verified=claim_type == "missing_item",
+                damage_photo_verified=False,
+                wrong_item_verified=False,
+                item_missing_verified=False,
                 multi_item_order=len(lines) > 1,
             )
+    if verified is not None:
+        if verified["request"] != assessment["request"]:
+            return None
+        claim_type = verified["claim_type"]
+        versions["staff_claim"] = verified["revision"]
+        facts.update(
+            delivered=status == "delivered",
+            damage_photo_verified=bool(verified["photo_reference"]),
+            wrong_item_verified=claim_type == "wrong_item",
+            item_missing_verified=claim_type == "missing_item",
+            multi_item_order=len(lines) > 1,
+        )
     if claim_type == "not_received" and status == "in_transit":
         claim_type = "very_late"
         previous = set(
