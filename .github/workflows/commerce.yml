@@ -52,7 +52,7 @@ jobs:
         run: cd frontend && npx playwright install --with-deps chromium
       - name: Delivery browser verification
         run: |
-          .venv/bin/python -B scripts/commerce_customer_browser.py --compact
+          .venv/bin/python -B scripts/customer_browser.py --compact
       - name: Pinned retail benchmark smoke with fake models
         shell: bash
         run: |

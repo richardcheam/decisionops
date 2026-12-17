@@ -124,14 +124,14 @@ in `docs/operations.md`), then confirm the new run is green.
   screenshot baselines are Linux ones: refresh them only in the official image, never on macOS, with
   `docker run --rm --ipc=host -v "$PWD/frontend":/src:ro -v /tmp/out:/out mcr.microsoft.com/playwright:v<version of @playwright/test>-noble`
   (copy `frontend` to a scratch directory, `npm ci`, `vite build`, `playwright test --config playwright.copilot.config.ts --update-snapshots`).
-- Copilot demo story against a seeded stack: `.venv/bin/python -B scripts/commerce_copilot_browser.py` with a
+- Copilot demo story against a seeded stack: `.venv/bin/python -B scripts/copilot_browser.py` with a
   disposable `COMMERCE_TEST_DATABASE_URL` (`--recording` for the demo seed). Release gate with live Bedrock:
-  `COMMERCE_LIVE_BEDROCK=1 .venv/bin/python -B scripts/commerce_copilot_browser.py --live-bedrock` (spend cap $1).
+  `COMMERCE_LIVE_BEDROCK=1 .venv/bin/python -B scripts/copilot_browser.py --live-bedrock` (spend cap $1).
   Check Langfuse afterwards with `scripts/verify_langfuse_traces.py <from-time> --expect-turns N`.
   The `--live-bedrock` gate first builds the app image fresh and checks it can read its runtime config
   (`scripts/verify_image_runtime.py`, also a CI step). Every file the app reads from `config/` must be listed in
   `decisionops/runtime_config.py` and copied by `docker/Dockerfile.app`; a test keeps these in step.
-- Agent stories (M17-D), no paid calls: `.venv/bin/python -B scripts/commerce_agent_stories.py` (an MCP client with a
+- Agent stories (M17-D), no paid calls: `.venv/bin/python -B scripts/agent_stories.py` (an MCP client with a
   delegated key, a browser approval, a separate confirmation, then a signed helpdesk and a webhook receiver) on a
   disposable `COMMERCE_TEST_DATABASE_URL`; `--no-browser` approves with two HTTP requests. The live gate above also runs
   it with `--live-bedrock`. Try the same story from Claude Desktop with `docs/integration.md#try-the-agent-story-from-an-mcp-client-claude-code-or-claude-desktop`.
@@ -139,10 +139,10 @@ in `docs/operations.md`), then confirm the new run is green.
   visitors): `DECISIONOPS_PUBLIC_REHEARSAL_HOOK=$PWD/deploy/production/memory-load.sh` with the rehearsal command in
   `docs/operations.md`, then `python3 scripts/memory_report.py results/scale/m17i-memory`. Re-run it after a change that makes
   a service heavier and update the limits in `deploy/production/compose.prod.yaml` (`tests/test_memory_limits.py` checks them).
-- Regenerate the portfolio results and CV line: `make report`.
+- Regenerate the portfolio results: `make report`.
 - Smoke the decision logic before running larger evaluation suites: `make eval`
 - Regenerate the architecture diagram: `.venv/bin/python scripts/export_workflow_diagram.py`.
-- Browser journeys: `.venv/bin/python -B scripts/commerce_customer_browser.py --compact` (the customer site, with the
+- Browser journeys: `.venv/bin/python -B scripts/customer_browser.py --compact` (the customer site, with the
   staff steps done in the Copilot) and the Copilot story below.
 - Infrastructure: `make infra-plan`. Apply and destroy are operator-run only. See `docs/operations.md` for the local Compose release rehearsal.
 - Demo: `make demo`. Remove the selected local fictional database with `make demo-reset`. Use `COMMERCE_DEMO_MODE=bedrock make demo-scenarios` for the live recording setup.

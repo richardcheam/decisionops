@@ -1,7 +1,7 @@
 """M17-D: prove the agents work from another host, against a seeded local app.
 
 Two stories run against a fresh isolated schema, the app, its workers, the webhook worker and the
-keyed agent MCP server (all started by `scripts/commerce_delivery_local.py --agent-services`):
+keyed agent MCP server (all started by `scripts/delivery_local.py --agent-services`):
 
 1. MCP client story. A scripted MCP client with a delegated key asks what needs attention,
    investigates FR-10501, receives a proposal with a one-time approval link, an approver approves
@@ -426,7 +426,7 @@ def main():
                 [
                     sys.executable,
                     "-B",
-                    "scripts/commerce_delivery_local.py",
+                    "scripts/delivery_local.py",
                     "--port",
                     str(args.port),
                     "--agent-services",
@@ -487,7 +487,7 @@ def main():
                 "investigation_actors": actors,
             }
             if args.live_bedrock:
-                from commerce_copilot_browser import live_check
+                from copilot_browser import live_check
 
                 result.update(live_check(engine, started_at))
             print(json.dumps(result))

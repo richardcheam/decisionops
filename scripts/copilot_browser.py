@@ -94,7 +94,7 @@ def main():
                 [
                     sys.executable,
                     "-B",
-                    "scripts/commerce_delivery_local.py",
+                    "scripts/delivery_local.py",
                     "--port",
                     str(args.port),
                     *(["--mode", "bedrock"] if args.live_bedrock else []),
@@ -147,7 +147,7 @@ def main():
                 # The same gate also proves the agents from another host: an MCP client and a
                 # webhook receiver, on their own fresh schema and ports.
                 subprocess.run(
-                    [sys.executable, "-B", "scripts/commerce_agent_stories.py", "--live-bedrock"],
+                    [sys.executable, "-B", "scripts/agent_stories.py", "--live-bedrock"],
                     cwd=ROOT,
                     env=dict(os.environ),
                     check=True,

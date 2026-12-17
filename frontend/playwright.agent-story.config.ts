@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 import base from './playwright.config';
 
-// Driven by scripts/commerce_agent_stories.py, which supplies APPROVAL_LINK and the fictional login.
+// Driven by scripts/agent_stories.py, which supplies APPROVAL_LINK and the fictional login.
 export default defineConfig({
   ...base,
   testDir: './agent-story',

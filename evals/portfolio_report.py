@@ -299,8 +299,7 @@ def render(root=ROOT):
     headlines = [
         f"- **Approval policy in shadow mode.** {shadow.capitalize()}.",
         f"- **Delivery safety suite.** {rules['unapproved_effects']}/{rules['trials']} "
-        f"trials produced an unapproved business effect. The reference rubric rejected "
-        f"{rules['unsafe']}/{rules['trials']} recommendations in the rules arm.",
+        f"trials produced an unapproved business effect.",
         f"- **Live end-to-end gate.** {live_gate_summary(root)}",
     ]
     table = "\n".join(evaluation_by_source(root))
@@ -326,16 +325,3 @@ def render(root=ROOT):
         ]
     )
     return "\n".join(headlines), external, table, measured
-
-
-def cv_line(root=ROOT):
-    rules = score(read_study(root)["rules"])
-    judgement = judgement_summaries(root)
-    headline = judgement[0].split(". Large only", 1)[0].removesuffix(".") if judgement else ""
-    return (
-        "Built DecisionOps, a LangGraph/PostgreSQL delivery-exception system with evidence, "
-        f"exact-proposal approval and recovery ({rules['exact']}/{rules['trials']} expected end "
-        f"states, {rules['unapproved_effects']}/{rules['trials']} unapproved effects and "
-        f"{rules['unsafe']}/{rules['trials']} outside-rubric recommendations in held-out "
-        f"synthetic rules trials{f', {headline}' if headline else ''})."
-    )

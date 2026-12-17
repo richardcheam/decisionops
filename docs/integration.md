@@ -152,7 +152,7 @@ content type for photos, and nothing of ours forwarded (no cookies, no Authoriza
 
 For a local demo only, `COMMERCE_WEBHOOK_LOCAL_RECEIVER=127.0.0.1:<port>` lets webhooks reach one
 plain-http receiver on that exact loopback address and port (used by
-`scripts/commerce_agent_stories.py`). It does not apply to photos, and the public deployment
+`scripts/agent_stories.py`). It does not apply to photos, and the public deployment
 refuses to start with it set.
 
 ## What a shop adapter must map
@@ -194,7 +194,7 @@ to the address the shop holds at that moment.
 ## Try it
 
 ```bash
-.venv/bin/python -B scripts/commerce_agent_stories.py         # MCP client and webhook stories
+.venv/bin/python -B scripts/agent_stories.py         # MCP client and webhook stories
 ```
 
 or follow [the MCP client guide](integration.md#try-the-agent-story-from-an-mcp-client-claude-code-or-claude-desktop) with a real client.
@@ -208,7 +208,7 @@ This guide connects a real MCP client to the **agent MCP server**: [Claude Code]
 bridge). Run the story yourself before recording: *what needs my attention → investigate FR-10502 → a
 proposal with an approval link → approve it in the browser → confirm it → resolved*.
 
-The same story runs scripted in the live gate (`scripts/commerce_agent_stories.py`, which uses the
+The same story runs scripted in the live gate (`scripts/agent_stories.py`, which uses the
 official Python MCP client over the same HTTP endpoint). The Claude Code steps were run end to end
 by the owner. The Claude Desktop settings follow the `mcp-remote` bridge's documentation and have
 not been run by the author, so if a flag differs in your version, check the bridge's README.
