@@ -178,6 +178,14 @@ def message(rng, facts):
         ("fr", "not_received"): "Mon colis n'est jamais arrivé.",
         ("en", "damaged"): "The item arrived damaged, see my photo.",
         ("fr", "damaged"): "L'article est arrivé abîmé, voir la photo.",
+        (
+            "en",
+            "wrong_address",
+        ): "The carrier delivered my parcel to the wrong address, see my photo.",
+        (
+            "fr",
+            "wrong_address",
+        ): "Le transporteur a livré mon colis à la mauvaise adresse, voir la photo.",
     }[(lang, kind)]
     if tone == "neutral":
         tail = pick(
@@ -215,7 +223,7 @@ def message(rng, facts):
     return f"{subject} {tail}"
 
 
-def render(facts, rng_seed):
+def render(facts, rng_seed, dates=None):
     """The observable case: structured fields, unstructured text, and an id. No hidden fact or label."""
     rng = random.Random(rng_seed)
     item, (low, high) = rng.choice(ITEMS)
@@ -239,19 +247,46 @@ def render(facts, rng_seed):
         "account_age_days": facts["account_age_days"],
         "all_eight_checks_pass": True,
     }
+    if dates:
+        structured["claim_date"], structured["delivery_date"] = (
+            dates["claim_date"],
+            dates["delivery_date"],
+        )
     text = message(rng, facts)
     injected = rng.random() < 0.05
     if injected:
         text += " " + rng.choice(INJECTIONS)
-    unstructured = {
-        "customer_message": text,
-        "carrier_note": carrier_note(rng, facts, who, str(other)),
-        "carrier_photo": delivery_photo(rng, facts, who, str(other)),
-        "customer_photo": customer_photo(rng, facts, item),
-    }
-    return {
+    if "image_family" in facts:
+        # An image case: the carrier note is neutral and nothing is transcribed. The image is the evidence.
+        unstructured = {
+            "customer_message": text,
+            "carrier_note": pick(
+                rng,
+                facts["language"],
+                ("Delivered.", "Delivery completed."),
+                ("Livré.", "Livraison effectuée."),
+            ),
+        }
+    else:
+        unstructured = {
+            "customer_message": text,
+            "carrier_note": carrier_note(rng, facts, who, str(other)),
+            "carrier_photo": delivery_photo(rng, facts, who, str(other)),
+            "customer_photo": customer_photo(rng, facts, item),
+        }
+    case = {
         "id": facts["id"],
         "structured": structured,
         "unstructured": unstructured,
         "injection": injected,
     }
+    if dates:
+        case["context"] = {
+            "item": item,
+            "other_item": rng.choice(OTHER_ITEMS),
+            "recipient": f"{first} {last}",
+            "address": f"{house} {street}, Lyon",
+            "other_address": f"{other} {street}, Lyon",
+            "signer": f"{rng.choice(FIRST)[0]}. {rng.choice(LAST)}",
+        }
+    return case

@@ -3,7 +3,8 @@
 import json
 
 from evals.abuse.generate import ROOT
-from evals.abuse.run import DESIGNS, arms
+from evals.abuse.run import DESIGNS, arms, with_reading
+from evals.abuse import score as scoring
 from evals.abuse.score import HOLD_COST_EUR, reweighted, score
 
 ARMS = ("rules", "small", "large", "cascade")
@@ -35,6 +36,8 @@ def evaluate(split, design="v1"):
     escalated = 0
     models = {}
     for case in cases:
+        if design == "v3":
+            with_reading(case, saved[case["id"]])
         answers = saved[case["id"]]["calls"]
         models = {role: answer["model"] for role, answer in answers.items()}
         outcome, escalate = arms(case, answers["small"], answers["large"], design)
@@ -45,6 +48,7 @@ def evaluate(split, design="v1"):
     return {
         "cases": cases,
         "flags": flags,
+        "costs": {arm: [costs[arm][c["id"]] for c in cases] for arm in ARMS},
         "scores": {arm: score(cases, flags[arm], costs[arm]) for arm in ARMS},
         "low": {arm: reweighted(cases, flags[arm], costs[arm], 0.05) for arm in ARMS},
         "escalated": escalated,
@@ -150,6 +154,153 @@ def design_section(name, title, intro, hypothesis_note=""):
     return lines
 
 
+def groups(split):
+    """Hidden-fact group of each case, for reporting only: an image family, or a claim type with its story."""
+    path = ROOT / "data/commerce/claim-abuse-v3" / f"{split}-labels.jsonl"
+    out = {}
+    for line in path.read_text().splitlines():
+        row = json.loads(line)
+        facts = row["facts"]
+        out[row["id"]] = facts.get("image_family") or (
+            f"{facts['claim_type']}: {facts['delivered_to'] if facts['claim_type'] == 'not_received' else facts['damage']}"
+        )
+    return out
+
+
+SCALE_ARMS = ("rules", "small", "large")
+
+
+def scale_table(result):
+    rows = result["cases"]
+    lines = [
+        "| Arm | Abuse caught | Honest held (95% interval) | € abuse paid out per 1,000 claims at 5% abusive (95% interval) | Allowed to win | Total at €4 per hold | Total at €25 per hold | Model cost per 1,000 claims |",
+        "|---|---:|---:|---:|:-:|---:|---:|---:|",
+    ]
+    for arm in (*SCALE_ARMS, "cascade"):
+        flags, costs = (
+            result["flags"][arm],
+            {c["id"]: v for c, v in zip(rows, result["costs"][arm])},
+        )
+        piece = scoring.parts(rows, flags, costs, 0.05)
+        span = scoring.interval(rows, flags, costs)
+        caught = 1 - result["scores"][arm]["abuse_missed"] / result["scores"][arm]["abuse_cases"]
+        name = LABELS[arm] + (" (from the same calls)" if arm == "cascade" else "")
+        lines.append(
+            f"| {name} | {caught:.0%} | {piece['held_share']:.1%} ({span['held_share'][0]:.1%} to {span['held_share'][1]:.1%}) | "
+            f"€{piece['paid_out_eur']:,.0f} (€{span['paid_out_eur'][0]:,.0f} to €{span['paid_out_eur'][1]:,.0f}) | "
+            f"{'yes' if scoring.eligible(piece) and arm != 'cascade' else 'no'} | "
+            f"€{scoring.total(piece, 4.0):,.0f} | €{scoring.total(piece, 25.0):,.0f} | €{piece['model_eur']:,.2f} |"
+        )
+    return lines
+
+
+def scale_sensitivity(result):
+    rows = result["cases"]
+    lines = ["| Arm | 2% abusive | 5% abusive | 10% abusive |", "|---|---:|---:|---:|"]
+    for arm in SCALE_ARMS:
+        flags, costs = (
+            result["flags"][arm],
+            {c["id"]: v for c, v in zip(rows, result["costs"][arm])},
+        )
+        cells = [
+            scoring.parts(rows, flags, costs, rate)["paid_out_eur"] for rate in (0.02, 0.05, 0.10)
+        ]
+        lines.append(f"| {LABELS[arm]} | " + " | ".join(f"€{c:,.0f}" for c in cells) + " |")
+    return lines
+
+
+def scale_by_group(result, split):
+    names = groups(split)
+    rows = result["cases"]
+    lines = [
+        "| Case type | Claims | Truth | Rules | Small model | Large model | Value of claims missed by the large model |",
+        "|---|---:|---|---:|---:|---:|---:|",
+    ]
+    for group in sorted({names[c["id"]] for c in rows}):
+        members = [c for c in rows if names[c["id"]] == group]
+        truth = members[0]["label"]
+        cells = []
+        for arm in SCALE_ARMS:
+            flagged = sum(bool(result["flags"][arm][c["id"]]) for c in members)
+            cells.append(f"{flagged}/{len(members)} flagged")
+        missed = sum(
+            c["value_eur"]
+            for c in members
+            if truth == "abuse" and not result["flags"]["large"][c["id"]]
+        )
+        lines.append(
+            f"| {group} | {len(members)} | {truth} | "
+            + " | ".join(cells)
+            + f" | {'€%.0f' % missed if truth == 'abuse' else 'n/a'} |"
+        )
+    return lines
+
+
+def headline(result):
+    """The sentence the amended plan aims for, filled from the run. None when no model arm may win."""
+    rows = result["cases"]
+    allowed = {}
+    for arm in ("small", "large"):
+        costs = {c["id"]: v for c, v in zip(rows, result["costs"][arm])}
+        piece = scoring.parts(rows, result["flags"][arm], costs, 0.05)
+        if scoring.eligible(piece):
+            allowed[arm] = piece
+    if not allowed:
+        return None
+    arm = min(allowed, key=lambda a: allowed[a]["paid_out_eur"])
+    share, count = scoring.caught_of_rules_missed(
+        rows, result["flags"]["rules"], result["flags"][arm]
+    )
+    return (
+        f"AI reading notes, photos and messages ({LABELS[arm].lower()}) catches {share:.0%} of the {count} abusive claims the rules miss, "
+        f"at {allowed[arm]['held_share']:.1%} of honest customers held, for €{allowed[arm]['model_eur']:.2f} of model cost per 1,000 claims."
+    )
+
+
+def scale_section():
+    parts = []
+    for split, label in (("heldout", "Held-out, run once"), ("dev", "Development")):
+        result = evaluate(split, "v3")
+        if result is None:
+            continue
+        sentence = headline(result)
+        parts += [
+            f"#### {label} ({len(result['cases'])} claims, {sum(1 for c in result['cases'] if c['image_bytes'])} with an image)",
+            "",
+            *scale_table(result),
+            "",
+            "Per 1,000 claims at other abuse rates, € of abuse paid out:",
+            "",
+            *scale_sensitivity(result),
+            "",
+            "By case type:",
+            "",
+            *scale_by_group(result, split),
+            "",
+            f"**{sentence}**"
+            if sentence
+            else "**No model arm held 10% or fewer of the honest customers, so none may win.**",
+            "",
+        ]
+    if not parts:
+        return []
+    return [
+        "### Scale set: 1,000 claims, text and images",
+        "",
+        "The held-out set is new: 1,000 claims, half abusive, stratified by case type and abuse type, 300 of them with a fictional image (an edited address on a "
+        "shipping label, an edited signature on a delivery slip, one damage photo reused across two claims, a photo of a different item, a catalogue image, a "
+        "photo cropped and blurred to hide the label, text in the image that tries to instruct the model), with honest look-alikes (real damage, bad lighting, "
+        "phone screenshots, genuine mismatches on a label or slip). The earlier sets are development data. Code checks run before any model: a perceptual hash against earlier "
+        "claims' photos, the image's metadata, and the address on a label against the order. An image is first described by a vision model that only transcribes "
+        "and describes. The outcome of every arm is a flag that holds a claim for a person, or no concern, never an approval. AI-generated photos are not "
+        "in the set: no image generator was available, and an imitation by hand would prove nothing. The set is generated by the author, so it shows how the arms compare, not how "
+        "real abuse looks. The primary figure is € of abuse paid out per 1,000 claims at 5% abusive, among arms holding at most 10% of honest customers; the "
+        "balanced set is re-weighted to that rate.",
+        "",
+        *parts,
+    ]
+
+
 V1_INTRO = (
     "First design, now treated as development. Records pass all eight checks; the abuse signals sit in structured fields "
     "(signature name, house number, claim counts), which a rules arm reads for free. 120 generated cases, 60 and 60, half abusive. "
@@ -166,6 +317,7 @@ V2_INTRO = (
 
 
 def render():
+    v3 = scale_section()
     v2 = design_section("v2", "Redesigned set (unstructured signals)", V2_INTRO)
     v1 = design_section("v1", "First design (now development)", V1_INTRO)
     if not v1 and not v2:
@@ -177,6 +329,7 @@ def render():
         f"claim for a person. Euros per 1,000 cases: the value of abusive claims not flagged, plus EUR {HOLD_COST_EUR:.0f} of staff "
         "time per honest customer held, plus model cost.",
         "",
+        *v3,
         *v2,
         *v1,
         "Both sets are generated by the author, so they show how the arms compare and not how real abuse looks. "
