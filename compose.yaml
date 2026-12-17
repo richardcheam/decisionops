@@ -20,6 +20,8 @@ x-bedrock-credentials: &bedrock_credentials
   AWS_EC2_METADATA_DISABLED: "true"
   DECISIONOPS_PROFILE: ${DECISIONOPS_PROFILE:-aws}
   MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+  # For the local profile from a container, use http://ollama-host:11434/v1 (the host's Ollama) or your vLLM address.
+  DECISIONOPS_LOCAL_BASE_URL: ${DECISIONOPS_LOCAL_BASE_URL:-http://127.0.0.1:11434/v1}
 x-ollama-host: &ollama_host
   ollama-host: ${COMMERCE_OLLAMA_BRIDGE_ADDRESS:-127.0.0.1}
 x-langfuse-env: &langfuse_env

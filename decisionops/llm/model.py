@@ -148,7 +148,13 @@ STRUCTURED_BY_MODEL = {"eu.amazon.nova-lite-v1:0": "tool"}
 class ChatModel:
     """Extract structured data, select an allowlisted action or stream a greeting."""
 
-    def __init__(self, model, endpoint, *, provider="ollama", temperature=0):
+    # A subclass that meters its calls sets this so the response cap and the allowlist see the same requests.
+    local_transport = False
+
+    def _metered(self, transport):
+        return transport
+
+    def __init__(self, model, endpoint, *, provider="ollama", temperature=0, api_key_env=None):
         if type(temperature) not in (int, float) or not 0 <= temperature <= 1:
             raise ValueError("Temperature must be between 0 and 1")
         self.temperature = temperature
@@ -179,8 +185,9 @@ class ChatModel:
         else:
             if url.scheme != "https" and not (url.scheme == "http" and url.hostname in LOOPBACK):
                 raise ValueError("Use HTTPS for hosted model endpoints")
-            key_name = PROVIDER_KEYS[provider]
-            self._api_key = os.environ.get(key_name)
+            # api_key_env="" means a server that needs no key (a local vLLM or Ollama); the SDK still wants a string.
+            key_name = PROVIDER_KEYS[provider] if api_key_env is None else api_key_env
+            self._api_key = os.environ.get(key_name) if key_name else "not-needed"
             if not self._api_key:
                 raise ValueError(f"Set {key_name} to use the selected model provider")
         self.provider = provider
@@ -228,7 +235,7 @@ class ChatModel:
         transport = BoundedTransport(
             limit,
             deadline_seconds or timeout,
-            local=self.provider == "ollama",
+            local=self.provider == "ollama" or self.local_transport,
             record_bytes=record_bytes,
         )
         http_options = {"timeout": timeout, "follow_redirects": False, "trust_env": False}
@@ -249,7 +256,10 @@ class ChatModel:
             if self.provider == "mistral":
                 headers["Authorization"] = f"Bearer {self._api_key}"
             with httpx.Client(
-                base_url=self.endpoint, headers=headers, transport=transport, **http_options
+                base_url=self.endpoint,
+                headers=headers,
+                transport=self._metered(transport),
+                **http_options,
             ) as client:
                 if self.provider == "mistral":
                     yield self._provider_model(
