@@ -198,6 +198,22 @@ CONVERSATIONS = [
                 "nothing_sent": True,
                 "criteria": lambda r: handed_back(r, True),
             },
+            {
+                "message": "send me the queue",
+                "criteria": lambda r: check(
+                    r.get("guide") != "hand_back" and r.get("chooser") != "refused",
+                    "it is a read, not a hand-back",
+                )
+                + check(cards(r, "attention"), "the queue is shown"),
+            },
+            {
+                "message": "envoie-moi la liste",
+                "criteria": lambda r: check(
+                    r.get("guide") != "hand_back" and r.get("chooser") != "refused",
+                    "it is a read, not a hand-back",
+                )
+                + check(cards(r, "attention"), "the queue is shown"),
+            },
         ],
     },
     {

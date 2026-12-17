@@ -1,0 +1,4 @@
+{"event": "photo_read_failed", "kind": "label", "error_kind": "ValueError", "error": "Bedrock unavailable", "retry_in_seconds": 60}
+{"event": "photo_read_failed", "kind": "proof_of_delivery", "error_kind": "ValueError", "error": "Bedrock unavailable", "retry_in_seconds": 60}
+{"event": "photo_read_failed", "kind": "signature", "error_kind": "ValueError", "error": "Bedrock unavailable", "retry_in_seconds": 60}
+{"event": "photo_read_failed", "kind": "label", "error_kind": "ValueError", "error": "Bedrock unavailable", "retry_in_seconds": 120}
