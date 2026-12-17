@@ -22,7 +22,9 @@ SMALL_WORDS = {"the", "a", "an", "of", "and", "size", "in", "de", "la", "le"}
 
 
 def words(text):
-    return {w for w in re.findall(r"[a-zà-ÿ]+", text.lower()) if w not in SMALL_WORDS and len(w) > 2}
+    return {
+        w for w in re.findall(r"[a-zà-ÿ]+", text.lower()) if w not in SMALL_WORDS and len(w) > 2
+    }
 
 
 def check(case):
@@ -39,7 +41,9 @@ def check(case):
             and proof["photo_house_number"] == order["house_number"]
             and proof["gps_distance_m"] <= 50
         ):
-            reasons.append("The proof of delivery matches the recipient, the house number and the location.")
+            reasons.append(
+                "The proof of delivery matches the recipient, the house number and the location."
+            )
     if photo and not words(order["item"]) & words(photo["transcription"]):
         reasons.append("The customer's photo shows something other than the ordered item.")
     if history["claims_12m"] >= 3:
