@@ -53,7 +53,7 @@
 | M19 Conversational agent (Part 0, A to D) | DONE | roadmap/m19-* | Facts verified by code, supervisor with named specialists, model comparison, held-out run. Devstral is the Copilot default by owner decision; the original selection rule chose no model. |
 | M19 follow-ups | DONE | roadmap/m19-* | Approval-policy plain reasons and model-read guard, hand-back of send and approve requests, "send me" is a read, photo retry state, vision fallback chain. |
 | M19-E Provider-agnostic model gateway | TODO | | Spec in `archive/M19E_GATEWAY.md`. |
-| Repo cleanup (tag `archive/pre-v1.2-cleanup`) | IN PROGRESS | roadmap/cleanup-* | One PR per step: 1 docs, 2 results/evals/config, 3 scripts/data, 4 naming/layout. Deployment profiles resume after step 4. |
+| Repo cleanup (tag `archive/pre-v1.2-cleanup`) | DONE | PRs #85-#88 and the CI follow-up | Docs, results/evals/config, scripts/data, naming/layout; the Lightsail Terraform stack and the private-preview CI jobs are removed (the tag keeps them). |
 | Deployment profiles (`DECISIONOPS_PROFILE`) | IN PROGRESS | roadmap/deployment-profiles | Factory, metered Mistral transport and fake-provider tests done; `eu-sovereign` live gate and model-id check are NEEDS HUMAN (Mistral key). |
 | M18 Delay risk | TODO (after the recording) | | Plan in `archive/M18_DELAY_RISK.md`, notes in `archive/m18-exploration-notes.md`. |
 | Recording of the demo video | OWNER-RUN | | Shot list in [the demo script](../demo-script.md). The recording stack is not redeployed until the owner has recorded. |
