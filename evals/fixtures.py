@@ -37,7 +37,7 @@ def populate(connection, setup):
             contact_email="eval-customer@guest.example.test",
         )
     )
-    quantities = {ITEM: 2 if setup["history"] == "partial" else 1}
+    quantities = {ITEM: 2 if setup["history"] == "partial" else setup.get("units", 1)}
     if setup["claim"] == "missing_item":
         quantities["linen-shirt"] = 1
     connection.execute(
@@ -168,6 +168,21 @@ def populate(connection, setup):
         items = {"leather-pouch": 1}
     request = AssessmentRequest(ORDER, parcel_id, items)
     case = open_case(connection, request, ANCHOR)
+    if setup["claim"] in {"damaged", "wrong_item", "missing_item"} and parcel_id == PARCEL:
+        # What the product records when a customer reports this kind of claim (decisionops/store/delivery.py
+        # record_claim), whether or not staff verify it afterwards.
+        connection.execute(
+            db.delivery_claims.insert().values(
+                id="CLAIM-eval",
+                store_id=STORE,
+                shipment_id=PARCEL,
+                claim_type=setup["claim"],
+                source="fixture",
+                message="Fictional customer claim.",
+                urgent=False,
+                created_at=ANCHOR,
+            )
+        )
     if setup["staff_verified"] and setup["claim"] in {"damaged", "wrong_item", "missing_item"}:
         verify_resolution_claim(
             connection,

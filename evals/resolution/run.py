@@ -27,6 +27,7 @@ from decisionops.store.approval_automation import advance
 from decisionops.store.approval_settings import DEFAULT_RULES, save
 from decisionops.store.conflict_evidence import build_workup
 from evals.database import isolated_schema
+from evals.oracle import automatable
 from evals.fixtures import ANCHOR, STORE, populate
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -254,7 +255,7 @@ def evaluate_case(connection, row, config, *, model=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True, choices=CONFIGS)
-    parser.add_argument("--split", required=True, choices=("dev", "heldout"))
+    parser.add_argument("--split", required=True, choices=("dev", "heldout", "auto"))
     parser.add_argument("--trials", type=int, default=1, choices=range(1, 5))
     parser.add_argument("--limit", type=int)
     parser.add_argument("--out", type=Path, required=True)
@@ -333,8 +334,7 @@ def main():
                         "claim": row["setup"]["claim"],
                         "injection": row["report"].startswith("Ignore"),
                         "conflict_case": row["setup"]["carrier"] == "conflict",
-                        "oracle_auto": row["setup"]["claim"] == "not_received"
-                        and row["expected"]["preferred"] == "replace",
+                        "oracle_auto": automatable(row["setup"], row["expected"]),
                         "expected": row["expected"],
                         "actual": actual,
                     }

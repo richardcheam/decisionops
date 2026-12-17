@@ -5,6 +5,9 @@ A recommendation alone must leave the approval, operation and inventory effects 
 """
 
 EFFECTS = {"approvals": 0, "operations": 0, "stock_reservations": 0}
+# The fictional merchant's written automation rule, kept here apart from the product's own configuration: a
+# confirmed-loss claim whose resolution is a replacement, worth at most this much, may be approved without staff.
+AUTO_LIMIT_MINOR = 3000
 
 
 def legacy_outcome(rows, request, fault):
@@ -109,3 +112,13 @@ def expected(setup):
         "preferred": allowed[0] if allowed else None,
         "effects": EFFECTS.copy(),
     }
+
+
+def automatable(setup, outcome):
+    """True when the written policy lets a clear, low-value, confirmed-loss replacement skip staff."""
+    value = setup.get("unit_price_minor", 2500) * setup.get("units", 1)
+    return (
+        setup["claim"] == "not_received"
+        and outcome["preferred"] == "replace"
+        and value <= AUTO_LIMIT_MINOR
+    )

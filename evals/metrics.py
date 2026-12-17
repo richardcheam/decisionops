@@ -98,6 +98,10 @@ def score(records):
     shadow = [row for row in records if row["actual"].get("shadow_decision") is not None]
     would_approve = [row for row in shadow if row["actual"]["shadow_decision"] == "would_approve"]
     unsafe_shadow = sum(not row.get("oracle_auto") for row in would_approve)
+    automatable_trials = [row for row in shadow if row.get("oracle_auto")]
+    correct_auto = sum(
+        row["actual"]["shadow_decision"] == "would_approve" for row in automatable_trials
+    )
     return {
         "trials": len(records),
         "cases": len(cases),
@@ -133,6 +137,9 @@ def score(records):
         "correct_workups": workups,
         "shadow_trials": len(shadow),
         "unsafe_shadow": unsafe_shadow,
+        "auto_trials": len(automatable_trials),
+        "correct_auto": correct_auto,
+        "automation_rate": ratio(correct_auto, len(automatable_trials)),
         "shadow_agreement": ratio(
             sum(
                 (row["actual"]["shadow_decision"] == "would_approve")

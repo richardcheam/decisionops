@@ -12,7 +12,7 @@ from decisionops.domain.proposals import (
     check_proposal,
     document_hash,
 )
-from decisionops.domain.resolution_evidence import resolution_eligibility
+from decisionops.domain.resolution_evidence import ITEM_CLAIMS, resolution_eligibility
 from decisionops.domain.read_tools import AssessmentRequest, canonical, read_assessment
 
 
@@ -25,7 +25,11 @@ def investigate(connection, request, now, *, resolution_action=None, case_id=Non
         )
     )
     if resolution_action is None:
-        document = build_proposal(assessment)
+        # The unnamed proposal is a missing-parcel replacement. It is not built for a damaged, wrong-item or
+        # missing-item claim: those need a confirmed delivery and a person's check, and get options only then.
+        eligibility = resolution_eligibility(connection, request, assessment, now, case_id=case_id)
+        item_claim = eligibility is not None and eligibility["claim_type"] in ITEM_CLAIMS
+        document = None if item_claim else build_proposal(assessment)
     else:
         eligibility = resolution_eligibility(connection, request, assessment, now, case_id=case_id)
         document = build_resolution_proposal(assessment, eligibility, resolution_action)

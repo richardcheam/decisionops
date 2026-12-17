@@ -22,6 +22,17 @@ def read_study(root=ROOT):
     return stored
 
 
+def read_auto(root=ROOT):
+    """The rules arm on the cases where automation is correct, or None before that run exists."""
+    path = root / "results" / "resolution/m6-rules-auto.jsonl"
+    if not path.exists():
+        return None
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    if any(row["config"] != "rules" or row["study_split"] != "auto" for row in rows):
+        raise ValueError(f"{path.name} contains a different experiment")
+    return rows
+
+
 def percent(value):
     return "—" if value is None else f"{value:.1%}"
 
@@ -151,6 +162,22 @@ def render(root=ROOT):
             f"of the oracle's configured automation decisions ({value['shadow_trials']} trials). "
             f"It would have approved {value['unsafe_shadow']} cases the oracle sends to a person.",
         ]
+        auto = read_auto(root)
+        if auto:
+            made = score(auto)
+            lines += [
+                "",
+                "The held-out cases contain no case where the oracle allows automation, so agreement there shows "
+                "safety only. A separate set of 40 generated cases (`auto`, 160 trials) has every condition met, a "
+                "confirmed loss and a value inside the limit, varying only quantity, unit price and the wording of "
+                f"the report. Shadow mode would have approved {made['correct_auto']}/{made['auto_trials']} of those "
+                f"trials (automation rate {percent(made['automation_rate'])}), next to "
+                f"{value['unsafe_shadow']} unsafe approvals on the held-out cases and "
+                f"{made['unsafe_shadow']} on this set. "
+                "Before the claim-type fix, the held-out run would have approved 4 of 640 trials the oracle "
+                "sends to a person (wrong-item and damaged claims on a parcel the carrier reports lost, with no "
+                "staff verification); that run was regenerated and the old counts are in git history.",
+            ]
         for (claim, reason, action), count in examples.most_common(3):
             lines.append(
                 f"- {claim}, oracle reason `{reason}`, actual choice `{action}`: {count} trials."
