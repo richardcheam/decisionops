@@ -47,7 +47,7 @@ jobs:
       - name: Built image carries its runtime config
         run: python scripts/verify_image_runtime.py
       - name: Model-free product evaluation gate
-        run: uv run --locked python -m evals.ci_gate
+        run: uv run --locked python -m evals.resolution.ci_gate
       - name: Install Chromium
         run: cd frontend && npx playwright install --with-deps chromium
       - name: Delivery browser verification

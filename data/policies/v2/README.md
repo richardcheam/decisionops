@@ -1,6 +1,6 @@
 # Fictional policy retrieval benchmark
 
-Rebuild `clauses.jsonl` with `uv run --locked python -m evals.policy_v2_corpus`.
+Rebuild `clauses.jsonl` with `uv run --locked python -m evals.retrieval.policy_v2_corpus`.
 The generator varies policy editions and store terms across English and French sources.
 FAQ examples, campaign copy, and superseded drafts are stored with an explicit
 non-authoritative flag. The narrative policy corpus covers search and evaluation.

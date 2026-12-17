@@ -14,7 +14,7 @@ def test_agreement_and_invalid_output_escalate_without_expanding_scope():
 
 def test_measured_cascade_never_calls_models_for_an_ineligible_case(monkeypatch):
     from types import SimpleNamespace
-    from evals import cascade
+    from evals.cascade import cascade
 
     monkeypatch.setattr(cascade, "populate", lambda *args: ("fictional", object()))
     monkeypatch.setattr(
@@ -45,7 +45,7 @@ def test_measured_cascade_never_calls_models_for_an_ineligible_case(monkeypatch)
 
 
 def test_selective_dispatch_spares_large_model_on_unanimous_scoped_choice(monkeypatch):
-    from evals import cascade
+    from evals.cascade import cascade
 
     monkeypatch.setattr(cascade, "populate", lambda *args: ("fictional", object()))
     monkeypatch.setattr(

@@ -680,7 +680,7 @@ psql_db 'SELECT version_num FROM alembic_version'                 # equals $INST
 ### Memory and instance size
 
 The numbers below are the second measurement (M17-I), taken after the policy reranker moved out of the API
-into a shared internal service. The first one (M17-H, `results/m17h-memory/`) had the model inside the
+into a shared internal service. The first one (M17-H, `results/scale/m17h-memory/`) had the model inside the
 API: idle 745 MiB, burst 1795 MiB.
 
 Measured with `deploy/production/memory-load.sh`, a hook of the public rehearsal
@@ -695,7 +695,7 @@ samples `docker stats` about once a second and then drives, in phases: idle; sev
 keyed MCP calls and signed helpdesk intake on the showcase; three worst-case photos (25 megapixels,
 under the 5 MB upload limit) through the real sanitiser; the reranker scoring five-passage requests through
 the service's real client; a burst of all of them at once; and a final wait of five minutes to see the model unload.
-Raw samples and the summary are in `results/m17i-memory/`; `scripts/memory_report.py` produced the table.
+Raw samples and the summary are in `results/scale/m17i-memory/`; `scripts/memory_report.py` produced the table.
 
 | Container | Peak working set | Kernel peak, with page cache | Idle | Limit |
 |---|---:|---:|---:|---:|

@@ -15,7 +15,7 @@ def test_the_held_out_file_matches_the_hash_in_the_selection_rule():
 
 
 def test_the_rules_thresholds_are_the_ones_the_report_applies():
-    from evals import copilot_heldout_report as report
+    from evals.copilot import copilot_heldout_report as report
 
     rule = (ROOT / "docs/plan/archive/M19D_SELECTION_RULE.md").read_text(encoding="utf-8")
     assert "At most **10%**" in rule and report.MAX_REJECTED == 0.10
@@ -24,7 +24,7 @@ def test_the_rules_thresholds_are_the_ones_the_report_applies():
 
 
 def test_fisher_exact_matches_the_textbook_tea_tasting_table():
-    from evals.copilot_heldout_report import fisher_two_sided
+    from evals.copilot.copilot_heldout_report import fisher_two_sided
 
     assert abs(fisher_two_sided(3, 1, 1, 3) - 0.4857142857) < 1e-9
     assert fisher_two_sided(5, 0, 0, 5) < 0.01

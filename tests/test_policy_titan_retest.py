@@ -1,5 +1,5 @@
 from decisionops.chat.policy_answer import policy_answer
-from evals.policy_titan_retest import load_benchmark, score
+from evals.retrieval.policy_titan_retest import load_benchmark, score
 
 
 def test_partial_required_citation_can_earn_lenient_credit():

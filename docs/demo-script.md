@@ -243,8 +243,8 @@ step as one line and each webhook the receiver gets. Show `proposal.ready` and i
 ### Measured rehearsal
 
 The isolated Compose run finished all six scenarios through the product API.
-The [recorded attempts](../results/m14-live-recording.jsonl) include failures
-and resumed steps. The [ledger snapshot](../results/m14-live-budget.json)
+The [recorded attempts](../results/live-gates/m14-live-recording.jsonl) include failures
+and resumed steps. The [ledger snapshot](../results/live-gates/m14-live-budget.json)
 shows $0.01691 in priced token usage, including setup and diagnostics, and
 $0.25907 still held for a request interrupted during debugging. Per-shot
 deltas include overlapping worker calls when noted in the checkpoint.

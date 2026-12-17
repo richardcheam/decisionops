@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from evals.m11_scale import Journal, recall_at_ten
+from evals.scale.m11_scale import Journal, recall_at_ten
 
 
 def test_recall_credits_ties_without_duplicating_results():

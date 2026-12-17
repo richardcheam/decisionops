@@ -60,7 +60,7 @@ Staff home is `/copilot` (`/staff` opens the same page). The earlier staff works
   `COMMERCE_LIVE_BEDROCK=1 .venv/bin/python -B scripts/measure_specialist_coverage.py --models <ids> --repeats 5 --cap-usd 1 --out runs/coverage`
   runs every open exception against a deterministic baseline and writes one
   JSON line per run (`--resume` continues). Frozen results are in
-  `results/live/specialist-coverage/`.
+  `results/live-gates/specialist-coverage/`.
 
 ## Local Langfuse
 
@@ -88,7 +88,7 @@ an active proposal, or undo a scheduled approval.
 Point `COMMERCE_DATABASE_URL` at a dedicated fictional database and run:
 
 ```bash
-uv run --locked --all-groups python evals/override_dataset.py --out runs/overrides.jsonl
+uv run --locked --all-groups python evals/resolution/override_dataset.py --out runs/overrides.jsonl
 ```
 
 The file contains structured staff choices and reason codes. It omits free-text notes
@@ -117,8 +117,8 @@ it on another local project, point the Langfuse environment variables at its loo
 endpoint and run:
 
 ```bash
-uv run --locked --all-groups python -m evals.draft_review \
-  --records results/m6-rules-heldout.jsonl --out runs/m6-draft-queue.jsonl --publish-loopback
+uv run --locked --all-groups python -m evals.resolution.draft_review \
+  --records results/resolution/m6-rules-heldout.jsonl --out runs/m6-draft-queue.jsonl --publish-loopback
 ```
 
 ## External retail benchmark
@@ -182,9 +182,9 @@ Freeze the selection before starting the held-out comparison.
 ```bash
 export COMMERCE_LLM_MODEL=qwen35-local:2b DECISIONOPS_BEDROCK_LIVE=1
 mkdir -p runs
-uv run --locked --all-groups python -m evals.cascade --split dev --out runs/m7-dev-full.jsonl --cap 3 --resume
-uv run --locked --all-groups python -m evals.cascade_report --dev runs/m7-dev-full.jsonl --selection runs/m7-selection.json
-uv run --locked --all-groups python -m evals.cascade --split heldout --selection runs/m7-selection.json --out runs/m7-heldout.jsonl --cap 3 --resume
+uv run --locked --all-groups python -m evals.cascade.cascade --split dev --out runs/m7-dev-full.jsonl --cap 3 --resume
+uv run --locked --all-groups python -m evals.cascade.cascade_report --dev runs/m7-dev-full.jsonl --selection runs/m7-selection.json
+uv run --locked --all-groups python -m evals.cascade.cascade --split heldout --selection runs/m7-selection.json --out runs/m7-heldout.jsonl --cap 3 --resume
 python3 -m evals.report --check
 ```
 
@@ -214,14 +214,14 @@ git clone https://github.com/asappresearch/abcd.git runs/abcd
 git -C runs/abcd checkout 6b8700ce67c6b37b062dd7a60abc76d7ef832a97
 export COMMERCE_LLM_MODEL=qwen35-local:2b
 archive=runs/abcd/data/abcd_v1.1.json.gz
-uv run --locked --all-groups python -m evals.router_benchmark --split dev --abcd "$archive" --out runs/router-dev.jsonl --resume
-uv run --locked --all-groups python -m evals.router_metrics --dev runs/router-dev.jsonl --out runs/router-calibration.json
-uv run --locked --all-groups python -m evals.router_benchmark --split test --abcd "$archive" --out runs/router-test.jsonl --selection runs/router-calibration.json --resume
+uv run --locked --all-groups python -m evals.routing.router_benchmark --split dev --abcd "$archive" --out runs/router-dev.jsonl --resume
+uv run --locked --all-groups python -m evals.routing.router_metrics --dev runs/router-dev.jsonl --out runs/router-calibration.json
+uv run --locked --all-groups python -m evals.routing.router_benchmark --split test --abcd "$archive" --out runs/router-test.jsonl --selection runs/router-calibration.json --resume
 python3 -m evals.report --check
 ```
 
 With a local Langfuse project configured, run
-`uv run --locked --all-groups python -m evals.router_data --sync-fictional`
+`uv run --locked --all-groups python -m evals.routing.router_data --sync-fictional`
 to upsert the frozen fictional splits and verify every item through read-back.
 
 ### Shadow retail gate
@@ -246,7 +246,7 @@ Use the same bounded Bedrock and disposable PostgreSQL environment as the paired
 cascade comparison. Run real selective dispatch on the frozen challenge:
 
 ```bash
-uv run --locked --all-groups python -m evals.cascade --split heldout --cascade-only --challenge --selection results/m7-cascade-selection.json --out runs/m7-challenge.jsonl --cap 2 --resume
+uv run --locked --all-groups python -m evals.cascade.cascade --split heldout --cascade-only --challenge --selection results/cascade/m7-cascade-selection.json --out runs/m7-challenge.jsonl --cap 2 --resume
 ```
 
 ## Grounded staff assistant
@@ -260,13 +260,13 @@ Reproduce the scripted or local diagnostic without paid calls:
 
 ```bash
 export COMMERCE_LLM_MODEL=qwen35-local:2b
-uv run --locked --all-groups python -m evals.staff_assistant --out runs/staff-assistant-scripted.jsonl --resume
-uv run --locked --all-groups python -m evals.staff_assistant --real-local --out runs/staff-assistant-local.jsonl --resume
+uv run --locked --all-groups python -m evals.copilot.staff_assistant --out runs/staff-assistant-scripted.jsonl --resume
+uv run --locked --all-groups python -m evals.copilot.staff_assistant --real-local --out runs/staff-assistant-local.jsonl --resume
 python3 -m evals.report --check
 ```
 
 With a loopback Langfuse project configured, run
-`uv run --locked --all-groups python -m evals.staff_assistant --sync-fictional`
+`uv run --locked --all-groups python -m evals.copilot.staff_assistant --sync-fictional`
 to import and read back the frozen fictional dataset.
 
 With AWS credentials in the shell, run the frozen cases for the configured
@@ -281,11 +281,11 @@ and keep it with the JSONL journals for resume. The raw responses stay under
 umask 077
 export AWS_REGION=eu-north-1 DECISIONOPS_BEDROCK_LIVE=1
 # At the baseline revision
-uv run --locked --all-groups python -m evals.staff_assistant --bedrock --out runs/m9-bedrock.jsonl --resume
+uv run --locked --all-groups python -m evals.copilot.staff_assistant --bedrock --out runs/m9-bedrock.jsonl --resume
 # At the revised prompt commit with access to the same runs directory
-uv run --locked --all-groups python -m evals.staff_assistant --bedrock --out runs/m9-bedrock-revised.jsonl --ledger runs/m9-bedrock.sqlite --resume
+uv run --locked --all-groups python -m evals.copilot.staff_assistant --bedrock --out runs/m9-bedrock-revised.jsonl --ledger runs/m9-bedrock.sqlite --resume
 # At the current revision
-python3 -m evals.staff_assistant_report --freeze-bedrock runs/m9-bedrock-revised.jsonl --revision revised
+python3 -m evals.copilot.staff_assistant_report --freeze-bedrock runs/m9-bedrock-revised.jsonl --revision revised
 python3 -m evals.report
 ```
 
@@ -360,7 +360,7 @@ allow statement is scoped to the one model. No permission was applied.
 For the full research corpus, set `COMMERCE_TEST_DATABASE_URL` to an empty,
 disposable pgvector database instead of the demo database. With the local
 embedder configured and available, run
-`uv run --locked --all-groups python -m evals.policy_v2_eval index`.
+`uv run --locked --all-groups python -m evals.retrieval.policy_v2_eval index`.
 The command migrates the research database and resumes across committed index
 batches. The eval runner requires all frozen author and date variations to be
 available. M11's reported latency covers retrieval and quotation, including
@@ -382,11 +382,11 @@ hf download cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 \
 hf download onnx-community/bge-reranker-v2-m3-ONNX \
   tokenizer.json onnx/model_int8.onnx \
   --revision 6f5ff65298512715a1e669753bc754d2bc8f367b --local-dir runs/policy-bge
-uv run --locked python -m evals.policy_v2_eval index
+uv run --locked python -m evals.retrieval.policy_v2_eval index
 uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 \
-  python -m evals.policy_v2_followup --resume \
+  python -m evals.retrieval.policy_v2_followup --resume \
   --out runs/m11-followup/dev.jsonl --bge-dir runs/policy-bge
-uv run --locked python -m evals.policy_v2_followup --report \
+uv run --locked python -m evals.retrieval.policy_v2_followup --report \
   --out runs/m11-followup/dev.jsonl
 ```
 
@@ -401,9 +401,9 @@ queries. Keep the output and its sibling `.calls` ledger to resume an interrupte
 run. The ledger limits the total number of attempted requests to 760.
 
 ```bash
-uv run --locked --all-groups python -m evals.policy_titan_latency \
+uv run --locked --all-groups python -m evals.retrieval.policy_titan_latency \
   --out runs/m11-followup/titan.jsonl
-uv run --locked --all-groups python -m evals.policy_titan_latency \
+uv run --locked --all-groups python -m evals.retrieval.policy_titan_latency \
   --report --out runs/m11-followup/titan.jsonl
 ```
 
@@ -413,14 +413,14 @@ artifacts as in the local comparison.
 
 ```bash
 uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 \
-  python -m evals.policy_dense_selector \
+  python -m evals.retrieval.policy_dense_selector \
   --minilm-dir runs/policy-minilm --bge-dir runs/policy-bge \
   --out runs/m11-followup/titan-selector.jsonl
 ```
 
 The runner resumes from completed model/question pairs in the output.
 The report reads the frozen copy at
-`results/m11-policy-titan-selector-dev.jsonl`.
+`results/retrieval/m11-policy-titan-selector-dev.jsonl`.
 
 The independent retest uses the checked-in `data/policies/v2/titan-retest.json`
 manifest. It includes the cutoff, evaluation input and model artifact hashes.
@@ -429,18 +429,18 @@ index, then run one serial evaluation while the machine is idle.
 
 ```bash
 uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 \
-  python -m evals.policy_titan_latency --index-only \
+  python -m evals.retrieval.policy_titan_latency --index-only \
   --retest-with-minilm runs/policy-minilm \
   --out runs/m11-followup/titan-retest.jsonl
 uv run --locked --with onnxruntime==1.24.4 --with tokenizers==0.22.2 \
-  python -m evals.policy_titan_latency \
+  python -m evals.retrieval.policy_titan_latency \
   --retest-with-minilm runs/policy-minilm \
   --out runs/m11-followup/titan-retest.jsonl
 ```
 
 The same journal and its `.calls` ledger resume interrupted work. After a
 complete authorized run, copy the observations to
-`results/m11-policy-titan-selector-heldout.jsonl` and regenerate the report.
+`results/retrieval/m11-policy-titan-selector-heldout.jsonl` and regenerate the report.
 The original held-out files are inputs and remain unchanged.
 
 ### Product policy search

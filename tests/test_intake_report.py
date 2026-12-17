@@ -8,7 +8,7 @@ from pathlib import Path
 def test_evaluation_report_regenerates_from_tracked_results(tmp_path):
     root = Path(__file__).resolve().parents[1]
     result = subprocess.run(
-        [sys.executable, "evals/intake_report.py", "--out", str(tmp_path / "evaluation.md")],
+        [sys.executable, "evals/intake/intake_report.py", "--out", str(tmp_path / "evaluation.md")],
         cwd=root,
         check=True,
         capture_output=True,
@@ -22,8 +22,8 @@ def test_corrected_vision_records_preserve_provider_text_before_validation():
     import json
 
     results = Path(__file__).resolve().parents[1] / "results"
-    old = results / "m5c-evidence-heldout.jsonl"
-    fixed = results / "m5c-evidence-heldout-parser-fix.jsonl"
+    old = results / "evidence/m5c-evidence-heldout.jsonl"
+    fixed = results / "evidence/m5c-evidence-heldout-parser-fix.jsonl"
     previous = [json.loads(line) for line in old.read_text().splitlines()]
     current = [json.loads(line) for line in fixed.read_text().splitlines()]
     assert [(row["id"], row["model"], row["labels"]) for row in previous] == [

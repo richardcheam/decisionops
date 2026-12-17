@@ -496,7 +496,7 @@ def test_the_configured_defaults_are_the_ones_the_part_c_report_recommends():
     from pathlib import Path
 
     from decisionops.llm.model import STRUCTURED_BY_MODEL
-    from evals.copilot_models_report import RESULT, load, recommend, summarize
+    from evals.copilot.copilot_models_report import RESULT, load, recommend, summarize
 
     if not Path(RESULT).exists():
         pytest.skip("no saved Part C run")

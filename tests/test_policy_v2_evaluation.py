@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_fictional_corpus_rebuild_preserves_canonical_loss_clause():
-    from evals.policy_v2_corpus import build_clauses
+    from evals.retrieval.policy_v2_corpus import build_clauses
 
     rows = build_clauses()
     stored = (ROOT / "data/policies/v2/clauses.jsonl").read_text(encoding="utf-8")
@@ -19,7 +19,7 @@ def test_fictional_corpus_rebuild_preserves_canonical_loss_clause():
 
 
 def test_frozen_labels_are_disjoint_and_use_in_force_authoritative_sources():
-    from evals.policy_v2_eval import load_benchmark
+    from evals.retrieval.policy_v2_eval import load_benchmark
 
     corpus, questions, fingerprint = load_benchmark()
     dev = questions["dev"]
@@ -44,7 +44,7 @@ def test_frozen_labels_are_disjoint_and_use_in_force_authoritative_sources():
 
 
 def test_scoring_requires_exact_citations_for_all_supported_parts():
-    from evals.policy_v2_eval import score_item
+    from evals.retrieval.policy_v2_eval import score_item
 
     question = {
         "grades": {"a": 2, "b": 2, "c": 1},

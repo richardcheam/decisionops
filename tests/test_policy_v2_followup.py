@@ -1,4 +1,4 @@
-from evals.policy_v2_followup import inputs, ranking, statistics
+from evals.retrieval.policy_v2_followup import inputs, ranking, statistics
 
 
 def test_gate_keeps_the_dense_order_or_refuses_the_whole_answer():

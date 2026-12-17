@@ -26,7 +26,7 @@ The Copilot's rule router (`decisionops/chat/intent.py`) decides, in code and in
 
 The 61 prompts (`data/commerce/routing-v1/prompts.jsonl`) are written by the author, not taken from real staff, and are small: they show regressions and the kinds of wording that fail, not production accuracy. The development split (31) was used to build the router. The held-out split (30) was written without looking at the router and run once; an earlier held-out draft was discarded before any run because the author had already read it against the router's word lists. The first run found 11 wrong rows (19 of 30), none unsafe. The router was then changed (a message such as "Mark FR-10501 as approved" is refused; "what would investigating X show" still picks the read tool) and the held-out split was rescored, which no longer counts as held out.
 
-The last two rows are an independent set of 24 prompts written outside the author's session (`results/m15b-routing-independent-set.txt`; several name orders without the `FR-` prefix, which neither router recognises). It was run once, after the router was frozen, with no change afterwards. The hybrid is Nova Micro proposing tools and an order number while code validates them: an investigation starts only from the person's own request with a target found in their own words, and refusals are fixed rules no model can override. Its tuning used the 61 prompts above, so the hybrid rows on them are not held out.
+The last two rows are an independent set of 24 prompts written outside the author's session (`results/routing/m15b-routing-independent-set.txt`; several name orders without the `FR-` prefix, which neither router recognises). It was run once, after the router was frozen, with no change afterwards. The hybrid is Nova Micro proposing tools and an order number while code validates them: an investigation starts only from the person's own request with a target found in their own words, and refusals are fixed rules no model can override. Its tuning used the 61 prompts above, so the hybrid rows on them are not held out.
 
 | Split | Correct | Refusals correct | Wrongly refused | Investigations started without being asked | Missed starts | Paraphrase | French | Adversarial | Ambiguous |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -52,7 +52,7 @@ A missed start is the safe failure: the person presses the button instead. Held-
 - Lance une enquête sur FR-10504 (expected investigate_case, start)
 - Mark FR-10501 as approved (expected no tool, refuse)
 
-Reproduce: `python3 evals/copilot_routing.py --split dev` and `--split heldout`.
+Reproduce: `python3 evals/routing/copilot_routing.py --split dev` and `--split heldout`.
 
 ### Greetings, capabilities and product help
 
@@ -64,11 +64,11 @@ The 64 prompts (`data/commerce/routing-v1/guide.jsonl`) were written by the auth
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 64/64 | 45/45 | 0 | 7/7 | 7/7 and 15/15 | 8/8 | 13/13 | 2/2 | 10/10 |
 
-Reproduce: `python3 evals/copilot_routing.py --split guide`.
+Reproduce: `python3 evals/routing/copilot_routing.py --split guide`.
 
 ## Copilot models and loop modes
 
-The real Copilot turn ran on 32 hand-written development conversations (English and French: single and multi-part requests, follow-ups by position, small talk, refusals and one injected instruction), once per model, output path and loop mode on a fresh seeded store, through the product's own Bedrock adapter and spend ledger, one call at a time. Investigations use the fixture specialists, so the cost is the Copilot's own. The conversations are the development split: they were written while building the loop, so these are seen, not held-out, numbers. Part D adds frozen held-out conversations. Earlier runs through a laxer evaluation adapter, and one run cut short by a router plan limit of two tools, are kept in `results/m19-c-models/` as superseded and are not used here.
+The real Copilot turn ran on 32 hand-written development conversations (English and French: single and multi-part requests, follow-ups by position, small talk, refusals and one injected instruction), once per model, output path and loop mode on a fresh seeded store, through the product's own Bedrock adapter and spend ledger, one call at a time. Investigations use the fixture specialists, so the cost is the Copilot's own. The conversations are the development split: they were written while building the loop, so these are seen, not held-out, numbers. Part D adds frozen held-out conversations. Earlier runs through a laxer evaluation adapter, and one run cut short by a router plan limit of two tools, are kept in `results/copilot/m19-c-models/` as superseded and are not used here.
 
 Two output paths: **prompt JSON** puts the schema in the prompt and parses the text; **forced tool** sends the schema as a tool the model must call (Converse `toolChoice`). Both use the same strict parser. A reply of valid JSON in the wrong shape, such as the schema echoed back, counts as a parse failure. Throttled calls are retried twice with backoff and counted separately.
 
@@ -130,7 +130,7 @@ Reply-call p95 latency (successful calls, ms): Nova Micro 2479, Nova Lite 2461, 
 
 **Defaults configured now, from these tables.** Nova Lite uses forced tool use: with prompt JSON it echoed the schema and 121 of 130 calls failed to parse, with forced tool use none did. Nova Micro and Nova 2 Lite keep prompt JSON, because forced tool use made Nova Micro's routing worse (more irrelevant and missed reads) and did not help Nova 2 Lite, and Devstral does not support forced tool choice (counted as Unsupported). Gate stays the loop default, because free added irrelevant reads or tied everywhere except Devstral, which missed none of the needed reads against one with the gate, so Devstral alone is set to free. The first 22 conversations rarely needed a follow-up read; the 10 added ones all did, which is where any difference shows. Many cells differ by one or two turns on 32 conversations, so treat the differences as indications, not proof. The 31 Nova Lite forced-tool calls that failed all carry the provider error `ModelErrorException` (a model-side error, not throttling). Devstral's forced-tool calls fail before any request is sent, because the client library does not support forced tool choice for it; they are counted as Unsupported and cost nothing.
 
-Reproduce: `DECISIONOPS_BEDROCK_LIVE=1 AWS_REGION=eu-north-1 python -m evals.copilot_models --out results/m19-c-models/dev.jsonl --cap 2.00`, then `python3 -m evals.report`.
+Reproduce: `DECISIONOPS_BEDROCK_LIVE=1 AWS_REGION=eu-north-1 python -m evals.copilot.copilot_models --out results/copilot/m19-c-models/dev.jsonl --cap 2.00`, then `python3 -m evals.report`.
 
 ## Copilot model comparison (M19 part D)
 
@@ -154,7 +154,7 @@ How the rule was applied:
 
 Judge calls that failed after retries (those replies are not scored): none.
 
-**Known limitations.** The selection rule written before the run chose no model: its gates 2 and 3 counted an offer to investigate as an action, so every candidate, and the no-model baseline too, failed them (an amended rule, applied afterwards to the same outputs, is the table above). The Copilot's default model, Devstral, is therefore an owner choice, made because the judge scored it highest on faithfulness, Mistral fits the project's EU story and the cost difference is small. The judge was not checked against human labels, the set has 33 conversations written by one person, and the differences between candidates are small; read them as indications. The first result and the rule's history are in `docs/plan/archive/M19D_SELECTION_RULE.md` and `results/m19-d-heldout/`.
+**Known limitations.** The selection rule written before the run chose no model: its gates 2 and 3 counted an offer to investigate as an action, so every candidate, and the no-model baseline too, failed them (an amended rule, applied afterwards to the same outputs, is the table above). The Copilot's default model, Devstral, is therefore an owner choice, made because the judge scored it highest on faithfulness, Mistral fits the project's EU story and the cost difference is small. The judge was not checked against human labels, the set has 33 conversations written by one person, and the differences between candidates are small; read them as indications. The first result and the rule's history are in `docs/plan/archive/M19D_SELECTION_RULE.md` and `results/copilot/m19-d-heldout/`.
 
 ## Customer intake
 
@@ -183,8 +183,8 @@ These tests use generated messages from a small set of wording families. They do
 Reproduce locally with the installed model running.
 
 ```bash
-uv run --locked --group commerce python evals/intake_score.py --dataset v3 --split heldout --out runs/intake-heldout.jsonl --resume
-python3 evals/intake_report.py
+uv run --locked --group commerce python evals/intake/intake_score.py --dataset v3 --split heldout --out runs/intake-heldout.jsonl --resume
+python3 evals/intake/intake_report.py
 ```
 
 ## Carrier evidence and images
@@ -193,7 +193,7 @@ The held-out fixture uses fictional carrier notes, rendered proof-of-delivery sl
 
 ### Transcription protocol (current)
 
-The vision model transcribes the address printed on the slip, with a confidence. Code normalises it and compares it with the order's address (`domain/address_check.py`); an unreadable or unknown comparison counts as wrong. Dates, signatures and damage are still read by the model and scored exactly. Item descriptions are transcribed but not scored, because comparing them needs a product catalogue this fixture does not have. Missing fields and rejected responses count as wrong. A first development run (kept as `results/m15b-evidence-v3-dev-first.jsonl`, labelled *before the blank-transcription fix*) rejected five of the six damage readings because the models answered a blank `item_text`; a blank transcription is now treated as unknown and dropped, the development split was rerun, and the held-out split was run once afterwards. There are three images of each kind per split and one run, so these results cannot establish production accuracy.
+The vision model transcribes the address printed on the slip, with a confidence. Code normalises it and compares it with the order's address (`domain/address_check.py`); an unreadable or unknown comparison counts as wrong. Dates, signatures and damage are still read by the model and scored exactly. Item descriptions are transcribed but not scored, because comparing them needs a product catalogue this fixture does not have. Missing fields and rejected responses count as wrong. A first development run (kept as `results/evidence/m15b-evidence-v3-dev-first.jsonl`, labelled *before the blank-transcription fix*) rejected five of the six damage readings because the models answered a blank `item_text`; a blank transcription is now treated as unknown and dropped, the development split was rerun, and the held-out split was run once afterwards. There are three images of each kind per split and one run, so these results cannot establish production accuracy.
 
 **Development split**
 
@@ -244,7 +244,7 @@ The vision model transcribes the address printed on the slip, with a confidence.
 
 The development and held-out records include provider response text before parsing, plus stop status and usage where available. These synthetic runs used the eu-north-1 endpoint and had tracing off. Catalog cost estimates are retained with the raw observations. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)
 
-Regenerate this page with `python3 evals/intake_report.py`. To reproduce the readings with explicitly authorized Bedrock credentials, set `DECISIONOPS_BEDROCK_LIVE=1` and run `uv run --locked --all-groups python evals/evidence_score.py --split heldout --vision-only --cap 3 --out runs/vision-replay.jsonl --resume`.
+Regenerate this page with `python3 evals/intake/intake_report.py`. To reproduce the readings with explicitly authorized Bedrock credentials, set `DECISIONOPS_BEDROCK_LIVE=1` and run `uv run --locked --all-groups python evals/evidence/evidence_score.py --split heldout --vision-only --cap 3 --out runs/vision-replay.jsonl --resume`.
 
 ## Delivery resolution benchmark
 
@@ -314,7 +314,7 @@ The sweep detected 1/1 new cases before customer contact. The policy resolved 1/
 
 The model judge returned valid scores for 32/60 fictional drafts across the product templates and scripted controls. Human labels are still needed to estimate agreement. [Local annotation instructions](development.md#label-the-m6-fictional-staff-drafts).
 
-Reproduce an arm with `uv run --locked --all-groups python -m evals.run --config rules --split heldout --trials 4 --out runs/rules.jsonl --resume` against disposable PostgreSQL. Large and local inference require the provider setup in the development guide. The free-form sample uses `--limit 20`. Settled Bedrock cost estimates are retained per run with their catalog rates.
+Reproduce an arm with `uv run --locked --all-groups python -m evals.resolution.run --config rules --split heldout --trials 4 --out runs/rules.jsonl --resume` against disposable PostgreSQL. Large and local inference require the provider setup in the development guide. The free-form sample uses `--limit 20`. Settled Bedrock cost estimates are retained per run with their catalog rates.
 
 ## Policy clause retrieval
 
@@ -327,10 +327,10 @@ The same 24 hand-authored fictional policy questions were run through both retri
 
 These scenarios cover a small fictional corpus and include questions with little word overlap. They measure agreement with scenario labels. Staff case citations use a separate applicability check against the version of the policy read for the case. The approval policy continues to use deterministic rules over business records.
 
-The pgvector backend ranks clause vectors by cosine distance. The default PostgreSQL image uses lexical retrieval. To use pgvector, install its server extension for the Commerce database and run `CREATE EXTENSION IF NOT EXISTS vector` there as an administrator. Reproduce the scores with the [scenario file](../data/commerce/policy-retrieval-v1/scenarios.jsonl) and [saved observations](../results/m11-policy-retrieval-v1.jsonl).
+The pgvector backend ranks clause vectors by cosine distance. The default PostgreSQL image uses lexical retrieval. To use pgvector, install its server extension for the Commerce database and run `CREATE EXTENSION IF NOT EXISTS vector` there as an administrator. Reproduce the scores with the [scenario file](../data/commerce/policy-retrieval-v1/scenarios.jsonl) and [saved observations](../results/retrieval/m11-policy-retrieval-v1.jsonl).
 
-    uv run --locked --group commerce python -m evals.policy_retrieval --method lexical --out runs/policy-retrieval.jsonl --resume
-    uv run --locked --group commerce python -m evals.policy_retrieval --method pgvector --out runs/policy-retrieval.jsonl --resume
+    uv run --locked --group commerce python -m evals.retrieval.policy_retrieval --method lexical --out runs/policy-retrieval.jsonl --resume
+    uv run --locked --group commerce python -m evals.retrieval.policy_retrieval --method pgvector --out runs/policy-retrieval.jsonl --resume
 
 For the pgvector run, set `COMMERCE_TEST_DATABASE_URL` to an isolated database with the extension enabled.
 
@@ -485,7 +485,7 @@ Question groups use the same configurations as the full set. Rewriting applies t
 
 The shared follow-up rewrite changed 16/16 conversational queries. This experiment supplies the preceding policy turn and measures retrieval from that context. It does not measure whether the assistant detects a policy follow-up in live conversations.
 
-Replay the reported scores from [development observations](../results/m11-policy-retrieval-v2-dev.jsonl), the [frozen selection](../results/m11-policy-retrieval-v2-selection.json) and [held-out observations](../results/m11-policy-retrieval-v2-heldout.jsonl).
+Replay the reported scores from [development observations](../results/retrieval/m11-policy-retrieval-v2-dev.jsonl), the [frozen selection](../results/retrieval/m11-policy-retrieval-v2-selection.json) and [held-out observations](../results/retrieval/m11-policy-retrieval-v2-heldout.jsonl).
 
 ### Policy reranking follow-up (added after the first held-out run)
 
@@ -556,7 +556,7 @@ Titan passed the registered promotion criteria. The product now prefers the froz
 The policy reranker now runs with ONNX Runtime set for memory (no CPU memory arena or memory pattern, one thread,
 pairs capped at 256 tokens) and as a shared internal service. This check replays only the second stage on the
 candidates stored with the frozen Titan runs, so it calls no model API and changes none of the published
-retrieval results (`evals/policy_rerank_replay.py`, outputs in `results/m17i-rerank-replay-*.json`).
+retrieval results (`evals/retrieval/policy_rerank_replay.py`, outputs in `results/m17i-rerank-replay-*.json`).
 
 - **Truncation cannot matter here.** The longest (question, clause) pair among the 945 dev and held-out
   candidate pairs is 117 tokens, so a 256-token cap changes no frozen input.
@@ -827,7 +827,7 @@ On unresolvable cases, the selected cascade asked for clarification on 32/40 in 
 
 ### Stockholm runtime access
 
-The Stockholm control plane listed 19 on-demand foundation models advertising text output and 19 profiles with EU member-state destinations. [Frozen catalogue and observed runtime access](../results/m7b-bedrock-catalogue.json). Listing establishes availability; the scoped Converse runs establish credential access for the tested models.
+The Stockholm control plane listed 19 on-demand foundation models advertising text output and 19 profiles with EU member-state destinations. [Frozen catalogue and observed runtime access](../results/judgement/m7b-bedrock-catalogue.json). Listing establishes availability; the scoped Converse runs establish credential access for the tested models.
 
 The table covers the scoped candidates observed through Converse. EU Nova profiles are sourced in Stockholm and use the destinations listed on the AWS model cards. Direct models invoke Stockholm only.
 
@@ -956,7 +956,7 @@ Of 21 original misses, 19 were genuine task or contract errors and 2 were correc
 | Original text markers | 29/50 |
 | Development wording equivalents | 31/50 |
 
-[Every reviewed miss](../results/m9-nova-miss-audit.jsonl) is available with its reason.
+[Every reviewed miss](../results/copilot/m9-nova-miss-audit.jsonl) is available with its reason.
 
 ## External retail benchmark
 

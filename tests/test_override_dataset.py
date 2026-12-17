@@ -1,4 +1,4 @@
-from evals.override_dataset import DATASET, dataset_items, publish, suggestions
+from evals.resolution.override_dataset import DATASET, dataset_items, publish, suggestions
 
 
 def test_override_dataset_keeps_structured_review_and_omits_staff_notes():
