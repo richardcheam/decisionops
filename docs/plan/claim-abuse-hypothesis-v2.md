@@ -32,3 +32,38 @@ the large model's model cost.
 Report either way. If the cascade fails again, it is removed from the README and architecture claims, and the result stays in
 `docs/evaluation.md` as a negative finding. The code path is removed only if nothing else uses it. No threshold, prompt or rule
 changes after the held-out run.
+
+---
+
+# Amendment, committed before the 1,000-case run
+
+The 120-case held-out run above was seen (the cascade failed both parts: +30% loss against the large model, model cost not
+under half). It is now development data. The 1,000-case set is the new held-out set, run once, after this amendment.
+
+## Changes to scoring
+
+1. **Base rate.** The test set stays balanced (half abusive) for statistical power. Every result is also re-weighted to a
+   realistic abuse rate: **5% primary**, 2% and 10% as sensitivity. Re-weighting uses each arm's per-class rates (share of abusive
+   claims it let through, share of honest customers it held) and its average model cost per claim.
+2. **Honest holds are a constraint.** The primary metric is **EUR of abusive claims paid out per 1,000 claims, among arms that wrongly
+   hold at most 10% of honest customers.** An arm above 10% is reported but cannot win. EUR totals are also reported with an honest
+   hold costed at EUR 4 (staff time) and at EUR 25 (staff time plus customer impact); both are assumptions, stated as such.
+3. **Cascade.** Removed from claims. Its two results stay in `docs/evaluation.md` as a negative finding. In the 1,000-case run the
+   arms are rules, small model and large model; the cascade row is shown only because it is computed from the same saved calls at
+   no extra cost. It cannot win.
+4. **AI-generated photos are excluded.** No image generator is available here, and a hand-made imitation would prove nothing, so
+   the attack type is left out and the report says so.
+5. **Headline to aim for** (filled in only by the script from the saved run): "AI reading notes, photos and messages catches X% of
+   the abusive claims the rules miss, at Y% of honest customers held, for EUR Z of model cost per 1,000 claims."
+
+## Image attacks and cheap code checks (before any model)
+
+Generated, fictional images only (Pillow): an edited address on a shipping label, an edited date or signature on a proof-of-delivery
+slip, the same damage photo reused across two claims, a photo of a different item, a catalogue-style image, heavy crop or blur,
+and text in the image that tries to instruct the model. Honest look-alikes: real damage, bad lighting, phone screenshots. Code
+checks run first and are free: a perceptual hash across claims (duplicate photos), metadata and date consistency, and the label
+address against the order address. The outcome of every arm is "flag for a person" or "no concern". Never an approval.
+
+## Subset first
+
+A 100-case subset runs first and its projected full cost is logged; the full run is capped at $5.
