@@ -43,7 +43,10 @@ APPROVE_WORDS = (
     r"approve|approuve|approuver|approuvez|confirm|confirme|confirmer|confirmez|"
     r"validate|valide|valider|validez|authori[sz]e|autorise|autoriser|autorisez"
 )
-ASKS_SEND = re.compile(rf"\b(?:{SEND_WORDS})\b(?!\s+(?:me|us|moi|nous)\b)")
+# "send me the queue" / "envoie-moi la liste" / "peux-tu m'envoyer la liste": the person is the recipient. It asks to
+# be shown something, which is a read. "send them" or "send the replies" sends to a customer: that is not.
+SEND_TO_ME = re.compile(rf"^(?:{SEND_WORDS})\s+(?:me|us|moi|nous)\b|^(?:m|n)\s+(?:{SEND_WORDS})\b")
+ASKS_SEND = re.compile(rf"(?<!\bm )(?<!\bn )\b(?:{SEND_WORDS})\b(?!\s+(?:me|us|moi|nous)\b)")
 ASKS_APPROVE = re.compile(rf"\b(?:{APPROVE_WORDS})\b(?!\s+(?:me|us|moi|nous)\b)")
 # A question about the past, or one that asks for information ("which events do you send to my helpdesk?"),
 # is not a request to send or approve anything.
@@ -141,7 +144,8 @@ LEXICON = (
         "get_attention_summary",
         r"\b(?:attention|today|open|overview|queue|what s new|summary|backlog|waiting|urgent|"
         r"needs? me|aujourd hui|ouverts?|apercu|file d attente|quoi de neuf|resume|en attente|"
-        r"a traiter|urgents?)\b",
+        r"a traiter|urgents?)\b|\bliste des (?:cas|dossiers|exceptions|commandes)\b|"
+        r"\bla liste\b|\b(?:the|a) list\b|\blist of (?:cases|exceptions|orders)\b",
     ),
     (
         "get_case_evidence",
@@ -239,9 +243,10 @@ def classify(text, *, has_target=False, selected=False):
     french = is_french(folded)
     order = has_target or bool(ORDER.search(folded))
     question = bool(PERMISSION.search(folded))
-    everything = bool(ACTION_ALL.search(folded))
+    show = bool(SEND_TO_ME.match(body))  # "send me the queue" is a request to be shown it
+    everything = bool(ACTION_ALL.search(folded)) and not show
     acts = bool(
-        ACTION_START.match(body)
+        (ACTION_START.match(body) and not show)
         or ACTION_THEN.search(folded)
         or ACTION_MARK.search(folded)
         or everything

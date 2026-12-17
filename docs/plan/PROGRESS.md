@@ -1424,3 +1424,7 @@ Passes serially
   (2) The live story gate waits up to 270 s for each photo read (the retry schedule is 60 s + 120 s, one read attempted every 20 s), prints `WARNING: a photo read took N s ...` when a read needed more than 60 s,
   and the story's timeout is 480 s, so a double vision-model outage is a slow pass with a warning. Tests: `tests/test_photo_retry_state.py` (shown once, replaced by the reading, case unchanged), a mocked Playwright
   test for the card. Not run: the live gate with this change (no outage to reproduce), and the Linux screenshot suite (no screenshot changed).
+
+- M19 "send me ..." (`roadmap/m19-send-me`, owner request): "send me the queue" / "envoie-moi la liste" / "peux-tu m'envoyer la liste" make the person the recipient, so they are a request to be shown something and route as a read
+  (`intent.SEND_TO_ME`; the start-with-a-verb and "all" refusal rules skip them; "la liste", "the list", "liste des cas" now count as queue words). "send them", "send the replies", "envoie-les" and "send me the queue and send them to
+  the customers" are still refused or handed back. Tests in `tests/test_intent_routing.py` (parametrised, plus an end-to-end check with drafts on screen). The frozen routing sets (dev, held-out rescored, independent rules, guide) re-score identically.
