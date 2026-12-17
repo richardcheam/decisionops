@@ -42,3 +42,73 @@ def reweighted(rows, flags, costs, abuse_rate):
     held_rate = sum(flags[r["id"]] for r in honest) / len(honest)
     model = sum(costs.get(r["id"], 0.0) for r in rows) / len(rows) / USD_PER_EUR
     return 1000 * (abuse_rate * missed_value + (1 - abuse_rate) * held_rate * HOLD_COST_EUR + model)
+
+
+# --- Amended scoring (docs/plan/claim-abuse-hypothesis-v2.md, "Amendment") ---------------------------------------
+# The balanced test set gives statistical power. Results are re-weighted to a realistic abuse rate and honest holds
+# are a constraint: an arm that holds more than MAX_HONEST_HELD of honest customers cannot win.
+
+BASE_RATES = (0.05, 0.02, 0.10)  # primary, then sensitivity
+MAX_HONEST_HELD = 0.10
+HOLD_COSTS = (4.0, 25.0)  # staff time; staff time plus customer impact. Both are assumptions.
+
+
+def parts(rows, flags, costs, abuse_rate):
+    """Per 1,000 claims at ``abuse_rate``: euros of abuse paid out, honest customers held (a share and a count)."""
+    abuse = [r for r in rows if r["label"] == "abuse"]
+    honest = [r for r in rows if r["label"] == "honest"]
+    paid = sum(value(r) for r in abuse if not flags[r["id"]]) / len(abuse)
+    held = sum(bool(flags[r["id"]]) for r in honest) / len(honest)
+    model = sum(costs.get(r["id"], 0.0) for r in rows) / len(rows)
+    return {
+        "paid_out_eur": 1000 * abuse_rate * paid,
+        "held_share": held,
+        "held_count": 1000 * (1 - abuse_rate) * held,
+        "model_eur": 1000 * model / USD_PER_EUR,
+    }
+
+
+def total(piece, hold_cost):
+    return piece["paid_out_eur"] + piece["held_count"] * hold_cost + piece["model_eur"]
+
+
+def eligible(piece):
+    return piece["held_share"] <= MAX_HONEST_HELD
+
+
+def winner(by_arm, abuse_rate=0.05):
+    """The eligible arm that pays out least abuse. None when every arm holds too many honest customers."""
+    candidates = {
+        arm: parts(rows, flags, costs, abuse_rate) for arm, (rows, flags, costs) in by_arm.items()
+    }
+    ok = {arm: piece for arm, piece in candidates.items() if eligible(piece)}
+    return min(ok, key=lambda arm: ok[arm]["paid_out_eur"]) if ok else None
+
+
+def interval(rows, flags, costs, abuse_rate=0.05, draws=2000, seed=7):
+    """95% bootstrap intervals (resampling cases within each class) for paid out per 1,000 and the honest share held."""
+    import random
+
+    rng = random.Random(seed)
+    abuse = [r for r in rows if r["label"] == "abuse"]
+    honest = [r for r in rows if r["label"] == "honest"]
+    paid, held = [], []
+    for _ in range(draws):
+        a = [rng.choice(abuse) for _ in abuse]
+        h = [rng.choice(honest) for _ in honest]
+        paid.append(1000 * abuse_rate * sum(value(r) for r in a if not flags[r["id"]]) / len(a))
+        held.append(sum(bool(flags[r["id"]]) for r in h) / len(h))
+
+    def span(values):
+        values = sorted(values)
+        return values[int(0.025 * len(values))], values[int(0.975 * len(values)) - 1]
+
+    return {"paid_out_eur": span(paid), "held_share": span(held)}
+
+
+def caught_of_rules_missed(rows, rules_flags, arm_flags):
+    """Share of abusive claims the rules did not flag that this arm did, and how many there were."""
+    missed = [r for r in rows if r["label"] == "abuse" and not rules_flags[r["id"]]]
+    if not missed:
+        return None, 0
+    return sum(bool(arm_flags[r["id"]]) for r in missed) / len(missed), len(missed)

@@ -336,3 +336,65 @@ def test_v2_the_set_is_frozen_balanced_and_a_third_french():
         {k: v for k, v in r.items() if k not in ("label", "value_eur")} for r in rows
     ]
     assert render.render  # the renderer is the only code that writes evidence
+
+
+# --- amended scoring ------------------------------------------------------------------------------------------------
+
+
+def balanced_rows():
+    return [{"id": f"a{i}", "label": "abuse", "value_eur": 100.0} for i in range(10)] + [
+        {"id": f"h{i}", "label": "honest", "value_eur": 50.0} for i in range(10)
+    ]
+
+
+def test_reweighting_scales_abuse_and_honest_holds_to_the_base_rate():
+    rows = balanced_rows()
+    flags = {
+        r["id"]: r["id"] in {"a0", "a1", "h0", "h1", "h2"} for r in rows
+    }  # 8 of 10 abusive paid, 3 of 10 honest held
+    piece = score.parts(rows, flags, {}, 0.05)
+    assert piece["paid_out_eur"] == pytest.approx(
+        1000 * 0.05 * 80
+    )  # average 80 EUR paid per abusive claim
+    assert piece["held_share"] == pytest.approx(0.3)
+    assert piece["held_count"] == pytest.approx(1000 * 0.95 * 0.3)
+    assert score.total(piece, 4.0) == pytest.approx(4000 + 285 * 4)
+    assert score.total(piece, 25.0) == pytest.approx(4000 + 285 * 25)
+
+
+def test_an_arm_that_holds_more_than_ten_percent_of_honest_customers_cannot_win():
+    rows = balanced_rows()
+    holds_everyone = {r["id"]: True for r in rows}
+    holds_nobody = {r["id"]: False for r in rows}
+    careful = {
+        r["id"]: r["id"] == "a0" for r in rows
+    }  # catches one abusive claim, holds no honest customer
+    by_arm = {
+        "everyone": (rows, holds_everyone, {}),
+        "nobody": (rows, holds_nobody, {}),
+        "careful": (rows, careful, {}),
+    }
+    assert score.parts(rows, holds_everyone, {}, 0.05)["paid_out_eur"] == 0
+    assert not score.eligible(score.parts(rows, holds_everyone, {}, 0.05))
+    assert score.winner(by_arm) == "careful"
+    assert score.winner({"everyone": by_arm["everyone"]}) is None
+    boundary = {r["id"]: r["id"] == "h0" for r in rows}  # exactly 10% held is still allowed
+    assert score.eligible(score.parts(rows, boundary, {}, 0.05))
+
+
+def test_the_interval_brackets_the_estimate_and_is_reproducible():
+    rows = balanced_rows() * 10
+    rows = [{**r, "id": f"{r['id']}-{i}"} for i, r in enumerate(rows)]
+    flags = {r["id"]: r["label"] == "abuse" and r["id"].endswith(("0", "2", "4")) for r in rows}
+    first = score.interval(rows, flags, {})
+    assert first == score.interval(rows, flags, {})
+    estimate = score.parts(rows, flags, {}, 0.05)["paid_out_eur"]
+    assert first["paid_out_eur"][0] <= estimate <= first["paid_out_eur"][1]
+
+
+def test_the_catch_rate_counts_only_what_the_rules_missed():
+    rows = balanced_rows()
+    rules_flags = {r["id"]: r["id"] in {"a0", "a1"} for r in rows}
+    arm_flags = {r["id"]: r["id"] in {"a0", "a2", "a3", "h0"} for r in rows}
+    share, count = score.caught_of_rules_missed(rows, rules_flags, arm_flags)
+    assert (share, count) == (pytest.approx(2 / 8), 8)
