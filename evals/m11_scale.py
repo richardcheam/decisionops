@@ -1,4 +1,4 @@
-"""Resumable single-client SIFT1M benchmark. See docs/plan/M11_SCALE.md."""
+"""Resumable single-client SIFT1M benchmark. See docs/plan/archive/M11_SCALE.md."""
 
 from __future__ import annotations
 

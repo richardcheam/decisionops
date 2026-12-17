@@ -2,7 +2,7 @@
 
 A limit below the measured peak would get a service killed under the live site's own workload; a
 service without a limit could starve the rest. Re-measure with deploy/production/memory-load.sh (see
-docs/public-demo.md, "Memory") after a change that adds weight to a service, and update the limits.
+docs/operations.md, "Memory") after a change that adds weight to a service, and update the limits.
 """
 
 import json
@@ -68,7 +68,7 @@ def test_limits_leave_headroom_over_the_measured_peaks():
 
 def test_the_measured_peak_fits_the_recommended_host_with_spare_memory():
     """4 GiB host: the highest total at one instant plus about 0.8 GiB for the OS and Docker (an
-    estimate, docs/public-demo.md) stays under 75% of memory, so the page cache and swap stay spare."""
+    estimate, docs/operations.md) stays under 75% of memory, so the page cache and swap stay spare."""
     summary = json.loads(SUMMARY.read_text())
     assert summary["peak_total_mib"] + 820 <= 0.75 * 4096
 

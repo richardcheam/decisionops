@@ -74,6 +74,74 @@ worker lease. The legacy branch projects existing rules jobs and simulated
 Decisions runs through the same gates. Regenerate the diagram with
 `.venv/bin/python scripts/export_workflow_diagram.py`.
 
+## Inside the investigation
+
+```mermaid
+flowchart TD
+    Customer[Customer report] --> Case[Scoped delivery case]
+    Sweep[Scheduled parcel sweep] --> Case
+    Case --> Graph[LangGraph investigation]
+    Graph --> Order[Order specialist]
+    Graph --> Shipment[Shipment specialist]
+    Order --> |Business records and read provenance| Rules[Deterministic eligibility checks]
+    Shipment --> |Carrier events and labelled model findings| Rules
+    Rules --> |Eligible options| Proposal[Versioned proposal]
+    Proposal --> Human[Staff review]
+    Proposal --> Policy[Manager-enabled deterministic policy]
+    Policy --> |Shadow observation| Audit[Audit and agreement]
+    Policy --> |Eligible action with undo window| Approval[Exact approval]
+    Human --> |Explicit approval| Approval
+    Approval --> Confirm[Separate confirmation and evidence recheck]
+    Confirm --> Result[Recorded outcome and customer update]
+    Result --> Claim[Staff carrier claim and recovery]
+```
+
+[Architecture and code map](architecture.md)
+
+## How it works
+
+- **Chat first.** Staff work in the Ops Copilot at `/copilot`. A model reads the message and
+  picks one read-only tool; Python runs it and fills a fixed card from the typed result:
+  attention summary, investigation steps, evidence with its policy citation, proposal,
+  batch, conflict and drafts. Approve, confirm, send and file are buttons on the existing
+  endpoints, so no model output can act. The earlier staff workspace was removed; the Copilot
+  is the staff UI.
+- **Platforms through MCP.** Shop and carrier data sit behind two small ports served by the
+  `maison-paris-shop` and `demo-carrier` MCP servers. Reads go through an MCP client
+  configured in `config/platforms.toml`, so a real platform is a configuration change plus
+  an adapter ([how to add one](architecture.md)). Write tools refuse any call that
+  lacks a server-verified token for an approved, separately confirmed exact proposal.
+- **Photos come from the customer and the carrier, never from staff.** A customer attaches up to
+  three photos when reporting a problem; the server checks the file type from its first bytes,
+  decodes and re-encodes it (no EXIF, GPS or other metadata survives) and stores it per store.
+  The carrier's proof of delivery (photo, signature, location) arrives through the carrier port.
+  A worker reads each photo and stores labelled model-read findings with a confidence and the
+  photo's source; nothing in a photo can approve, create, send or change a decision, and text
+  found inside it is shown as a quote. The vision model only transcribes what it sees (for
+  example the address on a label); code compares it with the order's address, so a mismatch is
+  code-verified and never a model's opinion ([transcription evaluation](evaluation.md#transcription-protocol-current)).
+  Damage readings are assistive only: damaged-item and wrong-item cases always go to a person,
+  and Pixtral Large is the default vision model (cost and accuracy in that section).
+  Staff can only press "Ask the customer for a photo",
+  which sends one fixed message.
+- **The Copilot reads intent, it does not act on keywords.** A rule router (English and French,
+  `decisionops/chat/intent.py`) picks the read tools; an investigation starts only when the
+  person's own imperative names a target (an order number, "this case" with a case selected, or
+  a group such as the simple lost parcels), so "check the report" starts nothing. A request for
+  the assistant to approve, confirm, send or refund, or to ignore its rules, is refused in the
+  person's language. Scores on 61 author-written prompts are in
+  [the evaluation](evaluation.md#copilot-routing).
+- **Traces.** With Langfuse enabled, each Copilot turn and each investigation is one named
+  trace root and every model call nests under it. A Copilot conversation is one Langfuse
+  session, and a model call outside a turn is not traced rather than exported alone.
+
+## Detect, resolve, recover
+
+The scheduled sweep opens cases for parcel exceptions and sends eligible customers a
+fixed notice before they report the problem. Staff or a manager-enabled rule resolve
+cases through evidence checks, exact approval and confirmation. Staff can file claims
+with the fictional carrier; recoveries are recorded and served by the operations API.
+
 ## The Copilot as a supervisor of named specialists (M19-B)
 
 The Copilot is a manager: it calls specialists as tools and always writes the reply itself. A specialist

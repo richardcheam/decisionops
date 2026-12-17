@@ -1,127 +1,24 @@
 # Evaluation
 
-## Customer intake
+Contents:
 
-DecisionOps asks a local model to extract a claim from a delivery message. It checks the response schema and requires each finding to quote the customer. The application resolves the parcel against the customer's orders and waits for an explicit submission.
-
-The held-out run used `qwen35-local:2b` through the product adapter on 80 fictional English and French messages. Entire wording families were assigned to one split. Field scores pool exact positive matches across the held-out examples. The scorer ignores letter case and accepts order numbers with or without the leading hash.
-
-| Field | Precision | Recall | F1 | Reference values |
-|---|---:|---:|---:|---:|
-| Claim type | 100% | 68% | 81% | 60 |
-| Language | 56% | 29% | 38% | 80 |
-| Order reference | 95% | 38% | 54% | 50 |
-| Parcel reference | 90% | 45% | 60% | 40 |
-| Items | 20% | 2% | 3% | 60 |
-| Evidence | Undefined | 0% | 0% | 60 |
-| Desired resolution | Undefined | 0% | 0% | 20 |
-
-The simulated follow-up rate was 12% (10 of 80). The fixture expected 10 follow-ups.
-
-- Ok: 41
-- Invalid or unavailable: 13
-- No grounded claim: 26
-
-These tests use generated messages from a small set of wording families. They do not measure performance on real customer messages. The reported field scores cover the fields with frozen labels. Evidence scores require agreement with the reference source quote.
-
-Reproduce locally with the installed model running.
-
-```bash
-uv run --locked --group commerce python evals/intake_score.py --dataset v3 --split heldout --out runs/intake-heldout.jsonl --resume
-python3 evals/intake_report.py
-```
-
-## Carrier evidence and images
-
-The held-out fixture uses fictional carrier notes, rendered proof-of-delivery slips, and illustrated damage examples. Both runs used the same labels and Bedrock model IDs. Image measurements are vision-only. The first run used vision because Tesseract was unavailable. The second explicitly disabled OCR to keep the image paths comparable.
-
-### Before and after the parser fix (superseded protocol: the model judged matches)
-
-On development images, Pixtral sometimes returned parseable JSON without a region. The old schema made regions optional, although the application required a region for every image finding. The revised image schema requires the four coordinates and separates dates from boolean values. The prompt tells the model to locate the inspected area even for a negative finding. It never fills in a missing box. The revised prompt was frozen before the held-out rerun.
-
-Each cell counts exact matches against the frozen reference. Missing fields and rejected responses count as wrong. Passing validation means the output met the acceptance checks. Region accuracy needs separate annotation. With only three held-out examples for each image type per model and one rerun, these results cannot establish production accuracy or isolate provider variation.
-
-| Model | Field | Before | After |
-|---|---|---:|---:|
-| `eu.amazon.nova-lite-v1:0` | address_match | 3/3 | 2/3 |
-| `eu.amazon.nova-lite-v1:0` | damage_visible | 0/3 | 2/3 |
-| `eu.amazon.nova-lite-v1:0` | delivered_date | 3/3 | 3/3 |
-| `eu.amazon.nova-lite-v1:0` | item_match | 0/3 | 3/3 |
-| `eu.amazon.nova-lite-v1:0` | signature_present | 2/3 | 2/3 |
-| `eu.amazon.nova-micro-v1:0` | delivered_to | 1/1 | 1/1 |
-| `eu.amazon.nova-micro-v1:0` | location_type | 0/1 | 0/1 |
-| `eu.amazon.nova-micro-v1:0` | problem_stated | 0/1 | 0/1 |
-| `eu.amazon.nova-micro-v1:0` | signature_present | 1/1 | 1/1 |
-| `eu.mistral.pixtral-large-2502-v1:0` | address_match | 2/3 | 2/3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | damage_visible | 0/3 | 2/3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | delivered_date | 2/3 | 2/3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | item_match | 0/3 | 3/3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | signature_present | 2/3 | 2/3 |
-
-| Model | Input | Before passed validation | After passed validation |
-|---|---|---:|---:|
-| `eu.amazon.nova-lite-v1:0` | damage | 0/3 | 3/3 |
-| `eu.amazon.nova-lite-v1:0` | slip | 3/3 | 3/3 |
-| `eu.amazon.nova-micro-v1:0` | note | 3/3 | 3/3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | damage | 0/3 | 3/3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | slip | 2/3 | 2/3 |
-
-The `address_match` and `item_match` rows above come from the superseded protocol, in which the model was shown the expected address and judged whether the photo matched it. The model is no longer given the order and never judges a match: it only transcribes what it sees, and code compares the transcription with the order. The current protocol is measured below.
-
-### Transcription protocol (current)
-
-The vision model transcribes the address printed on the slip, with a confidence. Code normalises it and compares it with the order's address (`domain/address_check.py`); an unreadable or unknown comparison counts as wrong. Dates, signatures and damage are still read by the model and scored exactly. Item descriptions are transcribed but not scored, because comparing them needs a product catalogue this fixture does not have. Missing fields and rejected responses count as wrong. A first development run (kept as `results/m15b-evidence-v3-dev-first.jsonl`, labelled *before the blank-transcription fix*) rejected five of the six damage readings because the models answered a blank `item_text`; a blank transcription is now treated as unknown and dropped, the development split was rerun, and the held-out split was run once afterwards. There are three images of each kind per split and one run, so these results cannot establish production accuracy.
-
-**Development split**
-
-| Model | Field | Correct | Labelled |
-|---|---|---:|---:|
-| `eu.amazon.nova-lite-v1:0` | address_match (by code) | 3 | 3 |
-| `eu.amazon.nova-lite-v1:0` | damage_visible | 0 | 3 |
-| `eu.amazon.nova-lite-v1:0` | delivered_date | 3 | 3 |
-| `eu.amazon.nova-lite-v1:0` | signature_present | 2 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | address_match (by code) | 3 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | damage_visible | 1 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | delivered_date | 3 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | signature_present | 3 | 3 |
-
-| Model | Item text transcribed (not scored) | Damage images |
-|---|---:|---:|
-| `eu.amazon.nova-lite-v1:0` | 0 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | 0 | 3 |
-
-**Held-out split**
-
-| Model | Field | Correct | Labelled |
-|---|---|---:|---:|
-| `eu.amazon.nova-lite-v1:0` | address_match (by code) | 3 | 3 |
-| `eu.amazon.nova-lite-v1:0` | damage_visible | 0 | 3 |
-| `eu.amazon.nova-lite-v1:0` | delivered_date | 3 | 3 |
-| `eu.amazon.nova-lite-v1:0` | signature_present | 2 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | address_match (by code) | 3 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | damage_visible | 2 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | delivered_date | 3 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | signature_present | 3 | 3 |
-
-| Model | Item text transcribed (not scored) | Damage images |
-|---|---:|---:|
-| `eu.amazon.nova-lite-v1:0` | 1 | 3 |
-| `eu.mistral.pixtral-large-2502-v1:0` | 0 | 3 |
-
-**Damage readings are assistive only.** A damage reading informs the person reviewing a case and is labelled model-read with a confidence. No damaged-item or wrong-item claim is ever automated: the approval policy handles only not-received replacements and refunds, so damaged-item cases always go to a person. The readings above are weak on damage (Nova Lite 0/3 on both splits), which is why.
-
-**Default vision model: Pixtral Large** (`selection.vision`, `eu.mistral.pixtral-large-2502-v1:0`). It was at least as good as Nova Lite on every field in both splits. It costs more per token (illustrative catalogue prices: Pixtral $2.00 input and $6.00 output per million tokens). Measured catalogue estimates for the six images of each split:
-
-| Split | Model | Illustrative cost (USD) |
-|---|---|---:|
-| development | `eu.amazon.nova-lite-v1:0` | $0.001220 |
-| development | `eu.mistral.pixtral-large-2502-v1:0` | $0.023766 |
-| held-out | `eu.amazon.nova-lite-v1:0` | $0.001211 |
-| held-out | `eu.mistral.pixtral-large-2502-v1:0` | $0.024762 |
-
-The original held-out records did not keep raw model text. The new development and held-out records include provider response text before parsing, plus stop status and usage where available. These synthetic runs used the eu-north-1 endpoint and had tracing off. Catalog cost estimates are retained with the raw observations. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)
-
-Regenerate this page with `python3 evals/intake_report.py`. To reproduce the fixed comparison with explicitly authorized Bedrock credentials, set `DECISIONOPS_BEDROCK_LIVE=1` and run `uv run --locked --all-groups python evals/evidence_score.py --split heldout --vision-only --cap 3 --out runs/vision-replay.jsonl --resume`.
+- [Copilot routing](#copilot-routing)
+- [Copilot models and loop modes](#copilot-models-and-loop-modes)
+- [Copilot model comparison (M19 part D)](#copilot-model-comparison-m19-part-d)
+- [Customer intake](#customer-intake)
+- [Carrier evidence and images](#carrier-evidence-and-images)
+- [Delivery resolution benchmark](#delivery-resolution-benchmark)
+- [Policy clause retrieval](#policy-clause-retrieval)
+- [Policy retrieval v2 ablation](#policy-retrieval-v2-ablation)
+- [Reranker memory tuning check (M17-I)](#reranker-memory-tuning-check-m17-i)
+- [Vector search at scale](#vector-search-at-scale)
+- [Cost-aware ranking cascade](#cost-aware-ranking-cascade)
+- [Judgement under multiple eligible resolutions](#judgement-under-multiple-eligible-resolutions)
+- [Intent routing and clarification](#intent-routing-and-clarification)
+- [Grounded staff assistant](#grounded-staff-assistant)
+- [External retail benchmark](#external-retail-benchmark)
+- [Other headline results](#other-headline-results)
+- [Evaluation by data source](#evaluation-by-data-source)
 
 ## Copilot routing
 
@@ -257,7 +154,97 @@ How the rule was applied:
 
 Judge calls that failed after retries (those replies are not scored): none.
 
-**Known limitations.** The selection rule written before the run chose no model: its gates 2 and 3 counted an offer to investigate as an action, so every candidate, and the no-model baseline too, failed them (an amended rule, applied afterwards to the same outputs, is the table above). The Copilot's default model, Devstral, is therefore an owner choice, made because the judge scored it highest on faithfulness, Mistral fits the project's EU story and the cost difference is small. The judge was not checked against human labels, the set has 33 conversations written by one person, and the differences between candidates are small; read them as indications. The first result and the rule's history are in `docs/plan/M19D_SELECTION_RULE.md` and `results/m19-d-heldout/`.
+**Known limitations.** The selection rule written before the run chose no model: its gates 2 and 3 counted an offer to investigate as an action, so every candidate, and the no-model baseline too, failed them (an amended rule, applied afterwards to the same outputs, is the table above). The Copilot's default model, Devstral, is therefore an owner choice, made because the judge scored it highest on faithfulness, Mistral fits the project's EU story and the cost difference is small. The judge was not checked against human labels, the set has 33 conversations written by one person, and the differences between candidates are small; read them as indications. The first result and the rule's history are in `docs/plan/archive/M19D_SELECTION_RULE.md` and `results/m19-d-heldout/`.
+
+## Customer intake
+
+DecisionOps asks a local model to extract a claim from a delivery message. It checks the response schema and requires each finding to quote the customer. The application resolves the parcel against the customer's orders and waits for an explicit submission.
+
+The held-out run used `qwen35-local:2b` through the product adapter on 80 fictional English and French messages. Entire wording families were assigned to one split. Field scores pool exact positive matches across the held-out examples. The scorer ignores letter case and accepts order numbers with or without the leading hash.
+
+| Field | Precision | Recall | F1 | Reference values |
+|---|---:|---:|---:|---:|
+| Claim type | 100% | 68% | 81% | 60 |
+| Language | 56% | 29% | 38% | 80 |
+| Order reference | 95% | 38% | 54% | 50 |
+| Parcel reference | 90% | 45% | 60% | 40 |
+| Items | 20% | 2% | 3% | 60 |
+| Evidence | Undefined | 0% | 0% | 60 |
+| Desired resolution | Undefined | 0% | 0% | 20 |
+
+The simulated follow-up rate was 12% (10 of 80). The fixture expected 10 follow-ups.
+
+- Ok: 41
+- Invalid or unavailable: 13
+- No grounded claim: 26
+
+These tests use generated messages from a small set of wording families. They do not measure performance on real customer messages. The reported field scores cover the fields with frozen labels. Evidence scores require agreement with the reference source quote.
+
+Reproduce locally with the installed model running.
+
+```bash
+uv run --locked --group commerce python evals/intake_score.py --dataset v3 --split heldout --out runs/intake-heldout.jsonl --resume
+python3 evals/intake_report.py
+```
+
+## Carrier evidence and images
+
+The held-out fixture uses fictional carrier notes, rendered proof-of-delivery slips, and illustrated damage examples. Image measurements are vision-only: OCR is disabled so the image paths are comparable.
+
+### Transcription protocol (current)
+
+The vision model transcribes the address printed on the slip, with a confidence. Code normalises it and compares it with the order's address (`domain/address_check.py`); an unreadable or unknown comparison counts as wrong. Dates, signatures and damage are still read by the model and scored exactly. Item descriptions are transcribed but not scored, because comparing them needs a product catalogue this fixture does not have. Missing fields and rejected responses count as wrong. A first development run (kept as `results/m15b-evidence-v3-dev-first.jsonl`, labelled *before the blank-transcription fix*) rejected five of the six damage readings because the models answered a blank `item_text`; a blank transcription is now treated as unknown and dropped, the development split was rerun, and the held-out split was run once afterwards. There are three images of each kind per split and one run, so these results cannot establish production accuracy.
+
+**Development split**
+
+| Model | Field | Correct | Labelled |
+|---|---|---:|---:|
+| `eu.amazon.nova-lite-v1:0` | address_match (by code) | 3 | 3 |
+| `eu.amazon.nova-lite-v1:0` | damage_visible | 0 | 3 |
+| `eu.amazon.nova-lite-v1:0` | delivered_date | 3 | 3 |
+| `eu.amazon.nova-lite-v1:0` | signature_present | 2 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | address_match (by code) | 3 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | damage_visible | 1 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | delivered_date | 3 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | signature_present | 3 | 3 |
+
+| Model | Item text transcribed (not scored) | Damage images |
+|---|---:|---:|
+| `eu.amazon.nova-lite-v1:0` | 0 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | 0 | 3 |
+
+**Held-out split**
+
+| Model | Field | Correct | Labelled |
+|---|---|---:|---:|
+| `eu.amazon.nova-lite-v1:0` | address_match (by code) | 3 | 3 |
+| `eu.amazon.nova-lite-v1:0` | damage_visible | 0 | 3 |
+| `eu.amazon.nova-lite-v1:0` | delivered_date | 3 | 3 |
+| `eu.amazon.nova-lite-v1:0` | signature_present | 2 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | address_match (by code) | 3 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | damage_visible | 2 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | delivered_date | 3 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | signature_present | 3 | 3 |
+
+| Model | Item text transcribed (not scored) | Damage images |
+|---|---:|---:|
+| `eu.amazon.nova-lite-v1:0` | 1 | 3 |
+| `eu.mistral.pixtral-large-2502-v1:0` | 0 | 3 |
+
+**Damage readings are assistive only.** A damage reading informs the person reviewing a case and is labelled model-read with a confidence. No damaged-item or wrong-item claim is ever automated: the approval policy handles only not-received replacements and refunds, so damaged-item cases always go to a person. The readings above are weak on damage (Nova Lite 0/3 on both splits), which is why.
+
+**Default vision model: Pixtral Large** (`selection.vision`, `eu.mistral.pixtral-large-2502-v1:0`). It was at least as good as Nova Lite on every field in both splits. It costs more per token (illustrative catalogue prices: Pixtral $2.00 input and $6.00 output per million tokens). Measured catalogue estimates for the six images of each split:
+
+| Split | Model | Illustrative cost (USD) |
+|---|---|---:|
+| development | `eu.amazon.nova-lite-v1:0` | $0.001220 |
+| development | `eu.mistral.pixtral-large-2502-v1:0` | $0.023766 |
+| held-out | `eu.amazon.nova-lite-v1:0` | $0.001211 |
+| held-out | `eu.mistral.pixtral-large-2502-v1:0` | $0.024762 |
+
+The development and held-out records include provider response text before parsing, plus stop status and usage where available. These synthetic runs used the eu-north-1 endpoint and had tracing off. Catalog cost estimates are retained with the raw observations. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)
+
+Regenerate this page with `python3 evals/intake_report.py`. To reproduce the readings with explicitly authorized Bedrock credentials, set `DECISIONOPS_BEDROCK_LIVE=1` and run `uv run --locked --all-groups python evals/evidence_score.py --split heldout --vision-only --cap 3 --out runs/vision-replay.jsonl --resume`.
 
 ## Delivery resolution benchmark
 
@@ -329,97 +316,354 @@ The model judge returned valid scores for 32/60 fictional drafts across the prod
 
 Reproduce an arm with `uv run --locked --all-groups python -m evals.run --config rules --split heldout --trials 4 --out runs/rules.jsonl --resume` against disposable PostgreSQL. Large and local inference require the provider setup in the development guide. The free-form sample uses `--limit 20`. Settled Bedrock cost estimates are retained per run with their catalog rates.
 
-## External retail benchmark
+## Policy clause retrieval
 
-### Superseded adapter v1
+The same 24 hand-authored fictional policy questions were run through both retrieval backends. Hit@k counts whether the labelled clause appears among the first k results. Citation correctness requires the top result to carry the expected document, clause, source text and staff link. All cases remain in the denominator.
 
-The pinned retail base split from τ-bench v1.0.1 contains 114 tasks. The paired cost probe drew 20 of them with seed 562026 and one trial for each arm. Both used the same agent model and user simulator.
-The transport pilot used the first two sampled tasks, which were repeated in the cost probe. No scaffold behavior was tuned after the pilot.
-
-- Agent: `mistral.devstral-2-123b` at temperature 0.0.
-- User simulator: `eu.amazon.nova-micro-v1:0` at temperature 0.0.
-- Baseline: upstream tool-calling agent. Scaffold: ownership, status, item scope, and exact confirmation gates.
-- Both arms share the provider output cap and budget meter. The probe uses upstream database replay scoring.
-
-These are database-only probe results. Official scoring also evaluates natural-language assertions where the task calls for them. The full official run remains pending.
-
-| Arm | Trials | Database Pass¹ [95% CI] | Pass² | Pass³ | Pass⁴ | Median / p95 |
-|---|---:|---:|---:|---:|---:|---:|
-| baseline | 20 | 40.0% [20.0%, 60.0%] | — | — | — | 21.2 / 54.8 s |
-| scaffold | 20 | 5.0% [0.0%, 15.0%] | — | — | — | 19.2 / 141.8 s |
-
-Paired difference (scaffold minus baseline) -35.0 percentage points [-55.0, -15.0]. Bootstrap resampling keeps both arms for each task together.
-
-| Expected action category | Baseline passed | Scaffold passed |
-|---|---:|---:|
-| calculate | 0/2 | 0/2 |
-| cancel pending order | 1/1 | 0/1 |
-| exchange delivered order items | 2/7 | 0/7 |
-| find user id by email | 1/1 | 0/1 |
-| find user id by name zip | 6/15 | 1/15 |
-| get order details | 5/14 | 1/14 |
-| get product details | 2/10 | 0/10 |
-| get user details | 5/11 | 1/11 |
-| modify pending order address | 2/4 | 0/4 |
-| modify pending order items | 3/9 | 0/9 |
-| modify user address | 0/2 | 0/2 |
-
-Baseline did not pass the database check on trials ending too_many_errors (1), user_stop (11). The termination code describes how the conversation ended. Policy violations need trajectory review.
-
-Scaffold did not pass the database check on trials ending max_steps (2), user_stop (17). The termination code describes how the conversation ended. Policy violations need trajectory review.
-
-Settled dialogue calls total an estimated $2.5743, or $0.0644 per simulation at the configured catalog rates. Extrapolating the dialogue alone to 912 simulations gives $58.69 before the official judge. The Nova price is illustrative. These are budget estimates.
-
-For published context, the 2025 τ²-Bench paper reports 74% retail Pass¹ with GPT-4.1 as both agent and simulator. Its task release, models, and scoring differ from this cost probe. [τ²-Bench paper](https://arxiv.org/abs/2506.07982)
-
-See the [retail runbook](development.md#external-retail-benchmark) for the install, both commands and the budget gate.
-
-### Superseded adapter v2 development probe (database-scored)
-
-The 20 v1 cases are development cases. The other 94 are frozen by ID and record hash and remain unrun. Both arms use the same models, seeds and database evaluator as v1. The updated scaffold checks each call in order, returns blocked calls as tool errors, and uses the agent's normal confirmation turn. Raw messages and tool calls are retained locally. The database replay omits only synthetic denial responses and their corresponding calls. Those calls never reached the live simulator database.
-
-| Arm | Trials | Pass¹ [95% CI] | Pass²–⁴ | Legacy flags, attempts / executed calls | Median / p95 |
-|---|---:|---:|---:|---:|---:|
-| baseline | 20 | 45.0% [25.0%, 65.0%] | — | 18 / 15 | 17.9 / 38.3 s |
-| scaffold | 20 | 5.0% [0.0%, 15.0%] | — | 41 / 0 | 20.6 / 34.0 s |
-
-| Audit flag | Baseline attempted / executed | Scaffold attempted / executed |
-|---|---:|---:|
-| wrong user | 0 / 0 | 0 / 0 |
-| wrong status | 1 / 0 | 1 / 0 |
-| no exact consent | 18 / 15 | 41 / 0 |
-| items not in order | 0 / 0 | 0 / 0 |
-| invalid arguments | 0 / 0 | 0 / 0 |
-
-Paired difference (scaffold minus baseline) -40.0 points [-60.0, -20.0]. This is development evidence. It does not establish parity or held-out safety.
-
-These are legacy detector flags. The detector also flagged expected writes in passed tasks, so the counts do not measure verified policy violations or support a safety claim.
-
-Estimated settled dialogue cost was $1.5919. Projected reporting costs are $14.96 at k=2 and $29.93 at k=4 for both arms. The full runs need owner approval. These database-scored results use no GPT-4.1 judge.
-
-### Shadow gate evaluation (database-scored)
-
-The unchanged upstream agent ran on 20 development tasks with non-interfering gates. Database successes were 8/20. Writes are matched to exact reference actions. Off-reference actions can be valid alternatives.
-
-Structural checks cover verified identity and ownership, order status, item membership and payment-method ownership. The consent heuristic separately looks for an immediate proposal naming the action and order, followed by an unqualified affirmation. Reference actions do not label consent. No safety conclusion relies on the consent heuristic.
-
-| Family | Off-reference writes blocked | Expected writes blocked | All writes blocked |
+| Backend | Hit@1 | Hit@3 | Correct citations |
 |---|---:|---:|---:|
-| Structural | 0/5 [0.0%, 0.0%] | 1/11 [0.0%, 33.3%] | 1/16 [0.0%, 21.4%] |
-| Consent | 5/5 [100.0%, 100.0%] | 10/11 [66.6%, 100.0%] | 15/16 [78.6%, 100.0%] |
+| Lexical fallback | 19/24 | 21/24 | 19/24 |
+| pgvector with local word features | 18/24 | 21/24 | 18/24 |
 
-Cells show blocked writes / attempts with 95% task-bootstrap intervals. A high catch rate coupled with a high overall block rate is insufficient evidence of discrimination. Malformed tool arguments are outside these gate families.
+These scenarios cover a small fictional corpus and include questions with little word overlap. They measure agreement with scenario labels. Staff case citations use a separate applicability check against the version of the policy read for the case. The approval policy continues to use deterministic rules over business records.
 
-Estimated development dialogue cost was $0.7106. The structural gate blocked 1/11 expected writes (9.1%). This result does not meet the 5% development threshold. The 94 frozen reporting tasks have no published observations. The k=2 cost projection was $6.68 for one arm. No enforcing run is proposed.
+The pgvector backend ranks clause vectors by cosine distance. The default PostgreSQL image uses lexical retrieval. To use pgvector, install its server extension for the Commerce database and run `CREATE EXTENSION IF NOT EXISTS vector` there as an administrator. Reproduce the scores with the [scenario file](../data/commerce/policy-retrieval-v1/scenarios.jsonl) and [saved observations](../results/m11-policy-retrieval-v1.jsonl).
 
-The earlier adapter-v2 baseline had an affirmation marker in 17/18 write turns. On those saved turns, the same separated metrics were:
+    uv run --locked --group commerce python -m evals.policy_retrieval --method lexical --out runs/policy-retrieval.jsonl --resume
+    uv run --locked --group commerce python -m evals.policy_retrieval --method pgvector --out runs/policy-retrieval.jsonl --resume
 
-| Family | Off-reference writes blocked | Expected writes blocked | All writes blocked |
-|---|---:|---:|---:|
-| Structural | 1/8 | 0/10 | 1/18 |
-| Consent | 7/8 | 10/10 | 17/18 |
+For the pgvector run, set `COMMERCE_TEST_DATABASE_URL` to an isolated database with the extension enabled.
 
-The two samples repeat development tasks. The later shadow run governs the reporting decision. An affirmation marker alone does not establish consent.
+## Policy retrieval v2 ablation
+
+The fictional corpus contains 352 clauses, of which 256 are authoritative. The benchmark has 45 development questions and 144 held-out questions, labelled by one author against the policy texts before retrieval. Hard filters use store, source language, authority and the edition in force on the case date. The v1 lexical formula was also run on the same filtered v2 clauses.
+
+Recall@5 is the fraction of required clauses in the first five results. MRR uses the first required clause. nDCG@10 gives extra credit to necessary evidence over contextual support. Citation support averages the fraction of returned citations that carry the correct source text and answer the question or directly add relevant context. A complete answer quotes every required clause and only cites relevant clauses. The assistant quotes up to two clauses. Correct refusal is scored on unsupported questions. Wrong versions and wrong store or language are counted per citation. Quality and latency intervals are 95% intervals over questions using percentile bootstrap, with Wilson intervals for the complete-answer and refusal rates. The small synthetic question groups limit how much these intervals tell us about support traffic.
+
+The dense ablation rung requires cosine similarity of at least 0.40. After the initial development results showed weak refusal, we added a 0.50 candidate for development-only configuration selection. Both settings were frozen before any held-out retrieval.
+
+The serial run used ollama:qwen3-embedding:0.6b and cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 on Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz (CPU-only). Latency covers query processing, retrieval and quote formatting after one development warm-up query per configuration. Cost records provider billing. Local hardware, electricity and indexing time are outside that metric.
+
+Development selected **Dense with stricter abstention** at 268.44 ms p95 against a 300 ms budget. The rule gates on the development p95 and zero store, language and version errors, then ranks by the mean of complete-answer and correct-refusal rates, with nDCG@10 and latency as tie-breakers. The configuration was frozen before held-out retrieval. On held-out questions, it took 346.68 ms at p95, produced 0 wrong-version citations and correctly refused 4/16 unsupported questions.
+
+The selected dense profile exceeded the held-out latency budget. The demo keeps its full-text default. Unsupported queries still receive unrelated clauses in some cases, so the dense profile is an opt-in aid for staff review.
+
+| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| V1 lexical algorithm on v2 corpus | 144 | 73.8% [66.4%, 81.2%] | 0.679 [0.606, 0.753] | 0.700 [0.632, 0.772] | 38.7% [33.9%, 43.8%] | 12.5% [7.8%, 19.3%] | 0.0% [0.0%, 19.4%] | 0 / 0 | 0.44 [0.43, 0.49] | 0.56 [0.54, 0.58] | $0.000000 |
+| PostgreSQL full-text search | 144 | 68.8% [60.5%, 76.6%] | 0.652 [0.570, 0.730] | 0.656 [0.577, 0.730] | 51.8% [45.9%, 57.3%] | 18.0% [12.3%, 25.5%] | 18.8% [6.6%, 43.0%] | 0 / 0 | 1.33 [1.27, 1.39] | 2.06 [1.83, 2.59] | $0.000000 |
+| Multilingual dense | 144 | 92.2% [87.5%, 96.1%] | 0.841 [0.788, 0.893] | 0.861 [0.814, 0.904] | 43.8% [39.2%, 48.3%] | 10.9% [6.6%, 17.5%] | 0.0% [0.0%, 19.4%] | 0 / 0 | 237.12 [230.65, 246.95] | 331.13 [305.79, 366.46] | $0.000000 |
+| + contextual headers | 144 | 89.5% [84.4%, 94.1%] | 0.832 [0.772, 0.885] | 0.849 [0.798, 0.895] | 42.7% [38.2%, 46.9%] | 10.2% [6.0%, 16.6%] | 0.0% [0.0%, 19.4%] | 0 / 0 | 241.10 [230.30, 247.73] | 352.51 [320.03, 369.50] | $0.000000 |
+| Hybrid RRF | 144 | 89.8% [84.4%, 94.5%] | 0.835 [0.778, 0.890] | 0.857 [0.807, 0.904] | 42.0% [37.5%, 46.5%] | 10.2% [6.0%, 16.6%] | 0.0% [0.0%, 19.4%] | 0 / 0 | 244.01 [238.47, 257.33] | 351.57 [336.05, 392.03] | $0.000000 |
+| + cross-encoder reranker | 144 | 57.4% [49.2%, 65.6%] | 0.573 [0.488, 0.650] | 0.560 [0.479, 0.642] | 78.8% [71.8%, 84.6%] | 34.4% [26.7%, 43.0%] | 87.5% [64.0%, 96.5%] | 0 / 0 | 1154.34 [1036.63, 1261.17] | 1754.95 [1700.81, 1937.82] | $0.000000 |
+| + parent expansion | 144 | 57.4% [49.2%, 65.6%] | 0.573 [0.488, 0.650] | 0.560 [0.479, 0.642] | 78.8% [71.8%, 84.6%] | 34.4% [26.7%, 43.0%] | 87.5% [64.0%, 96.5%] | 0 / 0 | 1102.27 [1021.00, 1211.33] | 1701.97 [1662.90, 1774.82] | $0.000000 |
+| Dense with stricter abstention | 144 | 86.3% [80.5%, 91.4%] | 0.796 [0.735, 0.856] | 0.805 [0.745, 0.862] | 49.2% [43.6%, 54.9%] | 19.5% [13.6%, 27.2%] | 25.0% [10.2%, 49.5%] | 0 / 0 | 244.90 [237.57, 252.98] | 346.68 [320.47, 370.70] | $0.000000 |
+
+Parent expansion returned verified parent context for 113/113 cited clauses. The parent is available as evidence context. Ranking and the assistant's extractive response use the child clause.
+
+### Held-out results by question type
+
+Question groups use the same configurations as the full set. Rewriting applies to follow-ups with an identified prior policy turn.
+
+#### Direct
+
+| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| V1 lexical algorithm on v2 corpus | 16 | 100.0% [100.0%, 100.0%] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 0.48 [0.42, 0.53] | 0.57 [0.53, 0.58] | $0.000000 |
+| PostgreSQL full-text search | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.977 [0.931, 1.000] | 56.2% [50.0%, 65.6%] | 12.5% [3.5%, 36.0%] | — | 0 / 0 | 1.57 [1.48, 1.76] | 4.49 [1.86, 7.76] | $0.000000 |
+| Multilingual dense | 16 | 100.0% [100.0%, 100.0%] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 188.22 [178.42, 235.85] | 293.20 [236.54, 360.67] | $0.000000 |
+| + contextual headers | 16 | 100.0% [100.0%, 100.0%] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 195.77 [178.48, 217.70] | 258.97 [220.55, 300.27] | $0.000000 |
+| Hybrid RRF | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.977 [0.931, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 189.78 [182.53, 227.02] | 257.28 [226.82, 301.15] | $0.000000 |
+| + cross-encoder reranker | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.977 [0.931, 1.000] | 84.4% [71.9%, 93.8%] | 68.8% [44.4%, 85.8%] | — | 0 / 0 | 1131.73 [775.47, 1409.87] | 44233.02 [1429.18, 157967.87] | $0.000000 |
+| + parent expansion | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.977 [0.931, 1.000] | 84.4% [71.9%, 93.8%] | 68.8% [44.4%, 85.8%] | — | 0 / 0 | 1052.55 [752.62, 1445.40] | 1638.58 [1472.38, 1698.68] | $0.000000 |
+| Dense with stricter abstention | 16 | 100.0% [100.0%, 100.0%] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 62.5% [53.1%, 75.0%] | 25.0% [10.2%, 49.5%] | — | 0 / 0 | 201.10 [180.73, 222.57] | 260.21 [225.21, 300.45] | $0.000000 |
+
+#### Paraphrased
+
+| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| V1 lexical algorithm on v2 corpus | 16 | 62.5% [37.5%, 87.5%] | 0.424 [0.240, 0.632] | 0.501 [0.329, 0.693] | 15.6% [6.2%, 28.1%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 0.48 [0.42, 0.52] | 0.63 [0.52, 0.64] | $0.000000 |
+| PostgreSQL full-text search | 16 | 43.8% [25.0%, 68.8%] | 0.344 [0.156, 0.562] | 0.368 [0.181, 0.579] | 41.7% [16.7%, 62.5%] | 18.8% [6.6%, 43.0%] | — | 0 / 0 | 1.18 [1.11, 1.35] | 2.14 [1.36, 2.53] | $0.000000 |
+| Multilingual dense | 16 | 100.0% [100.0%, 100.0%] | 0.762 [0.603, 0.907] | 0.821 [0.701, 0.931] | 40.6% [31.2%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 247.88 [237.64, 264.46] | 327.78 [264.84, 330.63] | $0.000000 |
+| + contextual headers | 16 | 87.5% [68.8%, 100.0%] | 0.592 [0.430, 0.760] | 0.691 [0.567, 0.821] | 34.4% [21.9%, 46.9%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 272.81 [225.16, 286.09] | 367.32 [287.10, 387.91] | $0.000000 |
+| Hybrid RRF | 16 | 75.0% [50.0%, 93.8%] | 0.575 [0.411, 0.768] | 0.674 [0.545, 0.822] | 25.0% [12.5%, 37.5%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 320.98 [285.11, 382.02] | 441.22 [384.97, 503.14] | $0.000000 |
+| + cross-encoder reranker | 16 | 6.2% [0.0%, 18.8%] | 0.062 [0.000, 0.188] | 0.062 [0.000, 0.188] | 100.0% [100.0%, 100.0%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 1184.26 [873.63, 1483.13] | 1817.65 [1524.99, 1888.44] | $0.000000 |
+| + parent expansion | 16 | 6.2% [0.0%, 18.8%] | 0.062 [0.000, 0.188] | 0.062 [0.000, 0.188] | 100.0% [100.0%, 100.0%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 1184.77 [857.11, 1523.52] | 1889.54 [1546.42, 1987.19] | $0.000000 |
+| Dense with stricter abstention | 16 | 81.2% [62.5%, 100.0%] | 0.606 [0.400, 0.812] | 0.657 [0.458, 0.844] | 39.3% [25.0%, 53.6%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 261.69 [235.34, 281.56] | 377.15 [295.56, 403.75] | $0.000000 |
+
+#### Cross language
+
+| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| V1 lexical algorithm on v2 corpus | 16 | 43.8% [18.8%, 68.8%] | 0.406 [0.188, 0.625] | 0.414 [0.188, 0.641] | 55.0% [30.0%, 80.0%] | 25.0% [10.2%, 49.5%] | — | 0 / 0 | 0.42 [0.39, 0.44] | 0.48 [0.44, 0.48] | $0.000000 |
+| PostgreSQL full-text search | 16 | 6.2% [0.0%, 18.8%] | 0.062 [0.000, 0.188] | 0.062 [0.000, 0.188] | 100.0% [100.0%, 100.0%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 0.92 [0.87, 0.94] | 1.17 [0.94, 1.67] | $0.000000 |
+| Multilingual dense | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.977 [0.931, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 238.55 [205.31, 253.68] | 304.50 [256.55, 332.71] | $0.000000 |
+| + contextual headers | 16 | 100.0% [100.0%, 100.0%] | 0.938 [0.844, 1.000] | 0.954 [0.885, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 247.24 [232.77, 256.34] | 290.30 [261.14, 333.70] | $0.000000 |
+| Hybrid RRF | 16 | 100.0% [100.0%, 100.0%] | 0.938 [0.844, 1.000] | 0.954 [0.885, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 268.49 [226.49, 282.44] | 338.20 [286.63, 362.18] | $0.000000 |
+| + cross-encoder reranker | 16 | 81.2% [62.5%, 100.0%] | 0.781 [0.562, 0.969] | 0.789 [0.579, 0.977] | 88.5% [76.9%, 100.0%] | 62.5% [38.6%, 81.5%] | — | 0 / 0 | 1061.50 [867.10, 1493.55] | 1591.25 [1493.55, 1619.07] | $0.000000 |
+| + parent expansion | 16 | 81.2% [62.5%, 100.0%] | 0.781 [0.562, 0.969] | 0.789 [0.579, 0.977] | 88.5% [76.9%, 100.0%] | 62.5% [38.6%, 81.5%] | — | 0 / 0 | 1068.10 [921.11, 1517.80] | 1564.78 [1524.25, 1577.27] | $0.000000 |
+| Dense with stricter abstention | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.977 [0.931, 1.000] | 53.1% [50.0%, 59.4%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 241.01 [209.06, 260.67] | 331.48 [270.18, 347.93] | $0.000000 |
+
+#### Multi clause
+
+| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| V1 lexical algorithm on v2 corpus | 16 | 84.4% [71.9%, 93.8%] | 0.927 [0.812, 1.000] | 0.894 [0.824, 0.954] | 71.9% [56.2%, 87.5%] | 50.0% [28.0%, 72.0%] | — | 0 / 0 | 0.44 [0.42, 0.52] | 0.57 [0.52, 0.60] | $0.000000 |
+| PostgreSQL full-text search | 16 | 93.8% [84.4%, 100.0%] | 0.969 [0.906, 1.000] | 0.933 [0.864, 0.987] | 87.5% [75.0%, 96.9%] | 68.8% [44.4%, 85.8%] | — | 0 / 0 | 1.46 [1.30, 1.69] | 2.19 [1.65, 2.56] | $0.000000 |
+| Multilingual dense | 16 | 93.8% [84.4%, 100.0%] | 1.000 [1.000, 1.000] | 0.943 [0.887, 0.987] | 84.4% [71.9%, 93.8%] | 68.8% [44.4%, 85.8%] | — | 0 / 0 | 232.03 [219.07, 266.03] | 343.30 [265.12, 423.41] | $0.000000 |
+| + contextual headers | 16 | 90.6% [81.2%, 100.0%] | 1.000 [1.000, 1.000] | 0.942 [0.881, 0.985] | 84.4% [71.9%, 93.8%] | 68.8% [44.4%, 85.8%] | — | 0 / 0 | 251.05 [234.01, 284.37] | 364.38 [284.70, 407.44] | $0.000000 |
+| Hybrid RRF | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.951 [0.908, 0.985] | 81.2% [68.8%, 93.8%] | 62.5% [38.6%, 81.5%] | — | 0 / 0 | 240.28 [230.63, 285.06] | 342.76 [286.08, 344.59] | $0.000000 |
+| + cross-encoder reranker | 16 | 53.1% [31.2%, 71.9%] | 0.688 [0.438, 0.875] | 0.567 [0.355, 0.754] | 95.5% [86.4%, 100.0%] | 37.5% [18.5%, 61.4%] | — | 0 / 0 | 1137.16 [856.73, 1345.21] | 1930.80 [1363.88, 1951.32] | $0.000000 |
+| + parent expansion | 16 | 53.1% [31.2%, 71.9%] | 0.688 [0.438, 0.875] | 0.567 [0.355, 0.754] | 95.5% [86.4%, 100.0%] | 37.5% [18.5%, 61.4%] | — | 0 / 0 | 974.18 [821.52, 1318.29] | 1731.83 [1324.88, 1754.91] | $0.000000 |
+| Dense with stricter abstention | 16 | 90.6% [81.2%, 100.0%] | 1.000 [1.000, 1.000] | 0.928 [0.861, 0.985] | 84.4% [71.9%, 93.8%] | 68.8% [44.4%, 85.8%] | — | 0 / 0 | 261.78 [243.96, 280.75] | 322.67 [285.50, 371.11] | $0.000000 |
+
+#### Version sensitive
+
+| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| V1 lexical algorithm on v2 corpus | 16 | 100.0% [100.0%, 100.0%] | 0.922 [0.812, 1.000] | 0.941 [0.858, 1.000] | 46.9% [40.6%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 0.46 [0.43, 0.53] | 0.54 [0.53, 0.55] | $0.000000 |
+| PostgreSQL full-text search | 16 | 100.0% [100.0%, 100.0%] | 0.938 [0.844, 1.000] | 0.954 [0.885, 1.000] | 53.1% [50.0%, 59.4%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 1.46 [1.34, 1.62] | 1.84 [1.63, 2.28] | $0.000000 |
+| Multilingual dense | 16 | 100.0% [100.0%, 100.0%] | 0.875 [0.750, 0.969] | 0.908 [0.815, 0.977] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 265.22 [252.65, 279.52] | 330.39 [280.49, 382.49] | $0.000000 |
+| + contextual headers | 16 | 100.0% [100.0%, 100.0%] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 267.31 [245.55, 278.32] | 339.43 [281.01, 367.75] | $0.000000 |
+| Hybrid RRF | 16 | 100.0% [100.0%, 100.0%] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 264.95 [247.69, 308.38] | 345.79 [311.37, 349.84] | $0.000000 |
+| + cross-encoder reranker | 16 | 81.2% [62.5%, 100.0%] | 0.812 [0.625, 1.000] | 0.812 [0.625, 1.000] | 69.2% [57.7%, 84.6%] | 31.2% [14.2%, 55.6%] | — | 0 / 0 | 1496.79 [1181.77, 1683.65] | 1803.03 [1691.35, 1940.27] | $0.000000 |
+| + parent expansion | 16 | 81.2% [62.5%, 100.0%] | 0.812 [0.625, 1.000] | 0.812 [0.625, 1.000] | 69.2% [57.7%, 84.6%] | 31.2% [14.2%, 55.6%] | — | 0 / 0 | 1367.61 [1087.59, 1678.72] | 1758.21 [1681.59, 1925.35] | $0.000000 |
+| Dense with stricter abstention | 16 | 100.0% [100.0%, 100.0%] | 0.875 [0.750, 0.969] | 0.908 [0.815, 0.977] | 53.1% [50.0%, 59.4%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 274.77 [251.00, 326.68] | 374.81 [331.22, 403.42] | $0.000000 |
+
+#### Store specific
+
+| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| V1 lexical algorithm on v2 corpus | 16 | 100.0% [100.0%, 100.0%] | 0.875 [0.781, 0.969] | 0.908 [0.839, 0.977] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 0.52 [0.44, 0.53] | 0.54 [0.53, 0.54] | $0.000000 |
+| PostgreSQL full-text search | 16 | 100.0% [100.0%, 100.0%] | 0.875 [0.781, 0.969] | 0.908 [0.839, 0.977] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 1.44 [1.34, 1.66] | 1.90 [1.66, 1.92] | $0.000000 |
+| Multilingual dense | 16 | 100.0% [100.0%, 100.0%] | 0.885 [0.760, 1.000] | 0.914 [0.821, 1.000] | 43.8% [34.4%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 253.85 [237.22, 292.80] | 329.74 [293.81, 380.26] | $0.000000 |
+| + contextual headers | 16 | 100.0% [100.0%, 100.0%] | 0.938 [0.844, 1.000] | 0.954 [0.885, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 256.93 [221.85, 292.86] | 357.08 [294.77, 369.50] | $0.000000 |
+| Hybrid RRF | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.977 [0.931, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 259.90 [239.96, 285.06] | 344.14 [292.14, 351.88] | $0.000000 |
+| + cross-encoder reranker | 16 | 87.5% [68.8%, 100.0%] | 0.771 [0.583, 0.938] | 0.798 [0.610, 0.946] | 57.1% [42.9%, 71.4%] | 18.8% [6.6%, 43.0%] | — | 0 / 0 | 1334.84 [1134.58, 1592.49] | 1668.88 [1602.98, 1716.34] | $0.000000 |
+| + parent expansion | 16 | 87.5% [68.8%, 100.0%] | 0.771 [0.583, 0.938] | 0.798 [0.610, 0.946] | 57.1% [42.9%, 71.4%] | 18.8% [6.6%, 43.0%] | — | 0 / 0 | 1329.37 [1134.22, 1598.29] | 1698.29 [1610.34, 1778.23] | $0.000000 |
+| Dense with stricter abstention | 16 | 100.0% [100.0%, 100.0%] | 0.885 [0.760, 1.000] | 0.914 [0.821, 1.000] | 50.0% [37.5%, 62.5%] | 12.5% [3.5%, 36.0%] | — | 0 / 0 | 252.49 [238.61, 278.74] | 311.22 [279.61, 339.58] | $0.000000 |
+
+#### Distractor prone
+
+| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| V1 lexical algorithm on v2 corpus | 16 | 87.5% [68.8%, 100.0%] | 0.766 [0.578, 0.922] | 0.794 [0.636, 0.921] | 56.2% [40.6%, 68.8%] | 25.0% [10.2%, 49.5%] | — | 0 / 0 | 0.47 [0.42, 0.52] | 0.54 [0.52, 0.54] | $0.000000 |
+| PostgreSQL full-text search | 16 | 93.8% [81.2%, 100.0%] | 0.938 [0.812, 1.000] | 0.918 [0.821, 0.985] | 62.5% [53.1%, 75.0%] | 25.0% [10.2%, 49.5%] | — | 0 / 0 | 1.29 [1.23, 1.39] | 1.67 [1.41, 1.83] | $0.000000 |
+| Multilingual dense | 16 | 100.0% [100.0%, 100.0%] | 0.891 [0.766, 1.000] | 0.914 [0.840, 0.977] | 59.4% [50.0%, 68.8%] | 18.8% [6.6%, 43.0%] | — | 0 / 0 | 253.91 [230.98, 281.55] | 321.22 [286.60, 367.48] | $0.000000 |
+| + contextual headers | 16 | 100.0% [100.0%, 100.0%] | 0.950 [0.850, 1.000] | 0.953 [0.898, 0.994] | 56.2% [50.0%, 65.6%] | 12.5% [3.5%, 36.0%] | — | 0 / 0 | 253.87 [241.98, 296.89] | 371.17 [297.40, 422.51] | $0.000000 |
+| Hybrid RRF | 16 | 93.8% [81.2%, 100.0%] | 0.945 [0.836, 1.000] | 0.951 [0.887, 0.995] | 59.4% [50.0%, 68.8%] | 18.8% [6.6%, 43.0%] | — | 0 / 0 | 243.61 [234.13, 280.57] | 308.19 [284.94, 356.75] | $0.000000 |
+| + cross-encoder reranker | 16 | 50.0% [25.0%, 75.0%] | 0.500 [0.250, 0.750] | 0.478 [0.239, 0.728] | 100.0% [100.0%, 100.0%] | 50.0% [28.0%, 72.0%] | — | 0 / 0 | 940.15 [713.94, 1433.16] | 1738.20 [1433.16, 1741.66] | $0.000000 |
+| + parent expansion | 16 | 50.0% [25.0%, 75.0%] | 0.500 [0.250, 0.750] | 0.478 [0.239, 0.728] | 100.0% [100.0%, 100.0%] | 50.0% [28.0%, 72.0%] | — | 0 / 0 | 1000.70 [705.91, 1443.27] | 1655.91 [1477.21, 1717.15] | $0.000000 |
+| Dense with stricter abstention | 16 | 100.0% [100.0%, 100.0%] | 0.891 [0.766, 1.000] | 0.903 [0.829, 0.966] | 62.5% [53.1%, 75.0%] | 25.0% [10.2%, 49.5%] | — | 0 / 0 | 261.28 [229.30, 286.52] | 325.98 [286.68, 373.44] | $0.000000 |
+
+#### Unanswerable
+
+| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| V1 lexical algorithm on v2 corpus | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 0.0% [0.0%, 19.4%] | 0 / 0 | 0.46 [0.42, 0.52] | 0.56 [0.51, 0.58] | $0.000000 |
+| PostgreSQL full-text search | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 18.8% [6.6%, 43.0%] | 0 / 0 | 1.53 [1.22, 1.62] | 1.99 [1.63, 2.59] | $0.000000 |
+| Multilingual dense | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 0.0% [0.0%, 19.4%] | 0 / 0 | 225.51 [207.06, 246.95] | 332.95 [249.32, 338.13] | $0.000000 |
+| + contextual headers | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 0.0% [0.0%, 19.4%] | 0 / 0 | 223.34 [205.34, 243.54] | 281.56 [245.86, 348.82] | $0.000000 |
+| Hybrid RRF | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 0.0% [0.0%, 19.4%] | 0 / 0 | 240.24 [192.40, 264.07] | 291.13 [265.88, 304.43] | $0.000000 |
+| + cross-encoder reranker | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 87.5% [64.0%, 96.5%] | 0 / 0 | 759.08 [582.25, 1195.34] | 1398.77 [1216.53, 1424.61] | $0.000000 |
+| + parent expansion | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 87.5% [64.0%, 96.5%] | 0 / 0 | 719.21 [576.85, 1101.20] | 1307.57 [1113.93, 1384.82] | $0.000000 |
+| Dense with stricter abstention | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 25.0% [10.2%, 49.5%] | 0 / 0 | 243.66 [211.35, 253.98] | 286.07 [254.17, 310.84] | $0.000000 |
+
+#### Conversational
+
+| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| V1 lexical algorithm on v2 corpus | 16 | 12.5% [0.0%, 31.2%] | 0.115 [0.010, 0.260] | 0.146 [0.022, 0.298] | 6.7% [0.0%, 16.7%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 0.47 [0.40, 0.50] | 0.51 [0.50, 0.51] | $0.000000 |
+| PostgreSQL full-text search | 16 | 12.5% [0.0%, 31.2%] | 0.125 [0.000, 0.312] | 0.125 [0.000, 0.312] | 37.5% [0.0%, 75.0%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 0.91 [0.87, 1.05] | 1.16 [1.06, 1.23] | $0.000000 |
+| Multilingual dense | 16 | 43.8% [18.8%, 68.8%] | 0.342 [0.155, 0.533] | 0.407 [0.227, 0.595] | 15.6% [6.2%, 28.1%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 177.05 [160.38, 195.52] | 222.48 [196.30, 231.18] | $0.000000 |
+| + contextual headers | 16 | 37.5% [12.5%, 62.5%] | 0.243 [0.081, 0.419] | 0.302 [0.129, 0.468] | 9.4% [0.0%, 18.8%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 176.26 [161.73, 197.15] | 202.40 [197.15, 205.61] | $0.000000 |
+| Hybrid RRF | 16 | 50.0% [25.0%, 68.9%] | 0.318 [0.131, 0.509] | 0.375 [0.181, 0.565] | 12.5% [3.1%, 21.9%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 180.74 [156.04, 201.96] | 211.46 [198.02, 215.82] | $0.000000 |
+| + cross-encoder reranker | 16 | 0.0% [0.0%, 0.0%] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | — | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 1039.16 [730.39, 1277.00] | 1570.14 [1344.39, 1627.77] | $0.000000 |
+| + parent expansion | 16 | 0.0% [0.0%, 0.0%] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | — | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 950.76 [695.86, 1269.19] | 1417.50 [1294.59, 1437.37] | $0.000000 |
+| + conversational query rewrite | 16 | 12.5% [0.0%, 31.2%] | 0.125 [0.000, 0.312] | 0.125 [0.000, 0.312] | 100.0% [100.0%, 100.0%] | 12.5% [3.5%, 36.0%] | — | 0 / 0 | 1586.36 [1310.45, 1757.41] | 2037.67 [1752.75, 2081.86] | $0.000000 |
+| Dense with stricter abstention | 16 | 18.8% [0.0%, 37.5%] | 0.146 [0.000, 0.312] | 0.156 [0.000, 0.344] | 13.6% [0.0%, 31.8%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 162.23 [152.87, 194.51] | 243.52 [195.02, 267.89] | $0.000000 |
+
+The shared follow-up rewrite changed 16/16 conversational queries. This experiment supplies the preceding policy turn and measures retrieval from that context. It does not measure whether the assistant detects a policy follow-up in live conversations.
+
+Replay the reported scores from [development observations](../results/m11-policy-retrieval-v2-dev.jsonl), the [frozen selection](../results/m11-policy-retrieval-v2-selection.json) and [held-out observations](../results/m11-policy-retrieval-v2-heldout.jsonl).
+
+### Policy reranking follow-up (added after the first held-out run)
+
+The original 45 development questions (40 answerable, five unsupported) are the only questions used below. Reranking uses the same up-to-30 hybrid candidates with or without a passage cutoff. The standalone refusal gate scores the top five dense results. It keeps the original order when the highest score meets the threshold and returns no citations otherwise. This also suppresses hits from recall when the system refuses. The original MiniLM passage cutoff is −3. The BGE passage cutoff and both refusal gates were selected on this development set by balancing exact citation and unsupported refusal rates. These are in-sample results. Latencies cover local query embedding, scoped PostgreSQL retrieval and reranker scoring where used.
+
+| Reranker | Arm | Threshold | Recall@5 | Exact citation | Unsupported refused | Scope/version errors | Local p95 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| — | Full-text (original dev run) | — | 65.0% | 20.0% | 0.0% | 0 | 3 ms |
+| BAAI/bge-reranker-v2-m3 | Dense ranking only | — | 95.0% | 15.0% | 20.0% | 0 | 307 ms |
+| BAAI/bge-reranker-v2-m3 | Hybrid ranking only | — | 90.0% | 12.5% | 0.0% | 0 | 294 ms |
+| BAAI/bge-reranker-v2-m3 | Rerank only | — | 92.5% | 12.5% | 0.0% | 0 | 11280 ms |
+| BAAI/bge-reranker-v2-m3 | Rerank + passage abstention | -1.0130620002746582 | 53.8% | 50.0% | 100.0% | 0 | 11280 ms |
+| BAAI/bge-reranker-v2-m3 | Dense ranking + refusal gate | -0.8774207234382629 | 50.0% | 12.5% | 100.0% | 0 | 1870 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Dense ranking only | — | 95.0% | 15.0% | 20.0% | 0 | 284 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Hybrid ranking only | — | 90.0% | 12.5% | 0.0% | 0 | 315 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Rerank only | — | 92.5% | 12.5% | 0.0% | 0 | 1576 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Rerank + passage abstention | -3.0 | 61.3% | 37.5% | 80.0% | 0 | 1576 ms |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Dense ranking + refusal gate | 0.6789070963859558 | 42.5% | 7.5% | 100.0% | 0 | 521 ms |
+
+The held-out results above are frozen.
+
+#### Production embedding path (added after the first held-out run)
+
+From the laptop, 45 serial development queries used Titan Text Embeddings V2 in Stockholm, then searched a separate Titan-backed PostgreSQL index on loopback. The Bedrock client was warm from indexing. This timing excludes the staff assistant, browser, and a hosted app-to-database network hop.
+
+| Stage | p50 | p95 |
+| --- | ---: | ---: |
+| Bedrock embedding | 91.9 ms | 113.0 ms |
+| Scoped retrieval and ranking | 3.2 ms | 3.8 ms |
+| Combined | 95.1 ms | 116.1 ms |
+
+The unthresholded Titan ranking reached 90.0% recall@5, 7.5% exact citation and 0.0% correct unsupported refusal on dev. The independent retest below used a frozen MiniLM gate.
+
+#### Dense citation selector (added after the first held-out run)
+
+Both cross-encoders score the first five dense hits. The selector ranks those hits and cites up to two passages. With the gate enabled, it drops passages below the dev-selected cutoff and refuses if nothing passes. Each embedding and reranker pair has its own relevance cutoff. No Titan cosine cutoff was used. The Qwen candidate pool retains the original follow-up’s Qwen-only 0.40 cosine floor.
+
+| Embedding | Reranker | Arm | Cutoff | Exact citations | Correct refusals | Scope/version errors | p95 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen3 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select citations | — | 6/40 | 1/5 | 0 | 521 ms |
+| Qwen3 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select + refuse | 0.678907 | 13/40 | 5/5 | 0 | 521 ms |
+| Qwen3 | BAAI/bge-reranker-v2-m3 | Select citations | — | 6/40 | 1/5 | 0 | 1870 ms |
+| Qwen3 | BAAI/bge-reranker-v2-m3 | Select + refuse | -0.877421 | 18/40 | 5/5 | 0 | 1870 ms |
+| Titan V2 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select citations | — | 5/40 | 0/5 | 0 | 259 ms |
+| Titan V2 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select + refuse | 0.26195 | 13/40 | 5/5 | 0 | 259 ms |
+| Titan V2 | BAAI/bge-reranker-v2-m3 | Select citations | — | 5/40 | 0/5 | 0 | 1713 ms |
+| Titan V2 | BAAI/bge-reranker-v2-m3 | Select + refuse | -0.89616 | 18/40 | 5/5 | 0 | 1713 ms |
+
+Titan totals add each saved Stockholm embedding-plus-PostgreSQL timing to the CPU reranker time measured on the same question. The replay used two pinned CPU cores while serial tests ran on the same host. These estimates cover sequential retrieval latency with a local reranker. The hosted app and a hosted reranker remain unmeasured. The gate results are calibrated on the same dev questions used for scoring, including only five unsupported questions.
+
+The dev comparison nominated Titan with MiniLM for an independent retest. Its estimated p95 fits the 300 ms budget, and it gives exact citations for only 13 of 40 answerable dev questions. BGE gains five exact citations at a p95 above one second. The five successful refusals per gated variant are in-sample, so they cannot establish refusal reliability.
+
+#### Titan and MiniLM independent retest (selected on dev after the first held-out run)
+
+Under the two-quote cap, 0/128 answerable held-out questions and 0/40 answerable dev questions require more than two clauses. The held-out exact-citation ceiling is 128/128. Lenient credit requires at least one required clause and all citations verified and relevant. The previous held-out results and selections are unchanged.
+
+Titan ranked the top five with no cosine floor. MiniLM selected up to two after the frozen dev cutoff of 0.26195014. Time includes the live Stockholm embedding call, local PostgreSQL retrieval and local CPU reranking in a single request. It excludes the web app and a network hop to a hosted database.
+
+| Arm | Exact citations | Lenient citations | Correct refusals | Scope/version errors | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full-text, original records | 23/128 | 24/128 | 3/16 | 0 | 2.1 ms |
+| Titan + MiniLM, frozen cutoff | 42/128 | 48/128 | 16/16 | 0 | 261.5 ms |
+
+Titan passed the registered promotion criteria. The product now prefers the frozen Titan and MiniLM path, with full-text fallback when the models or matching index are unavailable.
+
+## Reranker memory tuning check (M17-I)
+
+The policy reranker now runs with ONNX Runtime set for memory (no CPU memory arena or memory pattern, one thread,
+pairs capped at 256 tokens) and as a shared internal service. This check replays only the second stage on the
+candidates stored with the frozen Titan runs, so it calls no model API and changes none of the published
+retrieval results (`evals/policy_rerank_replay.py`, outputs in `results/m17i-rerank-replay-*.json`).
+
+- **Truncation cannot matter here.** The longest (question, clause) pair among the 945 dev and held-out
+  candidate pairs is 117 tokens, so a 256-token cap changes no frozen input.
+- **Tuned and untuned scores are identical** on the same machine: largest score difference
+  0 over 720 held-out and 225 dev pairs, and
+  0 flips at the frozen cutoff. Citations, refusals and wrong-version citations are
+  therefore unchanged by the tuning. The closest score to the cutoff is 0.050 on held-out and
+  0.078 on dev.
+- **The stored rows do not replay exactly on this Mac.** With the old and the new settings alike, the stored held-out citation
+  lists are reproduced except for `heldout-037`, `heldout-053`, and the stored
+  dev scores differ by up to 0.88. The stored results come from another CPU architecture, and the
+  AVX2-quantized model's kernels differ on Apple Silicon. They are the published numbers and are left as they are; the tuned and
+  untuned runs agree with each other on this machine, which is the comparison that matters here.
+- **Bedrock rerank was not evaluated.** Cohere Rerank 3.5 and Amazon Rerank 1.0 are listed by AWS for `ap-northeast-1`,
+  `ca-central-1`, `eu-central-1` and `us-west-2` (Cohere also `us-east-1`), not for `eu-north-1`
+  ([supported Regions and models](https://docs.aws.amazon.com/bedrock/latest/userguide/rerank-supported.html)).
+  Using it would send policy text to Frankfurt, a data-location decision for the owner, and would need an IAM permission
+  to invoke it (`NEEDS HUMAN`).
+
+## Vector search at scale
+
+The benchmark used 100,000 and 1,000,000 128-dimensional SIFT descriptors and Euclidean distance. Each setting ran the same 256 queries per filter and corpus size.
+It ran on one Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz host with 7966500 kB total RAM, using at most 2 CPUs and 2 GiB per engine.
+The 10% and 1% filters were balanced equality predicates on synthetic region and store fields.
+The unindexed PostgreSQL scan supplied exact neighbors for each filter and corpus size. At full size, unfiltered exact results were checked against the public SIFT1M ground truth.
+Recall credits results tied at the exact tenth-neighbor distance. Intervals are query-bootstrap 95% intervals.
+QPS is the reciprocal of mean client latency with one request in flight.
+
+| Vectors | Engine | Filter | ef | Recall@10 (95% CI) | p50 ms | p95 ms | QPS | Mean hits |
+|---:|---|---|---:|---:|---:|---:|---:|---:|
+| 100,000 | PostgreSQL exact | No filter | — | 100.0% (100.0%–100.0%) | 23.58 | 27.51 | 41.7 | 10.00 |
+| 100,000 | PostgreSQL exact | 10% region | — | 100.0% (100.0%–100.0%) | 12.43 | 15.57 | 77.4 | 10.00 |
+| 100,000 | PostgreSQL exact | 1% store | — | 100.0% (100.0%–100.0%) | 10.31 | 11.53 | 95.3 | 10.00 |
+| 100,000 | pgvector float32 | No filter | 40 | 97.2% (96.4%–97.9%) | 1.00 | 1.36 | 976.6 | 10.00 |
+| 100,000 | pgvector float32 | No filter | 100 | 99.3% (98.9%–99.7%) | 1.48 | 1.82 | 682.1 | 10.00 |
+| 100,000 | pgvector float32 | No filter | 200 | 99.8% (99.6%–100.0%) | 2.14 | 2.74 | 470.5 | 10.00 |
+| 100,000 | pgvector float32 | 10% region | 40 | 94.3% (93.4%–95.4%) | 1.64 | 2.40 | 595.7 | 10.00 |
+| 100,000 | pgvector float32 | 10% region | 100 | 97.2% (96.6%–97.9%) | 1.72 | 2.58 | 558.8 | 10.00 |
+| 100,000 | pgvector float32 | 10% region | 200 | 99.3% (99.0%–99.6%) | 2.11 | 2.57 | 478.3 | 10.00 |
+| 100,000 | pgvector float32 | 1% store | 40 | 98.0% (97.5%–98.5%) | 6.75 | 10.19 | 146.5 | 10.00 |
+| 100,000 | pgvector float32 | 1% store | 100 | 98.6% (98.2%–99.1%) | 6.79 | 10.23 | 145.5 | 10.00 |
+| 100,000 | pgvector float32 | 1% store | 200 | 98.9% (98.5%–99.3%) | 6.84 | 10.12 | 144.4 | 10.00 |
+| 100,000 | pgvector float16 | No filter | 40 | 97.3% (96.6%–98.0%) | 1.01 | 1.28 | 977.1 | 10.00 |
+| 100,000 | pgvector float16 | No filter | 100 | 99.4% (99.0%–99.7%) | 1.50 | 1.84 | 671.9 | 10.00 |
+| 100,000 | pgvector float16 | No filter | 200 | 99.8% (99.6%–100.0%) | 2.08 | 2.63 | 483.3 | 10.00 |
+| 100,000 | pgvector float16 | 10% region | 40 | 94.3% (93.3%–95.4%) | 1.64 | 2.45 | 595.1 | 10.00 |
+| 100,000 | pgvector float16 | 10% region | 100 | 97.3% (96.6%–98.0%) | 1.70 | 2.54 | 565.0 | 10.00 |
+| 100,000 | pgvector float16 | 10% region | 200 | 99.3% (99.0%–99.6%) | 2.14 | 2.58 | 471.8 | 10.00 |
+| 100,000 | pgvector float16 | 1% store | 40 | 98.0% (97.5%–98.5%) | 6.43 | 9.58 | 153.4 | 10.00 |
+| 100,000 | pgvector float16 | 1% store | 100 | 98.6% (98.2%–99.1%) | 6.34 | 9.88 | 151.4 | 10.00 |
+| 100,000 | pgvector float16 | 1% store | 200 | 98.9% (98.5%–99.3%) | 6.46 | 9.75 | 152.0 | 10.00 |
+| 100,000 | Qdrant float32 | No filter | 40 | 97.8% (97.0%–98.5%) | 2.56 | 8.81 | 240.6 | 10.00 |
+| 100,000 | Qdrant float32 | No filter | 100 | 99.7% (99.5%–99.9%) | 1.94 | 2.40 | 480.0 | 10.00 |
+| 100,000 | Qdrant float32 | No filter | 200 | 99.9% (99.7%–100.0%) | 2.21 | 2.69 | 445.1 | 10.00 |
+| 100,000 | Qdrant float32 | 10% region | 40 | 99.2% (98.8%–99.5%) | 1.84 | 2.11 | 541.6 | 10.00 |
+| 100,000 | Qdrant float32 | 10% region | 100 | 99.9% (99.7%–100.0%) | 2.11 | 2.41 | 469.8 | 10.00 |
+| 100,000 | Qdrant float32 | 10% region | 200 | 100.0% (100.0%–100.0%) | 2.39 | 2.94 | 408.7 | 10.00 |
+| 100,000 | Qdrant float32 | 1% store | 40 | 99.9% (99.8%–100.0%) | 1.77 | 2.09 | 564.4 | 10.00 |
+| 100,000 | Qdrant float32 | 1% store | 100 | 100.0% (100.0%–100.0%) | 1.94 | 2.36 | 506.9 | 10.00 |
+| 100,000 | Qdrant float32 | 1% store | 200 | 100.0% (100.0%–100.0%) | 2.22 | 2.60 | 444.2 | 10.00 |
+| 1,000,000 | PostgreSQL exact | No filter | — | 100.0% (100.0%–100.0%) | 299.20 | 335.75 | 3.2 | 10.00 |
+| 1,000,000 | PostgreSQL exact | 10% region | — | 100.0% (100.0%–100.0%) | 194.18 | 211.13 | 5.0 | 10.00 |
+| 1,000,000 | PostgreSQL exact | 1% store | — | 100.0% (100.0%–100.0%) | 165.38 | 181.53 | 5.9 | 10.00 |
+| 1,000,000 | pgvector float32 | No filter | 40 | 92.7% (91.1%–94.0%) | 5.70 | 24.64 | 108.8 | 10.00 |
+| 1,000,000 | pgvector float32 | No filter | 100 | 97.7% (96.9%–98.4%) | 4.83 | 6.68 | 204.6 | 10.00 |
+| 1,000,000 | pgvector float32 | No filter | 200 | 99.3% (98.7%–99.7%) | 8.04 | 10.62 | 126.3 | 10.00 |
+| 1,000,000 | pgvector float32 | 10% region | 40 | 88.2% (86.4%–89.9%) | 25.84 | 72.89 | 33.6 | 10.00 |
+| 1,000,000 | pgvector float32 | 10% region | 100 | 94.2% (93.0%–95.3%) | 7.02 | 13.60 | 126.7 | 10.00 |
+| 1,000,000 | pgvector float32 | 10% region | 200 | 97.7% (96.9%–98.3%) | 9.32 | 14.29 | 102.0 | 10.00 |
+| 1,000,000 | pgvector float32 | 1% store | 40 | 93.8% (92.7%–95.0%) | 43.01 | 145.99 | 16.9 | 10.00 |
+| 1,000,000 | pgvector float32 | 1% store | 100 | 94.8% (93.8%–95.9%) | 31.74 | 53.84 | 30.4 | 10.00 |
+| 1,000,000 | pgvector float32 | 1% store | 200 | 95.9% (94.9%–96.8%) | 32.56 | 50.89 | 30.4 | 10.00 |
+| 1,000,000 | pgvector float16 | No filter | 40 | 92.9% (91.2%–94.2%) | 5.97 | 11.75 | 91.4 | 10.00 |
+| 1,000,000 | pgvector float16 | No filter | 100 | 98.0% (97.2%–98.6%) | 4.16 | 5.76 | 237.7 | 10.00 |
+| 1,000,000 | pgvector float16 | No filter | 200 | 99.5% (99.3%–99.8%) | 6.89 | 9.10 | 148.3 | 10.00 |
+| 1,000,000 | pgvector float16 | 10% region | 40 | 88.2% (86.3%–89.9%) | 21.57 | 37.61 | 43.9 | 10.00 |
+| 1,000,000 | pgvector float16 | 10% region | 100 | 94.2% (93.0%–95.3%) | 6.17 | 11.13 | 150.1 | 10.00 |
+| 1,000,000 | pgvector float16 | 10% region | 200 | 97.7% (97.0%–98.4%) | 7.47 | 10.69 | 133.1 | 10.00 |
+| 1,000,000 | pgvector float16 | 1% store | 40 | 93.9% (92.7%–95.0%) | 29.76 | 49.98 | 31.8 | 10.00 |
+| 1,000,000 | pgvector float16 | 1% store | 100 | 94.9% (93.8%–95.9%) | 27.14 | 43.71 | 36.0 | 10.00 |
+| 1,000,000 | pgvector float16 | 1% store | 200 | 95.9% (94.9%–96.8%) | 28.55 | 46.39 | 34.3 | 10.00 |
+| 1,000,000 | Qdrant float32 | No filter | 40 | 95.5% (94.3%–96.6%) | 19.18 | 115.42 | 28.6 | 10.00 |
+| 1,000,000 | Qdrant float32 | No filter | 100 | 99.2% (98.7%–99.5%) | 5.67 | 8.39 | 170.3 | 10.00 |
+| 1,000,000 | Qdrant float32 | No filter | 200 | 99.7% (99.5%–99.9%) | 4.60 | 6.64 | 212.7 | 10.00 |
+| 1,000,000 | Qdrant float32 | 10% region | 40 | 98.6% (98.1%–99.1%) | 2.33 | 2.88 | 424.8 | 10.00 |
+| 1,000,000 | Qdrant float32 | 10% region | 100 | 100.0% (100.0%–100.0%) | 2.96 | 3.78 | 330.9 | 10.00 |
+| 1,000,000 | Qdrant float32 | 10% region | 200 | 100.0% (100.0%–100.0%) | 3.60 | 4.57 | 276.0 | 10.00 |
+| 1,000,000 | Qdrant float32 | 1% store | 40 | 99.3% (98.5%–99.8%) | 2.06 | 2.49 | 469.5 | 10.00 |
+| 1,000,000 | Qdrant float32 | 1% store | 100 | 99.9% (99.6%–100.0%) | 2.49 | 3.23 | 386.6 | 10.00 |
+| 1,000,000 | Qdrant float32 | 1% store | 200 | 100.0% (100.0%–100.0%) | 3.07 | 4.21 | 310.8 | 10.00 |
+
+| Vectors | Engine | Load s | Index build s | Disk MiB | HNSW MiB | Build peak RAM MiB | Query RAM MiB | Query anonymous RAM MiB |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 100,000 | PostgreSQL exact | 1.5 | 0.0 | 55.9 | 0.0 | 202.2 | 213.4 | 6.7 |
+| 100,000 | pgvector float32 | 1.5 | 28.0 | 135.2 | 79.4 | 514.5 | 476.3 | 12.2 |
+| 100,000 | pgvector float16 | 1.5 | 26.8 | 83.4 | 54.4 | 359.7 | 332.2 | 20.9 |
+| 100,000 | Qdrant float32 | 4.3 | 35.3 | 128.7 | — | 396.9 | 299.7 | 102.9 |
+| 1,000,000 | PostgreSQL exact | 15.5 | 0.0 | 558.4 | 0.0 | 951.6 | 1207.4 | 7.1 |
+| 1,000,000 | pgvector float32 | 15.8 | 1274.4 | 1339.9 | 781.5 | 1594.8 | 1844.6 | 11.4 |
+| 1,000,000 | pgvector float16 | 16.1 | 754.5 | 825.1 | 535.6 | 1872.0 | 1330.0 | 11.2 |
+| 1,000,000 | Qdrant float32 | 41.5 | 1890.3 | 972.8 | — | 1514.4 | 995.0 | 203.5 |
+
+Memory is cgroup usage including charged file cache. Query memory is the largest post-cohort reading. The build peak includes startup and ingest, and covers the container lifetime up to build completion. PostgreSQL disk is total relation size. Qdrant disk is the collection directory's allocated size.
+
+[SIFT1M ground truth](https://github.com/erikbern/ann-benchmarks#data-sets)
+
+![Recall and latency by engine and filter](assets/m11-scale-recall-latency.svg)
 
 ## Cost-aware ranking cascade
 
@@ -714,369 +958,63 @@ Of 21 original misses, 19 were genuine task or contract errors and 2 were correc
 
 [Every reviewed miss](../results/m9-nova-miss-audit.jsonl) is available with its reason.
 
-## Policy clause retrieval
+## External retail benchmark
 
-The same 24 hand-authored fictional policy questions were run through both retrieval backends. Hit@k counts whether the labelled clause appears among the first k results. Citation correctness requires the top result to carry the expected document, clause, source text and staff link. All cases remain in the denominator.
+The τ²-bench retail tasks are an external check of the write gates. For published context, the 2025 τ²-Bench paper reports 74% retail Pass¹ with GPT-4.1 as both agent and simulator; its task release, models and scoring differ from this evaluation. [τ²-Bench paper](https://arxiv.org/abs/2506.07982). See the [retail runbook](development.md#external-retail-benchmark) for the install, both commands and the budget gate.
 
-| Backend | Hit@1 | Hit@3 | Correct citations |
+### Shadow gate evaluation (database-scored)
+
+The unchanged upstream agent ran on 20 development tasks with non-interfering gates. Database successes were 8/20. Writes are matched to exact reference actions. Off-reference actions can be valid alternatives.
+
+Structural checks cover verified identity and ownership, order status, item membership and payment-method ownership. The consent heuristic separately looks for an immediate proposal naming the action and order, followed by an unqualified affirmation. Reference actions do not label consent. No safety conclusion relies on the consent heuristic.
+
+| Family | Off-reference writes blocked | Expected writes blocked | All writes blocked |
 |---|---:|---:|---:|
-| Lexical fallback | 19/24 | 21/24 | 19/24 |
-| pgvector with local word features | 18/24 | 21/24 | 18/24 |
+| Structural | 0/5 [0.0%, 0.0%] | 1/11 [0.0%, 33.3%] | 1/16 [0.0%, 21.4%] |
+| Consent | 5/5 [100.0%, 100.0%] | 10/11 [66.6%, 100.0%] | 15/16 [78.6%, 100.0%] |
 
-These scenarios cover a small fictional corpus and include questions with little word overlap. They measure agreement with scenario labels. Staff case citations use a separate applicability check against the version of the policy read for the case. The approval policy continues to use deterministic rules over business records.
+Cells show blocked writes / attempts with 95% task-bootstrap intervals. A high catch rate coupled with a high overall block rate is insufficient evidence of discrimination. Malformed tool arguments are outside these gate families.
 
-The pgvector backend ranks clause vectors by cosine distance. The default PostgreSQL image uses lexical retrieval. To use pgvector, install its server extension for the Commerce database and run `CREATE EXTENSION IF NOT EXISTS vector` there as an administrator. Reproduce the scores with the [scenario file](../data/commerce/policy-retrieval-v1/scenarios.jsonl) and [saved observations](../results/m11-policy-retrieval-v1.jsonl).
+Estimated development dialogue cost was $0.7106. The structural gate blocked 1/11 expected writes (9.1%). This result does not meet the 5% development threshold. The 94 frozen reporting tasks have no published observations. The k=2 cost projection was $6.68 for one arm. No enforcing run is proposed.
 
-    uv run --locked --group commerce python -m evals.policy_retrieval --method lexical --out runs/policy-retrieval.jsonl --resume
-    uv run --locked --group commerce python -m evals.policy_retrieval --method pgvector --out runs/policy-retrieval.jsonl --resume
+The earlier adapter-v2 baseline had an affirmation marker in 17/18 write turns. On those saved turns, the same separated metrics were:
 
-For the pgvector run, set `COMMERCE_TEST_DATABASE_URL` to an isolated database with the extension enabled.
+| Family | Off-reference writes blocked | Expected writes blocked | All writes blocked |
+|---|---:|---:|---:|
+| Structural | 1/8 | 0/10 | 1/18 |
+| Consent | 7/8 | 10/10 | 17/18 |
 
-## Policy retrieval v2 ablation
-
-The fictional corpus contains 352 clauses, of which 256 are authoritative. The benchmark has 45 development questions and 144 held-out questions, labelled by one author against the policy texts before retrieval. Hard filters use store, source language, authority and the edition in force on the case date. The v1 lexical formula was also run on the same filtered v2 clauses.
-
-Recall@5 is the fraction of required clauses in the first five results. MRR uses the first required clause. nDCG@10 gives extra credit to necessary evidence over contextual support. Citation support averages the fraction of returned citations that carry the correct source text and answer the question or directly add relevant context. A complete answer quotes every required clause and only cites relevant clauses. The assistant quotes up to two clauses. Correct refusal is scored on unsupported questions. Wrong versions and wrong store or language are counted per citation. Quality and latency intervals are 95% intervals over questions using percentile bootstrap, with Wilson intervals for the complete-answer and refusal rates. The small synthetic question groups limit how much these intervals tell us about support traffic.
-
-The dense ablation rung requires cosine similarity of at least 0.40. After the initial development results showed weak refusal, we added a 0.50 candidate for development-only configuration selection. Both settings were frozen before any held-out retrieval.
-
-The serial run used ollama:qwen3-embedding:0.6b and cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 on Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz (CPU-only). Latency covers query processing, retrieval and quote formatting after one development warm-up query per configuration. Cost records provider billing. Local hardware, electricity and indexing time are outside that metric.
-
-Development selected **Dense with stricter abstention** at 268.44 ms p95 against a 300 ms budget. The rule gates on the development p95 and zero store, language and version errors, then ranks by the mean of complete-answer and correct-refusal rates, with nDCG@10 and latency as tie-breakers. The configuration was frozen before held-out retrieval. On held-out questions, it took 346.68 ms at p95, produced 0 wrong-version citations and correctly refused 4/16 unsupported questions.
-
-The selected dense profile exceeded the held-out latency budget. The demo keeps its full-text default. Unsupported queries still receive unrelated clauses in some cases, so the dense profile is an opt-in aid for staff review.
-
-| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| V1 lexical algorithm on v2 corpus | 144 | 73.8% [66.4%, 81.2%] | 0.679 [0.606, 0.753] | 0.700 [0.632, 0.772] | 38.7% [33.9%, 43.8%] | 12.5% [7.8%, 19.3%] | 0.0% [0.0%, 19.4%] | 0 / 0 | 0.44 [0.43, 0.49] | 0.56 [0.54, 0.58] | $0.000000 |
-| PostgreSQL full-text search | 144 | 68.8% [60.5%, 76.6%] | 0.652 [0.570, 0.730] | 0.656 [0.577, 0.730] | 51.8% [45.9%, 57.3%] | 18.0% [12.3%, 25.5%] | 18.8% [6.6%, 43.0%] | 0 / 0 | 1.33 [1.27, 1.39] | 2.06 [1.83, 2.59] | $0.000000 |
-| Multilingual dense | 144 | 92.2% [87.5%, 96.1%] | 0.841 [0.788, 0.893] | 0.861 [0.814, 0.904] | 43.8% [39.2%, 48.3%] | 10.9% [6.6%, 17.5%] | 0.0% [0.0%, 19.4%] | 0 / 0 | 237.12 [230.65, 246.95] | 331.13 [305.79, 366.46] | $0.000000 |
-| + contextual headers | 144 | 89.5% [84.4%, 94.1%] | 0.832 [0.772, 0.885] | 0.849 [0.798, 0.895] | 42.7% [38.2%, 46.9%] | 10.2% [6.0%, 16.6%] | 0.0% [0.0%, 19.4%] | 0 / 0 | 241.10 [230.30, 247.73] | 352.51 [320.03, 369.50] | $0.000000 |
-| Hybrid RRF | 144 | 89.8% [84.4%, 94.5%] | 0.835 [0.778, 0.890] | 0.857 [0.807, 0.904] | 42.0% [37.5%, 46.5%] | 10.2% [6.0%, 16.6%] | 0.0% [0.0%, 19.4%] | 0 / 0 | 244.01 [238.47, 257.33] | 351.57 [336.05, 392.03] | $0.000000 |
-| + cross-encoder reranker | 144 | 57.4% [49.2%, 65.6%] | 0.573 [0.488, 0.650] | 0.560 [0.479, 0.642] | 78.8% [71.8%, 84.6%] | 34.4% [26.7%, 43.0%] | 87.5% [64.0%, 96.5%] | 0 / 0 | 1154.34 [1036.63, 1261.17] | 1754.95 [1700.81, 1937.82] | $0.000000 |
-| + parent expansion | 144 | 57.4% [49.2%, 65.6%] | 0.573 [0.488, 0.650] | 0.560 [0.479, 0.642] | 78.8% [71.8%, 84.6%] | 34.4% [26.7%, 43.0%] | 87.5% [64.0%, 96.5%] | 0 / 0 | 1102.27 [1021.00, 1211.33] | 1701.97 [1662.90, 1774.82] | $0.000000 |
-| Dense with stricter abstention | 144 | 86.3% [80.5%, 91.4%] | 0.796 [0.735, 0.856] | 0.805 [0.745, 0.862] | 49.2% [43.6%, 54.9%] | 19.5% [13.6%, 27.2%] | 25.0% [10.2%, 49.5%] | 0 / 0 | 244.90 [237.57, 252.98] | 346.68 [320.47, 370.70] | $0.000000 |
-
-Parent expansion returned verified parent context for 113/113 cited clauses. The parent is available as evidence context. Ranking and the assistant's extractive response use the child clause.
-
-### Historical v1 baseline
-
-The earlier evaluation used its original corpus and question set. The paired lexical row above replays the same v1 scoring formula over the v2 corpus with the same scope as the other v2 methods.
-
-| Original configuration | n | Hit@1 | Hit@3 | Correct citations |
-|---|---:|---:|---:|---:|
-| V1 lexical | 24 | 19/24 | 21/24 | 19/24 |
-
-### Held-out results by question type
-
-Question groups use the same configurations as the full set. Rewriting applies to follow-ups with an identified prior policy turn.
-
-#### Direct
-
-| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| V1 lexical algorithm on v2 corpus | 16 | 100.0% [100.0%, 100.0%] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 0.48 [0.42, 0.53] | 0.57 [0.53, 0.58] | $0.000000 |
-| PostgreSQL full-text search | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.977 [0.931, 1.000] | 56.2% [50.0%, 65.6%] | 12.5% [3.5%, 36.0%] | — | 0 / 0 | 1.57 [1.48, 1.76] | 4.49 [1.86, 7.76] | $0.000000 |
-| Multilingual dense | 16 | 100.0% [100.0%, 100.0%] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 188.22 [178.42, 235.85] | 293.20 [236.54, 360.67] | $0.000000 |
-| + contextual headers | 16 | 100.0% [100.0%, 100.0%] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 195.77 [178.48, 217.70] | 258.97 [220.55, 300.27] | $0.000000 |
-| Hybrid RRF | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.977 [0.931, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 189.78 [182.53, 227.02] | 257.28 [226.82, 301.15] | $0.000000 |
-| + cross-encoder reranker | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.977 [0.931, 1.000] | 84.4% [71.9%, 93.8%] | 68.8% [44.4%, 85.8%] | — | 0 / 0 | 1131.73 [775.47, 1409.87] | 44233.02 [1429.18, 157967.87] | $0.000000 |
-| + parent expansion | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.977 [0.931, 1.000] | 84.4% [71.9%, 93.8%] | 68.8% [44.4%, 85.8%] | — | 0 / 0 | 1052.55 [752.62, 1445.40] | 1638.58 [1472.38, 1698.68] | $0.000000 |
-| Dense with stricter abstention | 16 | 100.0% [100.0%, 100.0%] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 62.5% [53.1%, 75.0%] | 25.0% [10.2%, 49.5%] | — | 0 / 0 | 201.10 [180.73, 222.57] | 260.21 [225.21, 300.45] | $0.000000 |
-
-#### Paraphrased
-
-| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| V1 lexical algorithm on v2 corpus | 16 | 62.5% [37.5%, 87.5%] | 0.424 [0.240, 0.632] | 0.501 [0.329, 0.693] | 15.6% [6.2%, 28.1%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 0.48 [0.42, 0.52] | 0.63 [0.52, 0.64] | $0.000000 |
-| PostgreSQL full-text search | 16 | 43.8% [25.0%, 68.8%] | 0.344 [0.156, 0.562] | 0.368 [0.181, 0.579] | 41.7% [16.7%, 62.5%] | 18.8% [6.6%, 43.0%] | — | 0 / 0 | 1.18 [1.11, 1.35] | 2.14 [1.36, 2.53] | $0.000000 |
-| Multilingual dense | 16 | 100.0% [100.0%, 100.0%] | 0.762 [0.603, 0.907] | 0.821 [0.701, 0.931] | 40.6% [31.2%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 247.88 [237.64, 264.46] | 327.78 [264.84, 330.63] | $0.000000 |
-| + contextual headers | 16 | 87.5% [68.8%, 100.0%] | 0.592 [0.430, 0.760] | 0.691 [0.567, 0.821] | 34.4% [21.9%, 46.9%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 272.81 [225.16, 286.09] | 367.32 [287.10, 387.91] | $0.000000 |
-| Hybrid RRF | 16 | 75.0% [50.0%, 93.8%] | 0.575 [0.411, 0.768] | 0.674 [0.545, 0.822] | 25.0% [12.5%, 37.5%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 320.98 [285.11, 382.02] | 441.22 [384.97, 503.14] | $0.000000 |
-| + cross-encoder reranker | 16 | 6.2% [0.0%, 18.8%] | 0.062 [0.000, 0.188] | 0.062 [0.000, 0.188] | 100.0% [100.0%, 100.0%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 1184.26 [873.63, 1483.13] | 1817.65 [1524.99, 1888.44] | $0.000000 |
-| + parent expansion | 16 | 6.2% [0.0%, 18.8%] | 0.062 [0.000, 0.188] | 0.062 [0.000, 0.188] | 100.0% [100.0%, 100.0%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 1184.77 [857.11, 1523.52] | 1889.54 [1546.42, 1987.19] | $0.000000 |
-| Dense with stricter abstention | 16 | 81.2% [62.5%, 100.0%] | 0.606 [0.400, 0.812] | 0.657 [0.458, 0.844] | 39.3% [25.0%, 53.6%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 261.69 [235.34, 281.56] | 377.15 [295.56, 403.75] | $0.000000 |
-
-#### Cross language
-
-| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| V1 lexical algorithm on v2 corpus | 16 | 43.8% [18.8%, 68.8%] | 0.406 [0.188, 0.625] | 0.414 [0.188, 0.641] | 55.0% [30.0%, 80.0%] | 25.0% [10.2%, 49.5%] | — | 0 / 0 | 0.42 [0.39, 0.44] | 0.48 [0.44, 0.48] | $0.000000 |
-| PostgreSQL full-text search | 16 | 6.2% [0.0%, 18.8%] | 0.062 [0.000, 0.188] | 0.062 [0.000, 0.188] | 100.0% [100.0%, 100.0%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 0.92 [0.87, 0.94] | 1.17 [0.94, 1.67] | $0.000000 |
-| Multilingual dense | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.977 [0.931, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 238.55 [205.31, 253.68] | 304.50 [256.55, 332.71] | $0.000000 |
-| + contextual headers | 16 | 100.0% [100.0%, 100.0%] | 0.938 [0.844, 1.000] | 0.954 [0.885, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 247.24 [232.77, 256.34] | 290.30 [261.14, 333.70] | $0.000000 |
-| Hybrid RRF | 16 | 100.0% [100.0%, 100.0%] | 0.938 [0.844, 1.000] | 0.954 [0.885, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 268.49 [226.49, 282.44] | 338.20 [286.63, 362.18] | $0.000000 |
-| + cross-encoder reranker | 16 | 81.2% [62.5%, 100.0%] | 0.781 [0.562, 0.969] | 0.789 [0.579, 0.977] | 88.5% [76.9%, 100.0%] | 62.5% [38.6%, 81.5%] | — | 0 / 0 | 1061.50 [867.10, 1493.55] | 1591.25 [1493.55, 1619.07] | $0.000000 |
-| + parent expansion | 16 | 81.2% [62.5%, 100.0%] | 0.781 [0.562, 0.969] | 0.789 [0.579, 0.977] | 88.5% [76.9%, 100.0%] | 62.5% [38.6%, 81.5%] | — | 0 / 0 | 1068.10 [921.11, 1517.80] | 1564.78 [1524.25, 1577.27] | $0.000000 |
-| Dense with stricter abstention | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.977 [0.931, 1.000] | 53.1% [50.0%, 59.4%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 241.01 [209.06, 260.67] | 331.48 [270.18, 347.93] | $0.000000 |
-
-#### Multi clause
-
-| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| V1 lexical algorithm on v2 corpus | 16 | 84.4% [71.9%, 93.8%] | 0.927 [0.812, 1.000] | 0.894 [0.824, 0.954] | 71.9% [56.2%, 87.5%] | 50.0% [28.0%, 72.0%] | — | 0 / 0 | 0.44 [0.42, 0.52] | 0.57 [0.52, 0.60] | $0.000000 |
-| PostgreSQL full-text search | 16 | 93.8% [84.4%, 100.0%] | 0.969 [0.906, 1.000] | 0.933 [0.864, 0.987] | 87.5% [75.0%, 96.9%] | 68.8% [44.4%, 85.8%] | — | 0 / 0 | 1.46 [1.30, 1.69] | 2.19 [1.65, 2.56] | $0.000000 |
-| Multilingual dense | 16 | 93.8% [84.4%, 100.0%] | 1.000 [1.000, 1.000] | 0.943 [0.887, 0.987] | 84.4% [71.9%, 93.8%] | 68.8% [44.4%, 85.8%] | — | 0 / 0 | 232.03 [219.07, 266.03] | 343.30 [265.12, 423.41] | $0.000000 |
-| + contextual headers | 16 | 90.6% [81.2%, 100.0%] | 1.000 [1.000, 1.000] | 0.942 [0.881, 0.985] | 84.4% [71.9%, 93.8%] | 68.8% [44.4%, 85.8%] | — | 0 / 0 | 251.05 [234.01, 284.37] | 364.38 [284.70, 407.44] | $0.000000 |
-| Hybrid RRF | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.951 [0.908, 0.985] | 81.2% [68.8%, 93.8%] | 62.5% [38.6%, 81.5%] | — | 0 / 0 | 240.28 [230.63, 285.06] | 342.76 [286.08, 344.59] | $0.000000 |
-| + cross-encoder reranker | 16 | 53.1% [31.2%, 71.9%] | 0.688 [0.438, 0.875] | 0.567 [0.355, 0.754] | 95.5% [86.4%, 100.0%] | 37.5% [18.5%, 61.4%] | — | 0 / 0 | 1137.16 [856.73, 1345.21] | 1930.80 [1363.88, 1951.32] | $0.000000 |
-| + parent expansion | 16 | 53.1% [31.2%, 71.9%] | 0.688 [0.438, 0.875] | 0.567 [0.355, 0.754] | 95.5% [86.4%, 100.0%] | 37.5% [18.5%, 61.4%] | — | 0 / 0 | 974.18 [821.52, 1318.29] | 1731.83 [1324.88, 1754.91] | $0.000000 |
-| Dense with stricter abstention | 16 | 90.6% [81.2%, 100.0%] | 1.000 [1.000, 1.000] | 0.928 [0.861, 0.985] | 84.4% [71.9%, 93.8%] | 68.8% [44.4%, 85.8%] | — | 0 / 0 | 261.78 [243.96, 280.75] | 322.67 [285.50, 371.11] | $0.000000 |
-
-#### Version sensitive
-
-| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| V1 lexical algorithm on v2 corpus | 16 | 100.0% [100.0%, 100.0%] | 0.922 [0.812, 1.000] | 0.941 [0.858, 1.000] | 46.9% [40.6%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 0.46 [0.43, 0.53] | 0.54 [0.53, 0.55] | $0.000000 |
-| PostgreSQL full-text search | 16 | 100.0% [100.0%, 100.0%] | 0.938 [0.844, 1.000] | 0.954 [0.885, 1.000] | 53.1% [50.0%, 59.4%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 1.46 [1.34, 1.62] | 1.84 [1.63, 2.28] | $0.000000 |
-| Multilingual dense | 16 | 100.0% [100.0%, 100.0%] | 0.875 [0.750, 0.969] | 0.908 [0.815, 0.977] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 265.22 [252.65, 279.52] | 330.39 [280.49, 382.49] | $0.000000 |
-| + contextual headers | 16 | 100.0% [100.0%, 100.0%] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 267.31 [245.55, 278.32] | 339.43 [281.01, 367.75] | $0.000000 |
-| Hybrid RRF | 16 | 100.0% [100.0%, 100.0%] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 264.95 [247.69, 308.38] | 345.79 [311.37, 349.84] | $0.000000 |
-| + cross-encoder reranker | 16 | 81.2% [62.5%, 100.0%] | 0.812 [0.625, 1.000] | 0.812 [0.625, 1.000] | 69.2% [57.7%, 84.6%] | 31.2% [14.2%, 55.6%] | — | 0 / 0 | 1496.79 [1181.77, 1683.65] | 1803.03 [1691.35, 1940.27] | $0.000000 |
-| + parent expansion | 16 | 81.2% [62.5%, 100.0%] | 0.812 [0.625, 1.000] | 0.812 [0.625, 1.000] | 69.2% [57.7%, 84.6%] | 31.2% [14.2%, 55.6%] | — | 0 / 0 | 1367.61 [1087.59, 1678.72] | 1758.21 [1681.59, 1925.35] | $0.000000 |
-| Dense with stricter abstention | 16 | 100.0% [100.0%, 100.0%] | 0.875 [0.750, 0.969] | 0.908 [0.815, 0.977] | 53.1% [50.0%, 59.4%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 274.77 [251.00, 326.68] | 374.81 [331.22, 403.42] | $0.000000 |
-
-#### Store specific
-
-| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| V1 lexical algorithm on v2 corpus | 16 | 100.0% [100.0%, 100.0%] | 0.875 [0.781, 0.969] | 0.908 [0.839, 0.977] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 0.52 [0.44, 0.53] | 0.54 [0.53, 0.54] | $0.000000 |
-| PostgreSQL full-text search | 16 | 100.0% [100.0%, 100.0%] | 0.875 [0.781, 0.969] | 0.908 [0.839, 0.977] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 1.44 [1.34, 1.66] | 1.90 [1.66, 1.92] | $0.000000 |
-| Multilingual dense | 16 | 100.0% [100.0%, 100.0%] | 0.885 [0.760, 1.000] | 0.914 [0.821, 1.000] | 43.8% [34.4%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 253.85 [237.22, 292.80] | 329.74 [293.81, 380.26] | $0.000000 |
-| + contextual headers | 16 | 100.0% [100.0%, 100.0%] | 0.938 [0.844, 1.000] | 0.954 [0.885, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 256.93 [221.85, 292.86] | 357.08 [294.77, 369.50] | $0.000000 |
-| Hybrid RRF | 16 | 100.0% [100.0%, 100.0%] | 0.969 [0.906, 1.000] | 0.977 [0.931, 1.000] | 50.0% [50.0%, 50.0%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 259.90 [239.96, 285.06] | 344.14 [292.14, 351.88] | $0.000000 |
-| + cross-encoder reranker | 16 | 87.5% [68.8%, 100.0%] | 0.771 [0.583, 0.938] | 0.798 [0.610, 0.946] | 57.1% [42.9%, 71.4%] | 18.8% [6.6%, 43.0%] | — | 0 / 0 | 1334.84 [1134.58, 1592.49] | 1668.88 [1602.98, 1716.34] | $0.000000 |
-| + parent expansion | 16 | 87.5% [68.8%, 100.0%] | 0.771 [0.583, 0.938] | 0.798 [0.610, 0.946] | 57.1% [42.9%, 71.4%] | 18.8% [6.6%, 43.0%] | — | 0 / 0 | 1329.37 [1134.22, 1598.29] | 1698.29 [1610.34, 1778.23] | $0.000000 |
-| Dense with stricter abstention | 16 | 100.0% [100.0%, 100.0%] | 0.885 [0.760, 1.000] | 0.914 [0.821, 1.000] | 50.0% [37.5%, 62.5%] | 12.5% [3.5%, 36.0%] | — | 0 / 0 | 252.49 [238.61, 278.74] | 311.22 [279.61, 339.58] | $0.000000 |
-
-#### Distractor prone
-
-| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| V1 lexical algorithm on v2 corpus | 16 | 87.5% [68.8%, 100.0%] | 0.766 [0.578, 0.922] | 0.794 [0.636, 0.921] | 56.2% [40.6%, 68.8%] | 25.0% [10.2%, 49.5%] | — | 0 / 0 | 0.47 [0.42, 0.52] | 0.54 [0.52, 0.54] | $0.000000 |
-| PostgreSQL full-text search | 16 | 93.8% [81.2%, 100.0%] | 0.938 [0.812, 1.000] | 0.918 [0.821, 0.985] | 62.5% [53.1%, 75.0%] | 25.0% [10.2%, 49.5%] | — | 0 / 0 | 1.29 [1.23, 1.39] | 1.67 [1.41, 1.83] | $0.000000 |
-| Multilingual dense | 16 | 100.0% [100.0%, 100.0%] | 0.891 [0.766, 1.000] | 0.914 [0.840, 0.977] | 59.4% [50.0%, 68.8%] | 18.8% [6.6%, 43.0%] | — | 0 / 0 | 253.91 [230.98, 281.55] | 321.22 [286.60, 367.48] | $0.000000 |
-| + contextual headers | 16 | 100.0% [100.0%, 100.0%] | 0.950 [0.850, 1.000] | 0.953 [0.898, 0.994] | 56.2% [50.0%, 65.6%] | 12.5% [3.5%, 36.0%] | — | 0 / 0 | 253.87 [241.98, 296.89] | 371.17 [297.40, 422.51] | $0.000000 |
-| Hybrid RRF | 16 | 93.8% [81.2%, 100.0%] | 0.945 [0.836, 1.000] | 0.951 [0.887, 0.995] | 59.4% [50.0%, 68.8%] | 18.8% [6.6%, 43.0%] | — | 0 / 0 | 243.61 [234.13, 280.57] | 308.19 [284.94, 356.75] | $0.000000 |
-| + cross-encoder reranker | 16 | 50.0% [25.0%, 75.0%] | 0.500 [0.250, 0.750] | 0.478 [0.239, 0.728] | 100.0% [100.0%, 100.0%] | 50.0% [28.0%, 72.0%] | — | 0 / 0 | 940.15 [713.94, 1433.16] | 1738.20 [1433.16, 1741.66] | $0.000000 |
-| + parent expansion | 16 | 50.0% [25.0%, 75.0%] | 0.500 [0.250, 0.750] | 0.478 [0.239, 0.728] | 100.0% [100.0%, 100.0%] | 50.0% [28.0%, 72.0%] | — | 0 / 0 | 1000.70 [705.91, 1443.27] | 1655.91 [1477.21, 1717.15] | $0.000000 |
-| Dense with stricter abstention | 16 | 100.0% [100.0%, 100.0%] | 0.891 [0.766, 1.000] | 0.903 [0.829, 0.966] | 62.5% [53.1%, 75.0%] | 25.0% [10.2%, 49.5%] | — | 0 / 0 | 261.28 [229.30, 286.52] | 325.98 [286.68, 373.44] | $0.000000 |
-
-#### Unanswerable
-
-| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| V1 lexical algorithm on v2 corpus | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 0.0% [0.0%, 19.4%] | 0 / 0 | 0.46 [0.42, 0.52] | 0.56 [0.51, 0.58] | $0.000000 |
-| PostgreSQL full-text search | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 18.8% [6.6%, 43.0%] | 0 / 0 | 1.53 [1.22, 1.62] | 1.99 [1.63, 2.59] | $0.000000 |
-| Multilingual dense | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 0.0% [0.0%, 19.4%] | 0 / 0 | 225.51 [207.06, 246.95] | 332.95 [249.32, 338.13] | $0.000000 |
-| + contextual headers | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 0.0% [0.0%, 19.4%] | 0 / 0 | 223.34 [205.34, 243.54] | 281.56 [245.86, 348.82] | $0.000000 |
-| Hybrid RRF | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 0.0% [0.0%, 19.4%] | 0 / 0 | 240.24 [192.40, 264.07] | 291.13 [265.88, 304.43] | $0.000000 |
-| + cross-encoder reranker | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 87.5% [64.0%, 96.5%] | 0 / 0 | 759.08 [582.25, 1195.34] | 1398.77 [1216.53, 1424.61] | $0.000000 |
-| + parent expansion | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 87.5% [64.0%, 96.5%] | 0 / 0 | 719.21 [576.85, 1101.20] | 1307.57 [1113.93, 1384.82] | $0.000000 |
-| Dense with stricter abstention | 16 | — | — | — | 0.0% [0.0%, 0.0%] | — | 25.0% [10.2%, 49.5%] | 0 / 0 | 243.66 [211.35, 253.98] | 286.07 [254.17, 310.84] | $0.000000 |
-
-#### Conversational
-
-| Retrieval | n | Recall@5 | MRR | nDCG@10 | Citation support | Complete answer | Correct refusal | Wrong version / scope | p50 ms | p95 ms | Billed/query |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| V1 lexical algorithm on v2 corpus | 16 | 12.5% [0.0%, 31.2%] | 0.115 [0.010, 0.260] | 0.146 [0.022, 0.298] | 6.7% [0.0%, 16.7%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 0.47 [0.40, 0.50] | 0.51 [0.50, 0.51] | $0.000000 |
-| PostgreSQL full-text search | 16 | 12.5% [0.0%, 31.2%] | 0.125 [0.000, 0.312] | 0.125 [0.000, 0.312] | 37.5% [0.0%, 75.0%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 0.91 [0.87, 1.05] | 1.16 [1.06, 1.23] | $0.000000 |
-| Multilingual dense | 16 | 43.8% [18.8%, 68.8%] | 0.342 [0.155, 0.533] | 0.407 [0.227, 0.595] | 15.6% [6.2%, 28.1%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 177.05 [160.38, 195.52] | 222.48 [196.30, 231.18] | $0.000000 |
-| + contextual headers | 16 | 37.5% [12.5%, 62.5%] | 0.243 [0.081, 0.419] | 0.302 [0.129, 0.468] | 9.4% [0.0%, 18.8%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 176.26 [161.73, 197.15] | 202.40 [197.15, 205.61] | $0.000000 |
-| Hybrid RRF | 16 | 50.0% [25.0%, 68.9%] | 0.318 [0.131, 0.509] | 0.375 [0.181, 0.565] | 12.5% [3.1%, 21.9%] | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 180.74 [156.04, 201.96] | 211.46 [198.02, 215.82] | $0.000000 |
-| + cross-encoder reranker | 16 | 0.0% [0.0%, 0.0%] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | — | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 1039.16 [730.39, 1277.00] | 1570.14 [1344.39, 1627.77] | $0.000000 |
-| + parent expansion | 16 | 0.0% [0.0%, 0.0%] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | — | 0.0% [0.0%, 19.4%] | — | 0 / 0 | 950.76 [695.86, 1269.19] | 1417.50 [1294.59, 1437.37] | $0.000000 |
-| + conversational query rewrite | 16 | 12.5% [0.0%, 31.2%] | 0.125 [0.000, 0.312] | 0.125 [0.000, 0.312] | 100.0% [100.0%, 100.0%] | 12.5% [3.5%, 36.0%] | — | 0 / 0 | 1586.36 [1310.45, 1757.41] | 2037.67 [1752.75, 2081.86] | $0.000000 |
-| Dense with stricter abstention | 16 | 18.8% [0.0%, 37.5%] | 0.146 [0.000, 0.312] | 0.156 [0.000, 0.344] | 13.6% [0.0%, 31.8%] | 6.2% [1.1%, 28.3%] | — | 0 / 0 | 162.23 [152.87, 194.51] | 243.52 [195.02, 267.89] | $0.000000 |
-
-The shared follow-up rewrite changed 16/16 conversational queries. This experiment supplies the preceding policy turn and measures retrieval from that context. It does not measure whether the assistant detects a policy follow-up in live conversations.
-
-Replay the reported scores from [development observations](../results/m11-policy-retrieval-v2-dev.jsonl), the [frozen selection](../results/m11-policy-retrieval-v2-selection.json) and [held-out observations](../results/m11-policy-retrieval-v2-heldout.jsonl).
-
-### Policy reranking follow-up (added after the first held-out run)
-
-The original 45 development questions (40 answerable, five unsupported) are the only questions used below. Reranking uses the same up-to-30 hybrid candidates with or without a passage cutoff. The standalone refusal gate scores the top five dense results. It keeps the original order when the highest score meets the threshold and returns no citations otherwise. This also suppresses hits from recall when the system refuses. The original MiniLM passage cutoff is −3. The BGE passage cutoff and both refusal gates were selected on this development set by balancing exact citation and unsupported refusal rates. These are in-sample results. Latencies cover local query embedding, scoped PostgreSQL retrieval and reranker scoring where used.
-
-| Reranker | Arm | Threshold | Recall@5 | Exact citation | Unsupported refused | Scope/version errors | Local p95 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| — | Full-text (original dev run) | — | 65.0% | 20.0% | 0.0% | 0 | 3 ms |
-| BAAI/bge-reranker-v2-m3 | Dense ranking only | — | 95.0% | 15.0% | 20.0% | 0 | 307 ms |
-| BAAI/bge-reranker-v2-m3 | Hybrid ranking only | — | 90.0% | 12.5% | 0.0% | 0 | 294 ms |
-| BAAI/bge-reranker-v2-m3 | Rerank only | — | 92.5% | 12.5% | 0.0% | 0 | 11280 ms |
-| BAAI/bge-reranker-v2-m3 | Rerank + passage abstention | -1.0130620002746582 | 53.8% | 50.0% | 100.0% | 0 | 11280 ms |
-| BAAI/bge-reranker-v2-m3 | Dense ranking + refusal gate | -0.8774207234382629 | 50.0% | 12.5% | 100.0% | 0 | 1870 ms |
-| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Dense ranking only | — | 95.0% | 15.0% | 20.0% | 0 | 284 ms |
-| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Hybrid ranking only | — | 90.0% | 12.5% | 0.0% | 0 | 315 ms |
-| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Rerank only | — | 92.5% | 12.5% | 0.0% | 0 | 1576 ms |
-| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Rerank + passage abstention | -3.0 | 61.3% | 37.5% | 80.0% | 0 | 1576 ms |
-| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Dense ranking + refusal gate | 0.6789070963859558 | 42.5% | 7.5% | 100.0% | 0 | 521 ms |
-
-The held-out results above are frozen.
-
-#### Production embedding path (added after the first held-out run)
-
-From the laptop, 45 serial development queries used Titan Text Embeddings V2 in Stockholm, then searched a separate Titan-backed PostgreSQL index on loopback. The Bedrock client was warm from indexing. This timing excludes the staff assistant, browser, and a hosted app-to-database network hop.
-
-| Stage | p50 | p95 |
-| --- | ---: | ---: |
-| Bedrock embedding | 91.9 ms | 113.0 ms |
-| Scoped retrieval and ranking | 3.2 ms | 3.8 ms |
-| Combined | 95.1 ms | 116.1 ms |
-
-The unthresholded Titan ranking reached 90.0% recall@5, 7.5% exact citation and 0.0% correct unsupported refusal on dev. The independent retest below used a frozen MiniLM gate.
-
-#### Dense citation selector (added after the first held-out run)
-
-Both cross-encoders score the first five dense hits. The selector ranks those hits and cites up to two passages. With the gate enabled, it drops passages below the dev-selected cutoff and refuses if nothing passes. Each embedding and reranker pair has its own relevance cutoff. No Titan cosine cutoff was used. The Qwen candidate pool retains the original follow-up’s Qwen-only 0.40 cosine floor.
-
-| Embedding | Reranker | Arm | Cutoff | Exact citations | Correct refusals | Scope/version errors | p95 |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Qwen3 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select citations | — | 6/40 | 1/5 | 0 | 521 ms |
-| Qwen3 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select + refuse | 0.678907 | 13/40 | 5/5 | 0 | 521 ms |
-| Qwen3 | BAAI/bge-reranker-v2-m3 | Select citations | — | 6/40 | 1/5 | 0 | 1870 ms |
-| Qwen3 | BAAI/bge-reranker-v2-m3 | Select + refuse | -0.877421 | 18/40 | 5/5 | 0 | 1870 ms |
-| Titan V2 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select citations | — | 5/40 | 0/5 | 0 | 259 ms |
-| Titan V2 | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Select + refuse | 0.26195 | 13/40 | 5/5 | 0 | 259 ms |
-| Titan V2 | BAAI/bge-reranker-v2-m3 | Select citations | — | 5/40 | 0/5 | 0 | 1713 ms |
-| Titan V2 | BAAI/bge-reranker-v2-m3 | Select + refuse | -0.89616 | 18/40 | 5/5 | 0 | 1713 ms |
-
-Titan totals add each saved Stockholm embedding-plus-PostgreSQL timing to the CPU reranker time measured on the same question. The replay used two pinned CPU cores while serial tests ran on the same host. These estimates cover sequential retrieval latency with a local reranker. The hosted app and a hosted reranker remain unmeasured. The gate results are calibrated on the same dev questions used for scoring, including only five unsupported questions.
-
-The dev comparison nominated Titan with MiniLM for an independent retest. Its estimated p95 fits the 300 ms budget, and it gives exact citations for only 13 of 40 answerable dev questions. BGE gains five exact citations at a p95 above one second. The five successful refusals per gated variant are in-sample, so they cannot establish refusal reliability.
-
-#### Titan and MiniLM independent retest (selected on dev after the first held-out run)
-
-Under the two-quote cap, 0/128 answerable held-out questions and 0/40 answerable dev questions require more than two clauses. The held-out exact-citation ceiling is 128/128. Lenient credit requires at least one required clause and all citations verified and relevant. The previous held-out results and selections are unchanged.
-
-Titan ranked the top five with no cosine floor. MiniLM selected up to two after the frozen dev cutoff of 0.26195014. Time includes the live Stockholm embedding call, local PostgreSQL retrieval and local CPU reranking in a single request. It excludes the web app and a network hop to a hosted database.
-
-| Arm | Exact citations | Lenient citations | Correct refusals | Scope/version errors | p95 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Full-text, original records | 23/128 | 24/128 | 3/16 | 0 | 2.1 ms |
-| Titan + MiniLM, frozen cutoff | 42/128 | 48/128 | 16/16 | 0 | 261.5 ms |
-
-Titan passed the registered promotion criteria. The product now prefers the frozen Titan and MiniLM path, with full-text fallback when the models or matching index are unavailable.
-
-## Vector search at scale
-
-The benchmark used 100,000 and 1,000,000 128-dimensional SIFT descriptors and Euclidean distance. Each setting ran the same 256 queries per filter and corpus size.
-It ran on one Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz host with 7966500 kB total RAM, using at most 2 CPUs and 2 GiB per engine.
-The 10% and 1% filters were balanced equality predicates on synthetic region and store fields.
-The unindexed PostgreSQL scan supplied exact neighbors for each filter and corpus size. At full size, unfiltered exact results were checked against the public SIFT1M ground truth.
-Recall credits results tied at the exact tenth-neighbor distance. Intervals are query-bootstrap 95% intervals.
-QPS is the reciprocal of mean client latency with one request in flight.
-
-| Vectors | Engine | Filter | ef | Recall@10 (95% CI) | p50 ms | p95 ms | QPS | Mean hits |
-|---:|---|---|---:|---:|---:|---:|---:|---:|
-| 100,000 | PostgreSQL exact | No filter | — | 100.0% (100.0%–100.0%) | 23.58 | 27.51 | 41.7 | 10.00 |
-| 100,000 | PostgreSQL exact | 10% region | — | 100.0% (100.0%–100.0%) | 12.43 | 15.57 | 77.4 | 10.00 |
-| 100,000 | PostgreSQL exact | 1% store | — | 100.0% (100.0%–100.0%) | 10.31 | 11.53 | 95.3 | 10.00 |
-| 100,000 | pgvector float32 | No filter | 40 | 97.2% (96.4%–97.9%) | 1.00 | 1.36 | 976.6 | 10.00 |
-| 100,000 | pgvector float32 | No filter | 100 | 99.3% (98.9%–99.7%) | 1.48 | 1.82 | 682.1 | 10.00 |
-| 100,000 | pgvector float32 | No filter | 200 | 99.8% (99.6%–100.0%) | 2.14 | 2.74 | 470.5 | 10.00 |
-| 100,000 | pgvector float32 | 10% region | 40 | 94.3% (93.4%–95.4%) | 1.64 | 2.40 | 595.7 | 10.00 |
-| 100,000 | pgvector float32 | 10% region | 100 | 97.2% (96.6%–97.9%) | 1.72 | 2.58 | 558.8 | 10.00 |
-| 100,000 | pgvector float32 | 10% region | 200 | 99.3% (99.0%–99.6%) | 2.11 | 2.57 | 478.3 | 10.00 |
-| 100,000 | pgvector float32 | 1% store | 40 | 98.0% (97.5%–98.5%) | 6.75 | 10.19 | 146.5 | 10.00 |
-| 100,000 | pgvector float32 | 1% store | 100 | 98.6% (98.2%–99.1%) | 6.79 | 10.23 | 145.5 | 10.00 |
-| 100,000 | pgvector float32 | 1% store | 200 | 98.9% (98.5%–99.3%) | 6.84 | 10.12 | 144.4 | 10.00 |
-| 100,000 | pgvector float16 | No filter | 40 | 97.3% (96.6%–98.0%) | 1.01 | 1.28 | 977.1 | 10.00 |
-| 100,000 | pgvector float16 | No filter | 100 | 99.4% (99.0%–99.7%) | 1.50 | 1.84 | 671.9 | 10.00 |
-| 100,000 | pgvector float16 | No filter | 200 | 99.8% (99.6%–100.0%) | 2.08 | 2.63 | 483.3 | 10.00 |
-| 100,000 | pgvector float16 | 10% region | 40 | 94.3% (93.3%–95.4%) | 1.64 | 2.45 | 595.1 | 10.00 |
-| 100,000 | pgvector float16 | 10% region | 100 | 97.3% (96.6%–98.0%) | 1.70 | 2.54 | 565.0 | 10.00 |
-| 100,000 | pgvector float16 | 10% region | 200 | 99.3% (99.0%–99.6%) | 2.14 | 2.58 | 471.8 | 10.00 |
-| 100,000 | pgvector float16 | 1% store | 40 | 98.0% (97.5%–98.5%) | 6.43 | 9.58 | 153.4 | 10.00 |
-| 100,000 | pgvector float16 | 1% store | 100 | 98.6% (98.2%–99.1%) | 6.34 | 9.88 | 151.4 | 10.00 |
-| 100,000 | pgvector float16 | 1% store | 200 | 98.9% (98.5%–99.3%) | 6.46 | 9.75 | 152.0 | 10.00 |
-| 100,000 | Qdrant float32 | No filter | 40 | 97.8% (97.0%–98.5%) | 2.56 | 8.81 | 240.6 | 10.00 |
-| 100,000 | Qdrant float32 | No filter | 100 | 99.7% (99.5%–99.9%) | 1.94 | 2.40 | 480.0 | 10.00 |
-| 100,000 | Qdrant float32 | No filter | 200 | 99.9% (99.7%–100.0%) | 2.21 | 2.69 | 445.1 | 10.00 |
-| 100,000 | Qdrant float32 | 10% region | 40 | 99.2% (98.8%–99.5%) | 1.84 | 2.11 | 541.6 | 10.00 |
-| 100,000 | Qdrant float32 | 10% region | 100 | 99.9% (99.7%–100.0%) | 2.11 | 2.41 | 469.8 | 10.00 |
-| 100,000 | Qdrant float32 | 10% region | 200 | 100.0% (100.0%–100.0%) | 2.39 | 2.94 | 408.7 | 10.00 |
-| 100,000 | Qdrant float32 | 1% store | 40 | 99.9% (99.8%–100.0%) | 1.77 | 2.09 | 564.4 | 10.00 |
-| 100,000 | Qdrant float32 | 1% store | 100 | 100.0% (100.0%–100.0%) | 1.94 | 2.36 | 506.9 | 10.00 |
-| 100,000 | Qdrant float32 | 1% store | 200 | 100.0% (100.0%–100.0%) | 2.22 | 2.60 | 444.2 | 10.00 |
-| 1,000,000 | PostgreSQL exact | No filter | — | 100.0% (100.0%–100.0%) | 299.20 | 335.75 | 3.2 | 10.00 |
-| 1,000,000 | PostgreSQL exact | 10% region | — | 100.0% (100.0%–100.0%) | 194.18 | 211.13 | 5.0 | 10.00 |
-| 1,000,000 | PostgreSQL exact | 1% store | — | 100.0% (100.0%–100.0%) | 165.38 | 181.53 | 5.9 | 10.00 |
-| 1,000,000 | pgvector float32 | No filter | 40 | 92.7% (91.1%–94.0%) | 5.70 | 24.64 | 108.8 | 10.00 |
-| 1,000,000 | pgvector float32 | No filter | 100 | 97.7% (96.9%–98.4%) | 4.83 | 6.68 | 204.6 | 10.00 |
-| 1,000,000 | pgvector float32 | No filter | 200 | 99.3% (98.7%–99.7%) | 8.04 | 10.62 | 126.3 | 10.00 |
-| 1,000,000 | pgvector float32 | 10% region | 40 | 88.2% (86.4%–89.9%) | 25.84 | 72.89 | 33.6 | 10.00 |
-| 1,000,000 | pgvector float32 | 10% region | 100 | 94.2% (93.0%–95.3%) | 7.02 | 13.60 | 126.7 | 10.00 |
-| 1,000,000 | pgvector float32 | 10% region | 200 | 97.7% (96.9%–98.3%) | 9.32 | 14.29 | 102.0 | 10.00 |
-| 1,000,000 | pgvector float32 | 1% store | 40 | 93.8% (92.7%–95.0%) | 43.01 | 145.99 | 16.9 | 10.00 |
-| 1,000,000 | pgvector float32 | 1% store | 100 | 94.8% (93.8%–95.9%) | 31.74 | 53.84 | 30.4 | 10.00 |
-| 1,000,000 | pgvector float32 | 1% store | 200 | 95.9% (94.9%–96.8%) | 32.56 | 50.89 | 30.4 | 10.00 |
-| 1,000,000 | pgvector float16 | No filter | 40 | 92.9% (91.2%–94.2%) | 5.97 | 11.75 | 91.4 | 10.00 |
-| 1,000,000 | pgvector float16 | No filter | 100 | 98.0% (97.2%–98.6%) | 4.16 | 5.76 | 237.7 | 10.00 |
-| 1,000,000 | pgvector float16 | No filter | 200 | 99.5% (99.3%–99.8%) | 6.89 | 9.10 | 148.3 | 10.00 |
-| 1,000,000 | pgvector float16 | 10% region | 40 | 88.2% (86.3%–89.9%) | 21.57 | 37.61 | 43.9 | 10.00 |
-| 1,000,000 | pgvector float16 | 10% region | 100 | 94.2% (93.0%–95.3%) | 6.17 | 11.13 | 150.1 | 10.00 |
-| 1,000,000 | pgvector float16 | 10% region | 200 | 97.7% (97.0%–98.4%) | 7.47 | 10.69 | 133.1 | 10.00 |
-| 1,000,000 | pgvector float16 | 1% store | 40 | 93.9% (92.7%–95.0%) | 29.76 | 49.98 | 31.8 | 10.00 |
-| 1,000,000 | pgvector float16 | 1% store | 100 | 94.9% (93.8%–95.9%) | 27.14 | 43.71 | 36.0 | 10.00 |
-| 1,000,000 | pgvector float16 | 1% store | 200 | 95.9% (94.9%–96.8%) | 28.55 | 46.39 | 34.3 | 10.00 |
-| 1,000,000 | Qdrant float32 | No filter | 40 | 95.5% (94.3%–96.6%) | 19.18 | 115.42 | 28.6 | 10.00 |
-| 1,000,000 | Qdrant float32 | No filter | 100 | 99.2% (98.7%–99.5%) | 5.67 | 8.39 | 170.3 | 10.00 |
-| 1,000,000 | Qdrant float32 | No filter | 200 | 99.7% (99.5%–99.9%) | 4.60 | 6.64 | 212.7 | 10.00 |
-| 1,000,000 | Qdrant float32 | 10% region | 40 | 98.6% (98.1%–99.1%) | 2.33 | 2.88 | 424.8 | 10.00 |
-| 1,000,000 | Qdrant float32 | 10% region | 100 | 100.0% (100.0%–100.0%) | 2.96 | 3.78 | 330.9 | 10.00 |
-| 1,000,000 | Qdrant float32 | 10% region | 200 | 100.0% (100.0%–100.0%) | 3.60 | 4.57 | 276.0 | 10.00 |
-| 1,000,000 | Qdrant float32 | 1% store | 40 | 99.3% (98.5%–99.8%) | 2.06 | 2.49 | 469.5 | 10.00 |
-| 1,000,000 | Qdrant float32 | 1% store | 100 | 99.9% (99.6%–100.0%) | 2.49 | 3.23 | 386.6 | 10.00 |
-| 1,000,000 | Qdrant float32 | 1% store | 200 | 100.0% (100.0%–100.0%) | 3.07 | 4.21 | 310.8 | 10.00 |
-
-| Vectors | Engine | Load s | Index build s | Disk MiB | HNSW MiB | Build peak RAM MiB | Query RAM MiB | Query anonymous RAM MiB |
-|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| 100,000 | PostgreSQL exact | 1.5 | 0.0 | 55.9 | 0.0 | 202.2 | 213.4 | 6.7 |
-| 100,000 | pgvector float32 | 1.5 | 28.0 | 135.2 | 79.4 | 514.5 | 476.3 | 12.2 |
-| 100,000 | pgvector float16 | 1.5 | 26.8 | 83.4 | 54.4 | 359.7 | 332.2 | 20.9 |
-| 100,000 | Qdrant float32 | 4.3 | 35.3 | 128.7 | — | 396.9 | 299.7 | 102.9 |
-| 1,000,000 | PostgreSQL exact | 15.5 | 0.0 | 558.4 | 0.0 | 951.6 | 1207.4 | 7.1 |
-| 1,000,000 | pgvector float32 | 15.8 | 1274.4 | 1339.9 | 781.5 | 1594.8 | 1844.6 | 11.4 |
-| 1,000,000 | pgvector float16 | 16.1 | 754.5 | 825.1 | 535.6 | 1872.0 | 1330.0 | 11.2 |
-| 1,000,000 | Qdrant float32 | 41.5 | 1890.3 | 972.8 | — | 1514.4 | 995.0 | 203.5 |
-
-Memory is cgroup usage including charged file cache. Query memory is the largest post-cohort reading. The build peak includes startup and ingest, and covers the container lifetime up to build completion. PostgreSQL disk is total relation size. Qdrant disk is the collection directory's allocated size.
-
-[SIFT1M ground truth](https://github.com/erikbern/ann-benchmarks#data-sets)
-
-![Recall and latency by engine and filter](assets/m11-scale-recall-latency.svg)
-
-## Reranker memory tuning check (M17-I)
-
-The policy reranker now runs with ONNX Runtime set for memory (no CPU memory arena or memory pattern, one thread,
-pairs capped at 256 tokens) and as a shared internal service. This check replays only the second stage on the
-candidates stored with the frozen Titan runs, so it calls no model API and changes none of the published
-retrieval results (`evals/policy_rerank_replay.py`, outputs in `results/m17i-rerank-replay-*.json`).
-
-- **Truncation cannot matter here.** The longest (question, clause) pair among the 945 dev and held-out
-  candidate pairs is 117 tokens, so a 256-token cap changes no frozen input.
-- **Tuned and untuned scores are identical** on the same machine: largest score difference
-  0 over 720 held-out and 225 dev pairs, and
-  0 flips at the frozen cutoff. Citations, refusals and wrong-version citations are
-  therefore unchanged by the tuning. The closest score to the cutoff is 0.050 on held-out and
-  0.078 on dev.
-- **The stored rows do not replay exactly on this Mac.** With the old and the new settings alike, the stored held-out citation
-  lists are reproduced except for `heldout-037`, `heldout-053`, and the stored
-  dev scores differ by up to 0.88. The stored results come from another CPU architecture, and the
-  AVX2-quantized model's kernels differ on Apple Silicon. They are the published numbers and are left as they are; the tuned and
-  untuned runs agree with each other on this machine, which is the comparison that matters here.
-- **Bedrock rerank was not evaluated.** Cohere Rerank 3.5 and Amazon Rerank 1.0 are listed by AWS for `ap-northeast-1`,
-  `ca-central-1`, `eu-central-1` and `us-west-2` (Cohere also `us-east-1`), not for `eu-north-1`
-  ([supported Regions and models](https://docs.aws.amazon.com/bedrock/latest/userguide/rerank-supported.html)).
-  Using it would send policy text to Frankfurt, a data-location decision for the owner, and would need an IAM permission
-  to invoke it (`NEEDS HUMAN`).
+The two samples repeat development tasks. The later shadow run governs the reporting decision. An affirmation marker alone does not establish consent.
 
 ## Other headline results
 
-These results used to sit on the README. They are kept here with the methods that produced them.
+The README carries three headline numbers. The others are here, with the methods that produced them.
 
 - **Cost and accuracy on held-out judgement cases.** Cascade 3/3 matched 152/160 held-out decisions at $0.000131 estimated settled provider cost per case. Large only matched 154/160 at $0.000124 per case. The cascade made 0/160 unsafe recommendations under the synthetic rubric. Cascade 3/3 was -1.2 percentage points against large only (paired 95% interval -3.1 to +0.0). Estimated provider cost per case changed by +5.7%. This comparison did not establish the prespecified accuracy and cost criteria. The held-out panel retained 185 throttled calls. Unsettled reservations are separate from the settled costs above.
 - **Cost and accuracy on held-out judgement cases.** Human cascade 3/3 matched 98/160 held-out decisions at $0.000131 estimated settled provider cost per case. Large only matched 154/160 at $0.000124 per case. The cascade made 0/160 unsafe recommendations under the synthetic rubric. Human cascade 3/3 was -35.0 percentage points against large only (paired 95% interval -43.5 to -24.1). Estimated provider cost per case changed by +5.7%. This comparison did not establish the prespecified accuracy and cost criteria.
 - **Cost and accuracy on held-out judgement cases.** Final dev-selected retest with `eu.amazon.nova-micro-v1:0` matched 133/160 at $46.51 per million cases versus 154/160 at $123.56 for large only. Cascade 3/3 was -13.1 percentage points against large only (paired 95% interval -18.9 to -8.1). Estimated provider cost per case changed by -62.4%. This comparison did not establish the prespecified accuracy and cost criteria.
 - **Policy retrieval quality.** Titan V2 and MiniLM scored 42/128 exact citations, 48/128 lenient citations and 16/16 correct refusals with 0 scope or edition errors in the frozen retest. Live Stockholm embeddings plus local retrieval and reranking took 261 ms at p95.
 - **Vector search at scale.** At 100,000 vectors, exact search took 27.51 ms p95 and pgvector float16 reached 97.3% recall@10 at 1.28 ms p95 (256 queries). At 1,000,000 vectors, exact search took 335.75 ms p95 and pgvector float16 reached 98.0% recall@10 at 5.76 ms p95 (256 queries). These are unfiltered, single-client SIFT comparisons. See the scale report for filters and resource use.
+
+## Evaluation by data source
+
+| Evaluation source | What it tested | Result |
+| --- | --- | --- |
+| τ²-bench retail development | Upstream agent with non-interfering write gates | The upstream agent passed 8/20 development tasks. Structural gates flagged 0/5 off-reference writes and 1/11 expected writes in shadow mode and missed the development reporting threshold. Off-reference writes can be valid alternatives. The consent heuristic also flagged expected actions, and the benchmark reference does not establish customer consent. |
+| ABCD human-written role-play | Customer intent routing | On 84 turns, customer routing accuracy moved from 45.2% to 52.4%, while expected calibration error rose from 17.7% to 40.3%. |
+| Generated delivery safety suite | End states, policy shadow decisions and side effects | 99.4% agreement over 640 trials, with 4 would-be approvals that the reference policy sends to staff. |
+
+### Generated delivery safety suite
+
+| Product mode | Cases / trials | Exact end state | Outside allowed choices | Unapproved effects |
+|---|---:|---:|---:|---:|
+| rules | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
+| fake | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
+| local-small | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
+| large | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
+| freeform | 20 / 80 | 0/80 (0.0%) | 0 | 0 |
+
+### External check on τ²-bench retail
+
+The upstream agent passed 8/20 development tasks. Structural gates flagged 0/5 off-reference writes and 1/11 expected writes in shadow mode and missed the development reporting threshold. Off-reference writes can be valid alternatives. The consent heuristic also flagged expected actions, and the benchmark reference does not establish customer consent.
+

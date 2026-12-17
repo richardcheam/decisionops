@@ -128,7 +128,12 @@ def test_help_answers_are_fixed_and_link_to_the_right_screen(copilot_app):  # no
         assert fact in text
     actions = [link.get("action") for link in card["links"]]
     assert "integrations" in actions and card["notice"] is None
-    assert any(link.get("href", "").endswith("mcp-clients.md") for link in card["links"])
+    assert any(
+        link.get("href", "").endswith(
+            "integration.md#try-the-agent-story-from-an-mcp-client-claude-code-or-claude-desktop"
+        )
+        for link in card["links"]
+    )
     staff = chat(api, STAFF)("do you know about API agent keys for MCP?")["cards"][0]
     assert "integrations" not in [link.get("action") for link in staff["links"]]
     assert "manager" in staff["notice"]

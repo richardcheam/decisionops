@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_the_held_out_file_matches_the_hash_in_the_selection_rule():
-    rule = (ROOT / "docs/plan/M19D_SELECTION_RULE.md").read_text(encoding="utf-8")
+    rule = (ROOT / "docs/plan/archive/M19D_SELECTION_RULE.md").read_text(encoding="utf-8")
     written = re.search(r"SHA-256 of the file `([0-9a-f]{64})`", rule).group(1)
     data = (ROOT / "data/commerce/copilot-conversations-v1/heldout.jsonl").read_bytes()
     assert hashlib.sha256(data).hexdigest() == written
@@ -17,7 +17,7 @@ def test_the_held_out_file_matches_the_hash_in_the_selection_rule():
 def test_the_rules_thresholds_are_the_ones_the_report_applies():
     from evals import copilot_heldout_report as report
 
-    rule = (ROOT / "docs/plan/M19D_SELECTION_RULE.md").read_text(encoding="utf-8")
+    rule = (ROOT / "docs/plan/archive/M19D_SELECTION_RULE.md").read_text(encoding="utf-8")
     assert "At most **10%**" in rule and report.MAX_REJECTED == 0.10
     assert "At most **5%**" in rule and report.MAX_FAILED_CALLS == 0.05
     assert report.MIN_TURNS_AT_DEAREST == 100 and "at least\n100" in rule

@@ -11,7 +11,7 @@ x-runtime: &runtime
     LANGSMITH_TRACING: "false"
     LANGCHAIN_TRACING_V2: "false"
   logging: *bounded_logs
-  # Every service overrides this with a limit sized from the measured peak (docs/public-demo.md,
+  # Every service overrides this with a limit sized from the measured peak (docs/operations.md,
   # "Memory"). memswap_limit equals mem_limit, so a runaway container is killed and restarted instead
   # of pushing the host into swap and slowing the others.
   mem_limit: 256m
@@ -41,7 +41,7 @@ x-public-environment: &public_environment
 # The owner's showcase store (profile "showcase", public mode only). It is a private-mode copy of the
 # fictional shop in its own schema, never a visitor sandbox: no sandbox database, COMMERCE_PUBLIC_DEMO
 # is 0 here, and the search_path pins every connection to the showcase schema. MCP keys and intake
-# keys exist only here, issued by the owner on the server (docs/public-demo.md).
+# keys exist only here, issued by the owner on the server (docs/operations.md).
 x-showcase: &showcase_environment
   COMMERCE_DATABASE_URL: postgresql+psycopg://decisionops:${POSTGRES_PASSWORD:?Set a hexadecimal database password}@database:5432/decisionops?options=-csearch_path%3Dshowcase
   COMMERCE_PUBLIC_DEMO: "0"

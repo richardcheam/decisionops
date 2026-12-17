@@ -49,7 +49,7 @@ class Service:
         self.contract = policy_models._frozen_contract()
         self.reranker = None
         self.digests: dict[str, str] = {}
-        # The model volume is filled by the owner after the stack first starts (docs/public-demo.md), so
+        # The model volume is filled by the owner after the stack first starts (docs/operations.md), so
         # no files is a visible "no_model" state, not a crash. Files that differ from the release are
         # refused outright.
         if all((directory / name).is_file() for name in self.contract["artifact_sha256"]):

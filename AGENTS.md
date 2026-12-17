@@ -4,7 +4,8 @@ This repository is DecisionOps: an evidence-first, human-in-the-loop multi-agent
 for e-commerce delivery exceptions. Backend: FastAPI + PostgreSQL + LangGraph. Frontend:
 React/TypeScript. Observability and evaluation: Langfuse (after milestone M3).
 
-The active roadmap is `docs/plan/PORTFOLIO_ROADMAP.md`. Work through it autonomously,
+The milestone table and the next steps are in `docs/plan/PROGRESS.md`; the briefs are in `docs/plan/archive/`
+(`PORTFOLIO_ROADMAP.md` is the original roadmap). Work through them autonomously,
 one milestone at a time, in order, until every milestone is done or blocked.
 
 ## How to work
@@ -133,10 +134,10 @@ in `docs/operations.md`), then confirm the new run is green.
 - Agent stories (M17-D), no paid calls: `.venv/bin/python -B scripts/commerce_agent_stories.py` (an MCP client with a
   delegated key, a browser approval, a separate confirmation, then a signed helpdesk and a webhook receiver) on a
   disposable `COMMERCE_TEST_DATABASE_URL`; `--no-browser` approves with two HTTP requests. The live gate above also runs
-  it with `--live-bedrock`. Try the same story from Claude Desktop with `docs/mcp-clients.md`.
+  it with `--live-bedrock`. Try the same story from Claude Desktop with `docs/integration.md#try-the-agent-story-from-an-mcp-client-claude-code-or-claude-desktop`.
 - Memory of the production stack (public rehearsal with every service, the reranker, photos and a burst of eight
   visitors): `DECISIONOPS_PUBLIC_REHEARSAL_HOOK=$PWD/deploy/production/memory-load.sh` with the rehearsal command in
-  `docs/public-demo.md`, then `python3 scripts/memory_report.py results/m17i-memory`. Re-run it after a change that makes
+  `docs/operations.md`, then `python3 scripts/memory_report.py results/m17i-memory`. Re-run it after a change that makes
   a service heavier and update the limits in `deploy/production/compose.prod.yaml` (`tests/test_memory_limits.py` checks them).
 - Regenerate the portfolio results and CV line: `make report`.
 - Smoke the decision logic before running larger evaluation suites: `make eval`

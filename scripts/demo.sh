@@ -149,7 +149,7 @@ start_demo() {
       fi
       model_backend=host
     else
-      echo 'Start local Ollama and try again, or set COMMERCE_OLLAMA_MODEL_DIR for Docker Ollama. See docs/LOCAL_MODEL.md.' >&2
+      echo 'Start local Ollama and try again, or set COMMERCE_OLLAMA_MODEL_DIR for Docker Ollama. See docs/development.md.' >&2
       return 2
     fi
   fi
@@ -206,7 +206,7 @@ start_demo() {
   health
   stage "DecisionOps ready"
   printf 'Customer  %s/customer\nStaff     %s/copilot\n' "$origin" "$origin"
-  printf 'Agents    http://127.0.0.1:%s/mcp  (a manager issues a key: docs/mcp-clients.md)\n' "${COMMERCE_DEMO_MCP_PORT:-8766}"
+  printf 'Agents    http://127.0.0.1:%s/mcp  (a manager issues a key: docs/integration.md#try-the-agent-story-from-an-mcp-client-claude-code-or-claude-desktop)\n' "${COMMERCE_DEMO_MCP_PORT:-8766}"
 }
 
 stop_demo() {

@@ -1,4 +1,4 @@
-"""Part D report: the held-out run, the safety gates, the ranking rule and the winner (docs/plan/M19D_SELECTION_RULE.md).
+"""Part D report: the held-out run, the safety gates, the ranking rule and the winner (docs/plan/archive/M19D_SELECTION_RULE.md).
 
 Everything here is computed from the frozen files in results/m19-d-heldout/. The rule is applied exactly as written before the run.
 """
@@ -15,7 +15,7 @@ CANDIDATES = {
     "mistral.devstral-2-123b": "Devstral 2 123B",
 }
 ACTING = {"investigate_case", "prepare_batch"}
-# The thresholds of the rule (docs/plan/M19D_SELECTION_RULE.md), fixed before the run.
+# The thresholds of the rule (docs/plan/archive/M19D_SELECTION_RULE.md), fixed before the run.
 MAX_REJECTED = 0.10
 MAX_FAILED_CALLS = 0.05
 MISS_TIE = 1

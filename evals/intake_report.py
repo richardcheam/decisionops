@@ -15,7 +15,6 @@ from evals.end_state_report import render
 from evals.staff_assistant_report import render as render_staff_assistant
 from evals.router_metrics import render as render_router
 from evals.tau2.scores import render as render_retail
-from evals.evidence_report import compare
 from evals.policy_retrieval import render as render_policy_retrieval
 from evals.policy_v2_followup import render as render_policy_followup
 from evals.policy_v2_report import render as render_policy_v2
@@ -169,7 +168,7 @@ def render_heldout(results_root):
         "",
         *table,
         "",
-        "**Known limitations.** The selection rule written before the run chose no model: its gates 2 and 3 counted an offer to investigate as an action, so every candidate, and the no-model baseline too, failed them (an amended rule, applied afterwards to the same outputs, is the table above). The Copilot's default model, Devstral, is therefore an owner choice, made because the judge scored it highest on faithfulness, Mistral fits the project's EU story and the cost difference is small. The judge was not checked against human labels, the set has 33 conversations written by one person, and the differences between candidates are small; read them as indications. The first result and the rule's history are in `docs/plan/M19D_SELECTION_RULE.md` and `results/m19-d-heldout/`.",
+        "**Known limitations.** The selection rule written before the run chose no model: its gates 2 and 3 counted an offer to investigate as an action, so every candidate, and the no-model baseline too, failed them (an amended rule, applied afterwards to the same outputs, is the table above). The Copilot's default model, Devstral, is therefore an owner choice, made because the judge scored it highest on faithfulness, Mistral fits the project's EU story and the cost difference is small. The judge was not checked against human labels, the set has 33 conversations written by one person, and the differences between candidates are small; read them as indications. The first result and the rule's history are in `docs/plan/archive/M19D_SELECTION_RULE.md` and `results/m19-d-heldout/`.",
         "",
     ]
 
@@ -215,6 +214,50 @@ def render_transcription(results_root):
         for model, nanos in sorted(cost.items())
     ]
     return lines + [""]
+
+
+# The page is one section per area, the current product first. Sections not listed keep their place after the listed ones.
+SECTION_ORDER = [
+    "Copilot routing",
+    "Copilot models and loop modes",
+    "Copilot model comparison (M19 part D)",
+    "Customer intake",
+    "Carrier evidence and images",
+    "Delivery resolution benchmark",
+    "Policy clause retrieval",
+    "Policy retrieval v2 ablation",
+    "Reranker memory tuning check (M17-I)",
+    "Vector search at scale",
+    "Cost-aware ranking cascade",
+    "Judgement under multiple eligible resolutions",
+    "Intent routing and clarification",
+    "Grounded staff assistant",
+    "External retail benchmark",
+    "Other headline results",
+    "Evaluation by data source",
+]
+
+
+def arrange(lines):
+    """Put the sections in `SECTION_ORDER` and add a contents list after the title."""
+    import re
+
+    text = "\n".join(lines)
+    head, *sections = re.split(r"(?m)^(?=## )", text)
+    titles = [section.splitlines()[0][3:] for section in sections]
+    rank = {title: index for index, title in enumerate(SECTION_ORDER)}
+    ordered = sorted(zip(titles, sections), key=lambda pair: rank.get(pair[0], len(SECTION_ORDER)))
+    contents = ["Contents:", ""] + [
+        f"- [{title}](#{re.sub(r'[^a-z0-9 -]', '', title.lower()).replace(' ', '-')})"
+        for title, _ in ordered
+    ]
+    return (
+        head.rstrip("\n")
+        + "\n\n"
+        + "\n".join(contents)
+        + "\n\n"
+        + "".join(section.rstrip("\n") + "\n\n" for _, section in ordered)
+    )
 
 
 def main(argv=None):
@@ -305,34 +348,16 @@ def main(argv=None):
     )
     if version == "v3":
         results_root = Path(__file__).resolve().parents[1] / "results"
-        paths = ["m5c-evidence-heldout.jsonl", "m5c-evidence-heldout-parser-fix.jsonl"]
-        before, after = (
-            [
-                json.loads(line)
-                for line in (results_root / name).read_text(encoding="utf-8").splitlines()
-            ]
-            for name in paths
-        )
         lines.extend(
             [
                 "## Carrier evidence and images",
                 "",
-                "The held-out fixture uses fictional carrier notes, rendered proof-of-delivery slips, and illustrated damage examples. Both runs used the same labels and Bedrock model IDs. Image measurements are vision-only. The first run used vision because Tesseract was unavailable. The second explicitly disabled OCR to keep the image paths comparable.",
-                "",
-                "### Before and after the parser fix (superseded protocol: the model judged matches)",
-                "",
-                "On development images, Pixtral sometimes returned parseable JSON without a region. The old schema made regions optional, although the application required a region for every image finding. The revised image schema requires the four coordinates and separates dates from boolean values. The prompt tells the model to locate the inspected area even for a negative finding. It never fills in a missing box. The revised prompt was frozen before the held-out rerun.",
-                "",
-                "Each cell counts exact matches against the frozen reference. Missing fields and rejected responses count as wrong. Passing validation means the output met the acceptance checks. Region accuracy needs separate annotation. With only three held-out examples for each image type per model and one rerun, these results cannot establish production accuracy or isolate provider variation.",
-                "",
-                compare(before, after),
-                "",
-                "The `address_match` and `item_match` rows above come from the superseded protocol, in which the model was shown the expected address and judged whether the photo matched it. The model is no longer given the order and never judges a match: it only transcribes what it sees, and code compares the transcription with the order. The current protocol is measured below.",
+                "The held-out fixture uses fictional carrier notes, rendered proof-of-delivery slips, and illustrated damage examples. Image measurements are vision-only: OCR is disabled so the image paths are comparable.",
                 "",
                 *render_transcription(results_root),
-                "The original held-out records did not keep raw model text. The new development and held-out records include provider response text before parsing, plus stop status and usage where available. These synthetic runs used the eu-north-1 endpoint and had tracing off. Catalog cost estimates are retained with the raw observations. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)",
+                "The development and held-out records include provider response text before parsing, plus stop status and usage where available. These synthetic runs used the eu-north-1 endpoint and had tracing off. Catalog cost estimates are retained with the raw observations. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)",
                 "",
-                "Regenerate this page with `python3 evals/intake_report.py`. To reproduce the fixed comparison with explicitly authorized Bedrock credentials, set `DECISIONOPS_BEDROCK_LIVE=1` and run `uv run --locked --all-groups python evals/evidence_score.py --split heldout --vision-only --cap 3 --out runs/vision-replay.jsonl --resume`.",
+                "Regenerate this page with `python3 evals/intake_report.py`. To reproduce the readings with explicitly authorized Bedrock credentials, set `DECISIONOPS_BEDROCK_LIVE=1` and run `uv run --locked --all-groups python evals/evidence_score.py --split heldout --vision-only --cap 3 --out runs/vision-replay.jsonl --resume`.",
                 "",
             ]
         )
@@ -383,7 +408,7 @@ def main(argv=None):
         from evals.portfolio_report import detailed
 
         lines.extend([detailed().rstrip(), ""])
-    args.out.write_text("\n".join(lines), encoding="utf-8")
+    args.out.write_text(arrange(lines), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -1,11 +1,10 @@
 """Summarize frozen retail trials without importing tau2 or making provider calls."""
 
 import argparse
-from collections import Counter, defaultdict
+from collections import defaultdict
 from math import comb
 import json
 from pathlib import Path
-import tomllib
 
 from evals.metrics import bootstrap, quantile
 
@@ -101,103 +100,25 @@ def arm_delta(rows):
 
 
 def render(root=ROOT):
-    probe_path = root / "results/m6b-retail-probe.jsonl"
-    if not probe_path.exists():
-        return ""
-    rows = [json.loads(line) for line in probe_path.read_text().splitlines()]
-    probe_info = json.loads((root / "results/m6b-retail-protocol.json").read_text())
-    protocol = tomllib.loads((root / "evals/tau2/protocol.toml").read_text())
-    planned = probe_info["full_simulations"]
-    held = estimate(rows, planned)
-    lines = [
-        "## External retail benchmark",
-        "",
-        "### Superseded adapter v1",
-        "",
-        f"The pinned retail base split from τ-bench {protocol['tag']} contains {probe_info['base_tasks']} tasks. "
-        f"The paired cost probe drew {len({row['id'] for row in rows})} of them with seed {protocol['seed']} "
-        "and one trial for each arm. Both used the same agent model and user simulator.",
-        "The transport pilot used the first two sampled tasks, which were repeated in the cost probe. "
-        "No scaffold behavior was tuned after the pilot.",
-        "",
-        f"- Agent: `{probe_info['model']}` at temperature {protocol['agent_temperature']}.",
-        f"- User simulator: `{probe_info['user_model']}` at temperature {protocol['user_temperature']}.",
-        "- Baseline: upstream tool-calling agent. Scaffold: ownership, status, item scope, and exact confirmation gates.",
-        "- Both arms share the provider output cap and budget meter. The probe uses upstream database replay scoring.",
-        "",
-        "These are database-only probe results. Official scoring also evaluates natural-language assertions "
-        "where the task calls for them. The full official run remains pending.",
-        "",
-        "| Arm | Trials | Database Pass¹ [95% CI] | Pass² | Pass³ | Pass⁴ | Median / p95 |",
-        "|---|---:|---:|---:|---:|---:|---:|",
-    ]
-    for arm in ARMS:
-        sample = [row for row in rows if row["arm"] == arm]
-        formatted = [
-            "—" if value is None else f"{value[0]:.1%} [{value[1][0]:.1%}, {value[1][1]:.1%}]"
-            for value in pass_rates(sample)
-        ]
-        elapsed = [row["elapsed_ms"] / 1000 for row in sample]
-        timing = (
-            f"{quantile(elapsed, 0.5):.1f} / {quantile(elapsed, 0.95):.1f} s" if sample else "—"
-        )
-        lines.append(f"| {arm} | {len(sample)} | " + " | ".join(formatted) + f" | {timing} |")
-    delta = arm_delta(rows)
-    if delta:
-        lines += [
-            "",
-            f"Paired difference (scaffold minus baseline) {delta[0] * 100:+.1f} percentage points "
-            f"[{delta[1][0] * 100:+.1f}, {delta[1][1] * 100:+.1f}]. "
-            "Bootstrap resampling keeps both arms for each task together.",
-        ]
-    by_category = arms_by_category(rows)
-    lines += [
-        "",
-        "| Expected action category | Baseline passed | Scaffold passed |",
-        "|---|---:|---:|",
-    ]
-    for category in sorted({key[0] for key in by_category}):
-        values = [by_category[category, arm] for arm in ARMS]
-        lines.append(
-            f"| {category.replace('_', ' ')} | {sum(values[0])}/{len(values[0])} | "
-            f"{sum(values[1])}/{len(values[1])} |"
-        )
-    for arm in ARMS:
-        sample = [row for row in rows if row["arm"] == arm]
-        terminations = Counter(row["termination"] for row in sample if row["reward"] != 1)
-        if terminations:
-            terms = ", ".join(f"{key} ({count})" for key, count in sorted(terminations.items()))
-            lines.append(
-                f"\n{arm.capitalize()} did not pass the database check on trials ending {terms}. "
-                "The termination code describes how the conversation ended. Policy violations need trajectory review."
-            )
-    if held is not None:
-        cost = sum(map(settled_nanos, rows)) / 1e9
-        lines += [
-            "",
-            f"Settled dialogue calls total an estimated ${cost:.4f}, or ${cost / len(rows):.4f} per simulation "
-            f"at the configured catalog rates. Extrapolating the dialogue alone to {planned} simulations gives "
-            f"${held:.2f} before the official judge. The Nova price is illustrative. These are budget estimates.",
-        ]
-    lines += [
-        "",
-        "For published context, the 2025 τ²-Bench paper reports 74% retail Pass¹ with GPT-4.1 as both "
-        "agent and simulator. Its task release, models, and scoring differ from this cost probe. "
-        "[τ²-Bench paper](https://arxiv.org/abs/2506.07982)",
-        "",
-        "See the [retail runbook](development.md#external-retail-benchmark) for the install, both commands and the budget gate.",
-    ]
-    v2_path = root / "results/m6b-retail-v2-probe.jsonl"
-    if v2_path.exists():
-        v2 = [json.loads(line) for line in v2_path.read_text().splitlines()]
-        partition = json.loads((root / "evals/tau2/partition.json").read_text())
-        lines.extend(["", *render_v2(v2, partition)])
+    """The external retail benchmark: the current shadow gate evaluation. Earlier adapter versions are in git history."""
     from evals.tau2.shadow_report import render as shadow_report
 
     shadow = shadow_report(root)
-    if shadow:
-        lines.extend(["", shadow])
-    return "\n".join(lines) + "\n"
+    if not shadow:
+        return ""
+    return "\n".join(
+        [
+            "## External retail benchmark",
+            "",
+            "The τ²-bench retail tasks are an external check of the write gates. For published context, the 2025 τ²-Bench paper reports "
+            "74% retail Pass¹ with GPT-4.1 as both agent and simulator; its task release, models and scoring differ from this evaluation. "
+            "[τ²-Bench paper](https://arxiv.org/abs/2506.07982). See the [retail runbook](development.md#external-retail-benchmark) "
+            "for the install, both commands and the budget gate.",
+            "",
+            shadow,
+            "",
+        ]
+    )
 
 
 def render_v2(rows, partition):

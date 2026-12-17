@@ -34,11 +34,9 @@ def main():
     study = read_study()
     if study:
         readme = ROOT / "README.md"
-        writeup = ROOT / "docs/writeup.md"
-        headlines, external, table, measured = render_portfolio()
-        text = replace_section(readme.read_text(), "portfolio-headlines", headlines)
-        text = replace_section(text, "portfolio-retail", external)
-        outputs[readme] = replace_section(text, "evaluation-summary", table)
+        writeup = ROOT / "docs/case-study.md"
+        headlines, _external, _table, measured = render_portfolio()
+        outputs[readme] = replace_section(readme.read_text(), "portfolio-headlines", headlines)
         outputs[writeup] = replace_section(writeup.read_text(), "portfolio-writeup", measured)
         outputs[ROOT / "docs/assets/end-state-pass-k.svg"] = pass_chart(study)
     for path, value in outputs.items():

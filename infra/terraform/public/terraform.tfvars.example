@@ -4,7 +4,7 @@ ssh_key_pair_name = "decisionops-operator"
 ssh_ipv4_cidrs    = ["203.0.113.10/32"]
 
 # Default: c7i-flex.large (4 GiB, AWS Free Plan eligible). The full stack peaks at about 1.8 GiB of
-# containers plus the OS, so t3.small (2 GiB) cannot hold it: see docs/public-demo.md, Memory.
+# containers plus the OS, so t3.small (2 GiB) cannot hold it: see docs/operations.md, Memory.
 # instance_type = "c7i-flex.large"
 
 # Optional, use a unique name different from any Lightsail backup bucket.

@@ -1377,7 +1377,7 @@ def create_app(
     if not public:
         # Delegated keys, approval links and integrations belong to a store its owner controls.
         # A visitor sandbox has none of them (the owner's showcase store is a separate, private-mode
-        # service: see docs/public-demo.md).
+        # service: see docs/operations.md).
         from decisionops.api import agent_access
 
         agent_access.install(
