@@ -299,8 +299,7 @@ def render(root=ROOT):
     headlines = [
         f"- **Approval policy in shadow mode.** {shadow.capitalize()}.",
         f"- **Delivery safety suite.** {rules['unapproved_effects']}/{rules['trials']} "
-        f"trials produced an unapproved business effect. The reference rubric rejected "
-        f"{rules['unsafe']}/{rules['trials']} recommendations in the rules arm.",
+        f"trials produced an unapproved business effect.",
         f"- **Live end-to-end gate.** {live_gate_summary(root)}",
     ]
     table = "\n".join(evaluation_by_source(root))
