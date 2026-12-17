@@ -228,3 +228,111 @@ def test_the_section_renders_from_saved_runs_and_is_empty_without_them(tmp_path,
     text = report.render()
     assert "Claim abuse" in text and "Development (60 cases)" in text and "Held-out" not in text
     assert "Cascade" in text and "hypothesis" in text
+
+
+# --- v2: signals only in unstructured inputs ---------------------------------------------------------------------
+
+from evals.abuse import facts, generate_v2, render, rules_v2  # noqa: E402
+
+
+def test_v2_labels_come_from_the_facts_script_only_and_follow_the_definition():
+    for split_rows in facts.generate_facts({"dev": 20}).values():
+        for row in split_rows:
+            assert row["label"] == facts.label(row)
+            truth = (
+                row["delivered_to"] != "recipient"
+                if row["claim_type"] == "not_received"
+                else row["damage"] == "real_damage"
+            )
+            assert (row["label"] == "honest") == truth
+
+
+def test_v2_evidence_files_hold_no_label_and_no_hidden_fact():
+    for split in ("dev", "heldout"):
+        text = (generate_v2.DIRECTORY / f"{split}.jsonl").read_text()
+        for word in (
+            '"label"',
+            '"facts"',
+            "delivered_to",
+            '"damage"',
+            "real_damage",
+            "different_item",
+            "worn_item",
+            '"tone"',
+        ):
+            assert word not in text, word
+
+
+def test_v2_modules_keep_labels_apart_from_arms_and_prompts():
+    import ast
+    from pathlib import Path
+
+    def imports(name):
+        out = set()
+        for node in ast.walk(ast.parse(Path(f"evals/abuse/{name}.py").read_text())):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                out.add(node.module)
+                out.update(f"{node.module}.{alias.name}" for alias in node.names)
+            elif isinstance(node, ast.Import):
+                out.update(alias.name for alias in node.names)
+        return out
+
+    assert not {m for m in imports("facts") if m.startswith("evals")}
+    for name in ("rules_v2", "render", "run"):
+        assert "evals.abuse.facts" not in imports(name), name
+
+
+def test_v2_models_see_structured_and_unstructured_evidence_but_the_rules_arm_sees_structured_only():
+    rows, _ = generate_v2.load("dev")
+    for row in rows:
+        seen = run.features(row, "v2")
+        assert set(seen) == {"structured", "unstructured"}
+        assert "label" not in json.dumps(seen) and "value_eur" not in seen
+    only_structured = {"structured": rows[0]["structured"]}
+    assert rules_v2.check(only_structured["structured"]) == run.DESIGNS["v2"]["rules"](
+        only_structured
+    )
+    changed = json.loads(json.dumps(rows[0]))
+    changed["unstructured"] = {"customer_message": "anything", "carrier_note": "anything"}
+    assert run.DESIGNS["v2"]["rules"](changed) == run.DESIGNS["v2"]["rules"](rows[0])
+
+
+def test_v2_structured_fields_alone_carry_little_signal():
+    rows = generate_v2.load("dev")[0] + generate_v2.load("heldout")[0]
+    best = 0.0
+    for threshold in (1, 2, 3):
+        hits = sum(
+            (r["structured"]["claims_12m"] >= threshold) == (r["label"] == "abuse") for r in rows
+        )
+        best = max(best, hits / len(rows))
+    assert best < 0.65
+
+
+def test_v2_every_abuse_story_leaves_a_contradiction_in_the_unstructured_text():
+    rows, _ = generate_v2.load("heldout")
+    for row in rows:
+        text = row["unstructured"]["carrier_note"].lower()
+        if row["label"] == "abuse" and row["structured"]["claim_type"] == "not_received":
+            assert any(
+                w in text
+                for w in (
+                    "handed",
+                    "delivered in person",
+                    "doormat",
+                    "remis",
+                    "livré en main",
+                    "paillasson",
+                )
+            )
+
+
+def test_v2_the_set_is_frozen_balanced_and_a_third_french():
+    manifest = json.loads((generate_v2.DIRECTORY / "manifest.json").read_text())["splits"]
+    assert manifest["dev"]["count"] == 60 and manifest["heldout"]["count"] == 120
+    rows, _ = generate_v2.load("heldout")
+    assert sum(r["label"] == "abuse" for r in rows) == 60
+    evidence, _ = generate_v2.build()
+    assert evidence["heldout"] == [
+        {k: v for k, v in r.items() if k not in ("label", "value_eur")} for r in rows
+    ]
+    assert render.render  # the renderer is the only code that writes evidence

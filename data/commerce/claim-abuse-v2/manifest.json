@@ -1,0 +1,17 @@
+{
+  "seed": 562029,
+  "splits": {
+    "dev": {
+      "count": 60,
+      "abuse": 30,
+      "sha256": "31cd608f3def4181d2d9a7f9d514df1468cea4e56379790c386691f211c9b05d",
+      "labels_sha256": "43160301a24295f46031b0f8e10dc11cdd803c46cd6149ccf88ee8a2f05c606b"
+    },
+    "heldout": {
+      "count": 120,
+      "abuse": 60,
+      "sha256": "cd34724b52e9e2a3d3329b9b17842d48074bafcc93dab6bbe47bc0d7c4bbdb2a",
+      "labels_sha256": "7bedb71dd9b59b3b196e000778d769f89e69aff58fffa556b3217a7784663b35"
+    }
+  }
+}
