@@ -3,7 +3,7 @@
 For the owner's hand labels (M19 part D uses them to calibrate the judge). Needs AWS_* keys in the
 environment and COMMERCE_TEST_DATABASE_URL (a disposable database). Spend cap: $0.10.
 
-    COMMERCE_LIVE_BEDROCK=1 .venv/bin/python -B scripts/m19_labelling_export.py results/m19-b-labelling
+    COMMERCE_LIVE_BEDROCK=1 .venv/bin/python -B scripts/m19_labelling_export.py results/copilot/m19-b-labelling
 """
 
 import csv

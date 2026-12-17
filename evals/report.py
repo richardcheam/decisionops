@@ -4,12 +4,12 @@ import argparse
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from evals.cascade_report import chart as cascade_chart
-from evals.end_state_report import ROOT, pass_chart, read_study
-from evals.intake_report import main as render_report
+from evals.cascade.cascade_report import chart as cascade_chart
+from evals.resolution.end_state_report import ROOT, pass_chart, read_study
+from evals.intake.intake_report import main as render_report
 from evals.portfolio_report import render as render_portfolio, replace_section
-from evals.judgement_report import chart as judgement_chart
-from evals.router_metrics import chart as router_chart
+from evals.judgement.judgement_report import chart as judgement_chart
+from evals.routing.router_metrics import chart as router_chart
 
 
 def main():

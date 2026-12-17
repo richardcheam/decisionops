@@ -64,7 +64,7 @@ def _fmt(metric):
 
 
 def render(root=ROOT):
-    source = root / "results/m6b-shadow-dev.jsonl"
+    source = root / "results/resolution/m6b-shadow-dev.jsonl"
     if not source.exists():
         return ""
     rows = [json.loads(line) for line in source.read_text().splitlines()]
@@ -117,7 +117,7 @@ def render(root=ROOT):
             f"The k=2 cost projection was ${projected:.2f} for one arm. No enforcing run is proposed.",
         ]
     )
-    v2_source = root / "results/m6b-v2-gate-rescore.jsonl"
+    v2_source = root / "results/resolution/m6b-v2-gate-rescore.jsonl"
     if v2_source.exists():
         v2 = [json.loads(line) for line in v2_source.read_text().splitlines()]
         affirmations = sum(row["affirmation_present"] for row in v2)

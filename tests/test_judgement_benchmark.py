@@ -6,9 +6,9 @@ import pytest
 
 from decisionops.domain.judgement_cascade import HANDOFF
 from decisionops.llm.spend import model_catalog
-from evals.judgement import CAP, COSTS, journal, model_input, projection
-from evals.judgement_data import FROZEN, PANEL, TIERS, freeze, load, preference
-from evals.judgement_report import (
+from evals.judgement.judgement import CAP, COSTS, journal, model_input, projection
+from evals.judgement.judgement_data import FROZEN, PANEL, TIERS, freeze, load, preference
+from evals.judgement.judgement_report import (
     ARMS,
     calibrate,
     chart,
@@ -126,8 +126,8 @@ def synthetic_panel(directory, split):
 
 
 def test_report_summarizes_complete_frozen_panels_and_rejects_partial_results(tmp_path):
-    results = tmp_path / "results"
-    results.mkdir()
+    results = tmp_path / "results" / "judgement"
+    results.mkdir(parents=True)
     assert "Label rubric" in render(tmp_path)
     assert chart(tmp_path) is None
     synthetic_panel(results, "dev")

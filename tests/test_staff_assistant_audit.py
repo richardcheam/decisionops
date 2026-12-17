@@ -1,4 +1,4 @@
-from evals.staff_assistant_audit import audit_rows, observations, rescored
+from evals.copilot.staff_assistant_audit import audit_rows, observations, rescored
 
 
 def test_audit_covers_every_saved_nova_miss():

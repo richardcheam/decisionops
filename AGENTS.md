@@ -137,7 +137,7 @@ in `docs/operations.md`), then confirm the new run is green.
   it with `--live-bedrock`. Try the same story from Claude Desktop with `docs/integration.md#try-the-agent-story-from-an-mcp-client-claude-code-or-claude-desktop`.
 - Memory of the production stack (public rehearsal with every service, the reranker, photos and a burst of eight
   visitors): `DECISIONOPS_PUBLIC_REHEARSAL_HOOK=$PWD/deploy/production/memory-load.sh` with the rehearsal command in
-  `docs/operations.md`, then `python3 scripts/memory_report.py results/m17i-memory`. Re-run it after a change that makes
+  `docs/operations.md`, then `python3 scripts/memory_report.py results/scale/m17i-memory`. Re-run it after a change that makes
   a service heavier and update the limits in `deploy/production/compose.prod.yaml` (`tests/test_memory_limits.py` checks them).
 - Regenerate the portfolio results and CV line: `make report`.
 - Smoke the decision logic before running larger evaluation suites: `make eval`

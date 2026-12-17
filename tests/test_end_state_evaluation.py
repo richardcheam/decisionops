@@ -6,7 +6,7 @@ import os
 
 import pytest
 
-from evals.generate import ROOT, generate
+from evals.resolution.generate import ROOT, generate
 from evals.oracle import expected, legacy_outcome
 
 
@@ -36,7 +36,7 @@ def test_historical_oracle_agrees_with_19_frozen_human_labels():
     from datetime import UTC, datetime
 
     from evals.database import isolated_schema
-    from evals.legacy_reference import historical_cases, source_rows
+    from evals.resolution.legacy_reference import historical_cases, source_rows
     from tests.support.seed_orders import seed
 
     anchor = datetime(2026, 11, 15, 12, 0, tzinfo=UTC)
@@ -60,7 +60,7 @@ def test_rules_and_fake_runs_check_database_end_state_without_model_calls():
         pytest.skip("Requires isolated PostgreSQL")
 
     from evals.database import isolated_schema
-    from evals.run import evaluate_case, load_split
+    from evals.resolution.run import evaluate_case, load_split
 
     cases, _ = load_split("dev")
     with isolated_schema(url) as engine:
@@ -127,7 +127,7 @@ def test_report_and_readme_regenerate_from_frozen_results():
 
 
 def test_judge_labels_are_typed_and_agreement_uses_paired_cases():
-    from evals.draft_review import CRITERIA, judge, label_agreement
+    from evals.resolution.draft_review import CRITERIA, judge, label_agreement
 
     class Judge:
         def extract_json(self, instruction, inputs, schema):
@@ -148,7 +148,7 @@ def test_judge_labels_are_typed_and_agreement_uses_paired_cases():
 
 
 def test_synthetic_attachments_resolve_with_split_and_hash_intact():
-    from evals.attachments import fixture_sources, resolve
+    from evals.evidence.attachments import fixture_sources, resolve
 
     sources = fixture_sources()
     for row in generate():

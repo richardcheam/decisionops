@@ -2,7 +2,7 @@ import json
 from types import SimpleNamespace
 
 from decisionops.llm.spend import RunSpend, model_catalog
-from evals.staff_assistant import ROOT, BedrockTurn, fixture, run
+from evals.copilot.staff_assistant import ROOT, BedrockTurn, fixture, run
 
 
 def test_bedrock_turn_keeps_usage_and_does_not_repeat_paid_calls(tmp_path):
@@ -38,7 +38,7 @@ def test_bedrock_turn_keeps_usage_and_does_not_repeat_paid_calls(tmp_path):
 
 
 def test_provider_setup_failure_has_a_call_diagnostic(monkeypatch, tmp_path):
-    import evals.staff_assistant as assistant
+    import evals.copilot.staff_assistant as assistant
 
     def unavailable(*args, **kwargs):
         raise ValueError("Invalid provider configuration")

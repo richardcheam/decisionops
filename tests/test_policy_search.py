@@ -233,7 +233,7 @@ def test_default_titan_selects_citations_and_preserves_a_genuine_refusal(indexed
         def score(self, query, passages):
             return [0.8 if query.startswith("mots") else 0.1] * len(passages)
 
-    from evals.policy_titan_retest import load_protocol
+    from evals.retrieval.policy_titan_retest import load_protocol
 
     monkeypatch.delenv("COMMERCE_POLICY_SEARCH_MODE", raising=False)
     monkeypatch.setenv("COMMERCE_POLICY_RERANKER_DIR", "/model")
@@ -289,7 +289,7 @@ def test_an_unreachable_reranker_service_falls_back_to_full_text(indexed, monkey
 def test_the_service_url_selects_citations_like_the_in_process_model(indexed, monkeypatch):
     from decisionops.llm import policy_models
     from decisionops.store.policy_search import configured_search_policy
-    from evals.policy_titan_retest import load_protocol
+    from evals.retrieval.policy_titan_retest import load_protocol
 
     class Remote:
         def score(self, query, passages):

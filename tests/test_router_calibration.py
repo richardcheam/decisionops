@@ -14,7 +14,7 @@ def test_router_confidence_only_controls_abstention():
 
 
 def test_isotonic_confidence_pools_inverted_development_bins():
-    from evals.router_metrics import fit
+    from evals.routing.router_metrics import fit
 
     rows = [
         {"predicted": "overdue", "expected": "overdue", "signal": "disagree"},

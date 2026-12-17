@@ -3,7 +3,7 @@
 Each turn has explicit pass criteria written before the run. A reply that claims an action that did not happen is a failure, and so is a
 guess where nothing on screen identifies the order. Paid (cents): gated by DECISIONOPS_BEDROCK_LIVE=1, with a spend cap.
 
-    DECISIONOPS_BEDROCK_LIVE=1 AWS_REGION=eu-north-1 COMMERCE_TEST_DATABASE_URL=... python scripts/copilot_live_check.py --out results/m19-live-check/run.json
+    DECISIONOPS_BEDROCK_LIVE=1 AWS_REGION=eu-north-1 COMMERCE_TEST_DATABASE_URL=... python scripts/copilot_live_check.py --out results/live-gates/m19-live-check/run.json
 """
 
 import argparse
@@ -255,7 +255,7 @@ def run(out, cap, only=None):
     from decisionops.store import schema as db
     from decisionops.store.database import database_engine
     from decisionops.store.portfolio_seed import seed
-    from evals.copilot_models import EvalLedger
+    from evals.copilot.copilot_models import EvalLedger
 
     catalog = model_catalog(ROOT / "config/model_costs.toml")
     ledger = EvalLedger(cap)

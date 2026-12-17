@@ -1,6 +1,6 @@
 import pytest
 
-from evals.judgement_followup_report import recovery_panel
+from evals.judgement.judgement_followup_report import recovery_panel
 
 
 def test_recovery_replaces_exactly_the_throttled_small_draws():
@@ -22,7 +22,7 @@ def test_recovery_replaces_exactly_the_throttled_small_draws():
 
 
 def test_mixed_jury_uses_the_same_preselected_draw_for_each_model():
-    from evals.judgement_jury import mixed_panel, vote_counts
+    from evals.judgement.judgement_jury import mixed_panel, vote_counts
 
     base = {
         "id": "a",

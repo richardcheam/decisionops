@@ -8,7 +8,7 @@ export UV_LINK_MODE="${UV_LINK_MODE:-copy}"
 export PYTHONUNBUFFERED=1
 export OPENBLAS_NUM_THREADS=1
 export OMP_NUM_THREADS=1
-compose=(docker compose -f evals/m11_scale.compose.yaml)
+compose=(docker compose -f evals/scale/m11_scale.compose.yaml)
 active_arm=""
 trap 'if [[ -n "$active_arm" ]]; then "${compose[@]}" stop "$active_arm"; fi' EXIT
 
@@ -64,7 +64,7 @@ for size in "${sizes[@]}"; do
         fi
         active_arm="$arm"
         "${compose[@]}" up -d --wait "$arm"
-        uv run --locked --with h5py==3.15.1 python -m evals.m11_scale \
+        uv run --locked --with h5py==3.15.1 python -m evals.scale.m11_scale \
            --output "$output" --size "$size" --arm "$arm" "${mode[@]}" "${resume[@]}"
         "${compose[@]}" stop "$arm"
         active_arm=""

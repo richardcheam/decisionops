@@ -4,9 +4,9 @@ import hashlib
 import json
 from statistics import mean
 
-from evals.end_state_report import ROOT, accuracy_table, read_study
+from evals.resolution.end_state_report import ROOT, accuracy_table, read_study
 from evals.metrics import quantile, score
-from evals.router_metrics import evaluate as evaluate_router
+from evals.routing.router_metrics import evaluate as evaluate_router
 from evals.tau2.shadow_report import family_counts, reporting_allowed
 
 
@@ -28,7 +28,7 @@ def shadow_summary(rules):
 
 
 def external_summary(root):
-    path = root / "results/m6b-shadow-dev.jsonl"
+    path = root / "results/resolution/m6b-shadow-dev.jsonl"
     if not path.exists():
         return "Pending frozen development observations."
     rows = [json.loads(line) for line in path.read_text().splitlines()]
@@ -46,10 +46,10 @@ def external_summary(root):
 
 
 def judgement_summaries(root):
-    directory = root / "results"
+    directory = root / "results" / "judgement"
     if not (directory / "m7b-judgement-heldout.jsonl").exists():
         return []
-    from evals import judgement_report as judgement
+    from evals.judgement import judgement_report as judgement
 
     rows, _, _ = judgement.panel(directory, "heldout")
     selection = judgement.read_selection(directory)["selected"]
@@ -79,7 +79,7 @@ def judgement_summaries(root):
     final = directory / "m7b-bakeoff-heldout.jsonl"
     receipt = directory / "m7b-jury-selection.json"
     if final.is_file() and receipt.is_file():
-        from evals.judgement_followup_report import read, selected_panel
+        from evals.judgement.judgement_followup_report import read, selected_panel
 
         choice = json.loads(receipt.read_text())
         retest = selected_panel(rows, read(final), choice["winner"])
@@ -98,7 +98,7 @@ def judgement_summaries(root):
 
 def titan_policy_summary(path, questions, corpus):
     from decisionops.chat.policy_answer import policy_answer
-    from evals.policy_titan_retest import score as score_retest
+    from evals.retrieval.policy_titan_retest import score as score_retest
 
     rows = []
     for line in path.read_text().splitlines():
@@ -125,11 +125,11 @@ def titan_policy_summary(path, questions, corpus):
 
 
 def policy_summary(root):
-    directory = root / "results"
+    directory = root / "results" / "retrieval"
     heldout = directory / "m11-policy-retrieval-v2-heldout.jsonl"
     if not heldout.exists():
         return "Pending frozen v2 held-out results."
-    from evals import policy_v2_eval as policy
+    from evals.retrieval import policy_v2_eval as policy
 
     corpus, questions, fingerprint = policy.load_benchmark()
     retest = directory / "m11-policy-titan-selector-heldout.jsonl"
@@ -180,11 +180,11 @@ def policy_summary(root):
 
 
 def scale_summary(root):
-    directory = root / "results/m11-scale"
+    directory = root / "results/scale/m11-scale"
     sizes = [100_000, 1_000_000]
     if not directory.is_dir():
         return "Pending frozen vector-scale results."
-    from evals.m11_scale_report import NAMES, collect
+    from evals.scale.m11_scale_report import NAMES, collect
 
     points = collect(directory, sizes, smoke=False)
     comparisons = []
@@ -223,9 +223,9 @@ def abcd_summary(root):
 
 
 def live_gate_summary(root=ROOT):
-    """One sentence from the saved output of the live gate (`results/m19-live-gate/`), or a plain pending note."""
-    story = root / "results/m19-live-gate/story.json"
-    trace = root / "results/m19-live-gate/langfuse.json"
+    """One sentence from the saved output of the live gate (`results/live-gates/m19-live-gate/`), or a plain pending note."""
+    story = root / "results/live-gates/m19-live-gate/story.json"
+    trace = root / "results/live-gates/m19-live-gate/langfuse.json"
     if not story.exists() or not trace.exists():
         return "Pending the saved live gate output."
     saved = json.loads(story.read_text(encoding="utf-8"))
@@ -304,7 +304,7 @@ def render(root=ROOT):
         f"- **Live end-to-end gate.** {live_gate_summary(root)}",
     ]
     table = "\n".join(evaluation_by_source(root))
-    operations = json.loads((root / "results/m6-sweep-operations.json").read_text())
+    operations = json.loads((root / "results/resolution/m6-sweep-operations.json").read_text())
     measured = "\n\n".join(
         [
             f"Shadow mode recorded {shadow}. In the generated suite, the deterministic workflow "

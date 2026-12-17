@@ -1,4 +1,4 @@
-from evals.ci_gate import assess
+from evals.resolution.ci_gate import assess
 
 
 def trial(action="replace"):

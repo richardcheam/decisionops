@@ -202,7 +202,7 @@ def main():
         from evals.tau2.scores import estimate
         from evals.tau2.shadow_report import reporting_allowed
 
-        dev_file = ROOT / "results/m6b-shadow-dev.jsonl"
+        dev_file = ROOT / "results/resolution/m6b-shadow-dev.jsonl"
         dev = [json.loads(line) for line in dev_file.read_text().splitlines()]
         if not reporting_allowed(dev):
             parser.error("Reporting split locked: structural false-block rate must be at most 5%")

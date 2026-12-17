@@ -13,7 +13,7 @@ MAX_CALLS = 4
 MAX_USD = 0.01  # per turn, for the router, the follow-up questions and the reply together
 DEADLINE_SECONDS = 20.0
 # Time kept back for the reply: a follow-up read is skipped when less than this is left. It is the p95
-# latency of the reply call measured in `results/m19-c-models/` (set from that run, see docs/evaluation.md).
+# latency of the reply call measured in `results/copilot/m19-c-models/` (set from that run, see docs/evaluation.md).
 REPLY_RESERVE_SECONDS = 3.0
 LOOP_OUTPUT_TOKENS = 60
 REPLY_OUTPUT_TOKENS = 300

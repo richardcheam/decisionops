@@ -95,7 +95,7 @@ def test_echoed_request_falls_back():
 
 def test_frozen_questions_satisfy_the_scripted_contract():
     import json
-    from evals.staff_assistant import FROZEN, run
+    from evals.copilot.staff_assistant import FROZEN, run
 
     cases = [json.loads(line) for line in FROZEN.read_text().splitlines()]
     assert len(cases) == 50

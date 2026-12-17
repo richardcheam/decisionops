@@ -1,4 +1,4 @@
-"""The production Compose memory limits follow the saved measurement (results/m17i-memory).
+"""The production Compose memory limits follow the saved measurement (results/scale/m17i-memory).
 
 A limit below the measured peak would get a service killed under the live site's own workload; a
 service without a limit could starve the rest. Re-measure with deploy/production/memory-load.sh (see
@@ -13,7 +13,7 @@ import subprocess
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SUMMARY = ROOT / "results/m17i-memory/summary.json"
+SUMMARY = ROOT / "results/scale/m17i-memory/summary.json"
 MIB = 1024 * 1024
 
 
