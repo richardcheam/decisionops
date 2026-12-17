@@ -124,6 +124,18 @@ def render():
             + ". Honest holds dominate there, which this table does not decide on.",
             "",
         ]
+    if held:
+        lines += [
+            "What this shows: on these templated cases the rules arm is the cheapest and the best, because the same author wrote "
+            "the cases and the rules, so it proves little about real abuse. The small model pays out most abusive claims even though "
+            "it is nearly free. The large model catches more but holds more than half of the honest customers, which costs more in "
+            "staff time than it saves. The cascade is a better version of the large model here, not a reason to drop the rules. "
+            "The cascade rows are computed from the two models' saved answers, not from a separate selective run: at temperature 0 "
+            "the large model's answer is the one a selective dispatch would get. Nova Micro's first dev run failed to parse "
+            "(it wrapped its JSON in a code fence and an explanation); a one-line reply-format instruction, written on dev, fixed that "
+            "before the held-out run (`results/claim-abuse/dev-first-small-model-parse-failures.jsonl`).",
+            "",
+        ]
     lines += [
         "The generator and the rules have the same author, which favours the rules arm; 60 cases per split means a few cases "
         "move a rate by several points. The set shows how the arms compare, not how real abuse looks.",

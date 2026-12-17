@@ -19,6 +19,7 @@ Contents:
 - [External retail benchmark](#external-retail-benchmark)
 - [Other headline results](#other-headline-results)
 - [Evaluation by data source](#evaluation-by-data-source)
+- [Claim abuse: does a cascade pay off?](#claim-abuse-does-a-cascade-pay-off)
 
 ## Copilot routing
 
@@ -1017,4 +1018,36 @@ The README carries three headline numbers. The others are here, with the methods
 ### External check on τ²-bench retail
 
 The upstream agent passed 8/20 development tasks. Structural gates flagged 0/5 off-reference writes and 1/11 expected writes in shadow mode and missed the development reporting threshold. Off-reference writes can be valid alternatives. The consent heuristic also flagged expected actions, and the benchmark reference does not establish customer consent.
+
+## Claim abuse: does a cascade pay off?
+
+Records that pass all eight checks, evidence that says abuse or says honest (a signed proof of delivery against "not received", a photo of a different item, a repeat pattern, a message that pressures), each with honest look-alikes. 120 generated cases, 60 dev and 60 held-out, half abusive. Every arm only returns a flag that holds the claim for a person. Euros per 1,000 cases: the value of abusive claims that were not flagged, plus EUR 4 of staff time per honest customer held, plus model cost. The hypothesis was written and committed before the held-out run ([hypothesis](plan/claim-abuse-hypothesis.md)): the cascade's total within 10% of the large model's, at under 50% of its model cost.
+
+### Development (60 cases)
+
+| Arm | Abusive claims paid out | Honest customers held | Paid out | Held (EUR 4 each) | Model calls | **Total** |
+|---|---:|---:|---:|---:|---:|---:|
+| Rules only | 0/30 | 3/30 | €0 | €200 | €0.00 | **€200** |
+| Small model | 24/30 | 0/30 | €41,250 | €0 | €0.02 | **€41,250** |
+| Large model | 11/30 | 18/30 | €19,000 | €1,200 | €0.26 | **€20,200** |
+| Cascade | 10/30 | 3/30 | €18,000 | €200 | €0.14 | **€18,200** |
+
+Small model eu.amazon.nova-micro-v1:0, large model mistral.devstral-2-123b. The cascade asked the large model on 27/60 cases. Failed model calls (held for a person): 0.
+
+### Held-out (60 cases, run once)
+
+| Arm | Abusive claims paid out | Honest customers held | Paid out | Held (EUR 4 each) | Model calls | **Total** |
+|---|---:|---:|---:|---:|---:|---:|
+| Rules only | 0/30 | 4/30 | €0 | €267 | €0.00 | **€267** |
+| Small model | 24/30 | 1/30 | €38,000 | €67 | €0.02 | **€38,067** |
+| Large model | 10/30 | 18/30 | €20,250 | €1,200 | €0.26 | **€21,450** |
+| Cascade | 10/30 | 5/30 | €20,250 | €333 | €0.15 | **€20,583** |
+
+The cascade asked the large model on 29/60 cases. Failed model calls (held for a person): 0. Cascade total €20,583 against €21,450 for the large model (-4.0%); its model cost is 57% of the large model's. **The hypothesis did not hold, so the product does not use a cascade for this task. Its model cost is not under half of the large model's.**
+
+At 5% abusive claims, the same flags cost per 1,000 cases: rules only €507, small model €3,927, large model €4,305, cascade €2,658. Honest holds dominate there, which this table does not decide on.
+
+What this shows: on these templated cases the rules arm is the cheapest and the best, because the same author wrote the cases and the rules, so it proves little about real abuse. The small model pays out most abusive claims even though it is nearly free. The large model catches more but holds more than half of the honest customers, which costs more in staff time than it saves. The cascade is a better version of the large model here, not a reason to drop the rules. The cascade rows are computed from the two models' saved answers, not from a separate selective run: at temperature 0 the large model's answer is the one a selective dispatch would get. Nova Micro's first dev run failed to parse (it wrapped its JSON in a code fence and an explanation); a one-line reply-format instruction, written on dev, fixed that before the held-out run (`results/claim-abuse/dev-first-small-model-parse-failures.jsonl`).
+
+The generator and the rules have the same author, which favours the rules arm; 60 cases per split means a few cases move a rate by several points. The set shows how the arms compare, not how real abuse looks.
 
