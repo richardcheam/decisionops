@@ -9,6 +9,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from evals.cascade.cascade_report import render as render_cascade, render_challenge
+from evals.abuse.report import render as render_abuse
 from evals.judgement.judgement_report import render as render_judgement
 from evals.judgement.judgement_followup_report import render as render_judgement_followup
 from evals.resolution.end_state_report import render
@@ -377,6 +378,9 @@ def main(argv=None):
     challenge = render_challenge() if version == "v3" else ""
     if challenge:
         lines.extend([challenge.rstrip(), ""])
+    abuse = render_abuse() if version == "v3" else ""
+    if abuse:
+        lines.extend([abuse.rstrip(), ""])
     judgement = render_judgement() if version == "v3" else ""
     if judgement:
         lines.extend([judgement.rstrip(), ""])

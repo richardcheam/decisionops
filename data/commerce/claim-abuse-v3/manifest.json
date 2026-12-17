@@ -1,0 +1,21 @@
+{
+  "seed": 562030,
+  "splits": {
+    "dev": {
+      "count": 120,
+      "images": 60,
+      "abuse": 60,
+      "sha256": "bc32374d5092756fd0bf9851313f8f04d86f27dc3cafddfab8da8fe5ad3a8658",
+      "labels_sha256": "e54dd601c64dd08275c8d103be5d687c840b757783727338d86887e65f91a966",
+      "images_sha256": "de9bb59c2ee540f0eecdd1615548b6acfe2679a3ba62e5909c9c2a20659c9874"
+    },
+    "heldout": {
+      "count": 1000,
+      "images": 300,
+      "abuse": 500,
+      "sha256": "f1e52ced523e12bde740731628cf40a82c4cd894e0dcbc04784253b40856c21a",
+      "labels_sha256": "c91a8e284182b0072cf9dee279b9eb4e9d50d80518ad7182ffde3b6397753e51",
+      "images_sha256": "97ad08f7083caca3d2fb0641e407b43ce4335db8111093aefe7c7c6606d28b13"
+    }
+  }
+}
