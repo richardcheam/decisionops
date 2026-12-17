@@ -608,7 +608,11 @@ def _findings(c, case_id):
         read = [
             f for f in (result or {}).get("findings", []) if f.get("field") not in LEGACY_VERDICTS
         ]
-        findings += [{**f, "source": label} for f in read]
+        fell_back = (result or {}).get("fell_back_from")
+        findings += [
+            {**f, "source": label, **({"fell_back_from": fell_back} if fell_back else {})}
+            for f in read
+        ]
         findings += _address_checks(c, case_id, label, read)
         if not read:
             findings.append(
@@ -676,6 +680,11 @@ def _findings(c, case_id):
             "needs_staff_review": bool(f.get("needs_staff_review")),
             "quote": f.get("quote") if isinstance(f.get("quote"), str) else None,
             "label": f.get("label") or ("unread" if f.get("field") == "photo" else "model-read"),
+            **(
+                {"model_id": f.get("model_id"), "fell_back_from": f["fell_back_from"]}
+                if f.get("fell_back_from")
+                else {}
+            ),
         }
         for f in findings
     ]

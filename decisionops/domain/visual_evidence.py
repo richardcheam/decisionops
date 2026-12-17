@@ -228,7 +228,7 @@ def read_visual_bytes(
     extracted = FindingSet.model_validate(
         {"findings": [f for f in raw if isinstance(f, dict) and _readable(f, expected)]}
     )
-    return {
+    result = {
         "method": "vision",
         "findings": validate_findings(
             [finding.model_dump(exclude_none=True) for finding in extracted.findings],
@@ -237,3 +237,6 @@ def read_visual_bytes(
             threshold=threshold,
         ),
     }
+    if getattr(vision, "failed", ()):  # a fallback model read it: say which ones could not
+        result["fell_back_from"] = list(vision.failed)
+    return result

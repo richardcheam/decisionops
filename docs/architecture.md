@@ -124,6 +124,16 @@ rules router and fixed wording, as it does with no model at all (`decisionops/ch
 fallback model is never trusted more than the first, and the activity panel says when Nova Micro answered after Devstral failed. Devstral is an owner choice
 (see "Known limitations" under "Copilot model comparison" in `docs/evaluation.md`); the other roles (investigations, the staff assistant) keep their models.
 
+### The photo reader's model chain
+
+Same pattern as the Copilot's chain, in `decisionops/llm/vision_chain.py`. The vision model is Pixtral Large (`selection.vision`). If it cannot
+answer (unavailable, throttled, refused by the spend ledger, a reply that does not parse or has the wrong shape), the same image goes to a second
+Bedrock vision model, Nova Lite (`selection.vision_fallback`, priced in `config/model_costs.toml` like every model the gateway allows). If both fail,
+the photo waits in its retry state and the evidence card says "Reading the photo, retrying (model busy)". A reading by the second model is stored
+with that model's id and `fell_back_from`, the card shows "read by Nova Lite, Pixtral could not", and the `Photo reading` trace ends with
+`read_by` and `failed_before`. It goes through the same validation and confidence threshold, stays a labelled "model-read" finding, and the
+comparison with the order's address stays code. A normal reading carries no extra mark.
+
 ## Approval policy, detection and recovery
 
 Managers can leave the policy off, observe it in shadow mode, or enable it. People read these as Manual, Test run

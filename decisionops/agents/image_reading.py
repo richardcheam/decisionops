@@ -27,6 +27,15 @@ def error_text(error):
     return " ".join(str(error).split())[:ERROR_TEXT_CHARS]
 
 
+def reader_details(vision):
+    """Which vision model read the photo and which ones could not, for the trace. Empty for a single model."""
+    failed = list(getattr(vision, "failed", ()) or ())
+    answered = getattr(vision, "answered", None)
+    if not failed and not answered:
+        return {}
+    return {"read_by": answered or "none", "failed_before": failed}
+
+
 def provider_failure(*models):
     """Why the last call of these models failed, as the provider reported it: {"failure": "throttling", "code": ...}."""
     for model in models:
@@ -135,18 +144,22 @@ def read_pending(
     stored = []
     for row in todo:
         _last_call[0] = clock_fn()
+        details = {}
         try:
-            with traced_turn("Photo reading", case_id=row["case_id"]):
-                result = read_visual_bytes(
-                    bytes(row["content"]),
-                    row["width"],
-                    row["height"],
-                    row["kind"],
-                    source_id=row["id"],
-                    threshold=THRESHOLD,
-                    vision=vision,
-                    text_model=text_model,
-                )
+            with traced_turn("Photo reading", case_id=row["case_id"], details=details):
+                try:
+                    result = read_visual_bytes(
+                        bytes(row["content"]),
+                        row["width"],
+                        row["height"],
+                        row["kind"],
+                        source_id=row["id"],
+                        threshold=THRESHOLD,
+                        vision=vision,
+                        text_model=text_model,
+                    )
+                finally:
+                    details.update(reader_details(vision))
         except (ValueError, TimeoutError, OSError) as error:
             earlier = _failed.get(row["id"])
             delay = min(RETRY_AFTER_SECONDS, earlier[1] * 2) if earlier else RETRY_FIRST_SECONDS

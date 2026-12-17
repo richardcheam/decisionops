@@ -554,7 +554,12 @@ def photo_reader(mode):
     if os.environ.get("COMMERCE_STAFF_INVESTIGATION_MODE") == "bedrock":
         from decisionops.llm.public_bedrock import PublicBedrockModel
 
-        return PublicBedrockModel("vision"), PublicBedrockModel()
+        from decisionops.llm.vision_chain import VisionChain
+
+        return (
+            VisionChain([PublicBedrockModel("vision"), PublicBedrockModel("vision_fallback")]),
+            PublicBedrockModel(),
+        )
     name = os.environ.get("COMMERCE_LOCAL_VISION_MODEL")
     if mode == "llm" and name:
         from decisionops.llm.model import ChatModel

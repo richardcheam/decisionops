@@ -1438,3 +1438,10 @@ Passes serially
   because the provider's code was dropped (the vision model builds a new metered client per call). Now `PublicBedrockModel.last_failure` keeps `(failure, code)` of the last failed call and the `photo_read_failed` log line prints
   `provider_failure` and `provider_code` (never the request or reply), with tests. The retry delays and the story's wait are unchanged: the next failure will say whether it is throttling, a timeout or something else.
   `scripts/copilot_live_check.py` on `0babd6c`: 13 of 13 turns, $0.0087, 'send me the queue' and 'envoie-moi la liste' read the queue (`results/m19-live-check/on-0babd6c.json`).
+
+- Disk and vision fallback (`roadmap/m19-vision-fallback`, owner request). Disk: 17 Docker volumes with no container (running or stopped) and not part of `decisionops-recording` were removed (16 anonymous volumes of removed test containers,
+  created 10 to 16 Dec, 70 to 880 MB each, and `decisionops-m17d_database_data`, 70 MB; about 10.7 GB in all, free space 6.7 -> 11 GiB). Kept: `decisionops-recording_database_data` and the volume of the running test container
+  `decisionops-m19-test`. The recording stack stayed healthy. Vision chain: Pixtral Large, then Nova Lite (`selection.vision_fallback`), then the retrying state (`llm/vision_chain.py`, wired in `photo_reader`). A wrong-shaped
+  answer counts as a failure like an exception. The stored result gets `fell_back_from` only when a fallback read it, so a normal reading is byte-identical to before; the card shows "read by Nova Lite, Pixtral could not"; the
+  `Photo reading` trace ends with `read_by` and `failed_before` (`traced_turn(details=...)`). Tests with fake models (`tests/test_vision_chain.py`, 14): first model reads, each kind of failure moves on, wrong shapes, both fail
+  (retrying, nothing stored), the stored finding names the second model and never Pixtral, the trace, the price list; plus a mocked Playwright test for the chip.
