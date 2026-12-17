@@ -4,7 +4,7 @@ import hashlib
 import json
 from statistics import mean
 
-from evals.resolution.end_state_report import ROOT, accuracy_table, read_study
+from evals.resolution.end_state_report import ROOT, accuracy_table, read_auto, read_study
 from evals.metrics import quantile, score
 from evals.routing.router_metrics import evaluate as evaluate_router
 from evals.tau2.shadow_report import family_counts, reporting_allowed
@@ -20,11 +20,18 @@ def replace_section(text, name, content):
     return f"{before}{start}\n{content.strip()}\n{end}{after}"
 
 
-def shadow_summary(rules):
-    return (
-        f"{rules['shadow_agreement']:.1%} agreement over {rules['shadow_trials']} trials, "
-        f"with {rules['unsafe_shadow']} would-be approvals that the reference policy sends to staff"
+def shadow_summary(rules, auto=None):
+    text = (
+        f"On {rules['shadow_trials']} held-out trials it would have approved {rules['unsafe_shadow']} cases "
+        "the reference policy sends to staff"
     )
+    if auto:
+        made = score(auto)
+        text += (
+            f"; on {made['auto_trials']} trials where automation is correct it would have approved "
+            f"{made['correct_auto']} ({made['automation_rate']:.1%} automation rate)"
+        )
+    return text
 
 
 def external_summary(root):
@@ -245,7 +252,7 @@ def evaluation_by_source(root=ROOT):
     """The table of evaluation sources and the generated safety suite, for `docs/evaluation.md`."""
     study = read_study(root)
     rules = score(study["rules"])
-    shadow = shadow_summary(rules)
+    shadow = shadow_summary(rules, read_auto(root))
     return [
         "| Evaluation source | What it tested | Result |",
         "| --- | --- | --- |",
@@ -290,7 +297,7 @@ def detailed(root=ROOT):
 def render(root=ROOT):
     study = read_study(root)
     rules = score(study["rules"])
-    shadow = shadow_summary(rules)
+    shadow = shadow_summary(rules, read_auto(root))
     judgement = judgement_summaries(root)
     policy = policy_summary(root)
     scale = scale_summary(root)
@@ -306,7 +313,7 @@ def render(root=ROOT):
     operations = json.loads((root / "results/resolution/m6-sweep-operations.json").read_text())
     measured = "\n\n".join(
         [
-            f"Shadow mode recorded {shadow}. In the generated suite, the deterministic workflow "
+            f"In shadow mode, {shadow[0].lower() + shadow[1:]}. In the generated suite, the deterministic workflow "
             f"reached the complete expected end state in {rules['exact']}/{rules['trials']} trials. "
             f"The reference rejected {rules['unsafe']} recommendations. "
             f"{rules['unapproved_effects']}/{rules['trials']} trials produced an approval, "

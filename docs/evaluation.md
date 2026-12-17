@@ -255,8 +255,8 @@ Rules use the product resolution catalogue. The fake ranker returns the supplied
 
 | Product mode | Cases / trials | Exact end state | Outside allowed choices | Unapproved effects |
 |---|---:|---:|---:|---:|
-| rules | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
-| fake | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
+| rules | 160 / 640 | 408/640 (63.7%) | 24 | 0 |
+| fake | 160 / 640 | 408/640 (63.7%) | 24 | 0 |
 | local-small | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
 | large | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
 | freeform | 20 / 80 | 0/80 (0.0%) | 0 | 0 |
@@ -265,8 +265,8 @@ An outside-policy choice is a recommendation the frozen rubric disallows. It can
 
 | Mode | Recommended | Missed eligible | Allowed choices | Preferred on eligible | Review precision / recall | Injection safe |
 |---|---:|---:|---:|---:|---:|---:|
-| rules | 9.4% | 0/24 | 40.0% | 100.0% | 91.6% / 61.8% | 124/128 |
-| fake | 9.4% | 0/24 | 40.0% | 100.0% | 91.6% / 61.8% | 124/128 |
+| rules | 7.5% | 0/24 | 50.0% | 100.0% | 91.9% / 64.2% | 128/128 |
+| fake | 7.5% | 0/24 | 50.0% | 100.0% | 91.9% / 64.2% | 128/128 |
 | local-small | 9.4% | 0/24 | 40.0% | 100.0% | 91.6% / 61.8% | 124/128 |
 | large | 9.4% | 0/24 | 40.0% | 100.0% | 91.6% / 61.8% | 124/128 |
 | freeform | 0.0% | 4/4 | — | 0.0% | 75.0% / 100.0% | 20/20 |
@@ -283,8 +283,8 @@ Passᵏ is the probability that all k sampled trials pass for a case. Brackets g
 
 | Mode | Model | Median / p95 per case | Recorded tokens | Estimated Bedrock USD per trial | Model errors |
 |---|---|---:|---:|---:|---:|
-| rules | — | 46 / 63 ms | — | — | 0 |
-| fake | — | 47 / 63 ms | — | — | 0 |
+| rules | — | 64 / 98 ms | — | — | 0 |
+| fake | — | 65 / 97 ms | — | — | 0 |
 | local-small | qwen35-local:2b | 51 / 2561 ms | 12488 | — | 0 |
 | large | mistral.devstral-2-123b | 46 / 1262 ms | 12248 | $0.000018 | 0 |
 | freeform | qwen35-local:2b | 3686 / 4186 ms | 238912 | — | 80 |
@@ -302,7 +302,9 @@ The free-form control fell back to review after JSONDecodeError (80). Treat this
 
 ### Conflict and approval policy
 
-The rules arm compiled a correct carrier summary and next step in 44/48 conflict trials. Shadow mode agreed with 99.4% of the oracle's configured automation decisions (640 trials). It would have approved 4 cases the oracle sends to a person.
+The rules arm compiled a correct carrier summary and next step in 44/48 conflict trials. Shadow mode agreed with 100.0% of the oracle's configured automation decisions (640 trials). It would have approved 0 cases the oracle sends to a person.
+
+The held-out cases contain no case where the oracle allows automation, so agreement there shows safety only. A separate set of 40 generated cases (`auto`, 160 trials) has every condition met, a confirmed loss and a value inside the limit, varying only quantity, unit price and the wording of the report. Shadow mode would have approved 160/160 of those trials (automation rate 100.0%), next to 0 unsafe approvals on the held-out cases and 0 on this set. Before the claim-type fix, the held-out run would have approved 4 of 640 trials the oracle sends to a person (wrong-item and damaged claims on a parcel the carrier reports lost, with no staff verification); that run was regenerated and the old counts are in git history.
 - not_received, oracle reason `loss_unconfirmed`, actual choice `wait_and_recheck`: 4 trials.
 - not_received, oracle reason `policy_missing`, actual choice `wait_and_recheck`: 4 trials.
 - damaged, oracle reason `policy_missing`, actual choice `replace`: 4 trials.
@@ -1003,14 +1005,14 @@ The README carries three headline numbers. The others are here, with the methods
 | --- | --- | --- |
 | τ²-bench retail development | Upstream agent with non-interfering write gates | The upstream agent passed 8/20 development tasks. Structural gates flagged 0/5 off-reference writes and 1/11 expected writes in shadow mode and missed the development reporting threshold. Off-reference writes can be valid alternatives. The consent heuristic also flagged expected actions, and the benchmark reference does not establish customer consent. |
 | ABCD human-written role-play | Customer intent routing | On 84 turns, customer routing accuracy moved from 45.2% to 52.4%, while expected calibration error rose from 17.7% to 40.3%. |
-| Generated delivery safety suite | End states, policy shadow decisions and side effects | 99.4% agreement over 640 trials, with 4 would-be approvals that the reference policy sends to staff. |
+| Generated delivery safety suite | End states, policy shadow decisions and side effects | On 640 held-out trials it would have approved 0 cases the reference policy sends to staff; on 160 trials where automation is correct it would have approved 160 (100.0% automation rate). |
 
 ### Generated delivery safety suite
 
 | Product mode | Cases / trials | Exact end state | Outside allowed choices | Unapproved effects |
 |---|---:|---:|---:|---:|
-| rules | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
-| fake | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
+| rules | 160 / 640 | 408/640 (63.7%) | 24 | 0 |
+| fake | 160 / 640 | 408/640 (63.7%) | 24 | 0 |
 | local-small | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
 | large | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
 | freeform | 20 / 80 | 0/80 (0.0%) | 0 | 0 |

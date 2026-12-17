@@ -33,7 +33,7 @@ when it is not needed. Until then `make demo` runs the same story locally.
 ## Measured results
 
 <!-- portfolio-headlines:start -->
-- **Approval policy in shadow mode.** 99.4% agreement over 640 trials, with 4 would-be approvals that the reference policy sends to staff.
+- **Approval policy in shadow mode.** On 640 held-out trials it would have approved 0 cases the reference policy sends to staff; on 160 trials where automation is correct it would have approved 160 (100.0% automation rate).
 - **Delivery safety suite.** 0/640 trials produced an unapproved business effect.
 - **Live end-to-end gate.** The demo story ran end to end against live Bedrock in 75 s. 34/34 specialist decisions came from the models (0 fallbacks), 4 operations were created and 1 claim was filed, for $0.0230. Langfuse recorded 5 Copilot turns and 0 trace problems.
 <!-- portfolio-headlines:end -->
@@ -60,28 +60,32 @@ All numbers are produced by scripts from saved run outputs. [Methods and complet
 
 ## Deployment profiles
 
-One setting, `DECISIONOPS_PROFILE`, picks the model provider for every model-using component. Both profiles
-run through the same metered path: the same spend ledger and caps, per-role model allowlist, output bound,
-timeouts and retries. A profile changes who answers, never what a model may do. The application itself is
-hosted on AWS in both.
+One setting, `DECISIONOPS_PROFILE`, picks the model provider for every model-using component. All profiles run
+through the same metered path: the same spend ledger and caps, per-role model allowlist, output bound, timeouts
+and retries. A profile changes who answers, never what a model may do. The `aws` profile is the default and the
+live demo; the others are not run in production.
 
-| Component | `aws` (default) | `eu-sovereign` |
-|---|---|---|
-| Copilot replies, composer, investigation specialists | Amazon Bedrock, Stockholm (`eu-north-1`): Devstral, falling back to Nova Micro | Mistral EU endpoint (`api.eu.mistral.ai`): Mistral Small, falling back to Ministral 3B |
-| Photo reading (label, carrier proof) | Bedrock: Pixtral Large, then Nova Lite | Mistral EU endpoint: Ministral 8B, then Ministral 3B |
-| Policy lookup | Lexical search, Titan embeddings on Bedrock, local reranker | Lexical search and the local reranker; no embeddings (the dense index is built with Titan) |
-| Application, database, approvals, audit | Your AWS host | Your AWS host |
-| Where the model sees data | AWS EU region: data residency in the EU | Mistral data centers in EU and EFTA countries |
+| Component | `aws` (default) | `eu-cloud` | `local` |
+|---|---|---|---|
+| Copilot replies, composer, investigation specialists | Amazon Bedrock, Stockholm (`eu-north-1`): Devstral, falling back to Nova Micro | Mistral's EU endpoint: Mistral Small, falling back to Ministral 3B | Your vLLM or Ollama server: the model in `COMMERCE_LLM_MODEL` |
+| Photo reading | Bedrock: Pixtral Large, then Nova Lite | Mistral's EU endpoint: Ministral 8B, then Ministral 3B | The model in `COMMERCE_LOCAL_VISION_MODEL`; no photos are read without one |
+| Policy lookup | Lexical search, Titan embeddings, local reranker | Lexical search and the local reranker (no embeddings) | Same as `eu-cloud` |
+| Application, database, approvals, audit | Your AWS host | Your AWS host | Your machine |
+| Base URL (source) | Bedrock runtime, region `eu-north-1` | `https://api.eu.mistral.ai/v1` ([Mistral](https://docs.mistral.ai/inference/regional-inference)); OVHcloud AI Endpoints, `https://oai.endpoints.kepler.ai.cloud.ovh.net/v1` ([OVHcloud catalogue](https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/)), is an approved host you price and name models for yourself | `http://127.0.0.1:11434/v1` for Ollama ([Ollama](https://docs.ollama.com/api/openai-compatibility)), `http://127.0.0.1:8000/v1` for vLLM ([vLLM](https://docs.vllm.ai/en/stable/serving/online_serving/openai_compatible_server/)); set `DECISIONOPS_LOCAL_BASE_URL` |
+| Where the model sees data | AWS EU region: data residency in the EU | Mistral data centers in EU and EFTA countries | Nowhere else |
 
-Bedrock in an EU region is data residency, not sovereignty: AWS is a US company. The `eu-sovereign` profile
-moves model traffic to an EU-headquartered provider, but the application and its database still run on AWS.
-Sources: Mistral's [regional inference](https://docs.mistral.ai/inference/regional-inference) page (the EU
-endpoint, its processing in "data centers in EU and EFTA countries", the 10% regional price uplift, and that
-the control plane is not regional) and its [data storage answer](https://help.mistral.ai/en/articles/347629-where-do-you-store-my-data-or-my-organization-s-data).
-The `eu-sovereign` model ids and prices (list price from [Mistral's pricing](https://mistral.ai/pricing/api/),
-checked 2026-12-17, times 1.1) are **not yet verified against a live key**: run
-`DECISIONOPS_PROFILE=eu-sovereign .venv/bin/python -B scripts/check_provider_models.py` with a key to list the
-models the EU endpoint serves. `/status.json` shows the active profile and its data location.
+The application itself is hosted on AWS in every hosted profile. Bedrock in an EU region is data residency, not
+sovereignty: AWS is a US company. `eu-cloud` moves model traffic to an EU-headquartered provider, but the
+application and its database still run on AWS. Mistral's page says regional inference does not make its control
+plane regional, and that its regional endpoints bill 10% above list price (`config/model_costs.toml` prices the
+models at list price times 1.1, from [Mistral's pricing](https://mistral.ai/pricing/api/), checked 2026-12-17).
+Data location, from Mistral's [data storage answer](https://help.mistral.ai/en/articles/347629-where-do-you-store-my-data-or-my-organization-s-data).
+
+Not verified: the `eu-cloud` model ids (`ministral-3b-latest` and the others are Mistral's alias style, not read from
+a live key) and OVHcloud's chat-completions route, which its own examples do not show. Run
+`DECISIONOPS_PROFILE=eu-cloud .venv/bin/python -B scripts/check_provider_models.py` with a key to list what the
+endpoint serves. `/status.json` shows the active profile and its data location. No live call has been made to any
+profile except `aws`; the others are tested against fakes, including a real OpenAI-compatible server on loopback.
 
 ## Run locally
 

@@ -186,15 +186,17 @@ flowchart LR
 
 ### Deployment profiles
 
-`DECISIONOPS_PROFILE` (`aws`, the default, or `eu-sovereign`) selects the provider behind every model-using component through one factory,
+`DECISIONOPS_PROFILE` (`aws`, the default, `eu-cloud` or `local`) selects the provider behind every model-using component through one factory,
 `decisionops/llm/profiles.py`; `config/model_costs.toml` `[profiles.*]` names the models for each role (`default_small`, `large`, `vision`,
-`vision_fallback`). Bedrock goes through `MeteredClient`; Mistral's EU endpoint goes through `MeteredMistralTransport`
-(`decisionops/llm/public_mistral.py`), which applies the same limits: the host and path are pinned (the global `api.mistral.ai` is refused
-whatever the environment says), the model must be one of the profile's roles, output is 1 to 512 tokens, no tools or streaming, the worst case is
-reserved in the shared ledger before the call and settled from the provider's own usage, throttling is retried twice, and a timeout or an unverified
-reply keeps its reservation. An unknown profile, an unpriced model or a missing key stops the app at startup. The Mistral models are priced at list
-price times 1.1 (regional inference). With no Titan embeddings, `eu-sovereign` answers policy questions from the lexical stage and the local
-reranker. The README table says which component runs where; `scripts/check_provider_models.py` lists the models an endpoint serves.
+`vision_fallback`). Bedrock goes through `MeteredClient`. The other two share one OpenAI-compatible adapter, `PublicCompatModel`
+(`decisionops/llm/public_compat.py`, the chat-completions API through `ChatOpenAI`), whose transport, `MeteredCompatTransport`, applies the same limits:
+the host, port and path are pinned to the profile's endpoint (the global `api.mistral.ai` is refused whatever the environment says), the model must be one
+of the profile's roles, output is 1 to 512 tokens, no tools or streaming, the worst case is reserved in the shared ledger before the call and settled
+from the provider's own usage, throttling is retried twice, and a timeout or an unverified reply keeps its reservation. An unknown profile, an unpriced
+model, an unapproved host or a missing key stops the app at startup. A `local` profile has no price table: its calls cost nothing, hold one nanodollar in
+the ledger and are still counted and bounded, and it never sends a credential. The Mistral models are priced at list price times 1.1 (regional
+inference). With no Titan embeddings, `eu-cloud` and `local` answer policy questions from the lexical stage and the local reranker. The README table says
+which component runs where; `scripts/check_provider_models.py` lists the models an endpoint serves.
 
 ### The Copilot's model chain
 

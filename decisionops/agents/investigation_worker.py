@@ -552,9 +552,11 @@ def work_once(engine, stop=None, step_delay=0, tracer=None):
 def photo_reader(mode):
     """The vision and text models for reading photos, or None when no vision model is set up."""
     if os.environ.get("COMMERCE_STAFF_INVESTIGATION_MODE") == "bedrock":
-        from decisionops.llm.profiles import role_model
+        from decisionops.llm.profiles import has_role, role_model
         from decisionops.llm.vision_chain import VisionChain
 
+        if not has_role("vision"):
+            return None  # a local profile with no vision model installed reads no photos
         return (
             VisionChain([role_model("vision"), role_model("vision_fallback")]),
             role_model(),

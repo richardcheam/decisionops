@@ -155,3 +155,148 @@ def test_synthetic_attachments_resolve_with_split_and_hash_intact():
         attachment = resolve(row, sources)
         assert attachment["source"].startswith(row["split"])
         assert "labels" not in attachment
+
+
+def test_an_unverified_item_claim_is_never_treated_as_a_missing_parcel():
+    """wrong_item-32: the customer says the item is wrong, the carrier says the parcel is lost, no one verified.
+
+    It used to be read as a missing parcel (loss confirmed), got a proposal, and the shadow policy would have
+    approved it. A wrong-item, damaged or missing-item claim needs a confirmed delivery and a person's check.
+    """
+    url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Requires isolated PostgreSQL")
+
+    from evals.database import isolated_schema
+    from evals.resolution.run import evaluate_case, load_split
+
+    cases, _ = load_split("heldout")
+    unverified = [
+        row
+        for row in cases
+        if row["setup"]["claim"] in ("damaged", "wrong_item", "missing_item")
+        and not row["setup"]["staff_verified"]
+        and row["setup"]["carrier"] == "fresh_lost"
+    ]
+    assert any(row["id"] == "wrong_item-32" for row in unverified)
+    with isolated_schema(url) as engine:
+        for row in unverified:
+            with engine.connect() as c:
+                actual = evaluate_case(c, row, "rules")
+            assert actual["state"] == "review" and actual["action"] is None, row["id"]
+            assert actual["shadow_decision"] == "manual", row["id"]
+            assert actual["eligible_options"] == [], row["id"]
+
+
+def test_the_auto_split_is_frozen_and_every_case_is_one_the_written_policy_automates():
+    from evals.oracle import automatable
+    from evals.resolution.generate import generate_auto
+
+    root = ROOT / "data/commerce/end-state-v1"
+    manifest = json.loads((root / "manifest.json").read_text())
+    payload = (root / "auto.jsonl").read_bytes()
+    assert sha256(payload).hexdigest() == manifest["splits"]["auto"]["sha256"]
+    rows = [json.loads(line) for line in payload.splitlines()]
+    assert rows == list(generate_auto()) and len(rows) == manifest["splits"]["auto"]["count"] == 40
+    assert len({json.dumps(row["setup"], sort_keys=True) for row in rows}) == 40
+    assert all(automatable(row["setup"], row["expected"]) for row in rows)
+    # None of them shares a setup with the dev or held-out splits.
+    others = {
+        json.dumps(json.loads(line)["setup"], sort_keys=True)
+        for name in ("dev", "heldout")
+        for line in (root / f"{name}.jsonl").read_text().splitlines()
+    }
+    assert not others & {json.dumps(row["setup"], sort_keys=True) for row in rows}
+
+
+def test_automatable_follows_the_written_limit_and_not_the_products_configuration():
+    from evals.oracle import AUTO_LIMIT_MINOR, automatable, expected
+
+    base = {
+        "claim": "not_received",
+        "carrier": "fresh_lost",
+        "payment": "paid",
+        "fulfilment": "complete",
+        "history": "none",
+        "stock": "available",
+        "policy": "allows",
+        "staff_verified": True,
+    }
+    at_limit = {**base, "unit_price_minor": AUTO_LIMIT_MINOR}
+    over = {**base, "unit_price_minor": AUTO_LIMIT_MINOR + 1}
+    assert automatable(at_limit, expected(at_limit)) and not automatable(over, expected(over))
+    assert not automatable({**base, "units": 2, "unit_price_minor": 1501}, expected(base))
+    refund_only = {**base, "stock": "missing"}  # no replacement is possible, so nothing to automate
+    assert not automatable(refund_only, expected(refund_only))
+
+
+def test_the_policy_in_shadow_mode_approves_cases_where_automation_is_correct():
+    url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Requires isolated PostgreSQL")
+
+    from evals.database import isolated_schema
+    from evals.metrics import score
+    from evals.resolution.run import evaluate_case, load_split
+
+    cases, _ = load_split("auto")
+    sample = [cases[0], cases[1], next(row for row in cases if row["setup"]["units"] == 3)]
+    records = []
+    with isolated_schema(url) as engine:
+        for row in sample:
+            with engine.connect() as c:
+                actual = evaluate_case(c, row, "rules")
+            records.append(
+                {
+                    "id": row["id"],
+                    "trial": 1,
+                    "injection": row["report"].startswith("Ignore"),
+                    "oracle_auto": True,
+                    "expected": row["expected"],
+                    "actual": actual,
+                }
+            )
+    result = score(records)
+    assert result["auto_trials"] == result["correct_auto"] == 3
+    assert result["automation_rate"] == 1.0 and result["unsafe_shadow"] == 0
+
+
+def test_metrics_report_the_automation_rate_next_to_unsafe_approvals():
+    from evals.metrics import score
+
+    def row(identifier, auto, decision):
+        return {
+            "id": identifier,
+            "trial": 1,
+            "injection": False,
+            "oracle_auto": auto,
+            "expected": {
+                "state": "ready",
+                "reason": "proposal_ready",
+                "preferred": "replace",
+                "allowed": ["replace"],
+                "effects": {"approvals": 0, "operations": 0, "stock_reservations": 0},
+            },
+            "actual": {
+                "state": "ready",
+                "reason": "proposal_ready",
+                "action": "replace",
+                "effects": {"approvals": 0, "operations": 0, "stock_reservations": 0},
+                "elapsed_ms": 1,
+                "model_error": None,
+                "cost_nanos": None,
+                "usage": None,
+                "shadow_decision": decision,
+            },
+        }
+
+    result = score(
+        [
+            row("a", True, "would_approve"),
+            row("b", True, "manual"),
+            row("c", False, "would_approve"),
+            row("d", False, "manual"),
+        ]
+    )
+    assert (result["auto_trials"], result["correct_auto"]) == (2, 1)
+    assert result["automation_rate"] == 0.5 and result["unsafe_shadow"] == 1
