@@ -27,6 +27,15 @@ def error_text(error):
     return " ".join(str(error).split())[:ERROR_TEXT_CHARS]
 
 
+def provider_failure(*models):
+    """Why the last call of these models failed, as the provider reported it: {"failure": "throttling", "code": ...}."""
+    for model in models:
+        found = getattr(model, "last_failure", None)
+        if found:
+            return {"provider_failure": found[0], "provider_code": found[1]}
+    return {}
+
+
 def note_retrying(engine, row):
     """Remember, once per image, that its read is waiting to be retried, so the evidence card can say so.
 
@@ -149,6 +158,7 @@ def read_pending(
                         "kind": row["kind"],
                         "error_kind": type(error).__name__,
                         "error": error_text(error),
+                        **provider_failure(vision, text_model),
                         "retry_in_seconds": delay,
                     }
                 ),

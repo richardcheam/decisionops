@@ -1428,3 +1428,13 @@ Passes serially
 - M19 "send me ..." (`roadmap/m19-send-me`, owner request): "send me the queue" / "envoie-moi la liste" / "peux-tu m'envoyer la liste" make the person the recipient, so they are a request to be shown something and route as a read
   (`intent.SEND_TO_ME`; the start-with-a-verb and "all" refusal rules skip them; "la liste", "the list", "liste des cas" now count as queue words). "send them", "send the replies", "envoie-les" and "send me the queue and send them to
   the customers" are still refused or handed back. Tests in `tests/test_intent_routing.py` (parametrised, plus an end-to-end check with drafts on screen). The frozen routing sets (dev, held-out rescored, independent rules, guide) re-score identically.
+
+- M19 final gate on `0babd6c` (`fddf90d` plus the "send me" fix) and the photo-read failure code (`roadmap/m19-photo-failure-code`). The recording stack `decisionops-recording` (port 18146, bedrock) was reset and rebuilt on `0babd6c`
+  (`make demo-reset`, `make demo-scenarios`, health `ready`/`bedrock`); it is not to be redeployed until the owner has recorded. Live story gate (`--live-bedrock`, image built fresh), two runs, frozen in `results/m19-final-gate2/`:
+  run 1 FAILED at the FR-10508 carrier photo: three photo reads failed with `ValueError: Bedrock unavailable` within one window (label, proof of delivery, signature; the label again 60 s later), the carrier photo stayed
+  "Reading the photo, retrying (model busy)" for the whole 270 s wait, so the story gave up. The new wording worked as designed (the card said what it was waiting for); the model outage was real. Run 2 passed: story 6 min
+  including image build and the MCP and webhook stories, 34 of 34 model answers, 0 fallbacks, $0.023551, 0 photo-read failures; Langfuse for that window: 5 of 5 Copilot turns, 0 problems. A direct call to Pixtral, Nova Micro
+  and Devstral right after run 1 answered in 0.3 s each, so the outage was transient. Tally of this gate over `fa7a08c`/`0babd6c`: 2 failed runs in 6, both at a photo read with `Bedrock unavailable`; the cause is still unknown
+  because the provider's code was dropped (the vision model builds a new metered client per call). Now `PublicBedrockModel.last_failure` keeps `(failure, code)` of the last failed call and the `photo_read_failed` log line prints
+  `provider_failure` and `provider_code` (never the request or reply), with tests. The retry delays and the story's wait are unchanged: the next failure will say whether it is throttling, a timeout or something else.
+  `scripts/copilot_live_check.py` on `0babd6c`: 13 of 13 turns, $0.0087, 'send me the queue' and 'envoie-moi la liste' read the queue (`results/m19-live-check/on-0babd6c.json`).

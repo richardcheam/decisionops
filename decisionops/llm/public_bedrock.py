@@ -259,6 +259,7 @@ class PublicBedrockModel(ChatModel):
         from botocore.exceptions import BotoCoreError
         from langchain_aws import ChatBedrockConverse
 
+        gateway = None
         try:
             gateway = self.gateway or MeteredClient(
                 runtime_client(round(max(0.1, timeout), 1)), budget(), catalog()
@@ -275,6 +276,13 @@ class PublicBedrockModel(ChatModel):
             )
         except (BotoCoreError, OSError, KeyError):
             raise ValueError("Public Bedrock runtime unavailable") from None
+        finally:
+            # A call that ends in "Bedrock unavailable" says nothing about why. Keep the provider's code (throttling,
+            # timeout, access, ...) so a log line can name it. Never the request or the reply.
+            if gateway is not None and getattr(gateway, "failure", None):
+                self.last_failure = (gateway.failure, gateway.failure_code)
+            else:
+                self.last_failure = None
 
     def _trace(self):
         from decisionops.agents.observability import model_trace_config
