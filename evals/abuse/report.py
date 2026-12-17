@@ -236,6 +236,29 @@ def scale_by_group(result, split):
     return lines
 
 
+def scale_split(result):
+    """Exploratory, not pre-registered: the same flags on claims without an image and on claims with one."""
+    lines = [
+        "| Claims | Arm | Abuse caught | Honest held |",
+        "|---|---|---:|---:|",
+    ]
+    for kind, test in (
+        ("text only", lambda c: not c["image_bytes"]),
+        ("with an image", lambda c: bool(c["image_bytes"])),
+    ):
+        members = [c for c in result["cases"] if test(c)]
+        abuse = [c for c in members if c["label"] == "abuse"]
+        honest = [c for c in members if c["label"] == "honest"]
+        for arm in SCALE_ARMS:
+            flags = result["flags"][arm]
+            caught = sum(bool(flags[c["id"]]) for c in abuse)
+            held = sum(bool(flags[c["id"]]) for c in honest)
+            lines.append(
+                f"| {kind} ({len(abuse)} abusive, {len(honest)} honest) | {LABELS[arm]} | {caught / len(abuse):.0%} | {held / len(honest):.1%} |"
+            )
+    return lines
+
+
 def headline(result):
     """The sentence the amended plan aims for, filled from the run. None when no model arm may win."""
     rows = result["cases"]
@@ -272,6 +295,10 @@ def scale_section():
             "Per 1,000 claims at other abuse rates, € of abuse paid out:",
             "",
             *scale_sensitivity(result),
+            "",
+            "Exploratory split, not pre-registered (written after seeing the run):",
+            "",
+            *scale_split(result),
             "",
             "By case type:",
             "",
