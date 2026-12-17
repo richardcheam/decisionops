@@ -364,8 +364,13 @@ def _session_scope(session_id):
 
 
 @contextmanager
-def traced_turn(name, *, session_id=None, case_id=None, staff_id=None, input=None, tracer=None):
-    """Open the one named root for a model-assisted request; model calls nest under it."""
+def traced_turn(
+    name, *, session_id=None, case_id=None, staff_id=None, input=None, tracer=None, details=None
+):
+    """Open the one named root for a model-assisted request; model calls nest under it.
+
+    `details`, a dict the caller fills inside the block, is added to the root's output when it closes.
+    """
     trace = tracer if tracer is not None else configured_tracer()
     if not trace.enabled:
         yield None
@@ -388,7 +393,7 @@ def traced_turn(name, *, session_id=None, case_id=None, staff_id=None, input=Non
         outcome = {"outcome": "done"}
     finally:
         _TURN.reset(token)
-        trace.emit(trace_id, "stop", attempt=1, output=outcome)
+        trace.emit(trace_id, "stop", attempt=1, output={**outcome, **(details or {})})
 
 
 def current_turn():

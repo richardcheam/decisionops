@@ -65,6 +65,29 @@ test('a photo whose read is waiting to retry says so', async ({ page }) => {
   await expect(conflict.getByLabel('Carrier photo (signature)')).toContainText('not read yet');
 });
 
+// Pixtral could not read the photo, Nova Lite did: the card says who read it. A normal reading shows no such chip.
+test('a photo read by the fallback model says which model read it', async ({ page }) => {
+  await mockApi(page);
+  const card = (REPLIES['Why is FR-10508 different?'] as { cards: { findings: Record<string, unknown>[] }[] }).cards[0];
+  const read = (source: string, extra: Record<string, unknown>) => ({ source, field: 'Address read from the photo', value: '9 Rue des Lilas, 93200 Saint-Denis', confidence: 0.9, needs_staff_review: false, quote: null, label: 'model-read', ...extra });
+  const findings = [
+    read('Customer photo (parcel label)', { model_id: 'eu.amazon.nova-lite-v1:0', fell_back_from: ['eu.mistral.pixtral-large-2502-v1:0'] }),
+    read('Carrier photo (signature)', {}),
+  ];
+  await page.route('**/api/conversations/*/copilot', route => route.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ text: 'The records for FR-10508 disagree, so this case needs you.', tools: [], chooser: 'rules', cards: [{ ...card, findings }], suggestions: [], activity: [] }) }));
+  await page.goto('/copilot');
+  await page.getByLabel('Username').fill('operator');
+  await page.getByLabel('Password').fill('fictional');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel('Message the agent').fill('Why is FR-10508 different?');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const conflict = page.getByRole('region', { name: 'Conflict FR-10508' });
+  await expect(conflict.getByLabel('Customer photo (parcel label)')).toContainText('read by Nova Lite, Pixtral could not');
+  await expect(conflict.getByLabel('Customer photo (parcel label)')).toContainText('model-read');
+  await expect(conflict.getByLabel('Carrier photo (signature)')).not.toContainText('could not');
+});
+
 test('Ask the customer for a photo is one explicit press and says when it was sent', async ({ page }) => {
   const card = await open(page, null);
   let sent = 0;
