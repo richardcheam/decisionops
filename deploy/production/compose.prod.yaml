@@ -27,7 +27,8 @@ x-public-environment: &public_environment
   COMMERCE_SANDBOX_DATABASE_URL: postgresql+psycopg://decisionops:${POSTGRES_PASSWORD:?Set a hexadecimal database password}@database:5432/decisionops
   COMMERCE_PUBLIC_DEMO: ${COMMERCE_PUBLIC_DEMO:-0}
   COMMERCE_PUBLIC_BEDROCK: ${COMMERCE_PUBLIC_BEDROCK:-0}
-  # aws (Bedrock, eu-north-1) or eu-sovereign (Mistral EU endpoint, needs MISTRAL_API_KEY). See README.
+  # aws (Bedrock, eu-north-1) or eu-cloud (Mistral EU endpoint, needs MISTRAL_API_KEY). See README. The local profile is for
+  # a developer's machine and is not used on the public host.
   DECISIONOPS_PROFILE: ${DECISIONOPS_PROFILE:-aws}
   MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
   COMMERCE_JUDGEMENT_ENABLED: ${COMMERCE_PUBLIC_DEMO:-0}

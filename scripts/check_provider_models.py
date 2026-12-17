@@ -4,7 +4,7 @@ Mistral: "Regional endpoints only serve models hosted in that region", so list t
 sending production traffic (https://docs.mistral.ai/inference/regional-inference). Listing is free and sends no
 prompt. Needs the profile's key in the environment (MISTRAL_API_KEY), which is never printed.
 
-    DECISIONOPS_PROFILE=eu-sovereign .venv/bin/python -B scripts/check_provider_models.py
+    DECISIONOPS_PROFILE=eu-cloud .venv/bin/python -B scripts/check_provider_models.py
 
 Exit code 0 when every role's model is served, 1 when one is missing or the provider cannot be reached.
 """
@@ -44,9 +44,14 @@ def check(profile, transport=None):
 
 
 def main():
-    profile = profiles.load(os.environ.get("DECISIONOPS_PROFILE", "eu-sovereign"))
+    profile = profiles.load(os.environ.get("DECISIONOPS_PROFILE", "eu-cloud"))
     if profile.provider == "bedrock":
         print(f"{profile.name}: models are listed in the AWS console, nothing to check here.")
+        return 0
+    if profile.name == "local":
+        print(
+            "local: ask your server (`ollama list`, or GET /v1/models on vLLM); it needs no key here."
+        )
         return 0
     try:
         result = check(profile)
