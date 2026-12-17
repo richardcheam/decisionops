@@ -7,6 +7,7 @@ pricing_url = "https://aws.amazon.com/bedrock/pricing/"
 default_small = "eu.amazon.nova-micro-v1:0"
 large = "mistral.devstral-2-123b"
 vision = "eu.mistral.pixtral-large-2502-v1:0"
+vision_fallback = "eu.amazon.nova-lite-v1:0"
 embedding = "amazon.titan-embed-text-v2:0"
 cascade_small_candidates = ["eu.amazon.nova-micro-v1:0", "eu.amazon.nova-lite-v1:0", "eu.amazon.nova-2-lite-v1:0"]
 vision_candidates = ["eu.mistral.pixtral-large-2502-v1:0", "eu.amazon.nova-lite-v1:0"]

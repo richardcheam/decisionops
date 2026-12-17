@@ -138,7 +138,8 @@ flowchart TD
   example the address on a label); code compares it with the order's address, so a mismatch is
   code-verified and never a model's opinion ([transcription evaluation](docs/evaluation.md#transcription-protocol-current)).
   Damage readings are assistive only: damaged-item and wrong-item cases always go to a person,
-  and Pixtral Large is the default vision model (cost and accuracy in that section).
+  and Pixtral Large is the default vision model (cost and accuracy in that section). If it cannot answer, Nova Lite
+  reads the photo and the card says which model did; if both fail, the photo shows "retrying".
   Staff can only press "Ask the customer for a photo",
   which sends one fixed message.
 - **The Copilot reads intent, it does not act on keywords.** A rule router (English and French,

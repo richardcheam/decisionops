@@ -18,6 +18,13 @@ type Props = {
 
 const itemName = (variant: string) => productName(variant.replace(/-(xs|s|m|l|xl)$/, "")) ?? variant.replaceAll("-", " ");
 
+// A short, honest name for the model that read a photo ("eu.amazon.nova-lite-v1:0" -> "Nova Lite").
+function modelName(id?: string): string {
+  if (!id) return "another model";
+  const known: [string, string][] = [["pixtral", "Pixtral"], ["nova-lite", "Nova Lite"], ["nova-2-lite", "Nova 2 Lite"], ["nova-micro", "Nova Micro"], ["devstral", "Devstral"]];
+  return known.find(([key]) => id.includes(key))?.[1] ?? id;
+}
+
 function Tag({ tone, children }: { tone?: "green" | "amber" | "red" | "blue"; children: React.ReactNode }) {
   return <span className={"cp-tag" + (tone ? " " + tone : "")}>{children}</span>;
 }
@@ -348,6 +355,7 @@ function Conflict({ card, request }: { card: ConflictCard } & Pick<Props, "reque
             {f.label === "model-read" && f.confidence !== null && <Tag tone="blue">model-read · {Math.round(f.confidence * 100)}%</Tag>}
             {f.label === "carrier record" && <Tag tone="green">carrier record</Tag>}
             {f.label === "code-verified" && <Tag tone={f.needs_staff_review ? "red" : "green"}>code-verified</Tag>}
+            {f.label === "model-read" && f.fell_back_from?.length ? <Tag tone="amber">read by {modelName(f.model_id)}, {modelName(f.fell_back_from[0])} could not</Tag> : null}
             {f.label === "unread" && <Tag tone="amber">not read yet</Tag>}
             {f.label === "retrying" && <Tag tone="amber">retrying</Tag>}
             {f.needs_staff_review && f.label !== "code-verified" && <Tag tone="red">check this</Tag>}
