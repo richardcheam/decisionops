@@ -54,7 +54,7 @@
 | M19 follow-ups | DONE | roadmap/m19-* | Approval-policy plain reasons and model-read guard, hand-back of send and approve requests, "send me" is a read, photo retry state, vision fallback chain. |
 | M19-E Provider-agnostic model gateway | TODO | | Spec in `archive/M19E_GATEWAY.md`. |
 | Repo cleanup (tag `archive/pre-v1.2-cleanup`) | DONE | PRs #85-#88 and the CI follow-up | Docs, results/evals/config, scripts/data, naming/layout; the Lightsail Terraform stack and the private-preview CI jobs are removed (the tag keeps them). |
-| Deployment profiles (`DECISIONOPS_PROFILE`) | IN PROGRESS | roadmap/deployment-profiles | Factory, metered Mistral transport and fake-provider tests done; `eu-cloud` live gate and model-id check are NEEDS HUMAN (Mistral key). |
+| Deployment profiles (`DECISIONOPS_PROFILE`) | DONE (aws live; eu-cloud and local tested on fakes) | PR #90, PR #92 | `aws`, `eu-cloud` (Mistral EU endpoint) and `local` (vLLM or Ollama) through one metered OpenAI-compatible adapter. NEEDS HUMAN: a Mistral key for the `eu-cloud` live gate, and `scripts/check_provider_models.py` to confirm the model ids. |
 | Claim-abuse cascade evaluation | DONE (negative result) | roadmap/claim-abuse-cascade | 1,000-claim held-out set with fictional image attacks, run once under a pre-committed hypothesis. The cascade is not kept. No model arm held 10% or fewer of honest customers, so none may win; see the claim-abuse section of [the evaluation](../evaluation.md). |
 | M18 Delay risk | TODO (after the recording) | | Plan in `archive/M18_DELAY_RISK.md`, notes in `archive/m18-exploration-notes.md`. |
 | Recording of the demo video | OWNER-RUN | | Shot list in [the demo script](../demo-script.md). The recording stack is not redeployed until the owner has recorded. |
@@ -62,7 +62,7 @@
 ## Next
 
 1. Record the demo on the recording stack (`decisionops-recording`, port 18146).
-2. Deployment profiles, then v1.1 (M15b-4 to M15b-6), then M18.
+2. v1.1 (M15b-4 to M15b-6), then M18.
 3. One release to the live site with migration `0039`: follow "Release with a database migration" in [operations](../operations.md#release-with-a-database-migration).
 
 The detailed per-milestone log (commands run, results, decisions) was cut from this file; it is in git history and at the tag
