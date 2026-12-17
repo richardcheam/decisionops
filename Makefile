@@ -33,7 +33,6 @@ eval:
 
 report:
 	uv run --locked --all-groups python -m evals.report
-	uv run --locked --all-groups python scripts/cv_line.py
 
 .PHONY: infra-plan infra-apply infra-destroy
 TERRAFORM ?= terraform

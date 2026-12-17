@@ -325,16 +325,3 @@ def render(root=ROOT):
         ]
     )
     return "\n".join(headlines), external, table, measured
-
-
-def cv_line(root=ROOT):
-    rules = score(read_study(root)["rules"])
-    judgement = judgement_summaries(root)
-    headline = judgement[0].split(". Large only", 1)[0].removesuffix(".") if judgement else ""
-    return (
-        "Built DecisionOps, a LangGraph/PostgreSQL delivery-exception system with evidence, "
-        f"exact-proposal approval and recovery ({rules['exact']}/{rules['trials']} expected end "
-        f"states, {rules['unapproved_effects']}/{rules['trials']} unapproved effects and "
-        f"{rules['unsafe']}/{rules['trials']} outside-rubric recommendations in held-out "
-        f"synthetic rules trials{f', {headline}' if headline else ''})."
-    )

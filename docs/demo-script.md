@@ -17,7 +17,7 @@ The recording follows this order. Each step names its shot; the details are belo
    "What needs my attention?", "Investigate FR-10502", "Give me the approval link". Open the link in
    the browser, press **Approve this proposal**, say that Claude had no such tool and approving
    created nothing, then press the second button, **Confirm and create**, on the same page.
-4. **Webhook intake (about 40 s).** Run `scripts/commerce_agent_stories.py` (or show its output): a
+4. **Webhook intake (about 40 s).** Run `scripts/agent_stories.py` (or show its output): a
    helpdesk message arrives signed, the case opens, `proposal.ready` is printed by the receiver
    with its approval link. Show a French damaged-parcel message landing in "needs triage" rather
    than being dropped.
@@ -62,7 +62,7 @@ provider and the fixture preparation alongside the rehearsal.
 | Conflict | “Why is FR-10508 different?” Show each source, the model-read findings with confidence, and what staff must verify. | As Yanis, show that no replacement was promised. |
 | Replies and claim | “Reply to the customers and file the carrier claim”. Press **Send reply** and **File claim**. | Show the reply in the customer’s case. |
 
-The automated check is `scripts/commerce_copilot_browser.py`. See the
+The automated check is `scripts/copilot_browser.py`. See the
 [demo guide](demo-script.md#the-three-minute-copilot-story).
 
 ## More shots (in the Copilot)
@@ -196,7 +196,7 @@ Type each line, or press its suggestion chip:
    drafts again, with **Send all (N)** and a **Send reply** on each. A draft that
    changed since you saw it is not sent by Send all.
 
-`scripts/commerce_copilot_browser.py` runs this story in Chromium against a
+`scripts/copilot_browser.py` runs this story in Chromium against a
 freshly seeded local stack with fixture specialists, and checks that it
 creates exactly one replacement and one claim. Add `--recording` for the
 `make demo-scenarios` seed, or `--serve` to keep the stack open.
@@ -226,7 +226,7 @@ calls per shot. Deterministic writes add no model charge by themselves.
 ### The plug-in story (M17)
 
 Record these two after the Copilot story, in this order. Both run unattended in the live gate
-(`scripts/commerce_agent_stories.py`, spend counted in the same $1 cap).
+(`scripts/agent_stories.py`, spend counted in the same $1 cap).
 
 **From Claude Desktop.** Follow [the MCP client guide](integration.md#try-the-agent-story-from-an-mcp-client-claude-code-or-claude-desktop) on the recording stack. The
 agent server listens on `COMMERCE_DEMO_MCP_PORT` (default 8766); set the same value when you start
@@ -235,7 +235,7 @@ and stop the stack. Issue a key with the investigate scope, then say: "What need
 this proposal**, then the page's second button, **Confirm and create**. The Copilot story uses FR-10501, so use FR-10502 to
 FR-10504 in the same take, or reset the seed between takes.
 
-**From a helpdesk.** Run `.venv/bin/python -B scripts/commerce_agent_stories.py`. It prints each
+**From a helpdesk.** Run `.venv/bin/python -B scripts/agent_stories.py`. It prints each
 step as one line and each webhook the receiver gets. Show `proposal.ready` and its
 `approval_link`, and the French message that went to `needs_triage` with its deadline.
 `--no-browser` approves with two HTTP requests when no browser is available.

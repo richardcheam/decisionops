@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// Part of the agent stories (scripts/commerce_agent_stories.py): an approver opens the one-time
+// Part of the agent stories (scripts/agent_stories.py): an approver opens the one-time
 // link an assistant handed over, in a real browser, and approves; only then does a second, separate
 // button appear, "Confirm and create". Opening the link approves nothing, and approving creates nothing.
 const link = process.env.APPROVAL_LINK;

@@ -21,7 +21,7 @@ owns a separate schema and the browser runners build and use the real app.
 `make test-unit` runs without PostgreSQL. `make lint` checks Python and TypeScript.
 
 ```bash
-.venv/bin/python -B scripts/commerce_customer_browser.py --compact
+.venv/bin/python -B scripts/customer_browser.py --compact
 ```
 
 Set `COMMERCE_BROWSER_PATH` to a Chromium-compatible executable if you use a
@@ -44,13 +44,13 @@ Staff home is `/copilot` (`/staff` opens the same page). The earlier staff works
   in `frontend/copilot-tests/screenshots/` with `--update-snapshots` only after
   you have looked at the change.
 - The demo story against a seeded local stack with fixture specialists:
-  `.venv/bin/python -B scripts/commerce_copilot_browser.py` with a disposable
+  `.venv/bin/python -B scripts/copilot_browser.py` with a disposable
   `COMMERCE_TEST_DATABASE_URL`. Add `--recording` for the `make demo-scenarios`
   seed, or `--serve` to keep the stack open for manual inspection.
 - **Release gate: the same story with live specialists.** Fixture specialists
   always read everything, so they cannot catch a model that stops reading
   early. Before tagging a release, run the story on Bedrock:
-  `COMMERCE_LIVE_BEDROCK=1 .venv/bin/python -B scripts/commerce_copilot_browser.py --live-bedrock`
+  `COMMERCE_LIVE_BEDROCK=1 .venv/bin/python -B scripts/copilot_browser.py --live-bedrock`
   with AWS credentials in the environment and a disposable
   `COMMERCE_TEST_DATABASE_URL`. It costs well under a cent, and the database
   spend ledger stops it at $1 a day. The gate fails unless every specialist

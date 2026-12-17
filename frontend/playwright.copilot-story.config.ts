@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 import base from './playwright.config';
 
-// Requires scripts/commerce_copilot_browser.py: seeded demo story, API and workers (mock specialists).
+// Requires scripts/copilot_browser.py: seeded demo story, API and workers (mock specialists).
 export default defineConfig({
   ...base,
   testDir: './copilot-story',

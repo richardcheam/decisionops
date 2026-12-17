@@ -83,7 +83,7 @@ def main():
         launch = [
             sys.executable,
             "-B",
-            "scripts/commerce_delivery_local.py",
+            "scripts/delivery_local.py",
             "--port",
             str(args.port),
         ]

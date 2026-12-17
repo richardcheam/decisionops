@@ -2,7 +2,7 @@
 # Run as a user with Docker access. See docs/plan/archive/M11_SCALE.md.
 set -euo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 export UV_CACHE_DIR="${UV_CACHE_DIR:-/mnt/hdd/cache/uv}"
 export UV_LINK_MODE="${UV_LINK_MODE:-copy}"
 export PYTHONUNBUFFERED=1
