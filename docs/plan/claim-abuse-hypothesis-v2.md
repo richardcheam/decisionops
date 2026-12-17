@@ -67,3 +67,9 @@ address against the order address. The outcome of every arm is "flag for a perso
 ## Subset first
 
 A 100-case subset runs first and its projected full cost is logged; the full run is capped at $5.
+
+## Cost projection, logged before the full run
+
+An evenly spaced 100-case subset of the held-out set ran first, only to project cost (27 images, 0 failed calls, 40 throttling
+retries on the vision model): $0.119 actual, so about $1.19 for the full 1,000 against the $5 cap. Its answers are not used for
+any change: the prompts, thresholds and rules are frozen at the commit that precedes the full run.
