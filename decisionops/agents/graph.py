@@ -280,17 +280,13 @@ def run(engine, fence, adapters=None, cancel=None, after_node=None, node_delay=0
         from decisionops.agents.contracts import MockSpecialist, ModelDirectedSpecialist
         from decisionops.llm.model import ChatModel
 
-        from decisionops.llm.public_bedrock import (
-            PublicBedrockModel,
-            local_bedrock,
-            metered_bedrock,
-            public_demo,
-        )
+        from decisionops.llm.profiles import role_model
+        from decisionops.llm.public_bedrock import local_bedrock, metered_bedrock, public_demo
 
         public = public_demo()
         metered = public or local_bedrock()
         model = (
-            (PublicBedrockModel() if metered_bedrock() else None)
+            (role_model() if metered_bedrock() else None)
             if metered
             else ChatModel.from_environment(model=model_name)
         )

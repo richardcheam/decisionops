@@ -18,6 +18,8 @@ x-bedrock-credentials: &bedrock_credentials
   AWS_SESSION_TOKEN: ${COMMERCE_BEDROCK_SESSION_TOKEN:-}
   AWS_REGION: eu-north-1
   AWS_EC2_METADATA_DISABLED: "true"
+  DECISIONOPS_PROFILE: ${DECISIONOPS_PROFILE:-aws}
+  MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
 x-ollama-host: &ollama_host
   ollama-host: ${COMMERCE_OLLAMA_BRIDGE_ADDRESS:-127.0.0.1}
 x-langfuse-env: &langfuse_env

@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from decisionops.llm import profiles
 from decisionops.llm.public_bedrock import budget, catalog, public_models
 from decisionops.llm.spend import NANODOLLARS, charge_nanos
 
@@ -31,7 +32,8 @@ def make_status_router():
             }
         enabled = public_models()
         prices = catalog()
-        small = prices["selection"]["default_small"]
+        profile = profiles.summary()
+        small = profile["roles"]["default_small"]
         minimum = sum(
             charge_nanos(prices, small, prices["models"][small]["max_input_tokens"], 24).values()
         )
@@ -56,6 +58,7 @@ def make_status_router():
             "mode": "live_models" if reason is None else "fallback",
             "reason": reason,
             "spend": spend,
+            "profile": {key: profile[key] for key in ("name", "provider", "data_location")},
             "evaluation": EVALUATION_URL,
         }
 

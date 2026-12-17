@@ -58,6 +58,31 @@ All numbers are produced by scripts from saved run outputs. [Methods and complet
   made in the shop stops the proposal. An adapter that does not map a safety field makes the approval
   policy fail closed. [Adapter mapping](docs/architecture.md#plugging-in-another-platform)
 
+## Deployment profiles
+
+One setting, `DECISIONOPS_PROFILE`, picks the model provider for every model-using component. Both profiles
+run through the same metered path: the same spend ledger and caps, per-role model allowlist, output bound,
+timeouts and retries. A profile changes who answers, never what a model may do. The application itself is
+hosted on AWS in both.
+
+| Component | `aws` (default) | `eu-sovereign` |
+|---|---|---|
+| Copilot replies, composer, investigation specialists | Amazon Bedrock, Stockholm (`eu-north-1`): Devstral, falling back to Nova Micro | Mistral EU endpoint (`api.eu.mistral.ai`): Mistral Small, falling back to Ministral 3B |
+| Photo reading (label, carrier proof) | Bedrock: Pixtral Large, then Nova Lite | Mistral EU endpoint: Ministral 8B, then Ministral 3B |
+| Policy lookup | Lexical search, Titan embeddings on Bedrock, local reranker | Lexical search and the local reranker; no embeddings (the dense index is built with Titan) |
+| Application, database, approvals, audit | Your AWS host | Your AWS host |
+| Where the model sees data | AWS EU region: data residency in the EU | Mistral data centers in EU and EFTA countries |
+
+Bedrock in an EU region is data residency, not sovereignty: AWS is a US company. The `eu-sovereign` profile
+moves model traffic to an EU-headquartered provider, but the application and its database still run on AWS.
+Sources: Mistral's [regional inference](https://docs.mistral.ai/inference/regional-inference) page (the EU
+endpoint, its processing in "data centers in EU and EFTA countries", the 10% regional price uplift, and that
+the control plane is not regional) and its [data storage answer](https://help.mistral.ai/en/articles/347629-where-do-you-store-my-data-or-my-organization-s-data).
+The `eu-sovereign` model ids and prices (list price from [Mistral's pricing](https://mistral.ai/pricing/api/),
+checked 2026-12-17, times 1.1) are **not yet verified against a live key**: run
+`DECISIONOPS_PROFILE=eu-sovereign .venv/bin/python -B scripts/check_provider_models.py` with a key to list the
+models the EU endpoint serves. `/status.json` shows the active profile and its data location.
+
 ## Run locally
 
 ```bash

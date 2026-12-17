@@ -47,3 +47,45 @@ max_input_tokens = 8192
 input = "0.02"
 output = "0"
 pricing_source = "aws_public_stockholm_on_demand"
+
+# Deployment profiles (DECISIONOPS_PROFILE). "aws" is the default: the roles in [selection] above, on Bedrock.
+# "eu-sovereign" sends every role to Mistral's EU regional endpoint instead. Its model ids follow Mistral's naming
+# ("-latest" aliases) and are NOT verified: run scripts/check_provider_models.py with a key, which lists
+# the models the EU endpoint serves (Mistral: regional endpoints only serve models hosted in that region).
+# Source: https://docs.mistral.ai/inference/regional-inference ; list prices: https://mistral.ai/pricing/api/ (checked
+# 2026-12-17). Regional inference is billed at 1.1x list price, so each price below is list price x 1.1.
+[profiles.aws]
+provider = "bedrock"
+data_location = "AWS Bedrock in Stockholm (eu-north-1): data residency in the EU, not sovereignty (AWS is a US company)"
+dense_policy_lookup = true
+
+[profiles.eu-sovereign]
+provider = "mistral"
+endpoint = "https://api.eu.mistral.ai/v1"
+api_key_env = "MISTRAL_API_KEY"
+data_location = "Mistral EU regional endpoint: inference in data centers in EU and EFTA countries; Mistral's control plane stays global"
+dense_policy_lookup = false
+
+[profiles.eu-sovereign.selection]
+default_small = "ministral-3b-latest"
+large = "mistral-small-latest"
+vision = "ministral-8b-latest"
+vision_fallback = "ministral-3b-latest"
+
+[models."ministral-3b-latest"]
+max_input_tokens = 256000
+input = "0.11"
+output = "0.11"
+pricing_source = "mistral_list_2026-12-17_x1.1_regional"
+
+[models."ministral-8b-latest"]
+max_input_tokens = 256000
+input = "0.165"
+output = "0.165"
+pricing_source = "mistral_list_2026-12-17_x1.1_regional"
+
+[models."mistral-small-latest"]
+max_input_tokens = 256000
+input = "0.165"
+output = "0.66"
+pricing_source = "mistral_list_2026-12-17_x1.1_regional"

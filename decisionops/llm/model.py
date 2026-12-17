@@ -431,7 +431,7 @@ class ChatModel:
 
     def extract_image_json(self, instruction, features, png, schema, *, config=None):
         if (
-            self.provider not in {"ollama", "bedrock"}
+            (self.provider not in {"ollama", "bedrock"} and not getattr(self, "visual", False))
             or not isinstance(png, bytes)
             or len(png) > 2_000_000
         ):
