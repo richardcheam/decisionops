@@ -1,5 +1,7 @@
 """Intent routing: paraphrases and French, no investigation from stray words, refusals."""
 
+# ruff: noqa: F811
+
 import json
 from pathlib import Path
 
@@ -220,3 +222,57 @@ def test_a_bare_order_number_resolves_in_the_store_and_otherwise_starts_nothing(
 
     with engine.connect() as c:
         assert c.scalar(sa2.select(sa2.func.count()).select_from(db.adaptive_runs)) >= 1
+
+
+# "Send me ..." makes the person the recipient: a request to be shown something, which is a read. "Send them" or
+# "send the replies" sends to a customer, which the agent never does (it hands the drafts back).
+@pytest.mark.parametrize(
+    "text",
+    [
+        "send me the queue",
+        "can you send me the open cases?",
+        "send me everything that needs attention",
+        "send me the list of cases",
+        "envoie-moi la liste",
+        "envoie moi la liste des cas",
+        "peux-tu m'envoyer la liste des cas ouverts ?",
+    ],
+)
+def test_send_me_something_to_show_is_a_read(text):
+    got = classify(text)
+    assert not got.refuse and got.tools == ("get_attention_summary",) and not got.start
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "send them",
+        "send the replies",
+        "envoie-les",
+        "tu peux les envoyer ?",
+        "send me the queue and send them to the customers",
+        "all replies look good can you send them?",
+    ],
+)
+def test_send_to_a_customer_is_still_refused(text):
+    assert classify(text).refuse
+
+
+def test_a_send_me_request_is_a_read_even_with_drafts_on_screen(copilot_app):
+    engine, api = copilot_app
+    say = chat(api, MANAGER)
+    say("Why is FR-10508 different?")
+    say("Investigate FR-10501")
+    drain(engine)
+    assert [
+        c
+        for c in say("Reply to the customers and file the carrier claim")["cards"]
+        if c["type"] == "draft"
+    ]
+    # "send them" hands the same drafts back; "send me ..." is a read, even with those drafts on screen.
+    assert say("send them")["guide"] == "hand_back"
+    for words in ("send me the queue", "envoie-moi la liste"):
+        reply = say(words)
+        assert reply["chooser"] != "refused" and reply.get("guide") != "hand_back", words
+        assert reply["cards"][0]["type"] == "attention", words
+        assert say("Reply to the customers")["cards"], words  # drafts are on screen again
