@@ -17,14 +17,14 @@ class PortfolioPackagingTests(unittest.TestCase):
         self.assertNotIn("build-cached", launcher)
         self.assertEqual(list((ROOT / "tests/compose").glob("*.yaml")), [])
         self.assertEqual(
-            sorted(path.name for path in (ROOT / "docker").glob("Dockerfile*")),
+            sorted(path.name for path in (ROOT / "deploy/local").glob("Dockerfile*")),
             ["Dockerfile.app", "Dockerfile.web"],
         )
 
     def test_supported_build_has_no_sibling_or_private_configuration_dependency(self):
         text = (ROOT / "compose.yaml").read_text()
-        self.assertIn("docker/Dockerfile.app", text)
-        self.assertIn("docker/Dockerfile.web", text)
+        self.assertIn("deploy/local/Dockerfile.app", text)
+        self.assertIn("deploy/local/Dockerfile.web", text)
         self.assertNotIn("Dockerfile.portfolio-", text)
         self.assertNotIn("OPENAI_API_KEY", text)
         self.assertIn("COMMERCE_DEMO_MODE:-rules", text)

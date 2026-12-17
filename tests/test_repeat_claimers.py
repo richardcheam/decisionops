@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import uuid
 
-from test_commerce_sweep_seed import AT
+from test_sweep_seed import AT
 
 
 @pytest.fixture

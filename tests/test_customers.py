@@ -3,7 +3,7 @@
 import os
 import unittest
 from unittest.mock import patch
-import test_commerce_adaptive_core as core
+import test_agents_core as core
 
 
 @unittest.skipUnless(os.environ.get("COMMERCE_TEST_DATABASE_URL"), "Requires isolated PostgreSQL")

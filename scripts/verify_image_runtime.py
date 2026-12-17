@@ -1,7 +1,7 @@
 """Build the app image fresh and check it can read everything the app needs at runtime.
 
 The browser and live gates run the app from the working tree, where config/ always exists, so they
-cannot see a file that docker/Dockerfile.app forgot to copy. This builds the image from the current
+cannot see a file that deploy/local/Dockerfile.app forgot to copy. This builds the image from the current
 checkout (never a cached tag) and runs the same validation the app runs at startup inside it.
 Usage: python scripts/verify_image_runtime.py [--keep]
 """
@@ -29,7 +29,7 @@ def main():
     )
     tag = f"decisionops-app:image-check-{sha}"
     subprocess.run(
-        ["docker", "build", "-q", "-f", "docker/Dockerfile.app", "-t", tag, "."],
+        ["docker", "build", "-q", "-f", "deploy/local/Dockerfile.app", "-t", tag, "."],
         cwd=ROOT,
         check=True,
     )

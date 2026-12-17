@@ -536,7 +536,7 @@ Compose mounts the model files read-only and disables Ollama cloud features.
 
 ### What the checks cover
 
-The [automated tests](../tests/test_commerce_local_llm.py) exercise the Ollama
+The [automated tests](../tests/test_local_llm.py) exercise the Ollama
 protocol with a local stub. With `qwen35-local:2b` on the pilot laptop, Ollama reported
 100% GPU and a 4,096-token context. One preflight got the staff delivery
 question, customer order summary, and payment read right. It routed “How do I

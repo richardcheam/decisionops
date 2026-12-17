@@ -2,7 +2,7 @@
 
 import os
 import unittest
-import test_commerce_adaptive_core as core
+import test_agents_core as core
 from concurrent.futures import ThreadPoolExecutor
 
 

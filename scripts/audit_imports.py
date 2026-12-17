@@ -48,7 +48,7 @@ def main():
     }
     manifests = [
         ROOT / "compose.yaml",
-        *(ROOT / "docker").glob("Dockerfile*"),
+        *(ROOT / "deploy/local").glob("Dockerfile*"),
         *(ROOT / "deploy/production").glob("*.sh"),
         ROOT / "deploy/production/compose.prod.yaml",
     ]

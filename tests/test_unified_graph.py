@@ -67,7 +67,7 @@ def test_postgres_api_resumes_same_specialist_thread_after_each_human_action():
     if not os.environ.get("COMMERCE_TEST_DATABASE_URL"):
         pytest.skip("Requires isolated PostgreSQL")
 
-    import test_commerce_staff_investigation as fixtures
+    import test_staff_investigation as fixtures
     from decisionops.agents import execution_worker, investigation_worker
     from decisionops.agents.graph import inspect_graph
 

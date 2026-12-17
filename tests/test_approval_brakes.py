@@ -9,7 +9,7 @@ import uuid
 import pytest
 import sqlalchemy as sa
 
-from test_commerce_sweep_seed import AT
+from test_sweep_seed import AT
 
 STORE = "demo-store"
 ORDERS = (  # sweep cases of three different customers, each one eligible unit

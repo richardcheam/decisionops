@@ -6,7 +6,7 @@ import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
-import test_commerce_adaptive_core as core
+import test_agents_core as core
 
 
 @unittest.skipUnless(

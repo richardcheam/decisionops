@@ -3,7 +3,7 @@
 import importlib.util
 import os
 import unittest
-import test_commerce_execution as execution_fixtures
+import test_execution as execution_fixtures
 
 
 @unittest.skipUnless(importlib.util.find_spec("fastapi"), "Requires Commerce API profile")

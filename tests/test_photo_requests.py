@@ -6,7 +6,7 @@ from io import BytesIO
 from PIL import Image
 import sqlalchemy as sa
 
-from test_commerce_customer_updates import ALEX, CAMILLE, STAFF, updates  # noqa: F401
+from test_customer_updates import ALEX, CAMILLE, STAFF, updates  # noqa: F401
 
 
 def jpeg(color):

@@ -103,7 +103,7 @@ services:
     logging: *bounded_logs
     build:
       context: .
-      dockerfile: docker/Dockerfile.app
+      dockerfile: deploy/local/Dockerfile.app
     environment: &store
       COMMERCE_DATABASE_URL: postgresql+psycopg://database:12345@database:5432/database
       LANGSMITH_TRACING: 'false'
@@ -231,7 +231,7 @@ services:
     logging: *bounded_logs
     build:
       context: .
-      dockerfile: docker/Dockerfile.web
+      dockerfile: deploy/local/Dockerfile.web
     ports: ['127.0.0.1:${COMMERCE_DEMO_PORT:-8133}:8080']
     networks: [default, ingress]
     depends_on:

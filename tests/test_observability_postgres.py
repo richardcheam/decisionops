@@ -2,7 +2,7 @@
 
 import os
 import unittest
-import test_commerce_specialists as fixtures
+import test_specialists as fixtures
 
 
 @unittest.skipUnless(os.environ.get("COMMERCE_TEST_DATABASE_URL"), "Requires isolated PostgreSQL")
