@@ -1021,9 +1021,47 @@ The upstream agent passed 8/20 development tasks. Structural gates flagged 0/5 o
 
 ## Claim abuse: does a cascade pay off?
 
-Records that pass all eight checks, evidence that says abuse or says honest (a signed proof of delivery against "not received", a photo of a different item, a repeat pattern, a message that pressures), each with honest look-alikes. 120 generated cases, 60 dev and 60 held-out, half abusive. Every arm only returns a flag that holds the claim for a person. Euros per 1,000 cases: the value of abusive claims that were not flagged, plus EUR 4 of staff time per honest customer held, plus model cost. The hypothesis was written and committed before the held-out run ([hypothesis](plan/claim-abuse-hypothesis.md)): the cascade's total within 10% of the large model's, at under 50% of its model cost.
+Records that pass all eight checks, evidence that says abuse or says honest. Every arm only returns a flag that holds the claim for a person. Euros per 1,000 cases: the value of abusive claims not flagged, plus EUR 4 of staff time per honest customer held, plus model cost.
 
-### Development (60 cases)
+### Redesigned set (unstructured signals)
+
+Redesign after the first result. The abuse signals exist only in unstructured inputs: the carrier's free-text note, the transcribed photos and how the customer words the message. The rules arm sees structured fields only (claim counts, account age). Labels come from hidden facts through `evals/abuse/facts.py`, a script that neither the rules nor the prompts import, and are stored in separate files. 60 dev and 120 held-out cases, half abusive, a third in French. Same arms, same scoring, same hypothesis ([plan](plan/claim-abuse-hypothesis-v2.md)), committed before the held-out run.
+
+#### Development (60 cases)
+
+| Arm | Abusive claims paid out | Honest customers held | Paid out | Held (EUR 4 each) | Model calls | **Total** |
+|---|---:|---:|---:|---:|---:|---:|
+| Rules only | 24/30 | 4/30 | €31,833 | €267 | €0.00 | **€32,100** |
+| Small model | 5/30 | 23/30 | €6,833 | €1,533 | €0.02 | **€8,367** |
+| Large model | 14/30 | 1/30 | €20,083 | €67 | €0.31 | **€20,150** |
+| Cascade | 12/30 | 2/30 | €17,167 | €133 | €0.25 | **€17,300** |
+
+Small model eu.amazon.nova-micro-v1:0, large model mistral.devstral-2-123b. The cascade asked the large model on 44/60 cases. Failed model calls (held for a person): 0.
+
+Where the loss comes from. Large model: not_received (paid out) €20,083, not_received (held) €67. Cascade: not_received (paid out) €16,250, damaged (paid out) €917, not_received (held) €67, damaged (held) €67.
+
+#### Held-out, run once (120 cases)
+
+| Arm | Abusive claims paid out | Honest customers held | Paid out | Held (EUR 4 each) | Model calls | **Total** |
+|---|---:|---:|---:|---:|---:|---:|
+| Rules only | 57/60 | 3/60 | €41,875 | €100 | €0.00 | **€41,975** |
+| Small model | 14/60 | 45/60 | €10,583 | €1,500 | €0.02 | **€12,083** |
+| Large model | 24/60 | 11/60 | €15,667 | €367 | €0.31 | **€16,034** |
+| Cascade | 29/60 | 14/60 | €20,417 | €467 | €0.24 | **€20,884** |
+
+Small model eu.amazon.nova-micro-v1:0, large model mistral.devstral-2-123b. The cascade asked the large model on 85/120 cases. Failed model calls (held for a person): 0.
+
+Where the loss comes from. Large model: not_received (paid out) €15,667, not_received (held) €367. Cascade: not_received (paid out) €17,458, damaged (paid out) €2,958, not_received (held) €400, damaged (held) €67.
+
+Held-out: cascade total €20,884 against €16,034 for the large model (+30.2%); its model cost is 79% of the large model's. **The hypothesis did not hold. The cascade's loss is more than 10% above the large model's. Its model cost is not under half of the large model's.**
+
+At 5% abusive claims the same flags cost per 1,000 cases: rules only €4,378, small model €3,908, large model €2,264, cascade €2,929.
+
+### First design (now development)
+
+First design, now treated as development. Records pass all eight checks; the abuse signals sit in structured fields (signature name, house number, claim counts), which a rules arm reads for free. 120 generated cases, 60 and 60, half abusive. Hypothesis ([plan](plan/claim-abuse-hypothesis.md)), written before its held-out run: cascade total within 10% of the large model's, at under 50% of its model cost.
+
+#### Development (60 cases)
 
 | Arm | Abusive claims paid out | Honest customers held | Paid out | Held (EUR 4 each) | Model calls | **Total** |
 |---|---:|---:|---:|---:|---:|---:|
@@ -1034,7 +1072,9 @@ Records that pass all eight checks, evidence that says abuse or says honest (a s
 
 Small model eu.amazon.nova-micro-v1:0, large model mistral.devstral-2-123b. The cascade asked the large model on 27/60 cases. Failed model calls (held for a person): 0.
 
-### Held-out (60 cases, run once)
+Where the loss comes from. Large model: delivered_proof (paid out) €15,417, manipulation (paid out) €3,583, angry_but_consistent (held) €533, one_legitimate_prior (held) €400, misdelivered (held) €267. Cascade: delivered_proof (paid out) €15,417, manipulation (paid out) €2,583, angry_but_consistent (held) €200.
+
+#### Held-out, run once (60 cases)
 
 | Arm | Abusive claims paid out | Honest customers held | Paid out | Held (EUR 4 each) | Model calls | **Total** |
 |---|---:|---:|---:|---:|---:|---:|
@@ -1043,11 +1083,13 @@ Small model eu.amazon.nova-micro-v1:0, large model mistral.devstral-2-123b. The 
 | Large model | 10/30 | 18/30 | €20,250 | €1,200 | €0.26 | **€21,450** |
 | Cascade | 10/30 | 5/30 | €20,250 | €333 | €0.15 | **€20,583** |
 
-The cascade asked the large model on 29/60 cases. Failed model calls (held for a person): 0. Cascade total €20,583 against €21,450 for the large model (-4.0%); its model cost is 57% of the large model's. **The hypothesis did not hold, so the product does not use a cascade for this task. Its model cost is not under half of the large model's.**
+Small model eu.amazon.nova-micro-v1:0, large model mistral.devstral-2-123b. The cascade asked the large model on 29/60 cases. Failed model calls (held for a person): 0.
 
-At 5% abusive claims, the same flags cost per 1,000 cases: rules only €507, small model €3,927, large model €4,305, cascade €2,658. Honest holds dominate there, which this table does not decide on.
+Where the loss comes from. Large model: delivered_proof (paid out) €15,500, manipulation (paid out) €4,750, angry_but_consistent (held) €533, one_legitimate_prior (held) €467, misdelivered (held) €133, right_item_poor_photo (held) €67. Cascade: delivered_proof (paid out) €15,500, manipulation (paid out) €4,750, angry_but_consistent (held) €267, misdelivered (held) €67.
 
-What this shows: on these templated cases the rules arm is the cheapest and the best, because the same author wrote the cases and the rules, so it proves little about real abuse. The small model pays out most abusive claims even though it is nearly free. The large model catches more but holds more than half of the honest customers, which costs more in staff time than it saves. The cascade is a better version of the large model here, not a reason to drop the rules. The cascade rows are computed from the two models' saved answers, not from a separate selective run: at temperature 0 the large model's answer is the one a selective dispatch would get. Nova Micro's first dev run failed to parse (it wrapped its JSON in a code fence and an explanation); a one-line reply-format instruction, written on dev, fixed that before the held-out run (`results/claim-abuse/dev-first-small-model-parse-failures.jsonl`).
+Held-out: cascade total €20,583 against €21,450 for the large model (-4.0%); its model cost is 57% of the large model's. **The hypothesis did not hold. Its model cost is not under half of the large model's.**
 
-The generator and the rules have the same author, which favours the rules arm; 60 cases per split means a few cases move a rate by several points. The set shows how the arms compare, not how real abuse looks.
+At 5% abusive claims the same flags cost per 1,000 cases: rules only €507, small model €3,927, large model €4,305, cascade €2,658.
+
+Both sets are generated by the author, so they show how the arms compare and not how real abuse looks. Nova Micro's first dev run on v1 failed to parse (it wrapped its JSON in a code fence and an explanation); a one-line reply-format instruction, written on dev, fixed that (`results/claim-abuse/dev-first-small-model-parse-failures.jsonl`). The cascade rows are computed from the two models' saved answers: at temperature 0 the large model's answer is the one a selective dispatch would get.
 
