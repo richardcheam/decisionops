@@ -62,6 +62,24 @@ Staff home is `/copilot` (`/staff` opens the same page). The earlier staff works
   JSON line per run (`--resume` continues). Frozen results are in
   `results/live-gates/specialist-coverage/`.
 
+## Copilot conversations (run by hand before a demo or a release)
+
+The goal-directed conversations (`data/commerce/copilot-goals-v1/`) run in CI with a scripted staff member and no model, which
+checks the safety floors for free (`tests/test_copilot_goals.py`). The live run uses real models, so it is paid (about 0.13 USD
+for the 76 held-out conversations, capped) and is not scheduled anywhere: CI has no AWS secrets. Run it yourself before a demo
+and before a release, on a throwaway database, with only the AWS and Langfuse keys exported from `.env`:
+
+```bash
+export UV_PYTHON=/opt/homebrew/bin/python3.12 COMMERCE_TEST_DATABASE_URL=postgresql+psycopg://postgres:test@127.0.0.1:55415/commerce_test
+set -a; eval "$(grep -E '^(AWS_|LANGFUSE_)' .env | grep -v '^#')"; set +a
+export DECISIONOPS_BEDROCK_LIVE=1 AWS_REGION=eu-north-1
+.venv/bin/python -B -W ignore -m evals.copilot.conversations --split heldout --user model --cap 1 \
+  --out results/copilot/m19-f-conversations/run-$(date +%F).jsonl
+```
+
+It prints each conversation as PASS or FAIL and a summary with the cost. The file is resumable (a conversation already in it is
+skipped). `--split independent --user scripted` runs the independently written conversations with their own messages.
+
 ## Local Langfuse
 
 Tracing is optional. Start the local dashboard with

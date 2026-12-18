@@ -101,6 +101,31 @@ class Context:
             return found[0]
         return self.conversation["selected_case_id"]
 
+    def named_order(self):
+        """The one order the person's own words named this turn, as FR-nnnnn (so a later question can be about it)."""
+        if len(self.references) != 1:
+            return None
+        shown = self.c.execute(
+            sa.select(db.orders.c.display_number).where(db.orders.c.id == self.references[0])
+        ).scalar()
+        return shown.lstrip("#") if shown else None
+
+    def case_in_focus(self):
+        """A read-only question with no order in it ("what do you mean by evidence conflict?") is about the case this
+        conversation was last looking at. Only for reads, never for starting anything; the card names the order."""
+        if self.references:
+            return None
+        turns = memory.recent(self.c, self.conversation["id"])
+        focus = next((turn["focus"] for turn in turns if turn["focus"]), None)
+        orders = resolve_order_references(self.c, self.store, focus)[0] if focus else ()
+        found = self.cases_for(orders[0]) if len(orders) == 1 else []
+        if len(found) != 1:
+            return None
+        select(self.c, self.conversation, found[0])
+        self.conversation = {**self.conversation, "selected_case_id": found[0]}
+        self.from_memory = focus
+        return found[0]
+
     def working_set(self):
         """Cases referenced now, else every case this conversation has worked on."""
         if self.references:
@@ -207,6 +232,8 @@ def _run_tool(ctx, name):
         return _each_case(ctx, name)
     if name in CASE_TOOLS:
         case_id = ctx.case()
+        if case_id is None and name != "investigate_case":
+            case_id = ctx.case_in_focus()
         if case_id is None:
             return [], "Which order? Name one order number, for example FR-10501."
         return _case_tool(ctx, name, case_id)
@@ -738,6 +765,15 @@ def _message(
         steps.append(step)
         if progress:
             progress(step)
+        if ctx.from_memory and not any("took " in x["what"] for x in steps):
+            steps.append(
+                {
+                    "who": "Copilot",
+                    "what": f"took {ctx.from_memory} from this conversation; every record is read again",
+                    "meta": "rules",
+                    "state": "done",
+                }
+            )
         cards.extend(new)
         if said:
             texts.append(said)
@@ -837,7 +873,8 @@ def _message(
         "instructions": [item["id"] for item in attached],
         "budget": budget.summary(),
         "listed_orders": memory.listed_orders(cards),
-        "focus_order": next((card["order"] for card in cards if card.get("case_id")), None),
+        "focus_order": next((card["order"] for card in cards if card.get("case_id")), None)
+        or ctx.named_order(),
         **({"grounding": record} if record else {}),
         "suggestions": chips,
         **({"guide": fallback_kind} if fallback_kind else {}),
