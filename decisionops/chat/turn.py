@@ -728,7 +728,9 @@ def _message(
             if chooser == "rules"
             else None
         )
-        if found and not tools:
+        # With no model the patterns decide as they always did (the guide before any read); a model's help choice
+        # already excludes reads (`plan_turn` returns no tools with it).
+        if found and (chooser == "rules" or not tools):
             return _guide_turn(ctx, found, request_id, text)
     ctx.explicit = start  # decided by code from the person's words, never by a model alone
     ctx.planned_tools = tuple(tools)
