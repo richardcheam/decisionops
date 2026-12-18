@@ -72,3 +72,4 @@
 
 The detailed per-milestone log (commands run, results, decisions) was cut from this file; it is in git history and at the tag
 `archive/pre-v1.2-cleanup`.
+| Copilot rule layers | refusal/action rules fire only on a request addressed to the assistant (clause-level); product help is the planner's `help` choice with fixed text; same-turn ordinals; no raw ids in replies (verifier + adversarial-echo test). Independent set 2 (40, committed before the run): chain 36/40 (90%, target 85%), rules 31/40. Misses not tuned on. Set 1 relabelled seen. | DONE (PR pending) |
