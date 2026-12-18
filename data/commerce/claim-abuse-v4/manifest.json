@@ -1,0 +1,13 @@
+{
+  "seed": 562031,
+  "splits": {
+    "heldout": {
+      "count": 400,
+      "images": 120,
+      "abuse": 200,
+      "sha256": "ff3bcff6424c9229c4196040bec188bb17e364815a92dfaaa1f409a56cbff116",
+      "labels_sha256": "9c2e8922d2622645566352b3d80ee3496ab6c983ebcf8032a9b90342ed218560",
+      "images_sha256": "c7fe350c92b8c151bd96e0beb12dfb3363d71a2e3e0b8570c50063638c8dbf48"
+    }
+  }
+}
