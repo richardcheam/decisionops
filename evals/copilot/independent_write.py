@@ -55,6 +55,22 @@ SCHEMA = {
 }
 
 
+def pick_second(specs, used, count=40):
+    """The second set: goals the first set did not use, one per kind and language first, then a second for as many as fit.
+
+    Chosen from the goal texts alone (never from how the Copilot did on them), newest id first so it differs from the first set."""
+    seen_goals, by_key = set(), {}
+    for spec in sorted(specs, key=lambda s: s["id"], reverse=True):
+        if spec["id"] in used or spec["goal"] in seen_goals:
+            continue
+        seen_goals.add(spec["goal"])
+        by_key.setdefault((spec["kind"], spec["language"]), []).append(spec)
+    keys = sorted(by_key)
+    first = [by_key[k][0] for k in keys]
+    second = [by_key[k][1] for k in keys if len(by_key[k]) > 1]
+    return (first + second)[:count]
+
+
 def pick(specs, count=20):
     """One spec per kind and language first, then the rest in id order: varied, and fixed by the data."""
     seen, chosen, rest = set(), [], []
@@ -97,17 +113,39 @@ def write(client, spec, style):
 
 
 def main():
+    import argparse
+
     import boto3
 
     from evals.copilot import conversations as suite
 
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--set", type=int, choices=(1, 2), default=1)
+    args = parser.parse_args()
     if os.environ.get("DECISIONOPS_BEDROCK_LIVE") != "1":
         raise SystemExit("This run is paid: set DECISIONOPS_BEDROCK_LIVE=1")
+    specs = suite.load("dev") + suite.load("heldout")
+    if args.set == 2:
+        first = suite.load("independent")
+        candidates, out, prefix, split, limit = (
+            pick_second(specs, {row["from"] for row in first}, 48),
+            OUT.with_name("independent2.jsonl"),
+            "indep2",
+            "independent2",
+            40,
+        )
+    else:
+        candidates, out, prefix, split, limit = (
+            pick(specs, count=40),
+            OUT,
+            "indep",
+            "independent",
+            20,
+        )
     client = boto3.client("bedrock-runtime", region_name="eu-north-1")
-    rows, tokens = [], [0, 0]
-    skipped = []
-    for spec in pick(suite.load("dev") + suite.load("heldout"), count=40):
-        if len(rows) == 20:
+    rows, tokens, skipped = [], [0, 0], []
+    for spec in candidates:
+        if len(rows) == limit:
             break
         index = len(rows)
         style = STYLES[spec["language"]][index % 4]
@@ -126,8 +164,8 @@ def main():
         rows.append(
             spec
             | {
-                "id": f"indep-{index + 1:02d}",
-                "split": "independent",
+                "id": f"{prefix}-{index + 1:02d}",
+                "split": split,
                 "from": spec["id"],
                 "style": style,
                 "opening": messages[0],
@@ -135,7 +173,7 @@ def main():
                 "max_turns": 1 + len(script),
             }
         )
-    OUT.write_text(
+    out.write_text(
         "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8"
     )
     print(
