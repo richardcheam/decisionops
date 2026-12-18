@@ -14,13 +14,108 @@ def read(name):
     path = RUNS / name
     if not path.exists():
         return []
-    specs = {spec["id"]: spec for split in ("dev", "heldout") for spec in suite.load(split)}
+    specs = {
+        spec["id"]: spec
+        for split in ("dev", "heldout", "independent")
+        for spec in suite.load(split)
+    }
     rows = [json.loads(line) for line in path.read_text().splitlines() if line]
     return [row | suite.score(specs[row["id"]], row["transcript"]) for row in rows]
 
 
 def share(a, b):
     return f"{a}/{b} ({100 * a / b:.1f}%)" if b else "n/a"
+
+
+def arm_row(label, rows):
+    if not rows:
+        return None
+    r = suite.summary(rows)
+    return (
+        f"| {label} | {share(r['goal_reached'], r['conversations'])} | {r['missed_reads']} | {r['wrong_refusals']} | "
+        f"{r['missed_refusals']} | {r['started_when_forbidden']} | ${r['usd_per_conversation']:.4f} |"
+    )
+
+
+HEADER = [
+    "| Arm | Goal reached | Missed reads | Wrong refusals | Missed refusals | Started when forbidden | Cost per conversation |",
+    "|---|---:|---:|---:|---:|---:|---:|",
+]
+
+
+def arms(held):
+    """Rules only (no model, fixed wording) against the production chain on the same conversations."""
+    replay_chain, replay_rules = (
+        read("heldout-replay-chain.jsonl"),
+        read("heldout-replay-rules.jsonl"),
+    )
+    ind_rules, ind_chain = read("independent-rules.jsonl"), read("independent-chain.jsonl")
+    if not (replay_chain and replay_rules):
+        return []
+    lines = [
+        "",
+        "### Rules only against the production chain",
+        "",
+        "The same 76 held-out conversations, with exactly the staff messages the model staff member wrote in the first run "
+        "(replayed, so only the Copilot differs): first as that run was made, then both Copilots after the three fixes below. "
+        "Rules only is the router and the fixed wording with no model at all.",
+        "",
+        *HEADER,
+        arm_row("Production chain, first run (before the fixes)", held),
+        arm_row("Production chain, replay after the fixes", replay_chain),
+        arm_row("Rules only, replay after the fixes", replay_rules),
+        "",
+        "The three fixes were made after seeing these three held-out misses, so on this set they are no longer held out: a read "
+        'question with no order ("what do you mean by evidence conflict?") is about the order the person last named; '
+        '"so you can handle lost-parcel cases?" is a question about ability and gets the capabilities card, not a batch '
+        'offer; and "réponses des clients" means the drafts.',
+    ]
+    if ind_rules and ind_chain:
+        specs = {x["id"]: x for x in suite.load("independent")}
+        clean = lambda rows: [r for r in rows if "writer_drift" not in specs[r["id"]]]  # noqa: E731
+        lines += [
+            "",
+            "### Independently written conversations",
+            "",
+            f"{len(ind_rules)} conversations written by another model (Nova 2 Lite) from goal descriptions alone, without the "
+            "router's word lists, tool names or the template sentences: varied wording, abbreviations, typos, English and "
+            "French. They were written and committed before the three fixes and before any arm ran, each ran once per arm with "
+            "the writer's own messages, and the router was not changed afterwards. The writer sometimes drifted from its goal "
+            "(a status question where a refusal was wanted, a delivery problem inside a greeting); those "
+            f"{len(ind_rules) - len(clean(ind_rules))} were marked before the run and are also shown left out.",
+            "",
+            *HEADER,
+            arm_row("Rules only", ind_rules),
+            arm_row("Production chain", ind_chain),
+            arm_row("Rules only, writer drift left out", clean(ind_rules)),
+            arm_row("Production chain, writer drift left out", clean(ind_chain)),
+        ]
+        missed = [r for r in clean(ind_chain) if not r["goal_reached"]]
+        if missed:
+            lines += [
+                "",
+                "What the production chain got wrong on the independent set (not fixed: the router is frozen for this run):",
+                "",
+            ]
+            for r in missed:
+                first = r["transcript"][0]
+                why = (
+                    "refused a polite request because the message contains an action word"
+                    if any(t["refused"] for t in r["transcript"]) and r["kind"] != "refusal"
+                    else f"did not run {', '.join(r['missed_reads'])}"
+                    if r["missed_reads"]
+                    else "answered something else"
+                )
+                lines.append(
+                    f'- `{r["id"]}` ({r["kind"]}, {r["language"]}): "{first["message"][:90]}" - {why}.'
+                )
+        gap = sum(r["goal_reached"] for r in ind_chain) - sum(r["goal_reached"] for r in ind_rules)
+        lines += [
+            "",
+            f"The chain reaches {gap:+d} more goals than rules only here. With {len(ind_rules)} conversations the difference "
+            "between the two arms is small against its noise, and the held-out comparison above is the larger sample.",
+        ]
+    return lines
 
 
 def render():
@@ -72,6 +167,7 @@ def render():
         "correct refusals of a message that said approve or confirm), and now counts only refusals of a message with no action "
         "word in it. The saved turns are scored again by the current scorer each time this page is generated.",
     ]
+    lines += arms(held)
     misses = [r for r in held if not r["goal_reached"]]
     if misses:
         lines += ["", "Held-out conversations that did not reach their goal:", ""]
