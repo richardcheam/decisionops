@@ -60,9 +60,11 @@ back-and-forth. These rules come from problems seen in earlier sessions.
   get a frozen copy under `results/`.
 
 **Tests**
-- While developing, run focused tests only. Run the full suite once at the end of each
-  milestone, serially, with `uv run pytest` (known to pass). Use `-n auto` only after the
-  suite has been made xdist-safe; that is a tracked follow-up item.
+- While developing, run focused tests only. CI's `verify` job runs the full suite on every
+  pull request, so a part does not need a local full run first: run the focused tests for what
+  changed, push, and let CI be the full run. Run the full suite locally (serially, `uv run
+  pytest`) only for a milestone-sized change or to reproduce a CI failure. Use `-n auto` only
+  after the suite has been made xdist-safe; that is a tracked follow-up item.
 - When a test fails, rerun it alone (`--lf -p no:xdist`). A test that passes alone but
   fails in the full run is a test-isolation bug: fix it, never retry until it happens to
   pass. A flaky timing test gets a robust fix (generous setup time, deterministic waits).
