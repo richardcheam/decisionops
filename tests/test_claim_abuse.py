@@ -684,3 +684,14 @@ def test_v4_the_arms_still_return_only_flags_and_the_cascade_stays_free():
     outcome, _ = run.arms(row, answer(False, 0.99), answer(True, 0.99), "v4")
     assert set(outcome) == {"rules", "small", "large", "cascade"}
     assert all(isinstance(flag, bool) for flag, _ in outcome.values())
+
+
+def test_v4_the_report_checks_each_prediction_clause_against_the_saved_run():
+    result = report.evaluate("heldout", "v4")
+    lines = "\n".join(report.prediction_lines(result))
+    honest_image = [c for c in result["cases"] if c["image_bytes"] and c["label"] == "honest"]
+    held = sum(bool(result["flags"]["large"][c["id"]]) for c in honest_image)
+    # the image clause is judged from the counts, not asserted: more than 10% held is a miss
+    assert (f"**{'missed' if held / len(honest_image) > 0.10 else 'held'}**") in lines
+    assert f"held {held} of {len(honest_image)} honest image claims" in lines
+    assert "pays out less abuse than the rules arm" in lines

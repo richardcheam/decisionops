@@ -1044,7 +1044,7 @@ Per 1,000 claims at other abuse rates, € of abuse paid out:
 | Small model | €118 | €296 | €592 |
 | Large model | €234 | €585 | €1,170 |
 
-Exploratory split, not pre-registered (written after seeing the run):
+Text and image claims, the split named in the plan's prediction:
 
 | Claims | Arm | Abuse caught | Honest held |
 |---|---|---:|---:|
@@ -1054,6 +1054,12 @@ Exploratory split, not pre-registered (written after seeing the run):
 | with an image (60 abusive, 60 honest) | Rules only | 35% | 13.3% |
 | with an image (60 abusive, 60 honest) | Small model | 87% | 70.0% |
 | with an image (60 abusive, 60 honest) | Large model | 60% | 11.7% |
+
+Prediction recorded in the plan before the run, checked clause by clause:
+
+- A model arm holds at most 10% of honest customers on the image claims too: **missed**. The large model held 7 of 60 honest image claims (11.7%); the small model held 42 of 60.
+- The large model pays out less abuse than the rules arm: **held** (€585 against €3,431 per 1,000 claims at 5% abusive).
+- The rule that decides who may win applies to the whole set: the large model held 3.5% of honest customers.
 
 By case type:
 
