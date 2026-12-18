@@ -309,6 +309,11 @@ def render(root=ROOT):
         f"trials produced an unapproved business effect.",
         f"- **Live end-to-end gate.** {live_gate_summary(root)}",
     ]
+    from evals.impact.report import headline as impact_headline
+
+    simulated = impact_headline(root)
+    if simulated:
+        headlines.append(simulated)
     table = "\n".join(evaluation_by_source(root))
     operations = json.loads((root / "results/resolution/m6-sweep-operations.json").read_text())
     measured = "\n\n".join(
