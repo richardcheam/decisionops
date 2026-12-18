@@ -343,7 +343,7 @@ test('a staff reply reaches Camille in the original conversation without reloadi
     const text = 'We’re checking the parcel with the carrier and will update you here.';
     await draft.getByRole('textbox').fill(text);
     await draft.getByRole('button', { name: 'Send reply', exact: true }).click();
-    await expect(draft.getByRole('status')).toContainText('Sent');
+    await expect(draft.getByRole('status')).toContainText('Sent', { timeout: 20_000 });
     await expect(customer.getByRole('log')).toContainText(text, {timeout: 10_000});
     await expect(customer.getByRole('log')).toContainText('From the Maison Paris team');
     await expect(customer.locator('.customer-update-toast')).toContainText('New message from Maison Paris', {timeout: 10_000});

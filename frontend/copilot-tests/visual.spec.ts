@@ -33,7 +33,12 @@ async function say(page: Page, text: string) {
 // Element screenshots of tall cards would otherwise include the composer under the thread.
 // Set through the CSSOM: an injected <style> would itself break the CSP check.
 async function composer(page: Page, visible: boolean) {
-  await page.locator('.ws-compose').evaluate((el, show) => { (el as HTMLElement).style.visibility = show ? '' : 'hidden'; }, visible);
+  // A tall card must fit inside the thread: without the composer, the panel (a bottom sheet on a phone) takes the whole height.
+  await page.locator('.ws-compose').evaluate((el, show) => { (el as HTMLElement).style.display = show ? '' : 'none'; }, visible);
+  await page.locator('.ws-panel').evaluate((el, show) => {
+    const style = (el as HTMLElement).style;
+    style.height = show ? '' : '100vh'; style.top = show ? '' : '0'; style.borderRadius = show ? '' : '0';
+  }, visible);
 }
 
 async function checkLayout(page: Page) {
