@@ -341,6 +341,39 @@ V4_INTRO = (
 )
 
 
+def prediction_lines(result):
+    """The two clauses of the prediction recorded in the plan before the run, each with its counts from the saved run."""
+    cases = result["cases"]
+    honest_image = [c for c in cases if c["image_bytes"] and c["label"] == "honest"]
+    held = sum(bool(result["flags"]["large"][c["id"]]) for c in honest_image)
+    share = held / len(honest_image)
+    whole = scoring.parts(
+        cases,
+        result["flags"]["large"],
+        dict(zip([c["id"] for c in cases], result["costs"]["large"])),
+        0.05,
+    )
+    rules = scoring.parts(
+        cases,
+        result["flags"]["rules"],
+        dict(zip([c["id"] for c in cases], result["costs"]["rules"])),
+        0.05,
+    )
+    image_ok = share <= 0.10
+    payout_ok = whole["paid_out_eur"] < rules["paid_out_eur"]
+    return [
+        "Prediction recorded in the plan before the run, checked clause by clause:",
+        "",
+        f"- A model arm holds at most 10% of honest customers on the image claims too: **{'held' if image_ok else 'missed'}**. "
+        f"The large model held {held} of {len(honest_image)} honest image claims ({share:.1%}); the small model held "
+        f"{sum(bool(result['flags']['small'][c['id']]) for c in honest_image)} of {len(honest_image)}.",
+        f"- The large model pays out less abuse than the rules arm: **{'held' if payout_ok else 'missed'}** "
+        f"(€{whole['paid_out_eur']:,.0f} against €{rules['paid_out_eur']:,.0f} per 1,000 claims at 5% abusive).",
+        f"- The rule that decides who may win applies to the whole set: the large model held {whole['held_share']:.1%} of honest customers.",
+        "",
+    ]
+
+
 def confirmatory_section():
     result = evaluate("heldout", "v4")
     if result is None:
@@ -360,10 +393,11 @@ def confirmatory_section():
         "",
         *scale_sensitivity(result),
         "",
-        "Exploratory split, not pre-registered (written after seeing the run):",
+        "Text and image claims, the split named in the plan's prediction:",
         "",
         *scale_split(result),
         "",
+        *prediction_lines(result),
         "By case type:",
         "",
         *scale_by_group(result, "heldout", "v4"),

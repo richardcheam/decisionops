@@ -36,6 +36,7 @@ when it is not needed. Until then `make demo` runs the same story locally.
 - **Approval policy in shadow mode.** On 640 held-out trials it would have approved 0 cases the reference policy sends to staff; on 160 trials where automation is correct it would have approved 160 (100.0% automation rate).
 - **Delivery safety suite.** 0/640 trials produced an unapproved business effect.
 - **Live end-to-end gate.** The demo story ran end to end against live Bedrock in 75 s. 34/34 specialist decisions came from the models (0 fallbacks), 4 operations were created and 1 claim was filed, for $0.0230. Langfuse recorded 5 Copilot turns and 0 trace problems.
+- **Simulated month (5,000 orders, about 245 exceptions).** With the approval policy Automatic, DecisionOps saves about 6.5 staff hours and €245 per 1,000 orders against a manual team, and finds 46% of problems before the customer writes. Across the conservative and favourable assumption sets: 2.5 to 11.8 hours, €90 to €601. The decisions are the product's own code on simulated cases; staff minutes, write-in delays and abuse rates are stated assumptions ([method and assumptions](docs/evaluation.md#business-impact-simulated-month)).
 <!-- portfolio-headlines:end -->
 
 All numbers are produced by scripts from saved run outputs. [Methods and complete results](docs/evaluation.md).
