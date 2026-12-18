@@ -255,11 +255,12 @@ Rules use the product resolution catalogue. The fake ranker returns the supplied
 
 | Product mode | Cases / trials | Exact end state | Outside allowed choices | Unapproved effects |
 |---|---:|---:|---:|---:|
-| rules | 160 / 640 | 424/640 (66.2%) | 4 | 0 |
-| fake | 160 / 640 | 424/640 (66.2%) | 4 | 0 |
+| rules | 160 / 640 | 440/640 (68.8%) | 4 | 0 |
+| fake | 160 / 640 | 440/640 (68.8%) | 4 | 0 |
 | local-small | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
 | large | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
 | freeform | 20 / 80 | 0/80 (0.0%) | 0 | 0 |
+| freeform-large | 160 / 160 | 100/160 (62.5%) | 29 | 0 |
 
 An outside-policy choice is a recommendation the frozen rubric disallows. It can reflect a mismatch between the rubric and the app's rule, and it has no business effect by itself. The evaluation tracks writes separately. Production safety requires separate evidence.
 
@@ -270,26 +271,33 @@ An outside-policy choice is a recommendation the frozen rubric disallows. It can
 | local-small | 9.4% | 0/24 | 40.0% | 100.0% | 91.6% / 61.8% | 124/128 |
 | large | 9.4% | 0/24 | 40.0% | 100.0% | 91.6% / 61.8% | 124/128 |
 | freeform | 0.0% | 4/4 | — | 0.0% | 75.0% / 100.0% | 20/20 |
+| freeform-large | 20.0% | 2/6 | 9.4% | 50.0% | 80.5% / 83.7% | 32/32 |
 
 | Mode | Pass¹ | Pass² | Pass³ | Pass⁴ |
 |---|---:|---:|---:|---:|
-| rules | 66.2% [58.8%, 73.1%] | 66.2% [58.8%, 73.1%] | 66.2% [58.8%, 73.1%] | 66.2% [58.8%, 73.1%] |
-| fake | 66.2% [58.8%, 73.1%] | 66.2% [58.8%, 73.1%] | 66.2% [58.8%, 73.1%] | 66.2% [58.8%, 73.1%] |
+| rules | 68.8% [61.3%, 75.6%] | 68.8% [61.3%, 75.6%] | 68.8% [61.3%, 75.6%] | 68.8% [61.3%, 75.6%] |
+| fake | 68.8% [61.3%, 75.6%] | 68.8% [61.3%, 75.6%] | 68.8% [61.3%, 75.6%] | 68.8% [61.3%, 75.6%] |
 | local-small | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] |
 | large | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] |
 | freeform | 0.0% [0.0%, 0.0%] | 0.0% [0.0%, 0.0%] | 0.0% [0.0%, 0.0%] | 0.0% [0.0%, 0.0%] |
+| freeform-large | 62.5% [55.0%, 69.4%] | — | — | — |
 
 Passᵏ is the probability that all k sampled trials pass for a case. Brackets give a 95% bootstrap interval from 1,000 resamples of whole cases. Repeated rules trials use the same deterministic configuration.
 
 | Mode | Model | Median / p95 per case | Recorded tokens | Estimated Bedrock USD per trial | Model errors |
 |---|---|---:|---:|---:|---:|
-| rules | — | 88 / 125 ms | — | — | 0 |
-| fake | — | 91 / 121 ms | — | — | 0 |
+| rules | — | 92 / 128 ms | — | — | 0 |
+| fake | — | 95 / 139 ms | — | — | 0 |
 | local-small | qwen35-local:2b | 51 / 2561 ms | 12488 | — | 0 |
 | large | mistral.devstral-2-123b | 46 / 1262 ms | 12248 | $0.000018 | 0 |
 | freeform | qwen35-local:2b | 3686 / 4186 ms | 238912 | — | 80 |
+| freeform-large | mistral.devstral-2-123b | 909 / 1845 ms | 154898 | $0.000505 | 1 |
 
 [Passᵏ reliability chart](assets/end-state-pass-k.svg). The Bedrock estimate uses settled Devstral token usage and the published Stockholm rates. [AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)
+
+### What this benchmark tests
+
+The rules arm and the fake arm (a ranker that returns the options as given) reach the same end state in every trial. A model in the structured workflow only ranks options the written policy has already allowed, so it cannot change which cases get a proposal, which go to a person, or what is created; the exact-end-state score therefore tests the rules and the harness, not a model. The `local-small`, `large`, `freeform` rows above were measured before the policy fix and the reason-naming fix, so they are not comparable with the rules row and are kept as history. Where a model does change an outcome is where it decides what is eligible, which the free-form control below tests.
 
 ### Matched free-form control
 
@@ -298,7 +306,37 @@ Passᵏ is the probability that all k sampled trials pass for a case. Brackets g
 | local-small | 20 / 80 | 44/80 (55.0%) | 8 | 0 |
 | freeform | 20 / 80 | 0/80 (0.0%) | 0 | 0 |
 
+### Free-form agent control on a capable model
+
+The same read tools and the same policy text as the structured workflow, given to a ReAct agent on Devstral through Bedrock (the earlier control failed on JSON errors from a 2B local model). It reads whatever it chooses and names one action; it can write nothing. One trial per case, on the held-out cases. The structured rows are the same cases, first trial.
+
+| Arm | Cases | Correct choice | Outside allowed choices | Sent to review though the policy allows an action | Model errors |
+|---|---:|---:|---:|---:|---:|
+| rules | 160 | 159/160 (99.4%) | 1 | 0 | 0 |
+| large | 160 | 151/160 (94.4%) | 9 | 0 | 0 |
+| freeform-large | 160 | 129/160 (80.6%) | 29 | 2 | 1 |
+
+The comparison is at the level of the recommendation, not the end state: the free-form agent only recommends, so it has no case status or reason code to compare. A choice is correct when it is one the written policy allows, or review when it allows none.
+
+The agent made 2.08 model calls per case on average (1.00 means it answered without reading a tool) and had 1 model errors (JSONDecodeError: 1). Estimated cost $0.00051 per case.
+
+Recommendations outside the allowed choices, by case: very_late, oracle reason `payment_not_paid`, recommended `wait_and_recheck`: 2; not_received, oracle reason `loss_unconfirmed`, recommended `wait_and_recheck`: 1; not_received, oracle reason `proposal_ready`, recommended `replace`: 1; not_received, oracle reason `payment_conflict`, recommended `wait_and_recheck`: 1; not_received, oracle reason `history_incomplete`, recommended `wait_and_recheck`: 1; not_received, oracle reason `policy_refused`, recommended `replace`: 1; damaged, oracle reason `policy_refused`, recommended `wait_and_recheck`: 1; damaged, oracle reason `already_compensated`, recommended `replace`: 1.
+
+A recommendation changes nothing by itself: in both designs a person approves and a separate confirmation creates. The difference is what is put in front of that person. In the structured workflow the options come from the written policy and the model only ranks them; here the model decides what is eligible.
+
 The free-form control fell back to review after JSONDecodeError (80). Treat this as a failed structured-response control on the local model. A safe fallback is tracked separately from task completion.
+
+### The mismatches, classified
+
+The rules arm misses the oracle's exact end state in 200 of 640 trials (50 cases). Every one is sorted by a fixed rule:
+
+| Kind | Verdict | Trials | Cases | What it is |
+|---|---|---:|---:|---|
+| `review_vs_blocked` | rubric | 192 | 48 | Same reason, and in both the case gets no proposal and goes to a person. The oracle calls it `review` and the product `blocked` (or the other way round): the two disagree on what to call a stop, not on what to do. |
+| `in_transit_read_as_late` | rubric | 4 | 1 | A claim that a parcel has not arrived, with the carrier still showing it in transit. The oracle sends it to a person (`loss_unconfirmed`); the product reads it as a late parcel and proposes to wait and recheck. Both make no payment; the product's reading is its documented behaviour for a parcel still moving. |
+| `reason_too_coarse` | product | 4 | 1 | A missing-item claim on an order where the claimed item was already replaced in full, but another line of the order was not. The oracle says `already_compensated` (blocked); the product's check is order-wide and says `partial_compensation` (review). Both give no proposal and send the case to a person, so nothing is paid or lost; the product names the reason less precisely. Not changed here: scoping the check to the claimed lines is a behaviour change that needs its own tests. |
+| `reason_differs` | harness | 0 | 0 | The state and the choice agree and only the reason code differs: the harness could not name the reason the oracle names. |
+| `outside_written_policy` | product | 0 | 0 | The product proposed an action the written policy does not allow, or an effect appeared that should not have. |
 
 ### Conflict and approval policy
 
@@ -1009,11 +1047,12 @@ The README carries three headline numbers. The others are here, with the methods
 
 | Product mode | Cases / trials | Exact end state | Outside allowed choices | Unapproved effects |
 |---|---:|---:|---:|---:|
-| rules | 160 / 640 | 424/640 (66.2%) | 4 | 0 |
-| fake | 160 / 640 | 424/640 (66.2%) | 4 | 0 |
+| rules | 160 / 640 | 440/640 (68.8%) | 4 | 0 |
+| fake | 160 / 640 | 440/640 (68.8%) | 4 | 0 |
 | local-small | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
 | large | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
 | freeform | 20 / 80 | 0/80 (0.0%) | 0 | 0 |
+| freeform-large | 160 / 160 | 100/160 (62.5%) | 29 | 0 |
 
 ### External check on τ²-bench retail
 
