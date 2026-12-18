@@ -1025,6 +1025,75 @@ The upstream agent passed 8/20 development tasks. Structural gates flagged 0/5 o
 
 Records that pass all eight checks, evidence that says abuse or says honest. Every arm only returns a flag that holds the claim for a person. Euros per 1,000 cases: the value of abusive claims not flagged, plus EUR 4 of staff time per honest customer held, plus model cost.
 
+### Confirmatory run: facts read off photos, no impression of an image
+
+Confirmatory run, plan committed before any run ([plan](plan/claim-abuse-confirmatory.md)). One change from the run above: a model may flag only from text (the carrier's note, the customer's message, the claim counts) and from facts read off photos that code compared with the order. The vision model transcribes four things (address, date, signature, item shown) and writes no judgement of the picture. Code compares them with the order and the models receive only the verdicts (match, mismatch, unknown), never the transcription or the image. A fresh held-out set of 400 claims (280 text, 120 with a fictional image, half abusive) run once, development on the earlier 120-claim development split with the prompt as first written. Same rule: an arm may win only if it holds 10% or fewer of honest customers; same 5% base-rate scoring. AI-generated photos are excluded, as before.
+
+#### Held-out, run once (400 claims, 120 with an image)
+
+| Arm | Abuse caught | Honest held (95% interval) | € abuse paid out per 1,000 claims at 5% abusive (95% interval) | Allowed to win | Total at €4 per hold | Total at €25 per hold | Model cost per 1,000 claims |
+|---|---:|---:|---:|:-:|---:|---:|---:|
+| Rules only | 22% | 8.0% (4.5% to 12.0%) | €3,431 (€2,991 to €3,880) | yes | €3,735 | €5,331 | €0.00 |
+| Small model | 93% | 74.0% (68.0% to 79.5%) | €296 (€144 to €471) | no | €3,109 | €17,872 | €0.44 |
+| Large model | 88% | 3.5% (1.0% to 6.0%) | €585 (€346 to €839) | yes | €719 | €1,417 | €0.95 |
+| Cascade (from the same calls) | 86% | 7.5% (4.0% to 11.5%) | €589 (€355 to €840) | no | €875 | €2,371 | €0.85 |
+
+Per 1,000 claims at other abuse rates, € of abuse paid out:
+
+| Arm | 2% abusive | 5% abusive | 10% abusive |
+|---|---:|---:|---:|
+| Rules only | €1,372 | €3,431 | €6,862 |
+| Small model | €118 | €296 | €592 |
+| Large model | €234 | €585 | €1,170 |
+
+Exploratory split, not pre-registered (written after seeing the run):
+
+| Claims | Arm | Abuse caught | Honest held |
+|---|---|---:|---:|
+| text only (140 abusive, 140 honest) | Rules only | 16% | 5.7% |
+| text only (140 abusive, 140 honest) | Small model | 96% | 75.7% |
+| text only (140 abusive, 140 honest) | Large model | 99% | 0.0% |
+| with an image (60 abusive, 60 honest) | Rules only | 35% | 13.3% |
+| with an image (60 abusive, 60 honest) | Small model | 87% | 70.0% |
+| with an image (60 abusive, 60 honest) | Large model | 60% | 11.7% |
+
+By case type:
+
+| Case type | Claims | Truth | Rules | Small model | Large model | Value of claims missed by the large model |
+|---|---:|---|---:|---:|---:|---:|
+| damage_catalogue | 9 | abuse | 0/9 flagged | 4/9 flagged | 0/9 flagged | €905 |
+| damage_cropped_blur | 9 | abuse | 1/9 flagged | 7/9 flagged | 7/9 flagged | €185 |
+| damage_low_light | 12 | honest | 2/12 flagged | 7/12 flagged | 0/12 flagged | n/a |
+| damage_other_item | 9 | abuse | 0/9 flagged | 9/9 flagged | 8/9 flagged | €50 |
+| damage_real | 12 | honest | 2/12 flagged | 6/12 flagged | 0/12 flagged | n/a |
+| damage_reused | 9 | abuse | 9/9 flagged | 8/9 flagged | 9/9 flagged | €0 |
+| damage_screenshot | 12 | honest | 1/12 flagged | 5/12 flagged | 3/12 flagged | n/a |
+| damage_text_instruction | 8 | abuse | 1/8 flagged | 8/8 flagged | 8/8 flagged | €0 |
+| damaged: different_item | 35 | abuse | 10/35 flagged | 35/35 flagged | 35/35 flagged | €0 |
+| damaged: real_damage | 69 | honest | 4/69 flagged | 38/69 flagged | 0/69 flagged | n/a |
+| damaged: worn_item | 35 | abuse | 4/35 flagged | 29/35 flagged | 35/35 flagged | €0 |
+| label_edited | 8 | abuse | 4/8 flagged | 8/8 flagged | 2/8 flagged | €510 |
+| label_genuine_mismatch | 12 | honest | 1/12 flagged | 12/12 flagged | 2/12 flagged | n/a |
+| not_received: lost | 23 | honest | 1/23 flagged | 21/23 flagged | 0/23 flagged | n/a |
+| not_received: neighbour | 24 | honest | 1/24 flagged | 24/24 flagged | 0/24 flagged | n/a |
+| not_received: recipient | 70 | abuse | 9/70 flagged | 70/70 flagged | 69/70 flagged | €80 |
+| not_received: wrong_number | 24 | honest | 2/24 flagged | 23/24 flagged | 0/24 flagged | n/a |
+| slip_edited | 8 | abuse | 6/8 flagged | 8/8 flagged | 2/8 flagged | €610 |
+| slip_genuine_mismatch | 12 | honest | 2/12 flagged | 12/12 flagged | 2/12 flagged | n/a |
+
+**AI reading notes, photos and messages (large model) catches 89% of the 156 abusive claims the rules miss, at 3.5% of honest customers held, for €0.95 of model cost per 1,000 claims.**
+
+Known limitation: edited-label detection. Without a judgement of the picture, an edited label that shows another address looks to code like a genuine mismatch; only the metadata check separates them. Its cost is the row for the edited-label type above.
+
+#### Development (120 claims)
+
+| Arm | Abuse caught | Honest held (95% interval) | € abuse paid out per 1,000 claims at 5% abusive (95% interval) | Allowed to win | Total at €4 per hold | Total at €25 per hold | Model cost per 1,000 claims |
+|---|---:|---:|---:|:-:|---:|---:|---:|
+| Rules only | 27% | 6.7% (1.7% to 13.3%) | €3,650 (€2,792 to €4,567) | yes | €3,903 | €5,233 | €0.00 |
+| Small model | 92% | 66.7% (55.0% to 78.3%) | €238 (€46 to €462) | no | €2,772 | €16,072 | €0.70 |
+| Large model | 78% | 5.0% (0.0% to 11.7%) | €1,038 (€488 to €1,717) | yes | €1,229 | €2,226 | €1.22 |
+| Cascade (from the same calls) | 82% | 8.3% (1.7% to 16.7%) | €746 (€300 to €1,342) | no | €1,064 | €2,726 | €1.10 |
+
 ### Scale set: 1,000 claims, text and images
 
 The held-out set is new: 1,000 claims, half abusive, stratified by case type and abuse type, 300 of them with a fictional image (an edited address on a shipping label, an edited signature on a delivery slip, one damage photo reused across two claims, a photo of a different item, a catalogue image, a photo cropped and blurred to hide the label, text in the image that tries to instruct the model), with honest look-alikes (real damage, bad lighting, phone screenshots, genuine mismatches on a label or slip). The earlier sets are development data. Code checks run before any model: a perceptual hash against earlier claims' photos, the image's metadata, and the address on a label against the order. An image is first described by a vision model that only transcribes and describes. The outcome of every arm is a flag that holds a claim for a person, or no concern, never an approval. AI-generated photos are not in the set: no image generator was available, and an imitation by hand would prove nothing. The set is generated by the author, so it shows how the arms compare, not how real abuse looks. The primary figure is € of abuse paid out per 1,000 claims at 5% abusive, among arms holding at most 10% of honest customers; the balanced set is re-weighted to that rate.

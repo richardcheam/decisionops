@@ -3,7 +3,7 @@
 import json
 
 from evals.abuse.generate import ROOT
-from evals.abuse.run import DESIGNS, arms, with_reading
+from evals.abuse.run import DESIGNS, arms, with_facts, with_reading
 from evals.abuse import score as scoring
 from evals.abuse.score import HOLD_COST_EUR, reweighted, score
 
@@ -38,6 +38,8 @@ def evaluate(split, design="v1"):
     for case in cases:
         if design == "v3":
             with_reading(case, saved[case["id"]])
+        elif design == "v4":
+            with_facts(case, saved[case["id"]])
         answers = saved[case["id"]]["calls"]
         models = {role: answer["model"] for role, answer in answers.items()}
         outcome, escalate = arms(case, answers["small"], answers["large"], design)
@@ -154,9 +156,9 @@ def design_section(name, title, intro, hypothesis_note=""):
     return lines
 
 
-def groups(split):
+def groups(split, design="v3"):
     """Hidden-fact group of each case, for reporting only: an image family, or a claim type with its story."""
-    path = ROOT / "data/commerce/claim-abuse-v3" / f"{split}-labels.jsonl"
+    path = ROOT / f"data/commerce/claim-abuse-{design}" / f"{split}-labels.jsonl"
     out = {}
     for line in path.read_text().splitlines():
         row = json.loads(line)
@@ -209,8 +211,8 @@ def scale_sensitivity(result):
     return lines
 
 
-def scale_by_group(result, split):
-    names = groups(split)
+def scale_by_group(result, split, design="v3"):
+    names = groups(split, design)
     rows = result["cases"]
     lines = [
         "| Case type | Claims | Truth | Rules | Small model | Large model | Value of claims missed by the large model |",
@@ -328,6 +330,62 @@ def scale_section():
     ]
 
 
+V4_INTRO = (
+    "Confirmatory run, plan committed before any run ([plan](plan/claim-abuse-confirmatory.md)). One change from the run above: a model "
+    "may flag only from text (the carrier's note, the customer's message, the claim counts) and from facts read off photos that code "
+    "compared with the order. The vision model transcribes four things (address, date, signature, item shown) and writes no judgement "
+    "of the picture. Code compares them with the order and the models receive only the verdicts (match, mismatch, unknown), never the "
+    "transcription or the image. A fresh held-out set of 400 claims (280 text, 120 with a fictional image, half abusive) run once, "
+    "development on the earlier 120-claim development split with the prompt as first written. Same rule: an arm may win only if it holds "
+    "10% or fewer of honest customers; same 5% base-rate scoring. AI-generated photos are excluded, as before."
+)
+
+
+def confirmatory_section():
+    result = evaluate("heldout", "v4")
+    if result is None:
+        return []
+    dev = evaluate("dev", "v4")
+    sentence = headline(result)
+    parts = [
+        "### Confirmatory run: facts read off photos, no impression of an image",
+        "",
+        V4_INTRO,
+        "",
+        f"#### Held-out, run once ({len(result['cases'])} claims, {sum(1 for c in result['cases'] if c['image_bytes'])} with an image)",
+        "",
+        *scale_table(result),
+        "",
+        "Per 1,000 claims at other abuse rates, € of abuse paid out:",
+        "",
+        *scale_sensitivity(result),
+        "",
+        "Exploratory split, not pre-registered (written after seeing the run):",
+        "",
+        *scale_split(result),
+        "",
+        "By case type:",
+        "",
+        *scale_by_group(result, "heldout", "v4"),
+        "",
+        f"**{sentence}**"
+        if sentence
+        else "**No model arm held 10% or fewer of the honest customers, so none may win.**",
+        "",
+        "Known limitation: edited-label detection. Without a judgement of the picture, an edited label that shows another address looks "
+        "to code like a genuine mismatch; only the metadata check separates them. Its cost is the row for the edited-label type above.",
+        "",
+    ]
+    if dev is not None:
+        parts += [
+            f"#### Development ({len(dev['cases'])} claims)",
+            "",
+            *scale_table(dev),
+            "",
+        ]
+    return parts
+
+
 V1_INTRO = (
     "First design, now treated as development. Records pass all eight checks; the abuse signals sit in structured fields "
     "(signature name, house number, claim counts), which a rules arm reads for free. 120 generated cases, 60 and 60, half abusive. "
@@ -345,6 +403,7 @@ V2_INTRO = (
 
 def render():
     v3 = scale_section()
+    v4 = confirmatory_section()
     v2 = design_section("v2", "Redesigned set (unstructured signals)", V2_INTRO)
     v1 = design_section("v1", "First design (now development)", V1_INTRO)
     if not v1 and not v2:
@@ -356,6 +415,7 @@ def render():
         f"claim for a person. Euros per 1,000 cases: the value of abusive claims not flagged, plus EUR {HOLD_COST_EUR:.0f} of staff "
         "time per honest customer held, plus model cost.",
         "",
+        *v4,
         *v3,
         *v2,
         *v1,
