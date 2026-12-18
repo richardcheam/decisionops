@@ -116,8 +116,8 @@ export function CasePane({ request, row, view, error, retry, changes, refresh, a
             : <Decision evidence={evidence} investigation={investigation} row={row} ask={ask} />}
         </div>
       </>}
-      {view.drafts.length > 0 && <div className="ws-drafts">
-        {view.drafts.map(draft => <div key={draft.kind + draft.content_hash} className="ws-draft">
+      {(view.drafts ?? []).length > 0 && <div className="ws-drafts">
+        {(view.drafts ?? []).map(draft => <div key={draft.kind + draft.content_hash} className="ws-draft">
           <p className="ws-eyebrow">{draft.kind === "carrier_claim" ? "Carrier claim" : "Customer reply"}
             <Tag tone="green">{draft.source === "fixed template" || draft.kind === "carrier_claim" ? "Built by code from the case's records" : "Draft"}</Tag></p>
           <Draft card={draft} request={request} /></div>)}
