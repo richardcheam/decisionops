@@ -16,7 +16,7 @@ def read(name):
         return []
     specs = {
         spec["id"]: spec
-        for split in ("dev", "heldout", "independent")
+        for split in ("dev", "heldout", "independent", "independent2")
         for spec in suite.load(split)
     }
     rows = [json.loads(line) for line in path.read_text().splitlines() if line]

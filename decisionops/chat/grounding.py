@@ -27,6 +27,16 @@ DROP_KEYS = {
     "approved_at",
     "approved_by",
     "citation_text",
+    # internal ids: a person is never shown one ("CASE-…"); the card's buttons carry them, the wording does not
+    "case_id",
+    "case_ids",
+    "shipment_id",
+    "order_id",
+    "parcel_id",
+    "customer_id",
+    "conversation_id",
+    "store_id",
+    "key_id",
 }
 UNTRUSTED_MARKERS = ("untrusted_customer_text", "untrusted")
 
@@ -102,6 +112,7 @@ CURRENCY = {"eur": "EUR", "€": "EUR", "euro": "EUR", "euros": "EUR", "usd": "U
 ORDER = re.compile(r"\bFR-?\s?(\d{4,6})\b", re.I)
 BARE_ORDER = re.compile(r"(?<![\d.,€$])(\d{5})(?![\d.,])")
 CASE = re.compile(r"\bCASE-[0-9a-f]{6,}\b", re.I)
+LONG_HEX = re.compile(r"\b[0-9a-f]{16,}\b", re.I)
 CLAUSE = re.compile(r"§\s*(\d+(?:\.\d+)*)")
 ISO_DATE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2})?)?")
 WORD_DATE = re.compile(
@@ -268,8 +279,12 @@ def verify(reply, sheet):
             problems.append(f"order FR-{m.group(1)}")
     for m in CASE.finditer(text):
         take(m)
-        if m.group(0).lower() not in allowed.cases:
-            problems.append(f"case {m.group(0)}")
+        problems.append(
+            f"case id {m.group(0)}"
+        )  # an internal id is never part of a reply, even one the sheet holds
+    for m in LONG_HEX.finditer(text):
+        take(m)
+        problems.append("internal id")
     for m in CLAUSE.finditer(text):
         take(m)
         if m.group(1) not in allowed.clauses:

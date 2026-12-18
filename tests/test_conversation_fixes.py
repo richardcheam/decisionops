@@ -10,6 +10,19 @@ from decisionops.chat import guide, intent
 DATABASE = os.environ.get("COMMERCE_TEST_DATABASE_URL")
 
 
+def planner(plans):
+    """A fake planning model: the plan for each message; any other model call fails, so replies use the fixed wording."""
+    from decisionops.chat.planner import CHOICE_PROMPT
+
+    def extract(instruction, payload, schema, **limits):
+        if instruction == CHOICE_PROMPT and payload["message"] in plans:
+            return plans[payload["message"]]
+        raise RuntimeError("no other model call in this test")
+
+    return extract
+
+
+@pytest.mark.skipif(not DATABASE, reason="needs the test database")
 @pytest.mark.parametrize(
     "text",
     [
@@ -18,11 +31,16 @@ DATABASE = os.environ.get("COMMERCE_TEST_DATABASE_URL")
         "Alors vous pouvez traiter les colis perdus ?",
     ],
 )
-def test_a_question_about_what_the_assistant_can_do_gets_the_capabilities_card_not_a_batch_offer(
+def test_a_question_about_what_the_assistant_can_do_is_the_planners_choice_and_shows_the_fixed_card(
     text,
 ):
-    found = guide.recognise(text)
-    assert found is not None and found.kind == "capabilities"
+    from evals.copilot.session import session
+
+    plans = {text: {"tools": [], "help": "capabilities"}}
+    with session(DATABASE, extract=planner(plans)) as (Conversation, _engine):
+        reply = Conversation().say(text)
+    assert reply["guide"] == "capabilities" and reply["tools"] == []
+    assert [c["type"] for c in reply["cards"]] == ["capabilities"]
 
 
 @pytest.mark.parametrize(
@@ -47,18 +65,6 @@ def test_replies_from_customers_in_french_means_the_drafts_even_when_a_model_pro
     ] == ["get_case_evidence"]
     # the rules alone reach the same answer
     assert intent.classify(asked).tools[0] == "draft_customer_reply"
-
-
-def planner(plans):
-    """A fake planning model: the plan for each message; any other model call fails, so replies use the fixed wording."""
-    from decisionops.chat.planner import CHOICE_PROMPT
-
-    def extract(instruction, payload, schema, **limits):
-        if instruction == CHOICE_PROMPT and payload["message"] in plans:
-            return plans[payload["message"]]
-        raise RuntimeError("no other model call in this test")
-
-    return extract
 
 
 @pytest.mark.skipif(not DATABASE, reason="needs the test database")
@@ -92,3 +98,28 @@ def test_a_read_question_without_an_order_is_about_the_case_in_focus_and_never_s
         assert "Investigate" in (
             asked.get("text") or ""
         )  # an offer: the person says Investigate or presses Start
+
+
+@pytest.mark.skipif(not DATABASE, reason="needs the test database")
+def test_an_ordinal_in_the_same_message_as_the_queue_means_that_turns_queue_and_a_bare_model_proposal_is_an_offer():
+    from evals.copilot.session import session
+
+    both = "show the queue and investigate the second one"
+    vague = "could you do an audit on FR-10502 please"
+    plans = {
+        both: {"tools": [{"tool": "get_attention_summary"}, {"tool": "investigate_case"}]},
+        vague: {"tools": [{"tool": "investigate_case"}], "targets": ["FR-10502"]},
+    }
+    with session(DATABASE, extract=planner(plans)) as (Conversation, _engine):
+        reply = Conversation().say(both)
+        queue = next(c for c in reply["cards"] if c["type"] == "attention")
+        second = queue["cases"][1]["order"]
+        investigation = [c for c in reply["cards"] if c["type"] == "investigation"]
+        assert investigation and investigation[0]["order"] == second
+        assert "investigate_case" in reply["tools"]
+        # no start cue in the words: the validated order is offered with a Start button, nothing starts
+        offer = Conversation().say(vague)
+        assert not any(c.get("status") in ("running", "queued") for c in offer["cards"])
+        assert (
+            "investigate_case" not in offer["tools"]
+        )  # shown its evidence instead; the person decides to start

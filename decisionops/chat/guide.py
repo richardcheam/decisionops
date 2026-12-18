@@ -41,10 +41,7 @@ CAPABILITIES = re.compile(
     r"how does this work|how do you work|what is this|what can this do|what are your abilities|"
     r"que peux tu faire(?: pour moi)?|que sais tu faire|comment ca marche|a quoi sers tu|"
     r"qui es tu|que fais tu|tu peux faire quoi|comment tu peux m aider|"
-    r"que pouvez vous faire(?: pour moi)?|comment pouvez vous m aider|"
-    # "so you can handle lost-parcel cases?" asks what the assistant is able to do. It is not an order to do it
-    r"(?:so |alors )?(?:you|u) can (?:handle|deal with|manage|process|take care of|help with|do)\b[\w\s]{0,80}|"
-    r"(?:alors )?vous pouvez (?:gerer|traiter|vous occuper de|m aider avec)\b[\w\s]{0,80})$"
+    r"que pouvez vous faire(?: pour moi)?|comment pouvez vous m aider)$"
 )
 
 # (topic, pattern). The words must be about the product itself; a clause question
@@ -99,8 +96,26 @@ class Guide:
     french: bool = False
 
 
-def recognise(text):
-    """What the guide should answer for this message, or None to leave it to the router."""
+TOPIC_NAMES = tuple(name for name, _ in TOPICS)
+HELP_CHOICES = ("capabilities", *TOPIC_NAMES)
+
+
+def from_choice(choice, text):
+    """The guide answer a planner's `help` choice names, or None. The model only picks the subject: the words shown are fixed."""
+    folded = intent.fold(text)
+    french = intent.is_french(folded) or (folded.split() or [""])[0] in FRENCH_START
+    if choice == "capabilities":
+        return Guide("capabilities", None, french)
+    if choice in TOPIC_NAMES:
+        return Guide("topic", choice, french)
+    return None
+
+
+def recognise(text, *, social_only=False):
+    """What the guide should answer for this message, or None to leave it to the router.
+
+    `social_only`: only the anchored phrases (greetings, thanks, acknowledgements, goodbyes, the exact "what can you do").
+    The product-help topics are found by the planner when there is a model, and by these patterns only when there is not."""
     folded = intent.fold(text)
     stripped = re.sub(r"[!?.,;:]+", " ", folded)
     stripped = " ".join(stripped.split())
@@ -115,7 +130,7 @@ def recognise(text):
             return Guide(kind, None, french or stripped.split()[0] in FRENCH_START)
     if CAPABILITIES.match(stripped):
         return Guide("capabilities", None, french or stripped.split()[0] in FRENCH_START)
-    if IMPERATIVE.match(stripped):
+    if social_only or IMPERATIVE.match(stripped):
         return None
     for topic, pattern in TOPICS:
         if re.search(pattern, folded) and HELP_FORM.search(folded):

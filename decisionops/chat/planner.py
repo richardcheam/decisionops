@@ -69,6 +69,16 @@ class Plan(BaseModel):
     # Order numbers the request is about: named in the message, or one of the orders on screen
     # ("the other two"). Code validates each one; a model never starts anything with them.
     targets: list[str] = Field(default_factory=list, max_length=MAX_TARGETS)
+    # The subject of a question about the product itself ("what can you do", "do you know about agent keys"). The model
+    # only names the subject; the answer is fixed text written by us (decisionops/chat/guide.py).
+    help: str | None = None
+
+    @field_validator("help")
+    @classmethod
+    def _help_subject(cls, value):
+        from decisionops.chat.guide import HELP_CHOICES
+
+        return value if value in HELP_CHOICES else None
 
     @model_validator(mode="before")
     @classmethod
@@ -98,7 +108,9 @@ CHOICE_PROMPT = (
     "similar simple cases together. explain_conflict: only why one order's delivery records disagree or why a case is flagged as different (not policy questions). "
     " draft_customer_reply: reply to customers. draft_carrier_claim: "
     "file or draft a carrier claim. For greetings or unrelated requests return an empty "
-    "list. Also return targets: the order numbers the request is about, written like FR-10501, "
+    "list. help: set it (and return no tools) only when the person asks about this product itself, not about a case or a "
+    "store policy: capabilities (what you can do, or whether you can handle some kind of case), approval_links, "
+    "agent_keys, approval_policy, webhooks, integrations, shop_adapter; otherwise null. Also return targets: the order numbers the request is about, written like FR-10501, "
     'at most three: those the message names, or, when it points at orders on screen ("the other '
     'two", "those"), those from orders_on_screen; an empty list if none. The context holds the '
     "staff's last messages and the orders on screen; use it only to understand the request. "
@@ -150,7 +162,7 @@ def plan_turn(
     selected=False,
     context=None,
 ):
-    """Return (tool names, how chosen, elapsed ms, whether the words start work, validated targets).
+    """Return (tool names, how chosen, elapsed ms, whether the words start work, validated targets, help subject).
 
     A model proposes tools and order numbers from the message and the context (the staff's last messages
     and the orders on screen); `intent.decide` and `valid_targets` (code) validate them.
@@ -158,7 +170,7 @@ def plan_turn(
     started = monotonic()
     if classify(text).refuse:
         # Asking the assistant to approve, confirm, send or override its rules: no model, no tool.
-        return [], "refused", 0, False, []
+        return [], "refused", 0, False, [], None
     if extract is not None:
         from decisionops.agents.observability import (
             current_turn,
@@ -184,6 +196,9 @@ def plan_turn(
                 )
             on_screen = (context or {}).get("orders_on_screen") or ()
             targets = valid_targets(text, plan.targets, on_screen)
+            if plan.help and not plan.tools:
+                # A question about the product itself: the planner names the subject, the guide shows the fixed text.
+                return [], "model", round((monotonic() - started) * 1000), False, [], plan.help
             names, start, how = decide(
                 text,
                 [choice.tool for choice in plan.tools],
@@ -191,11 +206,18 @@ def plan_turn(
                 has_target=has_target,
                 selected=selected,
             )
-            return names, how, round((monotonic() - started) * 1000), start, targets
+            return (
+                names,
+                how,
+                round((monotonic() - started) * 1000),
+                start,
+                targets,
+                plan.help if not plan.tools else None,
+            )
         except Exception:
             pass
     names, start, _ = decide(text, has_target=has_target, selected=selected)
-    return names, "rules", round((monotonic() - started) * 1000), start, []
+    return names, "rules", round((monotonic() - started) * 1000), start, [], None
 
 
 class NextRead(BaseModel):

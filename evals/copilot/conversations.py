@@ -261,7 +261,9 @@ def chain_models(cap):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--split", choices=("dev", "heldout", "independent", "all"), default="dev")
+    parser.add_argument(
+        "--split", choices=("dev", "heldout", "independent", "independent2", "all"), default="dev"
+    )
     parser.add_argument("--user", choices=("scripted", "model", "replay"), default="scripted")
     parser.add_argument("--replay", type=Path, help="a saved run whose staff messages are replayed")
     parser.add_argument(

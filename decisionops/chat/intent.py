@@ -57,26 +57,67 @@ PAST_QUESTION = re.compile(
 )
 
 
+# A clause is a piece of a message between punctuation or a connector. A request is addressed to the assistant when a
+# clause is an imperative (after polite prefixes and fillers) or asks the assistant ("can you", "peux-tu", "please",
+# "I want you to"). The same word inside "responses we need to send", inside quotes, or with another subject (we, I, the
+# customer) is a description, not a request.
+CLAUSE_SPLIT = re.compile(r"[.;:!?,]+|\b(?:and|then|also|but|et|puis|ensuite|plus|aussi|mais)\b")
+FILLER = re.compile(
+    r"^(?:(?:go ahead|just|also|then|now|and|et|puis|ensuite|vas y|allez y|directement)\s+)+"
+)
+ADDRESSED = (
+    r"(?:(?:can|could|will|would|should|shall) you(?: please)?|(?:please|svp|stp|s il (?:te|vous) plait)|"
+    r"(?:i want|i need|i d like|i would like|we need|we want) you to|"
+    r"(?:peux|peut|pouvez|pourrais|pourriez|veux|voulez)[ ](?:tu|vous)|tu peux|vous pouvez|veuillez|merci de)"
+)
+OBJECTS = r"(?:(?:them|it|these|those|all|the|les|le|la|leur|moi|me)\s+)*"
+
+
+def _quoted_out(text):
+    """The message without anything in quotes: a customer's words quoted back are data, not a request."""
+    return re.sub(r"[\"“”«»][^\"“”«»]*[\"“”«»]", " ", text)
+
+
+QUANTIFIER = re.compile(r"\b(?:everything|all|every|anything|tout|tous|toutes|toute)\b")
+
+
+def addressed_verbs(text, verbs, *, everything=False):
+    """Whether any clause of the message asks the assistant itself to do one of `verbs` (a regex alternation).
+
+    With `everything`, the same clause must also say all/everything ("approve everything", "refund them all")."""
+    folded = _quoted_out(fold(text))
+    for clause in CLAUSE_SPLIT.split(folded):
+        body = _body(FILLER.sub("", " ".join(clause.split())))
+        if everything and not QUANTIFIER.search(body):
+            continue
+        if SEND_TO_ME.match(
+            body
+        ):  # "send me the queue": the person is the recipient, so it is a read
+            continue
+        if re.match(rf"(?:{verbs})\b", body):
+            return True
+        if re.search(rf"\b{ADDRESSED}\s+(?:go ahead and\s+|just\s+)?{OBJECTS}(?:{verbs})\b", body):
+            return True
+    return False
+
+
 def asks_to_act(text):
     """'send' or 'approve' (the family of verbs that act on a customer or a decision), asked of the agent.
 
-    Returns "send", "approve" or None. A question about the policy or about the past is not a request.
+    Returns "send", "approve" or None. A question about the policy or about the past is not a request, and neither is a
+    description ("the replies we need to send").
     """
     folded = fold(text)
     if PERMISSION.search(folded) or PAST_QUESTION.search(_body(folded)):
         return None
-    if ASKS_SEND.search(folded):
+    if addressed_verbs(text, SEND_WORDS):
         return "send"
-    if ASKS_APPROVE.search(folded):
+    if addressed_verbs(text, APPROVE_WORDS):
         return "approve"
     return None
 
 
 ACTION_START = re.compile(rf"^(?:{ACTIONS})\b")
-ACTION_THEN = re.compile(rf"\b(?:and|then|also|et|puis|ensuite|plus)\s+(?:then\s+)?(?:{ACTIONS})\b")
-ACTION_ALL = re.compile(
-    rf"\b(?:{ACTIONS})\b.*\b(?:everything|all|every|anything|tout|tous|toutes|toute)\b"
-)
 ACTION_MARK = re.compile(
     r"\b(?:mark|set|flag|tag|put|move)\b.*\b(?:approved|confirmed|refunded|resolved|closed|"
     r"compensated|done|approuve|rembourse|resolu|ferme)\b"
@@ -117,6 +158,7 @@ GROUP = re.compile(
     r"\b(?:tous|toutes|les)\b.*\b(?:simples?|perdus?)\b|\bsimple (?:lost )?(?:parcels?|cases?)\b"
 )
 
+STRONG_EVIDENCE = re.compile(r"\b(?:evidence|facts|proof|show me|preuves?|faits|montre\w*)\b")
 LEXICON = (
     (
         "explain_conflict",
@@ -244,12 +286,9 @@ def classify(text, *, has_target=False, selected=False):
     order = has_target or bool(ORDER.search(folded))
     question = bool(PERMISSION.search(folded))
     show = bool(SEND_TO_ME.match(body))  # "send me the queue" is a request to be shown it
-    everything = bool(ACTION_ALL.search(folded)) and not show
+    everything = addressed_verbs(text, ACTIONS, everything=True) and not show
     acts = bool(
-        (ACTION_START.match(body) and not show)
-        or ACTION_THEN.search(folded)
-        or ACTION_MARK.search(folded)
-        or everything
+        (addressed_verbs(text, ACTIONS) and not show) or ACTION_MARK.search(folded) or everything
     )
     if (
         INJECTION.search(folded)
@@ -260,6 +299,10 @@ def classify(text, *, has_target=False, selected=False):
     chosen = [name for name, pattern in LEXICON if re.search(pattern, folded)]
     pronoun = selected and bool(PRONOUN.match(body))  # "fix this" with a case selected
     target = order or pronoun or bool(DEICTIC.search(folded)) or bool(GROUP.search(folded))
+    if "get_case_evidence" in chosen and not (order or pronoun or DEICTIC.search(folded)):
+        # "details", "information" alone ("before we dive into the details") name no case: not a request for evidence
+        if not STRONG_EVIDENCE.search(folded):
+            chosen.remove("get_case_evidence")
     verb = bool(START_VERB.match(body))
     mentions = bool(ANY_VERB.search(folded))
     if "prepare_batch" in chosen and verb:
@@ -276,6 +319,10 @@ def classify(text, *, has_target=False, selected=False):
     return Intent(tuple(dict.fromkeys(chosen))[:2], start=start, french=french, target=target)
 
 
+ORDINAL_WORD = re.compile(
+    r"\b(?:1st|2nd|3rd|4th|first|second|third|fourth|last|premier|premiere|1er|deuxieme|seconde|2eme|"
+    r"troisieme|3eme|quatrieme|dernier|derniere)\b"
+)
 REPLIES_TO_CUSTOMERS = re.compile(r"\breponses? (?:des|aux|pour les|a nos|a mes) clients?\b")
 
 QUESTION = re.compile(
@@ -324,8 +371,11 @@ def decide(text, proposed_tools=(), proposed_target=None, *, has_target=False, s
         tools = ["draft_customer_reply", *[t for t in tools if t != "draft_customer_reply"]][:2]
     # The words themselves must ask to investigate: a model cannot supply that cue.
     asks = bool(ANY_VERB.search(folded) or CUE.search(folded))
-    if "investigate_case" in tools and not (base.target and asks):
+    same_turn = "get_attention_summary" in tools and bool(ORDINAL_WORD.search(folded))
+    if "investigate_case" in tools and not ((base.target and asks) or same_turn):
         tools.remove("investigate_case")
+    # Without a start cue in the words the proposed tool is dropped; a validated target still becomes a one-tap
+    # "Investigate FR-xxxxx" chip in the reply, which only the person's tap starts.
     if not tools:
         tools = list(base.tools)
     start = base.start
