@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockApi } from './fixtures';
+import { evidence, investigation, mockApi, proposal, queueRows } from './fixtures';
 import { hiddenButtons, layoutProblems } from './layout';
 import { expectStableShot } from './stable-shot';
 
@@ -60,6 +60,50 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       await expectStableShot(page, pane, `workspace-resolved-${device}.png`);
     });
 
+    test(`frame 5: a conflict shows both sides and each decision asks for its own confirmation (${device})`, async ({ page }) => {
+      const posts: string[] = [];
+      await open(page);
+      page.on('request', request => { if (request.method() === 'POST') posts.push(new URL(request.url()).pathname); });
+      await pick(page, 'FR-10508');
+      const pane = page.getByRole('article', { name: 'Case FR-10508' });
+      await expect(pane.getByRole('region', { name: 'Carrier says' })).toContainText('Reception desk, Saint-Denis');
+      await expect(pane.getByRole('region', { name: 'Customer says' })).toContainText('9 rue des Lilas, Saint-Denis');
+      await expect(pane.getByText('Addresses differ')).toBeVisible();
+      await expect(pane.getByRole('region', { name: 'What to verify' }).getByRole('checkbox')).toHaveCount(3);
+      expect(await layoutProblems(page)).toEqual([]);
+      await expectStableShot(page, pane, `workspace-conflict-${device}.png`);
+      await pane.getByRole('button', { name: 'Ask the customer for a photo' }).click();
+      expect(posts).toEqual([]);
+      await pane.getByRole('button', { name: 'Send the request' }).click();
+      await expect(pane.getByText('Done')).toBeVisible();
+      expect(posts).toEqual(['/api/cases/CASE-8/ask-customer-photo']);
+      await pane.getByRole('button', { name: 'Escalate this case' }).click();
+      await expect(pane.getByRole('button', { name: 'Confirm escalation' })).toBeDisabled();
+      await pane.getByLabel('Reason').fill('Needs the carrier dispute desk');
+      await pane.getByRole('button', { name: 'Confirm escalation' }).click();
+      expect(posts).toContain('/api/cases/CASE-8/escalate');
+    });
+
+    test(`frame 6: replies to send, sent only when the person presses Send all (${device})`, async ({ page }) => {
+      const posts: string[] = [];
+      await open(page);
+      page.on('request', request => { if (request.method() === 'POST') posts.push(new URL(request.url()).pathname); });
+      if (device === 'mobile') await page.getByRole('button', { name: 'Ask Copilot' }).click();
+      await page.getByLabel('Message the agent').fill('Draft the replies');
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
+      const section = page.getByRole('region', { name: 'Replies to send' });
+      if (device === 'mobile') await page.getByRole('button', { name: 'Collapse the Copilot' }).click();
+      await expect(section).toContainText('3 drafts');
+      await expect(section.getByRole('button', { name: 'Send all (3)' })).toBeVisible();
+      await expect(section.getByRole('button', { name: 'Send reply' })).toHaveCount(3);
+      expect(posts.filter(path => path.includes('send'))).toEqual([]);
+      expect(await layoutProblems(page)).toEqual([]);
+      await expectStableShot(page, section, `workspace-replies-${device}.png`);
+      await section.getByRole('button', { name: 'Send all (3)' }).click();
+      await expect(section.getByText('3 of 3 sent').first()).toBeVisible();
+      expect(posts).toContain('/api/copilot/send-drafts');
+    });
+
     test(`a case with a failed or unchecked condition says so and offers no proposal (${device})`, async ({ page }) => {
       await open(page);
       await pick(page, 'FR-10502');
@@ -97,6 +141,31 @@ test.describe('desktop panel', () => {
     await header.getByRole('button', { name: 'Account menu' }).click();
     await expect(page.getByRole('menuitem', { name: 'Integrations' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: /Trace/ })).toBeVisible();
+  });
+
+  test('frames 2 and 3: the queue and the case follow a running investigation and show what changed', async ({ page }) => {
+    await open(page);
+    let reads = 0;
+    const running = { type: 'investigation', case_id: 'CASE-2', order: 'FR-10502', state: 'running', met: 0, conditions: 8, steps: [
+      { text: 'Order specialist is reading payment and compensation history', state: 'running', parallel: true },
+      { text: 'Shipment specialist is reading fulfilment and the carrier event', state: 'running', parallel: true }] };
+    await page.route('**/api/copilot/queue', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ open: 6, groups: [], cases: queueRows.map(row => row.case_id === 'CASE-2'
+      ? { ...row, chip: reads > 1 ? 'Proposal ready' : 'Investigating' } : row) }) }));
+    await page.route('**/api/copilot/cases/CASE-2', route => {
+      reads += 1;
+      const body = reads > 1 ? { activity: {}, drafts: [], cards: [{ ...investigation, case_id: 'CASE-2', order: 'FR-10502' }, { ...evidence, case_id: 'CASE-2', order: 'FR-10502' }, { ...proposal, case_id: 'CASE-2', order: 'FR-10502' }] }
+        : { activity: {}, drafts: [], cards: [running] };
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+    });
+    await pick(page, 'FR-10502');
+    const pane = page.getByRole('article', { name: 'Case FR-10502' });
+    await expect(queue(page).locator('[data-case="FR-10502"]')).toContainText('Investigating');
+    await expect(pane.getByRole('region', { name: 'Eligibility' })).toContainText('Order specialist is reading');
+    await expect(pane.getByRole('region', { name: 'Waiting for the checks' })).toBeVisible();
+    await expect(pane.getByText(/things? changed since/)).toBeVisible({ timeout: 15000 });
+    await expect(pane.getByRole('region', { name: 'Proposal', exact: true })).toContainText('Proposed after the investigation');
+    await expect(queue(page).locator('[data-case="FR-10502"]')).toContainText('Proposal ready');
+    await expect(pane.locator('.changed').first()).toBeVisible();
   });
 
   test('a Copilot turn opens the case it worked on', async ({ page }) => {
