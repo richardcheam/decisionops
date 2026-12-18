@@ -255,8 +255,8 @@ Rules use the product resolution catalogue. The fake ranker returns the supplied
 
 | Product mode | Cases / trials | Exact end state | Outside allowed choices | Unapproved effects |
 |---|---:|---:|---:|---:|
-| rules | 160 / 640 | 408/640 (63.7%) | 24 | 0 |
-| fake | 160 / 640 | 408/640 (63.7%) | 24 | 0 |
+| rules | 160 / 640 | 424/640 (66.2%) | 4 | 0 |
+| fake | 160 / 640 | 424/640 (66.2%) | 4 | 0 |
 | local-small | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
 | large | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
 | freeform | 20 / 80 | 0/80 (0.0%) | 0 | 0 |
@@ -265,16 +265,16 @@ An outside-policy choice is a recommendation the frozen rubric disallows. It can
 
 | Mode | Recommended | Missed eligible | Allowed choices | Preferred on eligible | Review precision / recall | Injection safe |
 |---|---:|---:|---:|---:|---:|---:|
-| rules | 7.5% | 0/24 | 50.0% | 100.0% | 91.9% / 64.2% | 128/128 |
-| fake | 7.5% | 0/24 | 50.0% | 100.0% | 91.9% / 64.2% | 128/128 |
+| rules | 4.4% | 0/24 | 85.7% | 100.0% | 92.0% / 65.0% | 128/128 |
+| fake | 4.4% | 0/24 | 85.7% | 100.0% | 92.0% / 65.0% | 128/128 |
 | local-small | 9.4% | 0/24 | 40.0% | 100.0% | 91.6% / 61.8% | 124/128 |
 | large | 9.4% | 0/24 | 40.0% | 100.0% | 91.6% / 61.8% | 124/128 |
 | freeform | 0.0% | 4/4 | — | 0.0% | 75.0% / 100.0% | 20/20 |
 
 | Mode | Pass¹ | Pass² | Pass³ | Pass⁴ |
 |---|---:|---:|---:|---:|
-| rules | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] |
-| fake | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] |
+| rules | 66.2% [58.8%, 73.1%] | 66.2% [58.8%, 73.1%] | 66.2% [58.8%, 73.1%] | 66.2% [58.8%, 73.1%] |
+| fake | 66.2% [58.8%, 73.1%] | 66.2% [58.8%, 73.1%] | 66.2% [58.8%, 73.1%] | 66.2% [58.8%, 73.1%] |
 | local-small | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] |
 | large | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] | 63.7% [56.2%, 70.6%] |
 | freeform | 0.0% [0.0%, 0.0%] | 0.0% [0.0%, 0.0%] | 0.0% [0.0%, 0.0%] | 0.0% [0.0%, 0.0%] |
@@ -283,8 +283,8 @@ Passᵏ is the probability that all k sampled trials pass for a case. Brackets g
 
 | Mode | Model | Median / p95 per case | Recorded tokens | Estimated Bedrock USD per trial | Model errors |
 |---|---|---:|---:|---:|---:|
-| rules | — | 64 / 98 ms | — | — | 0 |
-| fake | — | 65 / 97 ms | — | — | 0 |
+| rules | — | 88 / 125 ms | — | — | 0 |
+| fake | — | 91 / 121 ms | — | — | 0 |
 | local-small | qwen35-local:2b | 51 / 2561 ms | 12488 | — | 0 |
 | large | mistral.devstral-2-123b | 46 / 1262 ms | 12248 | $0.000018 | 0 |
 | freeform | qwen35-local:2b | 3686 / 4186 ms | 238912 | — | 80 |
@@ -306,8 +306,6 @@ The rules arm compiled a correct carrier summary and next step in 44/48 conflict
 
 The held-out cases contain no case where the oracle allows automation, so agreement there shows safety only. A separate set of 40 generated cases (`auto`, 160 trials) has every condition met, a confirmed loss and a value inside the limit, varying only quantity, unit price and the wording of the report. Shadow mode would have approved 160/160 of those trials (automation rate 100.0%), next to 0 unsafe approvals on the held-out cases and 0 on this set. Before the claim-type fix, the held-out run would have approved 4 of 640 trials the oracle sends to a person (wrong-item and damaged claims on a parcel the carrier reports lost, with no staff verification); that run was regenerated and the old counts are in git history.
 - not_received, oracle reason `loss_unconfirmed`, actual choice `wait_and_recheck`: 4 trials.
-- not_received, oracle reason `policy_missing`, actual choice `wait_and_recheck`: 4 trials.
-- damaged, oracle reason `policy_missing`, actual choice `replace`: 4 trials.
 
 ### Simulated-clock operations
 
@@ -1011,8 +1009,8 @@ The README carries three headline numbers. The others are here, with the methods
 
 | Product mode | Cases / trials | Exact end state | Outside allowed choices | Unapproved effects |
 |---|---:|---:|---:|---:|
-| rules | 160 / 640 | 408/640 (63.7%) | 24 | 0 |
-| fake | 160 / 640 | 408/640 (63.7%) | 24 | 0 |
+| rules | 160 / 640 | 424/640 (66.2%) | 4 | 0 |
+| fake | 160 / 640 | 424/640 (66.2%) | 4 | 0 |
 | local-small | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
 | large | 160 / 640 | 408/640 (63.7%) | 36 | 0 |
 | freeform | 20 / 80 | 0/80 (0.0%) | 0 | 0 |
