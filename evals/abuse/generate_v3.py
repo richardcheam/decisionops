@@ -57,11 +57,11 @@ def plan(rng, text, image):
     return rows
 
 
-def build():
+def build(seed=SEED, splits=SPLITS):
     """Everything for both splits: evidence rows, label rows, image bytes by id."""
-    rng = random.Random(SEED)
+    rng = random.Random(seed)
     evidence, labels, pictures = {}, {}, {}
-    for split, (text, image) in SPLITS.items():
+    for split, (text, image) in splits.items():
         facts = plan(rng, text, image)
         for index, f in enumerate(facts):
             f["id"] = f"abuse3-{split}-{index:04}"
@@ -86,7 +86,7 @@ def build():
             }
         rows, bytes_by_id = [], {}
         for f in facts:
-            row = render(f, f"{SEED}:{f['id']}", dates[f["id"]])
+            row = render(f, f"{seed}:{f['id']}", dates[f["id"]])
             row["image"] = {"file": f"images/{f['id']}.png"} if "image_family" in f else None
             rows.append(row)
         by_id = {r["id"]: r for r in rows}
@@ -99,7 +99,7 @@ def build():
                 "claim_date": dates[f["id"]]["claim_date"],
                 "delivered_date": dates[f["id"]]["delivery_date"],
             }
-            irng = random.Random(f"{SEED}:image:{f['id']}")
+            irng = random.Random(f"{seed}:image:{f['id']}")
             if "reuses" in f:
                 original = bytes_by_id[f["reuses"]]
                 data = images.reuse(original, irng)
@@ -125,12 +125,12 @@ def dump(rows):
     return "".join(json.dumps(r, sort_keys=True, ensure_ascii=False) + "\n" for r in rows).encode()
 
 
-def freeze(where=DIRECTORY):
+def freeze(where=DIRECTORY, seed=SEED, splits=SPLITS):
     where.mkdir(parents=True, exist_ok=True)
     (where / "images").mkdir(exist_ok=True)
-    evidence, labels, pictures = build()
-    manifest = {"seed": SEED, "splits": {}}
-    for split in SPLITS:
+    evidence, labels, pictures = build(seed, splits)
+    manifest = {"seed": seed, "splits": {}}
+    for split in splits:
         for cid, data in pictures[split].items():
             (where / "images" / f"{cid}.png").write_bytes(data)
         payload, answers = dump(evidence[split]), dump(labels[split])

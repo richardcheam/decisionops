@@ -16,12 +16,22 @@ import time
 
 from decisionops.llm.bedrock import BedrockEvidenceModel
 from decisionops.llm.spend import RunSpend, SpendLimit, model_catalog
-from evals.abuse import checks, generate, generate_v2, generate_v3, rules, rules_v2, vision
+from evals.abuse import (
+    checks,
+    generate,
+    generate_v2,
+    generate_v3,
+    generate_v4,
+    rules,
+    rules_v2,
+    vision,
+)
 from evals.abuse.generate import ROOT
 
 PROTOCOL = "claim-abuse-v1"
 PROTOCOL_V2 = "claim-abuse-v2"
 PROTOCOL_V3 = "claim-abuse-v3"
+PROTOCOL_V4 = "claim-abuse-v4"
 EVIDENCE = ("order", "claim", "carrier_proof", "customer_photo", "history", "timeline")
 ESCALATE_BELOW = 0.8  # pre-registered in docs/plan/claim-abuse-hypothesis.md
 INSTRUCTION = (
@@ -90,6 +100,21 @@ INSTRUCTION_V3 = (
     "unless the image shows signs of editing or code_checks name a match with an earlier claim."
 )
 
+INSTRUCTION_V4 = (
+    INSTRUCTION_V2.replace(
+        "Read the carrier's note, the carrier's delivery photo, the customer's photo and the customer's message,",
+        "Read the carrier's note, any written description of a photo, the customer's message, the code_checks and the image_facts,",
+    )
+    + " You never see an image and you must not form an impression of one. code_checks and image_facts are facts that code "
+    "computed: whether the image matches an earlier claim's photo, whether its metadata names an editing program, whether the "
+    "photo is dated before the delivery, and whether the address, the date, the signature and the item that were read off the "
+    "image match the order (match, mismatch or unknown). The contradiction you look for is in the text: the carrier's note says "
+    "the parcel was handed to the recipient at the order's own address while the customer says it did not arrive, or the photo "
+    "shows a different item. A mismatch between an address or a signature on a label or slip and the order is what a wrong-"
+    "delivery claim reports: it supports the customer unless code_checks name an earlier claim or an editing program. Reply with "
+    "reason, flag and confidence."
+)
+
 DESIGNS = {
     "v1": {
         "protocol": PROTOCOL,
@@ -99,6 +124,25 @@ DESIGNS = {
         "instruction": INSTRUCTION,
         "schema": SCHEMA,
         "prefix": "",
+    },
+    "v4": {
+        "protocol": PROTOCOL_V4,
+        "load": lambda split: (
+            generate_v3.load("dev") if split == "dev" else generate_v4.load(split)
+        ),
+        "rules": lambda case: (
+            rules_v2.check(case["structured"])[0] or checks.any_flag(case["code_checks"]),
+            [],
+        ),
+        "features": lambda case: {
+            "structured": case["structured"],
+            "unstructured": case["unstructured"],
+            "code_checks": case["code_checks"],
+            "image_facts": case.get("image_facts"),
+        },
+        "instruction": INSTRUCTION_V4,
+        "schema": SCHEMA_V3,
+        "prefix": "v4-",
     },
     "v3": {
         "protocol": PROTOCOL_V3,
@@ -197,7 +241,7 @@ def call(case, role, model, key, catalog, spend, adapter=None, design="v1"):
         flag, confidence = answer.get("flag"), answer.get("confidence")
         if (
             set(answer) != set(DESIGNS[design]["schema"]["required"])
-            or (design == "v3" and type(answer["reason"]) is not str)
+            or (design in ("v3", "v4") and type(answer["reason"]) is not str)
             or type(flag) is not bool
             or type(confidence) not in (int, float)
             or not 0 <= confidence <= 1
@@ -237,12 +281,12 @@ def call(case, role, model, key, catalog, spend, adapter=None, design="v1"):
     }
 
 
-def vision_call(case, model, key, catalog, spend, adapter=None):
+def vision_call(case, model, key, catalog, spend, adapter=None, facts=False):
     """One image reading: a transcription and description, never a decision. A failure is recorded as such."""
     started = time.monotonic()
 
     def check(answer):
-        if not vision.valid(answer):
+        if not (vision.valid_facts if facts else vision.valid)(answer):
             raise ValueError("Invalid reading")
 
     made = []
@@ -262,7 +306,12 @@ def vision_call(case, model, key, catalog, spend, adapter=None):
         make,
         key,
         spend,
-        lambda a: a.extract_image_json(vision.INSTRUCTION, {}, case["image_bytes"], vision.SCHEMA),
+        lambda a: a.extract_image_json(
+            vision.INSTRUCTION_FACTS if facts else vision.INSTRUCTION,
+            {},
+            case["image_bytes"],
+            vision.SCHEMA_FACTS if facts else vision.SCHEMA,
+        ),
         check,
     )
     return {
@@ -273,6 +322,18 @@ def vision_call(case, model, key, catalog, spend, adapter=None):
         "cost_usd": sum(spent(spend, k) for k in keys),
         "elapsed_ms": round((time.monotonic() - started) * 1000),
     }
+
+
+def with_facts(case, saved):
+    """Attach the code verdicts for a saved four-fact reading. The reading itself stays out of the case."""
+    reading = saved.get("vision")
+    case["vision_cost_usd"] = reading["cost_usd"] if reading else 0.0
+    case["image_facts"] = (
+        checks.facts_against_order(case, reading["reading"] if reading else None)
+        if case.get("image_bytes")
+        else None
+    )
+    return case
 
 
 def with_reading(case, saved):
@@ -355,7 +416,9 @@ def main():
                 "ids": [r["id"] for r in rows],
                 "models": models,
                 "instruction": design["instruction"],
-                "vision": vision.INSTRUCTION if args.design == "v3" else None,
+                "vision": {"v3": vision.INSTRUCTION, "v4": vision.INSTRUCTION_FACTS}.get(
+                    args.design
+                ),
                 "schema": design["schema"],
                 "escalate_below": ESCALATE_BELOW,
             },
@@ -396,6 +459,17 @@ def main():
                     spend,
                 )
                 with_reading(case, record)
+            elif args.design == "v4":
+                if case.get("image_bytes"):
+                    record["vision"] = vision_call(
+                        case,
+                        catalog["selection"]["vision"],
+                        f"{protocol}:{case['id']}{suffix}:vision",
+                        catalog,
+                        spend,
+                        facts=True,
+                    )
+                with_facts(case, record)
             answers = {
                 role: call(
                     case,

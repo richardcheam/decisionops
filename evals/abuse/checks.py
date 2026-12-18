@@ -55,3 +55,53 @@ def any_flag(checks):
             "photo_dated_before_the_delivery",
         )
     )
+
+
+def _words(text):
+    import re
+
+    stop = {"the", "a", "an", "of", "and", "in", "size", "de", "la", "le"}
+    return {
+        w for w in re.findall(r"[a-zà-ÿ0-9]+", str(text).lower()) if w not in stop and len(w) > 2
+    }
+
+
+def facts_against_order(case, reading):
+    """Compare four transcribed facts with the order, in code. Returns match, mismatch or unknown for each.
+
+    Nothing a model wrote can make two values match: an empty or unreadable transcription is "unknown", and the verdict
+    is a deterministic comparison of normalised text. The models receive these verdicts and not the transcription.
+    """
+    structured = case["structured"]
+    reading = reading or {}
+    address = reading.get("address_text", "")
+    date_text = reading.get("date_text", "")
+    signature = reading.get("signature_text", "")
+    shown = reading.get("item_shown", "")
+    recipient = structured["recipient"]
+    last = recipient.split()[-1].lower()
+    ordered = _words(structured["order"]["item"])
+    return {
+        "address_on_image_vs_order": address_against_order(case, address) if address else "unknown",
+        "date_on_image_vs_delivery": (
+            "unknown"
+            if not date_text.strip()
+            else "match"
+            if structured["delivery_date"] in date_text
+            else "mismatch"
+        ),
+        "signature_on_image_vs_recipient": (
+            "unknown"
+            if not signature.strip()
+            else "match"
+            if last in signature.lower()
+            else "mismatch"
+        ),
+        "item_shown_vs_ordered": (
+            "unknown"
+            if not _words(shown)
+            else "match"
+            if len(ordered & _words(shown)) >= max(1, len(ordered) // 2)
+            else "mismatch"
+        ),
+    }
