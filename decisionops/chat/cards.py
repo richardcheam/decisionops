@@ -1,6 +1,6 @@
 """Cards the Copilot shows: queue, investigation, evidence, proposal, conflict, batch and drafts. Read-only, built by code from records."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import sqlalchemy as sa
 
@@ -146,6 +146,151 @@ def attention_summary(c, store, now=None):
         "groups": [{"label": name, "count": groups[name]} for name in order if name in groups],
         "oldest": oldest and {k: oldest[k] for k in ("case_id", "order", "city", "opened_at")},
         "cases": cases[:12],
+    }
+
+
+# --- the workspace queue: every case a person may need, with one status chip ----
+
+CHIPS = ("Needs you", "Investigating", "Proposal ready", "Waiting", "Resolved")
+RESOLVED_DAYS = 7
+
+
+def _chip(kind, status, running, overdue_only):
+    """One chip per case, from records only: the case's state, whether its investigation is running."""
+    if status == "executed":
+        return "Resolved"
+    if running:
+        return "Investigating"
+    if status in ("awaiting_review", "approved"):
+        return "Proposal ready"
+    if status == "open" and overdue_only:
+        return "Waiting"  # late with nothing reported yet: the parcel is still with the carrier
+    return "Needs you"
+
+
+def _note(kind, row, as_of):
+    """The second line of a queue row, built from the case's own records (never written by a model)."""
+    if kind == "Late":
+        days = max(0, (as_of - datetime.fromisoformat(row["promised_at"])).days)
+        return f"{days} day{'s' if days != 1 else ''} past promise"
+    return {
+        "Lost": "Carrier says lost",
+        "Not received": "Customer says not received",
+        "Needs triage": "Needs triage",
+        "Evidence conflict": "Sources disagree",
+    }.get(kind, "Open")
+
+
+def queue_view(c, store, now=None):
+    """Rows for the workspace queue: open cases, and cases resolved in the last week. Read-only."""
+    from decisionops.store.delivery import queue
+
+    as_of = clock(c, now)
+    rows = queue(c, store, now)
+    resolved = (
+        c.execute(
+            sa.select(
+                db.delivery_case_links.c.case_id,
+                db.delivery_case_links.c.shipment_id,
+                db.cases.c.order_id,
+                db.cases.c.status,
+                db.delivery_parcels.c.city,
+                db.delivery_parcels.c.promised_at,
+                db.shipments.c.carrier_status,
+            )
+            .join(
+                db.delivery_parcels,
+                db.delivery_parcels.c.shipment_id == db.delivery_case_links.c.shipment_id,
+            )
+            .join(db.shipments, db.shipments.c.id == db.delivery_case_links.c.shipment_id)
+            .join(db.cases, db.cases.c.id == db.delivery_case_links.c.case_id)
+            .where(
+                db.delivery_case_links.c.store_id == store,
+                db.cases.c.status == "executed",
+                db.cases.c.updated_at >= as_of - timedelta(days=RESOLVED_DAYS),
+            )
+        )
+        .mappings()
+        .all()
+    )
+    entries = [
+        {**row, "triggers": row["triggers"], "promised_at": row["promised_at"]} for row in rows
+    ] + [{**row, "triggers": [], "promised_at": row["promised_at"].isoformat()} for row in resolved]
+    ids = [row["case_id"] for row in entries]
+    orders = [row["order_id"] for row in entries]
+    numbers = dict(
+        c.execute(
+            sa.select(db.orders.c.id, db.orders.c.display_number).where(db.orders.c.id.in_(orders))
+        )
+        .tuples()
+        .all()
+    )
+    created = dict(
+        c.execute(sa.select(db.cases.c.id, db.cases.c.created_at).where(db.cases.c.id.in_(ids)))
+        .tuples()
+        .all()
+    )
+    running = set(
+        c.execute(
+            sa.select(db.adaptive_runs.c.case_id).where(
+                db.adaptive_runs.c.case_id.in_(ids), db.adaptive_runs.c.state == "active"
+            )
+        ).scalars()
+    )
+    lines = {}
+    for order_id, variant, quantity, price in c.execute(
+        sa.select(
+            db.order_lines.c.order_id,
+            db.order_lines.c.variant_id,
+            db.order_lines.c.quantity,
+            db.order_lines.c.unit_price_minor,
+        ).where(db.order_lines.c.order_id.in_(orders))
+    ).tuples():
+        lines.setdefault(order_id, []).append((variant, quantity, price))
+    currency = dict(
+        c.execute(sa.select(db.orders.c.id, db.orders.c.currency).where(db.orders.c.id.in_(orders)))
+        .tuples()
+        .all()
+    )
+    out = []
+    for row in entries:
+        overdue = datetime.fromisoformat(row["promised_at"]) < as_of
+        kind = _kind(row, overdue)
+        status = row["status"]
+        only_late = kind == "Late" and "nonreceipt" not in row["triggers"]
+        order_lines = lines.get(row["order_id"], [])
+        first = order_lines[0] if order_lines else None
+        out.append(
+            {
+                "case_id": row["case_id"],
+                "order": _short(numbers.get(row["order_id"])),
+                "customer": _customer(c, store, row["order_id"]),
+                "city": row["city"],
+                "kind": kind,
+                "chip": _chip(kind, status, row["case_id"] in running, only_late),
+                "note": _note(kind, row, as_of),
+                "item": first and first[0].replace("-", " ").capitalize(),
+                "amount_minor": sum(q * p for _, q, p in order_lines) if order_lines else None,
+                "currency": currency.get(row["order_id"]),
+                "opened_at": created[row["case_id"]].isoformat(),
+            }
+        )
+    order = ("Lost", "Late", "Not received", "Needs triage", "Evidence conflict", "Other")
+    out.sort(
+        key=lambda r: (
+            order.index(r["kind"]) if r["kind"] in order else len(order),
+            r["chip"] == "Resolved",
+            r["order"],
+        )
+    )
+    open_cases = [r for r in out if r["chip"] != "Resolved"]
+    groups = {}
+    for entry in out:
+        groups[entry["kind"]] = groups.get(entry["kind"], 0) + 1
+    return {
+        "open": len(open_cases),
+        "groups": [{"label": name, "count": groups[name]} for name in order if name in groups],
+        "cases": out,
     }
 
 

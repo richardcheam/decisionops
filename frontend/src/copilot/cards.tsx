@@ -16,20 +16,20 @@ type Props = {
   role: "staff" | "approver";
 };
 
-const itemName = (variant: string) => productName(variant.replace(/-(xs|s|m|l|xl)$/, "")) ?? variant.replaceAll("-", " ");
+export const itemName = (variant: string) => productName(variant.replace(/-(xs|s|m|l|xl)$/, "")) ?? variant.replaceAll("-", " ");
 
 // A short, honest name for the model that read a photo ("eu.amazon.nova-lite-v1:0" -> "Nova Lite").
-function modelName(id?: string): string {
+export function modelName(id?: string): string {
   if (!id) return "another model";
   const known: [string, string][] = [["pixtral", "Pixtral"], ["nova-lite", "Nova Lite"], ["nova-2-lite", "Nova 2 Lite"], ["nova-micro", "Nova Micro"], ["devstral", "Devstral"]];
   return known.find(([key]) => id.includes(key))?.[1] ?? id;
 }
 
-function Tag({ tone, children }: { tone?: "green" | "amber" | "red" | "blue"; children: React.ReactNode }) {
+export function Tag({ tone, children }: { tone?: "green" | "amber" | "red" | "blue"; children: React.ReactNode }) {
   return <span className={"cp-tag" + (tone ? " " + tone : "")}>{children}</span>;
 }
 
-function Cite({ citation }: { citation: Citation }) {
+export function Cite({ citation }: { citation: Citation }) {
   const quote = citation.text.length > 240 ? citation.text.slice(0, 237).trimEnd() + "…" : citation.text;
   return <div className="cp-cite" data-testid="policy-citation">
     <span aria-hidden="true">§</span>
@@ -113,7 +113,7 @@ function FactRow({ label, value }: { label: string; value: string }) {
   return <><dt>{label}</dt><dd>{value}</dd></>;
 }
 
-function Proposal({ card, request, refresh }: { card: ProposalCard } & Pick<Props, "request" | "refresh">) {
+export function Proposal({ card, request, refresh }: { card: ProposalCard } & Pick<Props, "request" | "refresh">) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const items = Object.entries(card.items).map(([variant, qty]) => `${itemName(variant)}${qty > 1 ? " × " + qty : ""}`).join(", ");
@@ -332,7 +332,7 @@ function Rows({ rows, text, empty }: { rows: BatchRow[]; text: (row: BatchRow) =
     : <p className="cp-muted">{empty}</p>;
 }
 
-function Conflict({ card, request }: { card: ConflictCard } & Pick<Props, "request">) {
+export function Conflict({ card, request }: { card: ConflictCard } & Pick<Props, "request">) {
   const [asked, setAsked] = useState<"idle" | "busy" | "done">("idle");
   const [error, setError] = useState("");
   const sources = Array.from(new Set(card.findings.map(f => f.source)));
@@ -376,7 +376,7 @@ function Conflict({ card, request }: { card: ConflictCard } & Pick<Props, "reque
   </section>;
 }
 
-function Draft({ card, request }: { card: DraftCard } & Pick<Props, "request">) {
+export function Draft({ card, request }: { card: DraftCard } & Pick<Props, "request">) {
   const [text, setText] = useState(card.text);
   const [state, setState] = useState<"draft" | "busy" | "done">(card.filed ? "done" : "draft");
   const [error, setError] = useState("");
@@ -409,7 +409,7 @@ function Draft({ card, request }: { card: DraftCard } & Pick<Props, "request">) 
   </section>;
 }
 
-function SendAll({ card, request }: { card: SendAllCard } & Pick<Props, "request">) {
+export function SendAll({ card, request }: { card: SendAllCard } & Pick<Props, "request">) {
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
   const [results, setResults] = useState<{ case_id: string; status: "sent" | "changed" | "failed" }[]>([]);
   const [error, setError] = useState("");

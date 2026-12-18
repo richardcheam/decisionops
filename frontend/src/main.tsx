@@ -9,6 +9,7 @@ import "./product.css";
 import { CustomerPortal } from "./customer";
 import { DemoEntry, type DemoSession } from "./demo";
 import { Copilot } from "./copilot/copilot";
+import { Workspace } from "./workspace/workspace";
 
 const path = window.location.pathname.replace(/\/+$/, "") || "/";
 const isCustomer = path === "/customer";
@@ -48,6 +49,7 @@ function App() {
     return <DemoEntry session={demo} destination={isCustomer || STAFF_PATHS.includes(path) ? location.pathname + location.search : "/copilot"} />;
   }
   if (isCustomer) return <CustomerPortal demo={demo ?? undefined} />;
+  if (path === "/staff") return <Workspace demo={!!demo} />;
   return <Copilot demo={!!demo} />;
 }
 

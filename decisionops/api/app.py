@@ -644,9 +644,18 @@ def create_app(
             "integrations": accounts[actor]["role"] == "approver" and not public,
         }
 
+    @router.get("/copilot/queue")
+    def copilot_queue(actor: str = Depends(staff)):
+        """The workspace queue: open cases and the ones resolved this week, one status chip each. Read-only."""
+        from decisionops.chat import cards
+
+        with transaction(True, snapshot=True) as c:
+            now = demo_clock() if demo_clock else None
+            return cards.queue_view(c, store_id, now)
+
     @router.get("/copilot/cases/{case_id}")
     def copilot_case(case_id: str, actor: str = Depends(staff)):
-        from decisionops.chat import copilot
+        from decisionops.chat import cards, copilot
 
         with transaction(True, snapshot=True) as c:
             authorize_case(c, case_id)
@@ -654,6 +663,10 @@ def create_app(
             return {
                 "activity": copilot.activity(c, case_id),
                 "cards": copilot.case_cards(c, store_id, case_id, accounts[actor]["role"], now=now),
+                # Drafts the workspace shows beside the case: a reply built from the case's records, a carrier claim
+                # once the replacement exists. Read-only; sending is the person's own press.
+                "drafts": cards.reply_drafts(c, store_id, [case_id])
+                + cards.claim_drafts(c, store_id, [case_id]),
             }
 
     @router.post(

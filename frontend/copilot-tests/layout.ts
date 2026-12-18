@@ -16,6 +16,18 @@ export async function layoutProblems(page: Page, scope = 'body', minGap = 4): Pr
       }
       return false;
     };
+    // The part of an element that is actually on screen: a row cut by its scrolling panel only occupies the visible part.
+    const shown = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      let { top, bottom } = r;
+      for (let parent = el.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+        const overflow = getComputedStyle(parent).overflowY;
+        if (overflow !== 'auto' && overflow !== 'scroll' && overflow !== 'hidden') continue;
+        const box = parent.getBoundingClientRect();
+        top = Math.max(top, box.top); bottom = Math.min(bottom, box.bottom);
+      }
+      return { left: r.left, right: r.right, top, bottom };
+    };
     const visible = (el: Element) => {
       const r = el.getBoundingClientRect();
       const s = getComputedStyle(el);
@@ -26,7 +38,7 @@ export async function layoutProblems(page: Page, scope = 'body', minGap = 4): Pr
     const groupOf = (el: Element) => el.closest('dialog, header, .cp-card, .cp-composer, [data-layout-group]') ?? root;
     const items = [...root.querySelectorAll(selector)].filter(visible)
       .filter(el => !(el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio') && el.closest('label')))
-      .map(el => ({ el, r: el.getBoundingClientRect(), group: groupOf(el) }));
+      .map(el => ({ el, r: shown(el), group: groupOf(el) }));
     const problems: string[] = [];
     for (let i = 0; i < items.length; i++) {
       for (let j = i + 1; j < items.length; j++) {

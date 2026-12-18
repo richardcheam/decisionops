@@ -99,6 +99,25 @@ export const REPLIES: Record<string, unknown> = {
   'What does the policy say about lost parcels?': reply(null, [{ type: 'policy', citations: [citation] }]),
 };
 
+// The workspace queue as the read model returns it (fictional rows; the live app reads them from the records).
+const row = (n: number, order: string, customer: string, city: string, kind: string, chip: string, note: string, item: string, amount: number) => ({
+  case_id: `CASE-${n}`, order, customer, city, kind, chip, note, item, amount_minor: amount, currency: 'EUR', opened_at: '2026-12-09T08:00:00+00:00' });
+export const queueRows = [
+  row(1, 'FR-10501', 'Camille Martin', 'Lyon', 'Lost', 'Needs you', 'Carrier says lost', 'Linen shirt', 5900),
+  row(2, 'FR-10502', 'Lucas Bernard', 'Nantes', 'Lost', 'Investigating', 'Carrier says lost', 'Wool scarf', 4500),
+  row(3, 'FR-10503', 'Chloé Dubois', 'Lille', 'Lost', 'Proposal ready', 'Carrier says lost', 'Canvas tote', 2900),
+  row(6, 'FR-10506', 'Lucas Petit', 'Rennes', 'Late', 'Waiting', '1 day past promise', 'Linen shirt', 3900),
+  row(5, 'FR-10505', 'Inès Moreau', 'Toulouse', 'Not received', 'Needs you', 'Customer says not received', 'Wool scarf', 4500),
+  row(8, 'FR-10508', 'Yanis Roux', 'Saint-Denis', 'Evidence conflict', 'Needs you', 'Sources disagree', 'Linen shirt', 3900),
+  { ...row(4, 'FR-10504', 'Hugo Girard', 'Marseille', 'Lost', 'Resolved', 'Carrier says lost', 'Canvas tote', 2900) },
+];
+export const queue = { open: 6, groups: [{ label: 'Lost', count: 3 }, { label: 'Late', count: 1 }, { label: 'Not received', count: 1 }, { label: 'Evidence conflict', count: 1 }], cases: queueRows };
+const resolved = { ...proposal, status: 'approved', approved_by: 'operator', approved_at: '2026-12-09T09:50:00+00:00', operation_id: 'OP-1', created: true };
+const customerReply = { type: 'draft', kind: 'customer_reply', case_id: 'CASE-1', order: 'FR-10501', customer: 'Camille', source: 'fixed template',
+  text: 'Your replacement is on its way. We are sorry for the trouble.', can_send: true, content_hash: 'c'.repeat(64) };
+const claimDraft = { type: 'draft', kind: 'carrier_claim', case_id: 'CASE-1', order: 'FR-10501', source: 'fixed template', text: 'The carrier confirmed the parcel was lost.',
+  amount_minor: 5900, currency: 'EUR', content_hash: 'b'.repeat(64), filed: false };
+
 export async function mockApi(page: Page) {
   const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route('**/demo-api/session', route => route.fulfill({ status: 404, body: '' }));
@@ -112,8 +131,13 @@ export async function mockApi(page: Page) {
       if (message === 'Break something') return json(route, { detail: 'unavailable' }, 503);
       return json(route, REPLIES[message] ?? reply('I can show what needs attention.', []));
     }
-    if (path.startsWith('/api/copilot/cases/')) return json(route, { activity,
-      cards: path.includes('CASE-2') ? [incomplete, unchecked] : [investigation, evidence, proposal] });
+    if (path === '/api/copilot/queue') return json(route, queue);
+    if (path.startsWith('/api/copilot/cases/')) {
+      if (path.includes('CASE-4')) return json(route, { activity, cards: [investigation, evidence, resolved], drafts: [customerReply, claimDraft] });
+      if (path.includes('CASE-8')) return json(route, { activity, cards: [conflict], drafts: [] });
+      return json(route, { activity, drafts: [],
+        cards: path.includes('CASE-2') ? [incomplete, unchecked] : [investigation, evidence, proposal] });
+    }
     if (path === '/api/cases/CASE-8/ask-customer-photo') return json(route, { status: 'sent' });
     if (path.startsWith('/api/copilot/batches/')) return json(route, batches[path.split('/').pop()!]);
     if (path === '/api/approval-policy') return json(route, { policy: { version: 2, mode: 'shadow', rules: { actions: ['replace', 'refund'], limit_minor: 3000, undo_minutes: 10 } },

@@ -49,7 +49,7 @@ export type ConflictCard = {
 export type DraftCard = {
   type: "draft"; kind: "customer_reply" | "carrier_claim"; case_id: string; order: string; text: string;
   customer?: string | null; conflict_question?: boolean; can_send?: boolean;
-  amount_minor?: number; currency?: string; content_hash?: string; filed?: boolean; receipt_status?: string | null;
+  amount_minor?: number; currency?: string; content_hash?: string; filed?: boolean; receipt_status?: string | null; source?: string;
 };
 // "Send all (N)": one press, each draft sent only if it still says what the person saw (its hash).
 export type SendAllCard = { type: "send_all"; count: number; items: { case_id: string; order: string; content_hash: string }[] };
@@ -67,6 +67,13 @@ export type CopilotReply = {
   text: string | null; tools: string[]; chooser: "model" | "rules"; cards: Card[];
   activity: Step[]; suggestions: string[];
 };
+export type QueueRow = {
+  case_id: string; order: string; customer: string | null; city: string; kind: string;
+  chip: "Needs you" | "Investigating" | "Proposal ready" | "Waiting" | "Resolved";
+  note: string; item: string | null; amount_minor: number | null; currency: string | null; opened_at: string;
+};
+export type Queue = { open: number; groups: { label: string; count: number }[]; cases: QueueRow[] };
+export type CaseView = { activity: Activity | null; cards: Card[]; drafts: DraftCard[] };
 export type Context = { username: string; role: "staff" | "approver"; store_name: string; policy_mode: "off" | "shadow" | "on"; trace_url: string | null; integrations?: boolean };
 
 export class RequestError extends Error {
