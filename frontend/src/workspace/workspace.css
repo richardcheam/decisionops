@@ -33,7 +33,7 @@
 :is(#cp-root) .ws-iconbtn[aria-pressed="true"] { background: #f1f1f4; }
 :is(#cp-root) .ws-search { width: calc(100% - 12px); margin: 6px; border: 1px solid var(--cp-line); border-radius: 10px; padding: 8px 12px; }
 #cp-root .ws-group { margin: 18px 6px 4px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--cp-muted); }
-.ws-queue ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ws-queue ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 :is(#cp-root) .ws-row { width: 100%; text-align: left; border: 0; background: transparent; border-radius: 12px; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; color: var(--cp-ink); font-size: 14px; }
 .ws-row:hover { background: #f5f5f7; }
 .ws-row.selected { background: #ececf0; }
@@ -114,18 +114,18 @@
 .ws-welcome { padding: 60px 0; max-width: 520px; }
 
 @media (max-width: 900px) {
-  .ws { height: auto; min-height: 100vh; }
+  .ws { height: 100dvh; min-height: 0; }
   .ws-header { padding: 0 14px; gap: 8px; } .ws-header .ws-store, .ws-policy-label, .ws-header .ws-link { display: none; }
-  .ws-body { display: block; }
+  .ws-body { display: block; overflow-y: auto; }
   .ws.show-pane .ws-queue, .ws.show-queue .ws-pane { display: none; }
-  .ws-queue { border-right: 0; min-height: calc(100vh - 56px); }
-  .ws-pane { padding: 16px 16px 90px; }
+  .ws-queue { border-right: 0; overflow: visible; min-height: 100%; }
+  .ws-pane { padding: 16px 16px 24px; overflow: visible; }
   :is(#cp-root) .ws-back { display: inline-flex; align-items: center; border: 0; background: transparent; box-shadow: none; min-height: 0; color: #0b63c8; font-size: 16px; padding: 0 0 12px; cursor: pointer; }
   .ws-back .ws-icon { transform: rotate(180deg); }
   .ws-main { grid-template-columns: minmax(0, 1fr); }
   .ws-slim { display: none; }
   .ws-panel { position: fixed; left: 0; right: 0; bottom: 0; width: auto; height: 78vh; border-radius: 20px 20px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,.2); z-index: 30; }
-  :is(#cp-root) .ws-fab { display: inline-flex; align-items: center; gap: 8px; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); border: 0; border-radius: 999px; background: #1d1d1f; color: #fff; padding: 12px 22px; font-size: 15px; z-index: 25; cursor: pointer; }
+  :is(#cp-root) .ws-fab { display: inline-flex; align-items: center; gap: 8px; flex: none; justify-content: center; margin: 10px 16px 14px; border: 0; border-radius: 999px; background: #1d1d1f; color: #fff; padding: 12px 22px; font-size: 15px; cursor: pointer; }
   .ws-case h1 { font-size: 26px; } .ws-case-head { flex-direction: column; } .ws-case-state { flex-direction: row; align-items: center; }
 }
 

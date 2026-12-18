@@ -33,7 +33,7 @@ export function QueuePane({ queue, selected, onSelect, now }: { queue: Queue | n
     {kinds.map(kind => {
       const group = rows.filter(row => row.kind === kind);
       return <section key={kind} aria-label={kind}>
-        <h3 className="ws-group">{kind} · {group.length}</h3>
+        <h3 className="ws-group">{kind} · {group.filter(row => row.chip !== "Resolved").length}</h3>
         <ul>{group.map(row => <li key={row.case_id}>
           <button className={"ws-row" + (row.case_id === selected ? " selected" : "") + (row.chip === "Resolved" ? " resolved" : "")}
             aria-current={row.case_id === selected ? "true" : undefined} data-case={row.order} onClick={() => onSelect(row)}>

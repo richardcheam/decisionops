@@ -243,7 +243,8 @@ export function Workspace({ demo }: { demo?: boolean }) {
                 {message.pending && <p className="cp-typing" role="status"><span className="cp-dots" aria-hidden="true"><i /><i /><i /></span>{message.pending}…</p>}
                 {message.error && <ErrorCard message={message.error} retry={message.retry ? () => void send(message.retry!, message.id) : undefined} />}
                 {message.text && <p>{message.text}</p>}
-                {message.cards.map((card, index) => <PanelCard key={card.type + index} card={card} props={cardProps}
+                {message.cards.filter((card, index, all) => !(card.type === "evidence" && all.some(other => other.type === "investigation" && (other as { case_id: string }).case_id === (card as { case_id: string }).case_id)))
+                  .map((card, index) => <PanelCard key={card.type + index} card={card} props={cardProps}
                   openCase={id => select({ kind: "case", caseId: id })} openReplies={() => select({ kind: "replies" })} />)}
               </div>)}
             {turnSteps.length > 0 && <details className="ws-activity" open={working}><summary>Agent activity <small>{turnSteps.length} step{turnSteps.length === 1 ? "" : "s"}</small></summary>
