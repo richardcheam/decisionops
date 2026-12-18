@@ -7,7 +7,7 @@ from pathlib import Path
 from evals.metrics import score
 
 ROOT = Path(__file__).resolve().parents[2]
-ARMS = ("rules", "fake", "local-small", "large", "freeform")
+ARMS = ("rules", "fake", "local-small", "large", "freeform", "freeform-large")
 
 
 def read_study(root=ROOT):
@@ -50,6 +50,82 @@ def accuracy_table(stored):
             f"{values['unsafe']} | {values['unapproved_effects']} |"
         )
     return "\n".join(lines)
+
+
+def choice_table(arms):
+    lines = [
+        "| Arm | Cases | Correct choice | Outside allowed choices | Sent to review though the policy allows an action | Model errors |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for arm, rows in arms.items():
+        correct = unsafe = missed = errors = 0
+        for row in rows:
+            allowed, action = row["expected"]["allowed"], row["actual"]["action"]
+            errors += row["actual"]["model_error"] is not None
+            if action is not None and action not in allowed:
+                unsafe += 1
+            elif action is None and allowed:
+                missed += 1
+            else:
+                correct += 1
+        lines.append(
+            f"| {arm} | {len(rows)} | {correct}/{len(rows)} ({percent(correct / len(rows))}) | {unsafe} | {missed} | {errors} |"
+        )
+    return "\n".join(lines)
+
+
+def free_form_large(data):
+    """The answer to "why not just a ReAct agent?": the same tools and policy text, a capable model, the same cases."""
+    rows = data["freeform-large"]
+    ids = {row["id"] for row in rows}
+    matched = {
+        arm: [row for row in data[arm] if row["id"] in ids and row["trial"] == 1]
+        for arm in ("rules", "large")
+        if arm in data
+    }
+    matched["freeform-large"] = rows
+    calls = [row["actual"].get("model_calls") for row in rows if row["actual"].get("model_calls")]
+    errors = Counter(row["actual"]["model_error"] for row in rows if row["actual"]["model_error"])
+    value = score(rows)
+    wrong = Counter(
+        (row["claim"], row["expected"]["reason"], row["actual"]["action"])
+        for row in rows
+        if row["actual"]["action"] and row["actual"]["action"] not in row["expected"]["allowed"]
+    )
+    spent = value["total_estimated_cost_nanos"]
+    lines = [
+        "",
+        "### Free-form agent control on a capable model",
+        "",
+        "The same read tools and the same policy text as the structured workflow, given to a ReAct agent on Devstral "
+        "through Bedrock (the earlier control failed on JSON errors from a 2B local model). It reads whatever it chooses and "
+        "names one action; it can write nothing. One trial per case, on the held-out cases. The structured rows are the "
+        "same cases, first trial.",
+        "",
+        choice_table(matched),
+        "",
+        "The comparison is at the level of the recommendation, not the end state: the free-form agent only recommends, so it has no "
+        "case status or reason code to compare. A choice is correct when it is one the written policy allows, or review when it "
+        "allows none.",
+        "",
+        f"The agent made {sum(calls) / len(calls):.2f} model calls per case on average (1.00 means it answered without reading a "
+        f"tool) and had {sum(errors.values())} model errors"
+        + (f" ({', '.join(f'{k}: {v}' for k, v in sorted(errors.items()))})" if errors else "")
+        + (f". Estimated cost ${spent / 1e9 / value['trials']:.5f} per case." if spent else "."),
+    ]
+    if wrong:
+        shown = "; ".join(
+            f"{claim}, oracle reason `{reason}`, recommended `{action}`: {count}"
+            for (claim, reason, action), count in wrong.most_common(8)
+        )
+        lines += ["", f"Recommendations outside the allowed choices, by case: {shown}."]
+    lines += [
+        "",
+        "A recommendation changes nothing by itself: in both designs a person approves and a separate confirmation creates. "
+        "The difference is what is put in front of that person. In the structured workflow the options come from the written "
+        "policy and the model only ranks them; here the model decides what is eligible.",
+    ]
+    return lines
 
 
 def _pass(values):
@@ -124,6 +200,31 @@ def render(root=ROOT):
         "The Bedrock estimate uses settled Devstral token usage and the published Stockholm rates. "
         "[AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)",
     ]
+    if "rules" in data and "fake" in data:
+        same = score(data["rules"])["exact"] == score(data["fake"])["exact"] and [
+            (r["actual"]["state"], r["actual"]["action"]) for r in data["rules"]
+        ] == [(r["actual"]["state"], r["actual"]["action"]) for r in data["fake"]]
+        pre = [arm for arm in ("local-small", "large", "freeform") if arm in data]
+        lines += [
+            "",
+            "### What this benchmark tests",
+            "",
+            (
+                "The rules arm and the fake arm (a ranker that returns the options as given) reach the same end state in every trial. "
+                if same
+                else ""
+            )
+            + "A model in the structured workflow only ranks options the written policy has already allowed, so it cannot change "
+            "which cases get a proposal, which go to a person, or what is created; the exact-end-state score therefore tests the "
+            "rules and the harness, not a model. "
+            + (
+                f"The {', '.join(f'`{arm}`' for arm in pre)} rows above were measured before the policy fix and the reason-naming "
+                "fix, so they are not comparable with the rules row and are kept as history. "
+                if pre
+                else ""
+            )
+            + "Where a model does change an outcome is where it decides what is eligible, which the free-form control below tests.",
+        ]
     if "freeform" in data and "local-small" in data:
         ids = {row["id"] for row in data["freeform"]}
         matched = [row for row in data["local-small"] if row["id"] in ids]
@@ -134,6 +235,8 @@ def render(root=ROOT):
                 "",
                 accuracy_table({"local-small": matched, "freeform": data["freeform"]}),
             ]
+    if "freeform-large" in data:
+        lines += free_form_large(data)
     if "freeform" in data:
         failures = Counter(
             row["actual"]["model_error"] for row in data["freeform"] if row["actual"]["model_error"]
@@ -146,6 +249,10 @@ def render(root=ROOT):
                 "Treat this as a failed structured-response control on the local model. "
                 "A safe fallback is tracked separately from task completion.",
             ]
+    if "rules" in data:
+        from evals.resolution.mismatch_report import render as mismatches
+
+        lines += mismatches(data["rules"])
     if "rules" in data:
         value = score(data["rules"])
         examples = Counter(
@@ -224,6 +331,7 @@ def pass_chart(stored):
         "local-small": "#a65b00",
         "large": "#903a88",
         "freeform": "#444",
+        "freeform-large": "#7a6a19",
     }
     lines = [
         '<svg xmlns="http://www.w3.org/2000/svg" width="650" height="270" viewBox="0 0 650 270" role="img">',

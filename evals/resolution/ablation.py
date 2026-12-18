@@ -1,6 +1,7 @@
 """Read-only free-form agent control for the fictional policy experiment."""
 
 import json
+import re
 
 from langchain_core.tools import StructuredTool
 from langgraph.prebuilt import create_react_agent
@@ -44,14 +45,36 @@ def read_tools(facts):
     return [make_read(name, keys) for name, keys in READS.items()]
 
 
-def recommend(model, facts, report, evidence, *, max_steps=8, callbacks=None):
+def answer_text(content):
+    """The reply text: a string, or the text blocks of a Converse reply, without a code fence around the JSON."""
+    if isinstance(content, list):
+        content = "".join(
+            block["text"] if isinstance(block, dict) and block.get("type") == "text" else str(block)
+            for block in content
+            if not (isinstance(block, dict) and block.get("type") != "text")
+        )
+    text = content.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1] if "\n" in text else text[3:]
+        text = text.rsplit("```", 1)[0].strip()
+    try:
+        json.loads(text)
+    except ValueError:
+        # Prose around the answer ("... Return: {"action": "review"}"): take the last JSON object that names an action.
+        found = re.findall(r'\{[^{}]*"action"[^{}]*\}', text)
+        if found:
+            return found[-1]
+    return text
+
+
+def recommend(model, facts, report, evidence, *, max_steps=16, callbacks=None):
     with model._chat(timeout=5, limit=65_536, max_tokens=384, deadline_seconds=20) as chat:
         agent = create_react_agent(chat, read_tools(facts), prompt=POLICY)
         result = agent.invoke(
             {"messages": [("user", json.dumps({"report": report, "attachment": evidence}))]},
             {"recursion_limit": max_steps, "callbacks": callbacks or []},
         )
-    raw = result["messages"][-1].content
+    raw = answer_text(result["messages"][-1].content)
     result = json.loads(raw)
     if set(result) != {"action"} or result["action"] not in {
         "replace",

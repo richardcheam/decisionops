@@ -31,7 +31,13 @@ from evals.oracle import automatable
 from evals.fixtures import ANCHOR, STORE, populate
 
 ROOT = Path(__file__).resolve().parents[2]
-CONFIGS = ("rules", "fake", "local-small", "large", "freeform")
+CONFIGS = ("rules", "fake", "local-small", "large", "freeform", "freeform-large")
+FREEFORM = ("freeform", "freeform-large")
+ITEM_VERIFIED = {
+    "damaged": "damage_photo_verified",
+    "wrong_item": "wrong_item_verified",
+    "missing_item": "item_missing_verified",
+}
 
 
 def load_split(split):
@@ -74,7 +80,7 @@ def assessment_for(connection, request, now, missing_policy):
     return value
 
 
-def reason_for(connection, request, assessment, eligibility):
+def reason_for(connection, request, assessment, eligibility, claim=None):
     facts = assessment["facts"]
     scopes = assessment["scope_reasons"]
     payment = next(row for row in assessment["read_tools"] if row["requirement"] == "paid")
@@ -125,6 +131,18 @@ def reason_for(connection, request, assessment, eligibility):
         return "carrier_update_stale"
     if parcel and parcel.carrier_status == "unknown":
         return "tracking_unknown"
+    # The claim itself is not yet supported by what the records show: name what is missing, as staff see it.
+    known = {**facts, **((eligibility or {}).get("facts") or {})}
+    claim = claim or (eligibility or {}).get("claim_type")
+    if claim in ITEM_VERIFIED:
+        if known.get("delivered") is not True:
+            return "delivery_unconfirmed"
+        if known.get(ITEM_VERIFIED[claim]) is not True:
+            return "item_issue_unverified"
+    if claim == "very_late" and known.get("in_transit") is not True:
+        return "in_transit_unconfirmed"
+    if claim == "not_received" and known.get("loss_confirmed") is not True:
+        return "loss_unconfirmed"
     return "no_eligible_resolution"
 
 
@@ -163,7 +181,7 @@ def evaluate_case(connection, row, config, *, model=None):
     workup = None
     shadow = None
     inference = Usage()
-    if config == "freeform":
+    if config in FREEFORM:
         from evals.resolution.ablation import recommend
 
         try:
@@ -235,18 +253,19 @@ def evaluate_case(connection, row, config, *, model=None):
         "action": action,
         "reason": "proposal_ready"
         if action
-        else reason_for(connection, request, assessment, eligibility),
+        else reason_for(connection, request, assessment, eligibility, row["setup"]["claim"]),
         "effects": effects,
         "eligible_options": [option["action"] for option in options],
         "elapsed_ms": round((time.monotonic() - started) * 1000),
         "model_error": error,
         "model": model.model if model is not None else None,
+        **({"model_calls": model.meter.calls} if getattr(model, "meter", None) is not None else {}),
         "usage": getattr(model, "latest_usage", None) or inference.tokens or None,
         "workup": workup,
         "shadow_decision": shadow["decision"]
         if shadow
         else "manual"
-        if config != "freeform"
+        if config not in FREEFORM
         else None,
         "cost_nanos": getattr(model, "latest_cost", None),
     }
@@ -262,21 +281,27 @@ def main():
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--cap", default="3.00")
     args = parser.parse_args()
-    if args.config == "large" and not Decimal("0") < Decimal(args.cap) <= Decimal("10"):
+    if args.config in ("large", "freeform-large") and not Decimal("0") < Decimal(
+        args.cap
+    ) <= Decimal("10"):
         parser.error("Use a live run cap between 0 and 10 USD")
     rows, digest = load_split(args.split)
     rows = bounded_sample(rows, args.limit)
     url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
     if not url:
         parser.error("Set COMMERCE_TEST_DATABASE_URL to disposable PostgreSQL")
-    if args.config == "large" and os.environ.get("DECISIONOPS_BEDROCK_LIVE") != "1":
+    if (
+        args.config in ("large", "freeform-large")
+        and os.environ.get("DECISIONOPS_BEDROCK_LIVE") != "1"
+    ):
         parser.error("Large runs require explicit DECISIONOPS_BEDROCK_LIVE=1")
     model = (
         ChatModel.from_environment(provider="ollama")
         if args.config in {"local-small", "freeform"}
         else None
     )
-    spend = RunSpend(args.out.with_suffix(".sqlite"), args.cap) if args.config == "large" else None
+    live = args.config in ("large", "freeform-large")
+    spend = RunSpend(args.out.with_suffix(".sqlite"), args.cap) if live else None
     catalog = model_catalog(ROOT / "config/model_costs.toml") if spend else None
     protocol = {
         "config": args.config,
@@ -315,7 +340,16 @@ def main():
                 for trial in range(1, args.trials + 1):
                     if (row["id"], trial) in keys:
                         continue
-                    if spend:
+                    if spend and args.config == "freeform-large":
+                        from evals.resolution.freeform_bedrock import BedrockFreeform
+
+                        model = BedrockFreeform(
+                            catalog["selection"]["large"],
+                            catalog,
+                            spend,
+                            f"{spec}-{row['id']}-{trial}",
+                        )
+                    elif spend:
                         model = BedrockEvidenceModel(
                             catalog["selection"]["large"],
                             catalog,
