@@ -62,3 +62,18 @@ def test_no_row_carries_text_a_customer_wrote(copilot_app):  # noqa: F811
     body = api.get("/api/copilot/queue", headers=MANAGER).json()
     assert all(set(case) >= {"order", "customer", "kind", "chip", "note"} for case in body["cases"])
     assert not any("message" in case for case in body["cases"])
+
+
+def test_a_case_view_carries_its_drafts_read_only(copilot_app):  # noqa: F811
+    _engine, api = copilot_app
+    queue = api.get("/api/copilot/queue", headers=MANAGER).json()["cases"]
+    view = api.get(f"/api/copilot/cases/{queue[0]['case_id']}", headers=MANAGER).json()
+    assert set(view) == {"activity", "cards", "drafts"}
+    assert all(
+        d["type"] == "draft" and d["kind"] in ("customer_reply", "carrier_claim")
+        for d in view["drafts"]
+    )
+    assert all(
+        d.get("source") in (None, "fixed template") or d["kind"] == "carrier_claim"
+        for d in view["drafts"]
+    )
