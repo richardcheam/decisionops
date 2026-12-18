@@ -43,3 +43,10 @@ stripped. This is reported as a known limitation, with its euro cost, and not wo
 If the earlier finding is right, a model arm will hold at most 10% of honest customers on the image claims too, and the large
 model will pay out less abuse than the rules arm. If the model arms still hold more than 10% of honest customers, the finding was
 wrong and the report says that the image reading was not the cause.
+
+## Development run and freeze (committed before the held-out run)
+
+One development run on the 120-claim development split with the prompt as first written: no prompt tuning rounds were used.
+Large model: 47 of 60 abusive claims caught, 3 of 60 honest customers held (5%). Small model: 55 of 60 caught, 40 of 60 honest
+held (67%), so it is expected to stay out of the winning set. The prompts, the four-fact schema, the verdict rules and the
+thresholds are frozen at this commit. The held-out set runs once.
