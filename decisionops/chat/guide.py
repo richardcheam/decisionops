@@ -41,7 +41,10 @@ CAPABILITIES = re.compile(
     r"how does this work|how do you work|what is this|what can this do|what are your abilities|"
     r"que peux tu faire(?: pour moi)?|que sais tu faire|comment ca marche|a quoi sers tu|"
     r"qui es tu|que fais tu|tu peux faire quoi|comment tu peux m aider|"
-    r"que pouvez vous faire(?: pour moi)?|comment pouvez vous m aider)$"
+    r"que pouvez vous faire(?: pour moi)?|comment pouvez vous m aider|"
+    # "so you can handle lost-parcel cases?" asks what the assistant is able to do. It is not an order to do it
+    r"(?:so |alors )?(?:you|u) can (?:handle|deal with|manage|process|take care of|help with|do)\b[\w\s]{0,80}|"
+    r"(?:alors )?vous pouvez (?:gerer|traiter|vous occuper de|m aider avec)\b[\w\s]{0,80})$"
 )
 
 # (topic, pattern). The words must be about the product itself; a clause question

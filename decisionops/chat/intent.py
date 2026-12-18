@@ -276,6 +276,8 @@ def classify(text, *, has_target=False, selected=False):
     return Intent(tuple(dict.fromkeys(chosen))[:2], start=start, french=french, target=target)
 
 
+REPLIES_TO_CUSTOMERS = re.compile(r"\breponses? (?:des|aux|pour les|a nos|a mes) clients?\b")
+
 QUESTION = re.compile(
     r"^(?:what|why|how|which|who|when|where|is|are|does|do|did|would|should|was|were|est ce|"
     r"pourquoi|comment|quel|quelle|quels|quelles|que|qu|combien|quand)\b"
@@ -316,6 +318,10 @@ def decide(text, proposed_tools=(), proposed_target=None, *, has_target=False, s
         return [], False, "refused"
     tools = list(dict.fromkeys(proposed_tools))[:2] if proposed_tools else list(base.tools)
     folded = fold(text)
+    # "les reponses des clients" means the replies to write to customers, not what customers answered: a model that
+    # reads it as a request for the case's evidence does not override the plain words.
+    if "draft_customer_reply" in base.tools and REPLIES_TO_CUSTOMERS.search(folded):
+        tools = ["draft_customer_reply", *[t for t in tools if t != "draft_customer_reply"]][:2]
     # The words themselves must ask to investigate: a model cannot supply that cue.
     asks = bool(ANY_VERB.search(folded) or CUE.search(folded))
     if "investigate_case" in tools and not (base.target and asks):
