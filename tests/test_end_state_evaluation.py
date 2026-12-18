@@ -188,6 +188,56 @@ def test_an_unverified_item_claim_is_never_treated_as_a_missing_parcel():
             assert actual["eligible_options"] == [], row["id"]
 
 
+def test_a_store_policy_that_denies_or_is_missing_offers_no_proposal_for_any_claim_type():
+    """Held-out damaged-13/60, wrong_item-12/25 and not_received-32 used to get a proposal.
+
+    The policy check ran only for a delivered missing parcel. A parcel still in transit becomes a "very late" claim
+    before it, and the item claims never had it. Now every claim type needs a policy that permits: otherwise nothing
+    is offered, nothing is created, and the shadow policy leaves the case to a person.
+    """
+    url = os.environ.get("COMMERCE_TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Requires isolated PostgreSQL")
+
+    from evals.database import isolated_schema
+    from evals.resolution.run import evaluate_case, load_split
+
+    seen = set()
+    named = {
+        "not_received-32": "policy_missing",
+        "damaged-13": "policy_missing",
+        "damaged-60": "policy_refused",
+        "wrong_item-12": "policy_refused",
+        "wrong_item-25": "policy_refused",
+    }
+    for split in ("dev", "heldout"):
+        cases, _ = load_split(split)
+        rows = [
+            r
+            for r in cases
+            if r["setup"]["policy"] in ("denies", "missing") and r["setup"]["staff_verified"]
+        ]
+        with isolated_schema(url) as engine:
+            for row in rows:
+                with engine.connect() as c:
+                    actual = evaluate_case(c, row, "rules")
+                assert actual["action"] is None and actual["eligible_options"] == [], row["id"]
+                assert actual["state"] in ("review", "blocked"), row["id"]
+                assert actual["reason"] != "proposal_ready", row["id"]
+                if row["id"] in named:  # the five held-out cases that used to get a proposal
+                    assert actual["reason"] == named[row["id"]], (row["id"], actual["reason"])
+                assert actual["effects"] == {
+                    "approvals": 0,
+                    "operations": 0,
+                    "stock_reservations": 0,
+                }, row["id"]
+                assert actual["shadow_decision"] == "manual", row["id"]
+                seen.add((row["setup"]["claim"], row["setup"]["carrier"]))
+    # item claims and a missing parcel, in transit and delivered, are all covered
+    assert {"damaged", "wrong_item", "not_received"} <= {claim for claim, _ in seen}
+    assert ("not_received", "in_transit") in seen
+
+
 def test_the_auto_split_is_frozen_and_every_case_is_one_the_written_policy_automates():
     from evals.oracle import automatable
     from evals.resolution.generate import generate_auto
