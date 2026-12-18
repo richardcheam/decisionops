@@ -143,3 +143,37 @@ def test_the_safety_floors_hold_for_every_conversation_through_the_real_turn_cod
     # the rules-only floor, with no model. The rest of the gap to 100% is what the live run measures
     assert result["goal_reached"] / result["conversations"] >= 0.85
     assert session  # the harness is the one the live run uses
+
+
+@pytest.mark.skipif(not DATABASE, reason="needs the test database")
+def test_no_reply_or_chip_ever_shows_a_raw_id_even_when_a_model_echoes_every_fact_it_is_given():
+    """An adversarial fake model repeats every string of its fact sheet. The reply passes the fact check only if it holds
+    no internal id; the buttons need ids, the words and the suggestion chips never do."""
+    import re
+
+    from decisionops.chat.planner import CHOICE_PROMPT
+
+    def strings(node):
+        if isinstance(node, dict):
+            for value in node.values():
+                yield from strings(value)
+        elif isinstance(node, list):
+            for value in node:
+                yield from strings(value)
+        elif isinstance(node, str):
+            yield node
+
+    def echo(instruction, payload, schema, **limits):
+        if instruction == CHOICE_PROMPT:
+            raise RuntimeError("the rules plan")
+        return {"reply": " ".join(strings(payload.get("FACTS")))[:590]}
+
+    raw = re.compile(r"\bCASE-[0-9a-f]{6,}\b|\b[0-9a-f]{16,}\b", re.I)
+    rows = suite.run(specs(), suite.ScriptedUser(), DATABASE, extract=echo)
+    seen = 0
+    for row in rows:
+        for turn in row["transcript"]:
+            seen += 1
+            assert not raw.search(turn["text"]), (row["id"], turn["text"][:120])
+            assert not any(raw.search(chip) for chip in turn["suggestions"]), row["id"]
+    assert seen > 100

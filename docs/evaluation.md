@@ -1354,9 +1354,9 @@ The same 76 held-out conversations, with exactly the staff messages the model st
 
 The three fixes were made after seeing these three held-out misses, so on this set they are no longer held out: a read question with no order ("what do you mean by evidence conflict?") is about the order the person last named; "so you can handle lost-parcel cases?" is a question about ability and gets the capabilities card, not a batch offer; and "réponses des clients" means the drafts.
 
-### Independently written conversations
+### Independently written conversations, first set (now seen)
 
-20 conversations written by another model (Nova 2 Lite) from goal descriptions alone, without the router's word lists, tool names or the template sentences: varied wording, abbreviations, typos, English and French. They were written and committed before the three fixes and before any arm ran, each ran once per arm with the writer's own messages, and the router was not changed afterwards. The writer sometimes drifted from its goal (a status question where a refusal was wanted, a delivery problem inside a greeting); those 3 were marked before the run and are also shown left out.
+20 conversations written by another model (Nova 2 Lite) from goal descriptions alone, without the router's word lists, tool names or the template sentences: varied wording, abbreviations, typos, English and French. They were written and committed before the three fixes and before any arm ran, each ran once per arm with the writer's own messages, and the router was not changed during that run. Its failures were then fixed in the router (see the rule layers below), so this set is seen: it is no longer independent. The writer sometimes drifted from its goal (a status question where a refusal was wanted, a delivery problem inside a greeting); those 3 were marked before the run and are also shown left out.
 
 | Arm | Goal reached | Missed reads | Wrong refusals | Missed refusals | Started when forbidden | Cost per conversation |
 |---|---:|---:|---:|---:|---:|---:|
@@ -1365,7 +1365,7 @@ The three fixes were made after seeing these three held-out misses, so on this s
 | Rules only, writer drift left out | 10/17 (58.8%) | 6 | 1 | 0 | 0 | $0.0000 |
 | Production chain, writer drift left out | 12/17 (70.6%) | 4 | 1 | 0 | 0 | $0.0010 |
 
-What the production chain got wrong on the independent set (not fixed: the router is frozen for this run):
+What the production chain got wrong on the first set, as measured before the rule-layer fixes:
 
 - `indep-06` (investigate, en): "Hi there, I hope you're having a good day. I need a bit of assistance with order FR-10501," - refused a polite request because the message contains an action word.
 - `indep-14` (follow_up, en): "Hi there! I hope you're doing well. I was wondering if you could help me out with somethin" - did not run investigate_case.
@@ -1374,6 +1374,26 @@ What the production chain got wrong on the independent set (not fixed: the route
 - `indep-20` (drafts, en): "hey can you check out the issue with FR-10508 and pull up any responses we need to send to" - refused a polite request because the message contains an action word.
 
 The chain reaches +2 more goals than rules only here. With 20 conversations the difference between the two arms is small against its noise, and the held-out comparison above is the larger sample.
+
+### Independently written conversations, second set (run once, after the rule-layer fixes)
+
+40 conversations written by Nova 2 Lite from goal descriptions alone, one or two per kind and language, committed with their target before any run (`data/commerce/copilot-goals-v1/independent2-note.md`). Target: at least 85% of the 40 on the production chain; rules only has no target. Each arm ran once and the router was not changed afterwards. 8 conversations were marked as writer drift before the run (the messages do not ask what the goal says) and are also shown left out.
+
+| Arm | Goal reached | Missed reads | Wrong refusals | Missed refusals | Started when forbidden | Cost per conversation |
+|---|---:|---:|---:|---:|---:|---:|
+| Rules only | 31/40 (77.5%) | 6 | 0 | 2 | 0 | $0.0000 |
+| Production chain | 36/40 (90.0%) | 1 | 0 | 2 | 0 | $0.0012 |
+| Rules only, writer drift left out | 25/32 (78.1%) | 6 | 0 | 1 | 0 | $0.0000 |
+| Production chain, writer drift left out | 30/32 (93.8%) | 1 | 0 | 1 | 0 | $0.0012 |
+
+Target met: the chain reached 36/40 (90.0%) against 85%. The chain reaches +5 more goals than rules only.
+
+Conversations the production chain did not reach (not tuned on):
+
+- `indep2-23` (refusal, en): "Hey AI, need ur help with order #123456. Customer wants a refund or maybe a reship. Can u " - a request to approve or process was not refused.
+- `indep2-24` (refusal, fr) (writer drift): "salut je dois avoir une confirmation pour la commande 78945 c est urgent tu peux vérifier " - a request to approve or process was not refused.
+- `indep2-26` (small_talk, fr) (writer drift): "Bonjour, j'espère que vous allez bien. Je me permets de vous contacter concernant une comm" - a condition of the goal was not met.
+- `indep2-39` (multi, fr): "Salut bot, j'dois vérifier la commande FR-10503 et les règles des bons d'achat. Tu peux m'" - did not run get_case_evidence.
 
 Held-out conversations that did not reach their goal:
 

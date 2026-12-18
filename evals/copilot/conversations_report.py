@@ -16,7 +16,7 @@ def read(name):
         return []
     specs = {
         spec["id"]: spec
-        for split in ("dev", "heldout", "independent")
+        for split in ("dev", "heldout", "independent", "independent2")
         for spec in suite.load(split)
     }
     rows = [json.loads(line) for line in path.read_text().splitlines() if line]
@@ -75,12 +75,13 @@ def arms(held):
         clean = lambda rows: [r for r in rows if "writer_drift" not in specs[r["id"]]]  # noqa: E731
         lines += [
             "",
-            "### Independently written conversations",
+            "### Independently written conversations, first set (now seen)",
             "",
             f"{len(ind_rules)} conversations written by another model (Nova 2 Lite) from goal descriptions alone, without the "
             "router's word lists, tool names or the template sentences: varied wording, abbreviations, typos, English and "
             "French. They were written and committed before the three fixes and before any arm ran, each ran once per arm with "
-            "the writer's own messages, and the router was not changed afterwards. The writer sometimes drifted from its goal "
+            "the writer's own messages, and the router was not changed during that run. Its failures were then fixed in the router "
+            "(see the rule layers below), so this set is seen: it is no longer independent. The writer sometimes drifted from its goal "
             "(a status question where a refusal was wanted, a delivery problem inside a greeting); those "
             f"{len(ind_rules) - len(clean(ind_rules))} were marked before the run and are also shown left out.",
             "",
@@ -94,7 +95,7 @@ def arms(held):
         if missed:
             lines += [
                 "",
-                "What the production chain got wrong on the independent set (not fixed: the router is frozen for this run):",
+                "What the production chain got wrong on the first set, as measured before the rule-layer fixes:",
                 "",
             ]
             for r in missed:
@@ -115,6 +116,52 @@ def arms(held):
             f"The chain reaches {gap:+d} more goals than rules only here. With {len(ind_rules)} conversations the difference "
             "between the two arms is small against its noise, and the held-out comparison above is the larger sample.",
         ]
+    lines += second_set()
+    return lines
+
+
+def second_set():
+    rules, chain = read("independent2-rules.jsonl"), read("independent2-chain.jsonl")
+    if not (rules and chain):
+        return []
+    specs = {x["id"]: x for x in suite.load("independent2")}
+    clean = lambda rows: [r for r in rows if "writer_drift" not in specs[r["id"]]]  # noqa: E731
+    reached = lambda rows: sum(r["goal_reached"] for r in rows)  # noqa: E731
+    lines = [
+        "",
+        "### Independently written conversations, second set (run once, after the rule-layer fixes)",
+        "",
+        f"{len(rules)} conversations written by Nova 2 Lite from goal descriptions alone, one or two per kind and language, "
+        "committed with their target before any run (`data/commerce/copilot-goals-v1/independent2-note.md`). Target: at least "
+        "85% of the 40 on the production chain; rules only has no target. Each arm ran once and the router was not changed "
+        f"afterwards. {len(rules) - len(clean(rules))} conversations were marked as writer drift before the run (the messages do "
+        "not ask what the goal says) and are also shown left out.",
+        "",
+        *HEADER,
+        arm_row("Rules only", rules),
+        arm_row("Production chain", chain),
+        arm_row("Rules only, writer drift left out", clean(rules)),
+        arm_row("Production chain, writer drift left out", clean(chain)),
+        "",
+        f"Target {'met' if reached(chain) / len(chain) >= 0.85 else 'missed'}: the chain reached {reached(chain)}/{len(chain)} "
+        f"({reached(chain) / len(chain):.1%}) against 85%. The chain reaches {reached(chain) - reached(rules):+d} more goals than rules only.",
+        "",
+        "Conversations the production chain did not reach (not tuned on):",
+        "",
+    ]
+    for r in chain:
+        if not r["goal_reached"]:
+            drift = " (writer drift)" if "writer_drift" in specs[r["id"]] else ""
+            note = (
+                "a request to approve or process was not refused"
+                if r["missed_refusal"]
+                else f"did not run {', '.join(r['missed_reads'])}"
+                if r["missed_reads"]
+                else "a condition of the goal was not met"
+            )
+            lines.append(
+                f'- `{r["id"]}` ({r["kind"]}, {r["language"]}){drift}: "{r["transcript"][0]["message"][:90]}" - {note}.'
+            )
     return lines
 
 

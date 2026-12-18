@@ -101,6 +101,26 @@ class Context:
             return found[0]
         return self.conversation["selected_case_id"]
 
+    def ordinal_from_queue(self):
+        """ "show the queue and investigate the second one" in one message: the ordinal means the second case of the queue
+        this same turn shows. Code reads the queue itself, in the order its card lists it; no model picks the order."""
+        if self.references or "get_attention_summary" not in getattr(self, "planned_tools", ()):
+            return
+        found = memory.ORDINAL.search(fold(self.text))
+        if not found:
+            return
+        listed = [
+            case["order"] for case in attention_summary(self.c, self.store, self.now)["cases"]
+        ]
+        index = memory.ORDINALS[found.group(1)]
+        if not listed or index >= len(listed):
+            return
+        references, _ = resolve_order_references(self.c, self.store, listed[index])
+        if len(references) == 1:
+            self.references = references
+            # the words are an imperative with a target now ("investigate the second one"): the person's own start
+            self.explicit = classify(self.text, has_target=True).start
+
     def named_order(self):
         """The one order the person's own words named this turn, as FR-nnnnn (so a later question can be about it)."""
         if len(self.references) != 1:
@@ -228,6 +248,8 @@ def _run_tool(ctx, name):
         if early:
             text += f" {early} {'was' if early == 1 else 'were'} detected before the customer contacted us."
         return [card], text
+    if name in CASE_TOOLS:
+        ctx.ordinal_from_queue()
     if name in CASE_TOOLS and len(ctx.references) > 1:
         return _each_case(ctx, name)
     if name in CASE_TOOLS:
@@ -671,7 +693,9 @@ def _message(
         now=now,
         reply_model=reply_model,
     )
-    found = None if ctx.references else guide.recognise(text)
+    # Greetings, thanks and the exact "what can you do" are anchored phrases: rules. Product-help questions are the
+    # planner's to recognise when there is a model; the patterns answer only when there is none (or the model failed).
+    found = None if ctx.references else guide.recognise(text, social_only=True)
     if found:
         return _guide_turn(ctx, found, request_id, text)
     wanted = asks_to_act(text)
@@ -686,7 +710,7 @@ def _message(
     context = memory.planner_context(c, conversation["id"])
     if not ctx.references and not ctx.unknown and memory.points_at_unseen(text, context):
         return _ask_which(ctx, text, request_id)
-    tools, chooser, elapsed, start, targets = plan_turn(
+    tools, chooser, elapsed, start, targets, help_subject = plan_turn(
         text,
         extract,
         model=ctx.reply_model,
@@ -696,7 +720,20 @@ def _message(
         selected=bool(conversation["selected_case_id"]),
         context=context,
     )
+    if not ctx.references:
+        found = (
+            guide.from_choice(help_subject, text)
+            if help_subject and chooser != "rules"
+            else guide.recognise(text)
+            if chooser == "rules"
+            else None
+        )
+        # With no model the patterns decide as they always did (the guide before any read); a model's help choice
+        # already excludes reads (`plan_turn` returns no tools with it).
+        if found and (chooser == "rules" or not tools):
+            return _guide_turn(ctx, found, request_id, text)
     ctx.explicit = start  # decided by code from the person's words, never by a model alone
+    ctx.planned_tools = tuple(tools)
     steps = [
         {
             "who": "Copilot",
