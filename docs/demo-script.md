@@ -39,7 +39,7 @@ COMMERCE_DEMO_PROJECT=decisionops-review COMMERCE_DEMO_PORT=18133 make demo
 curl --fail --silent --show-error http://127.0.0.1:18133/health
 ```
 
-Open `/copilot` in the staff window and `/customer` in a separate browser profile.
+Open `/staff` (or `/copilot`) in the staff window and `/customer` in a separate browser profile.
 Sign in as the fictional staff account `visitor` and customer `camille` with demo
 password `12345`. Confirm that the staff account can open **Approval policy**. Start in Manual mode. Close credential prompts before recording.
 
@@ -144,14 +144,16 @@ another take. `bash scripts/demo.sh stop` stops the stack and keeps its data.
 
 ### The three-minute Copilot story
 
-Staff work happens in one chat at `/copilot`. The agent reads records with
-tools and shows the results as cards. Every change waits for a person: approve
-the exact proposal, then confirm it separately. Send and File buttons call the
-same endpoints as before. The agent cannot press them. The activity panel on
-the right shows each step of the current run, the model and the measured
-duration and the charged model cost. Costs come from the spend ledger: each
-metered Bedrock call records the run and specialist step that made it, never
-the prompt. Fixture and rules runs show "no model calls".
+Staff work happens in the staff workspace at `/staff` (`/copilot` opens the same page with the Copilot panel
+already open). The queue on the left groups the open cases (Lost, Late, Not received, Evidence conflict), each with
+one status chip: Needs you, Investigating, Proposal ready, Waiting or Resolved. The middle pane shows the case in
+focus: the order, the carrier event, the conditions checked in code, the proposal with its policy clause, and the
+drafts. The Copilot panel on the right reads records with tools and answers in short text and cards. When a turn works
+on a case, the queue chip changes and the case opens in the middle pane, with what changed highlighted. Every change
+waits for a person: approve the exact proposal, then confirm it separately. Send and File buttons call the same
+endpoints as before. The agent cannot press them. The panel's "Agent activity" lists each step of the turn with the
+model, the measured duration and the charged model cost. Costs come from the spend ledger: each metered Bedrock call
+records the run and specialist step that made it, never the prompt. Fixture and rules runs show "no model calls".
 
 Type each line, or press its suggestion chip:
 
@@ -159,9 +161,9 @@ Type each line, or press its suggestion chip:
    exceptions and names the oldest case. Cases the scheduled sweep found before
    a customer wrote are counted separately.
 2. **“Investigate FR-10501”.** The order and shipment specialists read in
-   parallel. The activity panel fills in live. The evidence card lists the
-   customer, item, verified carrier event, stock and the cited policy clause.
-   On the proposal card, press **Approve this exact proposal**, then
+   parallel. The queue row shows Investigating and the case pane fills in live:
+   the customer, item, verified carrier event, stock and the cited policy clause.
+   In the proposal on the case pane, press **Approve this exact proposal**, then
    **Confirm and create replacement**. Nothing is created before the second
    press. Say in one sentence that there are eight conditions, including **Not
    a repeat claimer**: a customer with two or more compensations in the last 90
@@ -173,8 +175,8 @@ Type each line, or press its suggestion chip:
    would resolve (test run) or has resolved (Automatic), next to what needs you. Open
    the policy from the header badge to switch between Manual, Test run and Automatic, set the limit
    in euros and the undo window in minutes.
-4. **“Why is FR-10508 different?”** The conflict card lists each source and
-   the findings **grouped by source**: the customer’s photo of the delivery
+4. **“Why is FR-10508 different?”** The case pane shows the two sides next to each other, **Carrier says** and **Customer says**,
+   with the findings **grouped by source**: the customer’s photo of the delivery
    notice, the carrier’s proof-of-delivery photo and signature, and the
    carrier’s recorded delivery location (a carrier record, not a model
    reading). The vision model only **transcribes** the address it sees; the
@@ -185,11 +187,13 @@ Type each line, or press its suggestion chip:
    address. Model-read findings show their confidence; a photo not read yet is
    marked “not read yet”. Any text found inside a photo appears as quoted
    “Text in the photo”, never as an instruction. Staff never upload evidence.
-   Press **Ask the customer for a photo** to send one fixed message; the
-   customer then adds a photo to their own case. The case stays with staff.
+   The **What to verify** list is for you to tick. Under **Your decision**, **Ask the customer for a photo** sends one
+   fixed message after its own confirmation; the customer then adds a photo to their own case. **Escalate this case**
+   asks for a reason and its own confirmation. The case stays with staff.
 5. **“Reply to the customers and file the carrier claim”.** Replies come from
    fixed templates and appear only where a customer conversation exists. The
-   claim appears once a replacement has been created for a verified loss.
+   claim appears once a replacement has been created for a verified loss. They open in the middle pane under
+   **Replies to send**, with **Send all (N)** and a **Send reply** on each, and **Carrier claims to file** below.
    Press **Send reply** and **File claim** yourself. Optional: type "all replies
    look good, can you send them?" (or in French, "tout est bon, tu peux les
    envoyer ?"). The agent says it cannot send them itself and shows the same

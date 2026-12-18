@@ -8,7 +8,6 @@ import "./style.css";
 import "./product.css";
 import { CustomerPortal } from "./customer";
 import { DemoEntry, type DemoSession } from "./demo";
-import { Copilot } from "./copilot/copilot";
 import { Workspace } from "./workspace/workspace";
 
 const path = window.location.pathname.replace(/\/+$/, "") || "/";
@@ -49,8 +48,8 @@ function App() {
     return <DemoEntry session={demo} destination={isCustomer || STAFF_PATHS.includes(path) ? location.pathname + location.search : "/copilot"} />;
   }
   if (isCustomer) return <CustomerPortal demo={demo ?? undefined} />;
-  if (path === "/staff") return <Workspace demo={!!demo} />;
-  return <Copilot demo={!!demo} />;
+  // /staff is the workspace; /copilot is the same workspace with the Copilot panel open.
+  return <Workspace demo={!!demo} openPanel={path === "/copilot"} />;
 }
 
 createRoot(document.getElementById("root")!).render(

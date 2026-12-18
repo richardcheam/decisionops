@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ConflictCard, Request } from "../copilot/api";
-import { Tag } from "../copilot/cards";
+import { Tag, modelName } from "../copilot/cards";
 import { Icon } from "./icons";
 
 type Finding = ConflictCard["findings"][number];
@@ -14,7 +14,7 @@ function FindingRow({ finding }: { finding: Finding }) {
         {finding.label === "model-read" && finding.confidence !== null && <Tag tone="blue">model-read · {Math.round(finding.confidence * 100)}%</Tag>}
         {finding.label === "carrier record" && <Tag tone="green">carrier record</Tag>}
         {finding.label === "code-verified" && <Tag tone={finding.needs_staff_review ? "red" : "green"}>code-verified</Tag>}
-        {finding.label === "model-read" && finding.fell_back_from?.length ? <Tag tone="amber">read by the fallback model</Tag> : null}
+        {finding.label === "model-read" && finding.fell_back_from?.length ? <Tag tone="amber">read by {modelName(finding.model_id)}, {modelName(finding.fell_back_from[0])} could not</Tag> : null}
         {finding.label === "unread" && <Tag tone="amber">not read yet</Tag>}
         {finding.label === "retrying" && <Tag tone="amber">retrying</Tag>}
         {finding.needs_staff_review && finding.label !== "code-verified" && <Tag tone="red">check this</Tag>}
@@ -25,14 +25,17 @@ function FindingRow({ finding }: { finding: Finding }) {
 }
 
 function Side({ title, icon, sources, card }: { title: string; icon: string; sources: string[]; card: ConflictCard }) {
-  const records = card.sources.filter(row => sources.includes(row.source));
+  const empty = !sources.length;
   return <section className="ws-tile ws-side" aria-label={title}>
     <h3><Icon name={icon} />{title}</h3>
-    <dl>
-      {records.map(row => <div key={row.source + row.says} className="ws-finding"><dt>{row.source}</dt><dd><span>{row.says}</span></dd></div>)}
-      {sources.flatMap(source => card.findings.filter(f => f.source === source).map((f, index) => <FindingRow key={source + f.field + index} finding={f} />))}
-      {!records.length && !sources.some(source => card.findings.some(f => f.source === source)) && <div className="ws-finding"><dd>Nothing recorded from this side yet.</dd></div>}
-    </dl>
+    {sources.map(source => <div key={source} className="ws-source" role="group" aria-label={source}>
+      <h4>{source}</h4>
+      <dl>
+        {card.sources.filter(row => row.source === source).map(row => <div key={row.says} className="ws-finding"><dt>Record</dt><dd><span>{row.says}</span></dd></div>)}
+        {card.findings.filter(f => f.source === source).map((f, index) => <FindingRow key={f.field + index} finding={f} />)}
+      </dl>
+    </div>)}
+    {empty && <p className="ws-sub">Nothing recorded from this side yet.</p>}
   </section>;
 }
 
@@ -67,8 +70,8 @@ export function ConflictView({ card, request, refreshCase }: { card: ConflictCar
   const carrierSide = allSources.filter(source => !/^customer/i.test(source));
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
   const mismatch = card.findings.some(f => f.label === "code-verified" && f.needs_staff_review && /address/i.test(f.field));
-  return <>
-    <section className="ws-card ws-why" aria-label={"Conflict " + card.order}>
+  return <div role="region" aria-label={"Conflict " + card.order}>
+    <section className="ws-card ws-why" aria-label={"Why " + card.order + " is different"}>
       <h3><Icon name="alert" />Why {card.order} is different {mismatch && <span className="ws-mismatch"><Icon name="x" size={13} />Addresses differ</span>}</h3>
       <p>{card.unresolved}</p>
     </section>
@@ -91,5 +94,5 @@ export function ConflictView({ card, request, refreshCase }: { card: ConflictCar
           confirmLabel="Confirm escalation" field="Reason" run={async reason => { await request(`/api/cases/${card.case_id}/escalate`, { reason }); refreshCase(); }} />
       </section>
     </div>
-  </>;
+  </div>;
 }

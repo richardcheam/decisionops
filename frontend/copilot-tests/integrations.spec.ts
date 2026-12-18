@@ -5,6 +5,12 @@ import { layoutProblems } from './layout';
 
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } };
 
+// Integrations lives in the account menu of the workspace header (managers only).
+async function openIntegrations(page: Page) {
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Integrations' }).click();
+}
+
 async function open(page: Page, manager = true) {
   await mockApi(page);
   const calls = await mockIntegrations(page, { manager });
@@ -23,7 +29,7 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
 
     test(`integrations panel (${device})`, async ({ page }) => {
       await open(page);
-      await page.getByRole('button', { name: 'Integrations', exact: true }).click();
+      await openIntegrations(page);
       const dialog = page.getByRole('dialog', { name: 'Integrations' });
       await expect(dialog.getByRole('list', { name: 'Agent keys' })).toContainText('Claude Code on my laptop');
       await expect(dialog.getByRole('list', { name: 'Agent keys' })).toContainText('revoked');
@@ -34,7 +40,7 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
 
     test(`a new key is shown once, with a config that contains it (${device})`, async ({ page }) => {
       await open(page);
-      await page.getByRole('button', { name: 'Integrations', exact: true }).click();
+      await openIntegrations(page);
       const dialog = page.getByRole('dialog', { name: 'Integrations' });
       await dialog.getByLabel('Agent key label').fill('Claude Desktop');
       await dialog.getByLabel('Allow investigate').first().check();
@@ -49,7 +55,7 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
       await expect(secret).toHaveCount(0);
       // Reopened, the secret is gone and the config shows a placeholder.
       await dialog.getByRole('button', { name: 'Close' }).last().click();
-      await page.getByRole('button', { name: 'Integrations', exact: true }).click();
+      await openIntegrations(page);
       await expect(page.getByTestId('secret')).toHaveCount(0);
       await expect(page.getByRole('dialog', { name: 'Integrations' }).locator('pre').first()).toContainText('dok_PASTE_THE_KEY_HERE');
     });
@@ -58,7 +64,7 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
 
 test('revoke, intake key, webhook settings and the auto-investigation switch', async ({ page }) => {
   const calls = await open(page);
-  await page.getByRole('button', { name: 'Integrations', exact: true }).click();
+  await openIntegrations(page);
   const dialog = page.getByRole('dialog', { name: 'Integrations' });
   await dialog.getByRole('button', { name: 'Revoke' }).first().click();
   await expect(dialog.getByRole('list', { name: 'Agent keys' }).locator('.cp-tag.red')).toHaveCount(2);
@@ -80,7 +86,8 @@ test('revoke, intake key, webhook settings and the auto-investigation switch', a
 
 test('staff never see the panel or its button, and the help answer says who can open it', async ({ page }) => {
   const calls = await open(page, false);
-  await expect(page.getByRole('button', { name: 'Integrations', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Integrations' })).toHaveCount(0);
   await page.getByLabel('Message the agent').fill('Staff: how do agent keys work?');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const card = page.getByRole('region', { name: 'Agent keys for MCP clients' });
