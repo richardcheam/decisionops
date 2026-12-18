@@ -223,10 +223,52 @@ def run(specs, user, url, extract=None, priced_as=None, spend=None, done=None, s
     return rows
 
 
+class ReplayUser:
+    """Sends the messages a saved run's staff member wrote, so another Copilot can be run on exactly the same conversations."""
+
+    def __init__(self, path):
+        self.said = {}
+        for line in Path(path).read_text().splitlines():
+            if line:
+                row = json.loads(line)
+                self.said[row["id"]] = [t["message"] for t in row["transcript"]]
+
+    def next(self, spec, history):
+        messages = self.said.get(spec["id"], [])
+        return messages[len(history)] if len(history) < len(messages) else None
+
+
+def chain_models(cap):
+    """The production chain (Devstral, then Nova Micro, then the fixed wording) behind a spend cap, and the ledger."""
+    import copy
+
+    from decisionops.chat.fallback import FallbackModel
+    from decisionops.llm.public_bedrock import MeteredClient, PublicBedrockModel, runtime_client
+    from decisionops.llm.spend import model_catalog
+    from evals.copilot.copilot_models import EvalLedger
+
+    if os.environ.get("DECISIONOPS_BEDROCK_LIVE") != "1":
+        raise SystemExit("This run is paid: set DECISIONOPS_BEDROCK_LIVE=1")
+    ledger = EvalLedger(cap)
+    gateway = MeteredClient(
+        runtime_client(8.0), ledger, copy.deepcopy(model_catalog(ROOT / "config/model_costs.toml"))
+    )
+    chain = FallbackModel(
+        [PublicBedrockModel("large", gateway=gateway), PublicBedrockModel(gateway=gateway)]
+    )
+    return chain, PublicBedrockModel("large", gateway=gateway), ledger
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--split", choices=("dev", "heldout", "all"), default="dev")
-    parser.add_argument("--user", choices=("scripted", "model"), default="scripted")
+    parser.add_argument("--split", choices=("dev", "heldout", "independent", "all"), default="dev")
+    parser.add_argument("--user", choices=("scripted", "model", "replay"), default="scripted")
+    parser.add_argument("--replay", type=Path, help="a saved run whose staff messages are replayed")
+    parser.add_argument(
+        "--copilot",
+        choices=("rules", "chain"),
+        help="rules: no model, fixed wording; chain: the production chain (default with a model staff member)",
+    )
     parser.add_argument("--out", type=Path)
     parser.add_argument("--cap", default="2.00")
     parser.add_argument("--limit", type=int)
@@ -235,29 +277,18 @@ def main():
     if args.limit:
         specs = specs[: args.limit]
     url = os.environ["COMMERCE_TEST_DATABASE_URL"]
-    extract = priced_as = spend = user = None
-    if args.user == "model":
-        if os.environ.get("DECISIONOPS_BEDROCK_LIVE") != "1":
-            raise SystemExit("This run is paid: set DECISIONOPS_BEDROCK_LIVE=1")
-        import copy
-
-        from decisionops.chat.fallback import FallbackModel
-        from decisionops.llm.public_bedrock import MeteredClient, PublicBedrockModel, runtime_client
-        from decisionops.llm.spend import model_catalog
-        from evals.copilot.copilot_models import EvalLedger
-
-        ledger = EvalLedger(args.cap)
-        gateway = MeteredClient(
-            runtime_client(8.0),
-            ledger,
-            copy.deepcopy(model_catalog(ROOT / "config/model_costs.toml")),
-        )
-        chain = FallbackModel(
-            [PublicBedrockModel("large", gateway=gateway), PublicBedrockModel(gateway=gateway)]
-        )
-        extract, priced_as = chain.extract_json, chain.model
-        user = ModelUser(PublicBedrockModel("large", gateway=gateway).extract_json)
+    copilot = args.copilot or ("chain" if args.user == "model" else "rules")
+    extract = priced_as = spend = None
+    chain = writer = ledger = None
+    if copilot == "chain" or args.user == "model":
+        chain, writer, ledger = chain_models(args.cap)
         spend = lambda: ledger.actual  # noqa: E731
+    if copilot == "chain":
+        extract, priced_as = chain.extract_json, chain.model
+    if args.user == "model":
+        user = ModelUser(writer.extract_json)
+    elif args.user == "replay":
+        user = ReplayUser(args.replay)
     else:
         user = ScriptedUser()
     done = set()
