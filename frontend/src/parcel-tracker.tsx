@@ -15,6 +15,17 @@ export type ParcelTracking = {
   conflict?: boolean;
   itemName?: string;
   checkingReplacement?: boolean;
+  // What the shop has done about a lost parcel, from the case record (the same source as the order's status tag).
+  resolution?: ParcelResolution | null;
+};
+export type ParcelResolution = "replacement_created" | "replacement_shipped" | "refund_issued" | "voucher_issued";
+
+// The banner for a lost parcel that the shop has since resolved. The step stays "Marked lost".
+const RESOLVED: Record<ParcelResolution, { status: string; detail: string }> = {
+  replacement_created: { status: "A replacement is being prepared", detail: "We’ll update you when it ships." },
+  replacement_shipped: { status: "A replacement is on its way", detail: "Your replacement has shipped." },
+  refund_issued: { status: "Refund issued", detail: "The shop has refunded this parcel." },
+  voucher_issued: { status: "Voucher issued", detail: "The shop has issued a voucher for this parcel." },
 };
 
 function statusToStep(status?: string | null) {
@@ -54,33 +65,37 @@ export function parcelPresentation(parcel: ParcelTracking, now = new Date()) {
   const item = parcel.itemName ? "Your " + parcel.itemName : "Your parcel";
 
   if (parcel.conflict || (lost && delivered) || status === "carrier_conflict") return {
-    step: delivered ? 3 : step, tone: "warning", icon: "?",
+    step: delivered ? 3 : step, tone: "warning", lost: false, icon: "?",
     status: "Carriers disagree", sentence: "The carrier’s tracking updates disagree.",
     detail: "Check with the shop before relying on the tracking status.",
   };
-  if (status === "lost" || (parcel.status == null && lost)) return {
-    step: statusToStep(lastProgress?.status) ?? 1, tone: "lost", icon: "×",
-    status: "Marked lost" + (lost?.date ? " · " + dayFormat.format(lost.date) : ""),
-    sentence: "The carrier marked this parcel lost.",
-    detail: parcel.checkingReplacement ? "We’re checking if it can be replaced." : "The shop can check whether it can be replaced.",
-  };
+  if (status === "lost" || (parcel.status == null && lost)) {
+    const resolved = parcel.resolution ? RESOLVED[parcel.resolution] : null;
+    return {
+      step: statusToStep(lastProgress?.status) ?? 1, tone: resolved ? "ok" : "lost", lost: true, icon: resolved ? "✓" : "×",
+      status: "Marked lost" + (lost?.date ? " · " + dayFormat.format(lost.date) : ""),
+      sentence: resolved ? resolved.status + "." : "The carrier marked this parcel lost.",
+      detail: resolved ? resolved.detail
+        : parcel.checkingReplacement ? "We’re checking if it can be replaced." : "The shop can check whether it can be replaced.",
+    };
+  }
   if (step === 3 || (parcel.status == null && delivered)) return {
-    step: 3, tone: "delivered", icon: "✓",
+    step: 3, tone: "delivered", lost: false, icon: "✓",
     status: "Delivered" + (delivered?.date ? " · " + dayFormat.format(delivered.date) + ", " + clockFormat.format(delivered.date) : ""),
     sentence: item + " was delivered.", detail: "Delivery confirmed by the carrier.",
   };
   if (promised && promised < now) {
     const late = Math.max(0, calendarDay(now) - calendarDay(promised));
     const duration = late === 0 ? "Late today" : late + (late === 1 ? " day late" : " days late");
-    return { step, tone: "warning", icon: "?", status: (step === null ? "" : steps[step] + " · ") + duration,
+    return { step, tone: "warning", lost: false, icon: "?", status: (step === null ? "" : steps[step] + " · ") + duration,
       sentence: item + " is overdue.", detail: "Promised " + dayFormat.format(promised) + ". Late doesn’t mean lost yet." };
   }
-  if (step === null) return { step, tone: "unknown", icon: "?", status: "Tracking update unavailable",
+  if (step === null) return { step, tone: "unknown", lost: false, icon: "?", status: "Tracking update unavailable",
     sentence: "We’re waiting for a carrier update.", detail: "Delivery time unavailable." };
 
   const today = promised && calendarDay(promised) === calendarDay(now);
   return {
-    step, tone: "progress", icon: "truck", status: steps[step],
+    step, tone: "progress", lost: false, icon: "truck", status: steps[step],
     sentence: promised ? item + (today ? " is due today." : " is due " + dayFormat.format(promised) + ".") :
       item + " is on its way.",
     detail: promised ? (today ? "Today" : dayFormat.format(promised)) + ", before " + clockFormat.format(promised) :
@@ -120,7 +135,7 @@ export function ParcelTracker({ parcel, size, action }: {
     }
   }
 
-  return <section className="parcel-tracker" data-size={size} data-tone={view.tone} aria-label="Parcel tracking"
+  return <section className="parcel-tracker" data-size={size} data-tone={view.tone} data-lost={view.lost || undefined} aria-label="Parcel tracking"
     style={{ "--parcel-marker": marker + "%", "--parcel-fill": fill + "%" } as CSSProperties}>
     {size === "full" && <div className="parcel-tracker-reference">
       <span>Parcel <code title={id}>{shortened}</code></span>
@@ -135,7 +150,7 @@ export function ParcelTracker({ parcel, size, action }: {
     </div>
     <ol className="parcel-tracker-steps" aria-label="Delivery steps">
       {steps.map((label, index) => <li key={label} aria-current={view.step === index ? "step" : undefined}
-        data-skipped={view.tone === "lost" && view.step !== null && index > view.step ? true : undefined}>{view.tone === "lost" && view.step === index ? "Marked lost" : label}</li>)}
+        data-skipped={view.lost && view.step !== null && index > view.step ? true : undefined}>{view.lost && view.step === index ? "Marked lost" : label}</li>)}
     </ol>
     <span className="support-sr">{view.step === null ? view.status :
       "Step " + (view.step + 1) + " of 4: " + view.status.replace(" · ", ", ")}</span>

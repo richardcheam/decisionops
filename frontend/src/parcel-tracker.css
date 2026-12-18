@@ -14,6 +14,7 @@
 }
 .parcel-tracker[data-tone="warning"] { --parcel-color: #a15c00; --parcel-tint: #fbf3e6; }
 .parcel-tracker[data-tone="lost"] { --parcel-color: #b42318; --parcel-tint: #fdf0ee; }
+.parcel-tracker[data-tone="ok"] { --parcel-color: #1a7f37; --parcel-tint: #e8f5ec; }
 .parcel-tracker[data-size="compact"] { padding: 12px; }
 .parcel-tracker-reference { display: flex; align-items: center; gap: 6px; color: #6e6e73; }
 .parcel-tracker-reference code { font: 500 13px ui-monospace, monospace; color: var(--parcel-ink); }
@@ -65,4 +66,4 @@
 }
 @media (prefers-reduced-motion: reduce) { .parcel-tracker-track > [data-animate] { animation: none; } }
 
-.parcel-tracker[data-tone="lost"] .parcel-tracker-steps > li[aria-current="step"] { color: var(--parcel-color); }
+.parcel-tracker[data-lost] .parcel-tracker-steps > li[aria-current="step"] { color: var(--parcel-color); }
