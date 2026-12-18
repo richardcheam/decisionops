@@ -114,7 +114,9 @@ def resolution_eligibility(connection, request, assessment, now, *, case_id=None
         )
         versions["promised_at"] = parcel["promised_at"].isoformat()
         versions["followups"] = sorted(previous)
-    if claim_type == "not_received" and facts.get("policy_permits") is not True:
+    # Whatever the claim type (including a missing parcel still in transit, which becomes "very_late" above), a store
+    # policy that denies or is missing offers no proposal: the case goes to a person.
+    if facts.get("policy_permits") is not True:
         return None
     return {
         "claim_type": claim_type,
