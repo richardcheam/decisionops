@@ -644,6 +644,15 @@ def create_app(
             "integrations": accounts[actor]["role"] == "approver" and not public,
         }
 
+    @router.get("/copilot/queue")
+    def copilot_queue(actor: str = Depends(staff)):
+        """The workspace queue: open cases and the ones resolved this week, one status chip each. Read-only."""
+        from decisionops.chat import cards
+
+        with transaction(True, snapshot=True) as c:
+            now = demo_clock() if demo_clock else None
+            return cards.queue_view(c, store_id, now)
+
     @router.get("/copilot/cases/{case_id}")
     def copilot_case(case_id: str, actor: str = Depends(staff)):
         from decisionops.chat import copilot
