@@ -87,7 +87,7 @@ export function Workspace({ demo }: { demo?: boolean }) {
 
   const caseId = pane?.kind === "case" ? pane.caseId : null;
   const row = useMemo(() => queue?.cases.find(item => item.case_id === caseId) ?? null, [queue, caseId]);
-  const running = !!(caseId && views[caseId]?.cards.some(card => card.type === "investigation" && card.state === "running"));
+  const chip = row?.chip;
 
   // Follow the selected case: re-read while its run is going, and highlight what changed since the last read.
   useEffect(() => {
@@ -116,7 +116,7 @@ export function Workspace({ demo }: { demo?: boolean }) {
     }
     void poll();
     return () => { stopped = true; window.clearTimeout(timer); };
-  }, [request, caseId, attempt, running && queue?.cases.find(item => item.case_id === caseId)?.chip]);
+  }, [request, caseId, attempt, chip]);
 
   function select(target: Pane) {
     setPane(target);

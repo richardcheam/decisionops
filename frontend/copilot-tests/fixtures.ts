@@ -11,7 +11,7 @@ export const investigation = { type: 'investigation', case_id: 'CASE-1', order: 
   { text: 'Shipment specialist read fulfilment, carrier loss', state: 'done', parallel: true },
   { text: 'Rules checked stock and store policy', state: 'done', parallel: false },
 ] };
-const evidence = { type: 'evidence', case_id: 'CASE-1', order: 'FR-10501', customer: 'Camille Martin', city: 'Lyon', currency: 'EUR',
+export const evidence = { type: 'evidence', case_id: 'CASE-1', order: 'FR-10501', customer: 'Camille Martin', city: 'Lyon', currency: 'EUR',
   items: [{ variant: 'linen-shirt', quantity: 1, unit_price_minor: 5900, available: 12 }],
   carrier: { status: 'lost', at: '2026-12-07T09:30:00+00:00', verified: true }, evidence_current: true,
   facts: ['Paid', 'Shipped', 'Loss confirmed by carrier', 'Quantities valid', 'No previous compensation', 'In stock', 'Store policy permits'].map(name => ({ name, value: true })),
@@ -82,7 +82,14 @@ const helpKeys = (screen: boolean) => ({ type: 'help', topic: 'agent_keys', titl
   paragraphs: ['An agent key lets an assistant you already use, such as Claude Code or Claude Desktop, read your cases and drafts through the agent MCP server.',
     'A key can never approve, confirm, execute, escalate or send: those tools do not exist.'],
   links: [...(screen ? [{ kind: 'screen', label: 'Open Integrations', action: 'integrations' }] : []), { kind: 'doc', label: 'MCP clients guide', href: 'https://example.invalid/mcp-clients.md' }] });
+const replyDrafts = [
+  { type: 'draft', kind: 'customer_reply', case_id: 'CASE-1', order: 'FR-10501', customer: 'Camille', source: 'fixed template', text: 'Your replacement is on its way. We are sorry for the trouble.', can_send: true, content_hash: 'c'.repeat(64) },
+  { type: 'draft', kind: 'customer_reply', case_id: 'CASE-3', order: 'FR-10503', customer: 'Chloé', source: 'fixed template', text: 'Your replacement is on its way. We are sorry for the trouble.', can_send: true, content_hash: 'd'.repeat(64) },
+  { type: 'draft', kind: 'customer_reply', case_id: 'CASE-9', order: 'FR-10509', customer: 'Camille', source: 'fixed template', text: 'We are looking into your parcel and will write again by tomorrow.', can_send: true, content_hash: 'e'.repeat(64) },
+];
 export const REPLIES: Record<string, unknown> = {
+  'Draft the replies': reply('3 replies drafted from fixed templates. Nothing is sent until you press Send.',
+    [...replyDrafts, { type: 'send_all', count: 3, items: replyDrafts.map(({ case_id, order, content_hash }) => ({ case_id, order, content_hash })) }]),
   'What can you do for me?': reply('Here is what I can do. Pick an example or type your own.', [capabilities], ['What needs my attention today?']),
   'How do agent keys work?': reply('Here is the short version.', [helpKeys(true)], ['What needs my attention today?']),
   'Staff: how do agent keys work?': reply('Here is the short version.', [helpKeys(false)]),
@@ -139,6 +146,8 @@ export async function mockApi(page: Page) {
         cards: path.includes('CASE-2') ? [incomplete, unchecked] : [investigation, evidence, proposal] });
     }
     if (path === '/api/cases/CASE-8/ask-customer-photo') return json(route, { status: 'sent' });
+    if (path === '/api/cases/CASE-8/escalate') return json(route, { status: 'escalated' });
+    if (path === '/api/copilot/send-drafts') return json(route, { results: route.request().postDataJSON().drafts.map((d: { case_id: string }) => ({ case_id: d.case_id, status: 'sent' })) });
     if (path.startsWith('/api/copilot/batches/')) return json(route, batches[path.split('/').pop()!]);
     if (path === '/api/approval-policy') return json(route, { policy: { version: 2, mode: 'shadow', rules: { actions: ['replace', 'refund'], limit_minor: 3000, undo_minutes: 10 } },
       shadow: { statistics: { reviewed: 18, agreed: 18, unsafe: 0, minimum_reviewed: 50 } } });

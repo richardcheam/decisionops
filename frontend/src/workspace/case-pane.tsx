@@ -2,8 +2,9 @@ import {
   euros,
   type Card, type CaseView, type ConflictCard, type EvidenceCard, type InvestigationCard, type ProposalCard, type QueueRow, type Request,
 } from "../copilot/api";
-import { Cite, Conflict, Draft, Proposal, Tag, itemName } from "../copilot/cards";
+import { Cite, Draft, Proposal, Tag, itemName } from "../copilot/cards";
 import { Chip } from "./queue";
+import { ConflictView } from "./conflict-view";
 import { Icon } from "./icons";
 import { openedAgo } from "./time";
 
@@ -92,7 +93,7 @@ export function CasePane({ request, row, view, error, retry, changes, refresh, a
       Resolved. {proposal!.action === "refund" ? "A refund was recorded" : `A replacement${item ? " " + itemName(item.variant) : ""} is on its way`}{first(row.customer) ? ` to ${first(row.customer)}` : ""}.</div>}
     {conflict && <div className="ws-banner warn" role="status"><Icon name="alert" size={15} />The sources disagree. A person decides this case.</div>}
     {view && <>
-      {conflict ? <Conflict card={conflict} request={request} /> : <>
+      {conflict ? <ConflictView card={conflict} request={request} refreshCase={() => void refresh(row.case_id)} /> : <>
         <div className="ws-tiles">
           {evidence && <Tile name="order" icon="order" title="Order" changed={false} rows={[
             ["Item", item ? `${itemName(item.variant)}${item.quantity > 1 ? " × " + item.quantity : ""}` : "—"],
@@ -115,8 +116,8 @@ export function CasePane({ request, row, view, error, retry, changes, refresh, a
             : <Decision evidence={evidence} investigation={investigation} row={row} ask={ask} />}
         </div>
       </>}
-      {view.drafts.length > 0 && <div className="ws-drafts">
-        {view.drafts.map(draft => <div key={draft.kind + draft.content_hash} className="ws-draft">
+      {(view.drafts ?? []).length > 0 && <div className="ws-drafts">
+        {(view.drafts ?? []).map(draft => <div key={draft.kind + draft.content_hash} className="ws-draft">
           <p className="ws-eyebrow">{draft.kind === "carrier_claim" ? "Carrier claim" : "Customer reply"}
             <Tag tone="green">{draft.source === "fixed template" || draft.kind === "carrier_claim" ? "Built by code from the case's records" : "Draft"}</Tag></p>
           <Draft card={draft} request={request} /></div>)}
