@@ -3,7 +3,7 @@ import './customer.css';
 import { orderNumbers, orderDetails, currency, type PublicOrderNumber, type AccountOrderLine } from './customer-account-data';
 import { readChatReply, type ChatUpdate } from './chat-stream';
 import type { DemoSession } from './demo';
-import { ParcelTracker, parcelPresentation, type ParcelTracking } from './parcel-tracker';
+import { ParcelTracker, parcelPresentation, type ParcelResolution, type ParcelTracking } from './parcel-tracker';
 import { AssistantToggle, SupportChatWidget } from './support-chat-widget';
 
 type CustomerSession = { customer_id: string; display_name: string; store_id: string; role: 'customer'; structured_intake?: boolean };
@@ -35,9 +35,23 @@ type DraftTurn = { id: string; message: string; text: string; conversationId: st
 const accountTabs = { orders: 'My orders', cases: 'My cases', account: 'Account details' };
 type AccountTab = keyof typeof accountTabs;
 
+// What the shop did about a case, from the case record. The order's status tag and the parcel tracker both read this,
+// so they cannot disagree.
+function resolutionOf(update: CaseUpdate): ParcelResolution | null {
+  if (update.replacement_created) return update.shipped ? 'replacement_shipped' : 'replacement_created';
+  if (update.status === 'refund_recorded') return 'refund_issued';
+  if (update.status === 'voucher_issued') return 'voucher_issued';
+  return null;
+}
+function parcelResolution(cases: CaseUpdate[] = [], shipmentId: string): ParcelResolution | null {
+  const found = cases.filter(update => update.shipment_id === shipmentId).map(resolutionOf).filter((value): value is ParcelResolution => value !== null);
+  return found.find(value => value === 'replacement_shipped') ?? found[0] ?? null;
+}
+
 function statusOf(order: CustomerOrder, cases: CaseUpdate[] = []) {
   const relevant = cases.filter(update => update.order_id === order.id);
-  if (relevant.some(update => update.replacement_created)) return { label: 'Replacement being prepared', tone: 'ok' };
+  if (relevant.some(update => resolutionOf(update) === 'replacement_shipped')) return { label: 'Replacement on its way', tone: 'ok' };
+  if (relevant.some(update => resolutionOf(update) === 'replacement_created')) return { label: 'Replacement being prepared', tone: 'ok' };
   const resolved = relevant.find(update => resolutionStatusLabels[update.status]);
   if (resolved) return { label: resolutionStatusLabels[resolved.status], tone: 'ok' };
   if (relevant.some(update => update.status === 'in_review')) return { label: 'We’re looking into it', tone: 'warning' };
@@ -486,7 +500,7 @@ export function CustomerPortal({ demo }: { demo?: DemoSession }) {
   function trackingAction(order: CustomerOrder, parcel: ParcelTracking) {
     const view = parcelPresentation(parcel);
     const hasCase = conversation?.cases.some(update => update.shipment_id === parcel.shipment_id);
-    if (view.tone === 'lost' && hasCase) {
+    if (view.lost && hasCase) {
       return { label: 'See case', run: () => { setTab('cases'); setChatOpen(false); } };
     }
     const label = view.tone === 'lost' || view.tone === 'warning' || view.tone === 'unknown' ? 'Get help' : 'Track parcel';
@@ -616,7 +630,8 @@ export function CustomerPortal({ demo }: { demo?: DemoSession }) {
             {detail.parcels.length > 0 && <div className="account-parcel-trackers">
               {detail.parcels.map(parcel => <ParcelTracker key={parcel.shipment_id}
                 parcel={{ ...parcel, itemName: detailData?.items.length === 1 ? detailData.items[0].name : undefined,
-                  checkingReplacement: conversation?.cases.some(update => update.shipment_id === parcel.shipment_id && !resolutionStatusLabels[update.status]) }}
+                  checkingReplacement: conversation?.cases.some(update => update.shipment_id === parcel.shipment_id && !resolutionStatusLabels[update.status]),
+                  resolution: parcelResolution(conversation?.cases, parcel.shipment_id) }}
                 size="full" action={trackingAction(detail, parcel)} />)}
             </div>}
             <div className="account-order">

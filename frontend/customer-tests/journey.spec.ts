@@ -119,6 +119,13 @@ test('customer Lyon report reaches the same staff case and original conversation
     await customer.getByRole('button', { name: 'My cases', exact: true }).click();
     expect(await customer.getByTestId('customer-conversation').getAttribute('data-conversation-id')).toBe(conversationID);
     await expect(caseCard).toContainText(/replacement.*created/i);
+    // The parcel tracker agrees with the case: still "Marked lost", but no longer "the shop can check whether it can be replaced".
+    await openCustomerOrder(customer, '#FR-10482');
+    const tracker = customer.getByRole('region', { name: 'Parcel tracking' });
+    await expect(tracker).toContainText('A replacement is being prepared', { timeout: 15_000 });
+    await expect(tracker.locator('[aria-current="step"]')).toHaveText('Marked lost');
+    await expect(tracker).not.toContainText('can check whether it can be replaced');
+    await expect(tracker.getByRole('button', { name: 'See case' })).toBeVisible();
     await customer.screenshot({ path: 'artifacts/customer-results/customer-verified-replacement.png', fullPage: true });
     const view = await (await request.get('/customer-api/conversations/' + conversationID, { headers: auth('camille', camillePassword) })).json();
     expect(view.cases.some((row: { case_id: string; replacement_created: boolean }) => row.case_id === filed.case_id && row.replacement_created)).toBe(true);

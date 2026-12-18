@@ -5,10 +5,11 @@ const future = () => new Date(Date.now() + 2 * 86_400_000).toISOString();
 const past = () => new Date(Date.now() - 86_400_000).toISOString();
 const carrier = (status: string) => ({ status, event_at: past(), verified: true });
 
-async function openFixture(page: Page, parcel: Record<string, unknown>, report = false) {
+type CaseFixture = { status?: string; replacement_created?: boolean; shipped?: boolean };
+async function openFixture(page: Page, parcel: Record<string, unknown>, report: boolean | CaseFixture = false) {
   const cases = report ? [{
     case_id: 'CASE-FIXTURE', order_id: 'LYON', shipment_id: shipment, status: 'in_review',
-    text: 'Staff are checking the parcel.', replacement_created: false, shipped: false,
+    text: 'Staff are checking the parcel.', replacement_created: false, shipped: false, ...(typeof report === 'object' ? report : {}),
   }] : [];
   const conversation = {
     id: 'tracking-customer-fixture', selected_order_id: 'LYON', selected_shipment_id: shipment,
@@ -94,4 +95,38 @@ test('a tracking reply links back to the owned order', async ({ page }, info) =>
   await tracker.getByRole('button', { name: 'Track parcel' }).click();
   await expect(page.getByRole('region', { name: 'Order details' })).toContainText('#FR-10482');
   await expect(chat).toBeHidden();
+});
+
+// A lost parcel that the shop has resolved keeps its "Marked lost" step, but the banner says what was done,
+// from the same case record as the order's status tag.
+const lostParcel = () => ({ status: 'lost', carrier_events: [carrier('lost')] });
+const resolved = [
+  { name: 'a replacement created', report: { status: 'replacement_created', replacement_created: true }, banner: 'A replacement is being prepared', tag: 'Replacement being prepared' },
+  { name: 'a replacement shipped', report: { status: 'replacement_created', replacement_created: true, shipped: true }, banner: 'A replacement is on its way', tag: 'Replacement on its way' },
+  { name: 'a refund', report: { status: 'refund_recorded' }, banner: 'Refund issued', tag: 'Refund recorded' },
+];
+for (const scenario of resolved) {
+  test('a lost parcel with ' + scenario.name + ' says so and keeps the Marked lost step', async ({ page }) => {
+    await openFixture(page, lostParcel(), scenario.report);
+    await page.getByRole('button', { name: 'Open order #FR-10482' }).click();
+    const tracker = page.getByRole('region', { name: 'Parcel tracking' });
+    await expect(tracker).toHaveAttribute('data-tone', 'ok');
+    await expect(tracker.locator('[aria-current="step"]')).toHaveText('Marked lost');
+    await expect(tracker.locator('.parcel-tracker-summary')).toContainText('Marked lost');
+    await expect(tracker).toContainText(scenario.banner);
+    await expect(tracker).not.toContainText('The shop can check whether it can be replaced');
+    await expect(tracker).not.toContainText('checking if it can be replaced');
+    await expect(tracker.getByRole('button', { name: 'See case' })).toBeVisible();
+    // The order's own tag reads the same record, so the two cannot disagree.
+    await expect(page.getByRole('region', { name: 'Order details' }).locator('.account-badge').first()).toHaveText(scenario.tag);
+  });
+}
+
+test('a lost parcel with nothing done yet still says the shop is checking', async ({ page }) => {
+  await openFixture(page, lostParcel(), true);
+  await page.getByRole('button', { name: 'Open order #FR-10482' }).click();
+  const tracker = page.getByRole('region', { name: 'Parcel tracking' });
+  await expect(tracker).toHaveAttribute('data-tone', 'lost');
+  await expect(tracker).toContainText('We’re checking if it can be replaced.');
+  await expect(tracker.getByRole('button', { name: 'See case' })).toBeVisible();
 });
