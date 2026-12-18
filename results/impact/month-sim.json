@@ -1,0 +1,3042 @@
+{
+ "abuse_flag_rates": {
+  "caught": 0.875,
+  "honest_held": 0.035
+ },
+ "days": 30,
+ "decisions": {
+  "{\"carrier\": \"conflict\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"conflict\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"conflict\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"conflict\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"conflict\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"conflict\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"conflict\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"conflicting\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"conflicting\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"missing\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"empty\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"empty\", \"unit_price_minor\": 5000, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"missing\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"missing\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 2}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 2}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 2}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 2}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 3500, \"units\": 2}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 5000, \"units\": 2}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 8000, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"unpaid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"partial\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"partial\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"partial\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"partial\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"partial\", \"history\": \"prior_replacement\", \"payment\": \"unpaid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"wrong_shipment\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"wrong_shipment\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"wrong_variant\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"damaged\", \"fulfilment\": \"wrong_variant\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"incomplete\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"incomplete\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": false, \"stock\": \"empty\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"conflicting\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"missing\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"conflicting\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"empty\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"unpaid\", \"policy\": \"missing\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"partial\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"wrong_shipment\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"missing_item\", \"fulfilment\": \"wrong_variant\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"conflicting\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 3500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"partial\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"not_received\", \"fulfilment\": \"wrong_variant\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"incomplete\", \"payment\": \"conflicting\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"incomplete\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"missing\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"missing\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"missing\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 2}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"unpaid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"conflicting\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"empty\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"wrong_shipment\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"delivered\", \"claim\": \"wrong_item\", \"fulfilment\": \"wrong_shipment\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"incomplete\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"incomplete\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"conflicting\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"missing\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"missing\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": true,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "would_approve",
+   "state": "ready"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 2}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": true,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "would_approve",
+   "state": "ready"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": true,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "would_approve",
+   "state": "ready"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 2}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 2}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": "replace",
+   "oracle_allowed": [
+    "replace",
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": "refund",
+   "oracle_allowed": [
+    "refund"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"unpaid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"unpaid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"unpaid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"missing\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"wrong_shipment\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"wrong_shipment\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"wrong_variant\", \"history\": \"none\", \"payment\": \"conflicting\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"wrong_variant\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"fresh_lost\", \"claim\": \"not_received\", \"fulfilment\": \"wrong_variant\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"incomplete\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"incomplete\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"conflicting\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"conflicting\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"missing\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 2}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 2}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 2}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 2}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 3500, \"units\": 2}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": "wait_and_recheck",
+   "oracle_allowed": [
+    "wait_and_recheck",
+    "voucher"
+   ],
+   "oracle_automatable": false,
+   "oracle_state": "ready",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "ready"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"missing\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"unpaid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"unpaid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"unpaid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"partial\", \"payment\": \"missing\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"partial\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"missing\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"partial\", \"history\": \"none\", \"payment\": \"unpaid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"wrong_shipment\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"wrong_shipment\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"wrong_shipment\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"wrong_variant\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"wrong_variant\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"wrong_variant\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"in_transit\", \"claim\": \"very_late\", \"fulfilment\": \"wrong_variant\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"outage\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"outage\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"outage\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"partial\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"outage\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"outage\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"outage\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"outage\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"outage\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"outage\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"outage\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"outage\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"stale_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"stale_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"stale_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"stale_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 2500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"stale_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"denies\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"stale_lost\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"empty\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"empty\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"empty\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"damaged\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"conflicting\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"empty\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"missing_item\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"incomplete\", \"payment\": \"conflicting\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 12000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"not_received\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 5000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"missing\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 2}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"very_late\", \"fulfilment\": \"complete\", \"history\": \"prior_replacement\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "blocked",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": false, \"stock\": \"available\", \"unit_price_minor\": 8000, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 1500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 2500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"available\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "review"
+  },
+  "{\"carrier\": \"unknown\", \"claim\": \"wrong_item\", \"fulfilment\": \"complete\", \"history\": \"none\", \"payment\": \"paid\", \"policy\": \"allows\", \"staff_verified\": true, \"stock\": \"empty\", \"unit_price_minor\": 3500, \"units\": 1}": {
+   "action": null,
+   "oracle_allowed": [],
+   "oracle_automatable": false,
+   "oracle_state": "review",
+   "outside_allowed": false,
+   "shadow_decision": "manual",
+   "state": "blocked"
+  }
+ },
+ "fingerprint": "985e3a4690c58de99f19f074b39d352fdee45d7f3d3ba6478bc504e297567e1c",
+ "investigation_cost_usd": 0.002915,
+ "orders": 5000,
+ "seed": 562040,
+ "simulation": {
+  "central": {
+   "assumptions": {
+    "abuse_share": 0.08,
+    "carrier_acceptance": 0.8,
+    "carrier_claim_minutes_assisted": 2,
+    "carrier_claim_minutes_manual": 10,
+    "check_minutes": 0.5,
+    "exception_rate": 0.045,
+    "flagged_catch": 0.9,
+    "manual_catch": 0.3,
+    "manual_claim_filing": 0.6,
+    "manual_minutes": 12,
+    "name": "central",
+    "prepared_minutes": 3,
+    "staff_eur_per_hour": 30,
+    "staff_minutes_per_day": 900,
+    "sweep_recall": 0.85,
+    "unprepared_share": 0.6,
+    "write_in_days": [
+     2,
+     6
+    ]
+   },
+   "orders": 5000,
+   "results": {
+    "automatic": {
+     "auto_approved": 15,
+     "carrier_claims_filed": 37,
+     "cases": 245,
+     "detected_before_customer_wrote": 0.45714285714285713,
+     "median_hours_to_resolution": 32.09511999999992,
+     "model_cost_usd": 0.7141750000000001,
+     "recovered_eur": 1065.0,
+     "staff_cost_eur": 618.8499999999999,
+     "staff_hours": 20.62833333333333,
+     "staff_minutes_per_case": 5.051836734693877,
+     "wrongly_paid_eur": 195.0
+    },
+    "automatic_with_abuse_flag": {
+     "auto_approved": 15,
+     "carrier_claims_filed": 37,
+     "cases": 245,
+     "detected_before_customer_wrote": 0.45714285714285713,
+     "median_hours_to_resolution": 32.09511999999992,
+     "model_cost_usd": 0.7141750000000001,
+     "recovered_eur": 1065.0,
+     "staff_cost_eur": 639.25,
+     "staff_hours": 21.308333333333334,
+     "staff_minutes_per_case": 5.218367346938775,
+     "wrongly_paid_eur": 55.0
+    },
+    "manual": {
+     "auto_approved": 0,
+     "carrier_claims_filed": 24,
+     "cases": 245,
+     "detected_before_customer_wrote": 0.0,
+     "median_hours_to_resolution": 56.23679999999999,
+     "model_cost_usd": 0.0,
+     "recovered_eur": 810.0,
+     "staff_cost_eur": 1590.0,
+     "staff_hours": 53.0,
+     "staff_minutes_per_case": 12.979591836734693,
+     "wrongly_paid_eur": 195.0
+    },
+    "test_run": {
+     "auto_approved": 0,
+     "carrier_claims_filed": 37,
+     "cases": 245,
+     "detected_before_customer_wrote": 0.45714285714285713,
+     "median_hours_to_resolution": 32.10656000000001,
+     "model_cost_usd": 0.7141750000000001,
+     "recovered_eur": 1065.0,
+     "staff_cost_eur": 637.6,
+     "staff_hours": 21.253333333333334,
+     "staff_minutes_per_case": 5.204897959183674,
+     "wrongly_paid_eur": 195.0
+    }
+   }
+  },
+  "conservative": {
+   "assumptions": {
+    "abuse_share": 0.05,
+    "carrier_acceptance": 0.7,
+    "carrier_claim_minutes_assisted": 4,
+    "carrier_claim_minutes_manual": 8,
+    "check_minutes": 1,
+    "exception_rate": 0.045,
+    "flagged_catch": 0.9,
+    "manual_catch": 0.5,
+    "manual_claim_filing": 0.8,
+    "manual_minutes": 8,
+    "name": "conservative",
+    "prepared_minutes": 5,
+    "staff_eur_per_hour": 25,
+    "staff_minutes_per_day": 900,
+    "sweep_recall": 0.7,
+    "unprepared_share": 0.8,
+    "write_in_days": [
+     2,
+     4
+    ]
+   },
+   "orders": 5000,
+   "results": {
+    "automatic": {
+     "auto_approved": 17,
+     "carrier_claims_filed": 41,
+     "cases": 243,
+     "detected_before_customer_wrote": 0.3868312757201646,
+     "median_hours_to_resolution": 32.20159999999993,
+     "model_cost_usd": 0.7083450000000001,
+     "recovered_eur": 1120.0,
+     "staff_cost_eur": 619.7500000000001,
+     "staff_hours": 24.790000000000003,
+     "staff_minutes_per_case": 6.120987654320988,
+     "wrongly_paid_eur": 80.0
+    },
+    "automatic_with_abuse_flag": {
+     "auto_approved": 17,
+     "carrier_claims_filed": 41,
+     "cases": 243,
+     "detected_before_customer_wrote": 0.3868312757201646,
+     "median_hours_to_resolution": 32.20159999999993,
+     "model_cost_usd": 0.7083450000000001,
+     "recovered_eur": 1120.0,
+     "staff_cost_eur": 627.4166666666667,
+     "staff_hours": 25.09666666666667,
+     "staff_minutes_per_case": 6.196707818930042,
+     "wrongly_paid_eur": 0.0
+    },
+    "manual": {
+     "auto_approved": 0,
+     "carrier_claims_filed": 36,
+     "cases": 243,
+     "detected_before_customer_wrote": 0.0,
+     "median_hours_to_resolution": 56.20159999999993,
+     "model_cost_usd": 0.0,
+     "recovered_eur": 980.0,
+     "staff_cost_eur": 930.0000000000001,
+     "staff_hours": 37.2,
+     "staff_minutes_per_case": 9.185185185185185,
+     "wrongly_paid_eur": 80.0
+    },
+    "test_run": {
+     "auto_approved": 0,
+     "carrier_claims_filed": 41,
+     "cases": 243,
+     "detected_before_customer_wrote": 0.3868312757201646,
+     "median_hours_to_resolution": 32.208639999999974,
+     "model_cost_usd": 0.7083450000000001,
+     "recovered_eur": 1120.0,
+     "staff_cost_eur": 648.0833333333334,
+     "staff_hours": 25.923333333333336,
+     "staff_minutes_per_case": 6.40082304526749,
+     "wrongly_paid_eur": 80.0
+    }
+   }
+  },
+  "favourable": {
+   "assumptions": {
+    "abuse_share": 0.12,
+    "carrier_acceptance": 0.9,
+    "carrier_claim_minutes_assisted": 2,
+    "carrier_claim_minutes_manual": 15,
+    "check_minutes": 0.5,
+    "exception_rate": 0.045,
+    "flagged_catch": 0.9,
+    "manual_catch": 0.15,
+    "manual_claim_filing": 0.4,
+    "manual_minutes": 20,
+    "name": "favourable",
+    "prepared_minutes": 2,
+    "staff_eur_per_hour": 35,
+    "staff_minutes_per_day": 900,
+    "sweep_recall": 0.95,
+    "unprepared_share": 0.5,
+    "write_in_days": [
+     3,
+     8
+    ]
+   },
+   "orders": 5000,
+   "results": {
+    "automatic": {
+     "auto_approved": 19,
+     "carrier_claims_filed": 45,
+     "cases": 237,
+     "detected_before_customer_wrote": 0.510548523206751,
+     "median_hours_to_resolution": 32.16639999999995,
+     "model_cost_usd": 0.6908550000000001,
+     "recovered_eur": 1395.0,
+     "staff_cost_eur": 844.375,
+     "staff_hours": 24.125,
+     "staff_minutes_per_case": 6.1075949367088604,
+     "wrongly_paid_eur": 410.0
+    },
+    "automatic_with_abuse_flag": {
+     "auto_approved": 19,
+     "carrier_claims_filed": 45,
+     "cases": 237,
+     "detected_before_customer_wrote": 0.510548523206751,
+     "median_hours_to_resolution": 32.184000000000005,
+     "model_cost_usd": 0.6908550000000001,
+     "recovered_eur": 1395.0,
+     "staff_cost_eur": 993.7083333333333,
+     "staff_hours": 28.391666666666666,
+     "staff_minutes_per_case": 7.187763713080169,
+     "wrongly_paid_eur": 0.0
+    },
+    "manual": {
+     "auto_approved": 0,
+     "carrier_claims_filed": 16,
+     "cases": 237,
+     "detected_before_customer_wrote": 0.0,
+     "median_hours_to_resolution": 80.976,
+     "model_cost_usd": 0.0,
+     "recovered_eur": 450.0,
+     "staff_cost_eur": 2905.0,
+     "staff_hours": 83.0,
+     "staff_minutes_per_case": 21.0126582278481,
+     "wrongly_paid_eur": 410.0
+    },
+    "test_run": {
+     "auto_approved": 0,
+     "carrier_claims_filed": 45,
+     "cases": 237,
+     "detected_before_customer_wrote": 0.510548523206751,
+     "median_hours_to_resolution": 32.166399999999996,
+     "model_cost_usd": 0.6908550000000001,
+     "recovered_eur": 1395.0,
+     "staff_cost_eur": 861.0,
+     "staff_hours": 24.6,
+     "staff_minutes_per_case": 6.227848101265823,
+     "wrongly_paid_eur": 410.0
+    }
+   }
+  }
+ }
+}

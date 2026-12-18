@@ -10,6 +10,7 @@ if not __package__:
 
 from evals.cascade.cascade_report import render as render_cascade, render_challenge
 from evals.abuse.report import render as render_abuse
+from evals.impact.report import render as render_impact
 from evals.judgement.judgement_report import render as render_judgement
 from evals.judgement.judgement_followup_report import render as render_judgement_followup
 from evals.resolution.end_state_report import render
@@ -381,6 +382,9 @@ def main(argv=None):
     abuse = render_abuse() if version == "v3" else ""
     if abuse:
         lines.extend([abuse.rstrip(), ""])
+    impact = render_impact() if version == "v3" else ""
+    if impact:
+        lines.extend([impact.rstrip(), ""])
     judgement = render_judgement() if version == "v3" else ""
     if judgement:
         lines.extend([judgement.rstrip(), ""])
