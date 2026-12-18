@@ -4,7 +4,7 @@ DecisionOps is a set of delivery-exception agents that **plug into the stack a b
 has**. They detect a parcel problem, investigate it with evidence, and prepare an exact proposal
 that a person approves and confirms separately. Python verifies the business facts; models only
 interpret unstructured evidence (a carrier note, a customer's message, a photo) and rank
-choices. The Ops Copilot at `/copilot` is the reference UI. The same agents are reachable from an
+choices. The staff workspace at `/staff` (a queue, a case pane and the Ops Copilot panel; `/copilot` opens it with the panel open) is the reference UI. The same agents are reachable from an
 MCP client such as Claude Code or Claude Desktop, from a helpdesk through a signed REST API, and from webhooks.
 
 ![The Ops Copilot explaining a conflict between a carrier note, a customer photo and a carrier photo: findings are grouped by source and labelled code-verified or model-read.](docs/assets/copilot.png)

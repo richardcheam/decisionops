@@ -30,40 +30,30 @@ async function say(page: Page, text: string) {
   await page.getByRole('button', { name: 'Send', exact: true }).click();
 }
 
-// Element screenshots of tall cards would otherwise include the fixed composer.
+// Element screenshots of tall cards would otherwise include the composer under the thread.
 // Set through the CSSOM: an injected <style> would itself break the CSP check.
-// Hide the fixed composer and sticky header for element screenshots, so a tall card is never covered.
 async function composer(page: Page, visible: boolean) {
-  for (const selector of ['.cp-composer', '#cp-root > header']) {
-    await page.locator(selector).evaluate((el, show) => { (el as HTMLElement).style.visibility = show ? '' : 'hidden'; }, visible);
-  }
+  await page.locator('.ws-compose').evaluate((el, show) => { (el as HTMLElement).style.visibility = show ? '' : 'hidden'; }, visible);
 }
 
 async function checkLayout(page: Page) {
-  expect(await layoutProblems(page)).toEqual([]);
-  expect(await hiddenButtons(page)).toEqual([]);
+  // The Copilot panel is a bottom sheet on a phone, so the page behind it is covered on purpose.
+  expect(await layoutProblems(page, '.ws-panel')).toEqual([]);
+  expect(await hiddenButtons(page, '.ws-panel')).toEqual([]);
 }
 
 for (const [device, viewport] of Object.entries(VIEWPORTS)) {
   test.describe(device, () => {
     test.use({ viewport });
 
-    test(`every card type renders cleanly (${device})`, async ({ page }) => {
+    test(`every card type in the Copilot panel renders cleanly (${device})`, async ({ page }) => {
       const console = await open(page);
       await checkLayout(page);
       const shots: [string, string, string][] = [
         ['What needs my attention today?', 'Open exceptions', 'attention'],
-        ['Investigate FR-10501', 'Investigation FR-10501', 'investigation'],
-        ['Investigate FR-10501', 'Evidence FR-10501', 'evidence'],
-        ['Investigate FR-10501', 'Proposal FR-10501', 'proposal'],
-        ['Investigate FR-10502', 'Investigation FR-10502', 'investigation-incomplete'],
-        ['Investigate FR-10502', 'Evidence FR-10502', 'evidence-unchecked'],
         ['Handle the simple lost-parcel cases', 'Batch', 'batch'],
         ['Handle them with the policy Off', 'Batch', 'batch-off'],
         ['Handle them with the policy On', 'Batch', 'batch-on'],
-        ['Why is FR-10508 different?', 'Conflict FR-10508', 'conflict'],
-        ['Reply to the customers and file the carrier claim', 'Reply FR-10508', 'draft-reply'],
-        ['Reply to the customers and file the carrier claim', 'Carrier claim FR-10501', 'draft-claim'],
         ['What does the policy say about lost parcels?', 'Store policy', 'policy-citation'],
         ['What can you do for me?', 'What I can do', 'capabilities'],
         ['How do agent keys work?', 'Agent keys for MCP clients', 'help-agent-keys'],
@@ -80,13 +70,19 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
         await expectStableShot(page, card, `${name}-${device}.png`);
         await composer(page, true);
       }
+      // The activity of the last good turn, opened.
+      const activity = page.locator('.ws-activity');
+      await expect(activity).toBeVisible();
+      await activity.locator('summary').click();
+      await composer(page, false);
+      await expectStableShot(page, activity, `activity-${device}.png`);
+      await composer(page, true);
       await say(page, 'Break something');
       const failure = page.getByRole('alert').filter({ hasText: 'Something went wrong' });
       await expect(failure.getByRole('button', { name: 'Retry' })).toBeVisible();
       await expect(failure).not.toContainText(/Traceback|Exception|stack/i);
       await composer(page, false);
       await expectStableShot(page, failure, `error-${device}.png`);
-      await expectStableShot(page, page.getByRole('complementary', { name: 'Agent activity' }), `activity-${device}.png`);
       await composer(page, true);
       await checkLayout(page);
       expect(console.filter(text => /Content Security Policy|Refused to load/i.test(text))).toEqual([]);

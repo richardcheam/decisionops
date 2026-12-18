@@ -7,6 +7,8 @@ async function open(page: import('@playwright/test').Page, quote: string | null)
   await mockApi(page);
   const card = (REPLIES['Why is FR-10508 different?'] as { cards: { findings: Record<string, unknown>[] }[] }).cards[0];
   const withQuote = { ...card, findings: card.findings.map((finding, index) => index === 1 ? { ...finding, quote } : finding) };
+  // The workspace shows the conflict in the case pane, which reads the case.
+  await page.route('**/api/copilot/cases/CASE-8', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ activity: {}, drafts: [], cards: [withQuote] }) }));
   await page.route('**/api/conversations/*/copilot', route => route.fulfill({ status: 200, contentType: 'application/json',
     body: JSON.stringify({ text: 'The records for FR-10508 disagree, so this case needs you.', tools: [], chooser: 'rules', cards: [withQuote], suggestions: [], activity: [] }) }));
   await page.goto('/copilot');
@@ -26,7 +28,7 @@ test('text inside a photo is shown as an escaped quote, not as markup or a butto
   await expect(card.locator('img')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined();
   // The only buttons on the card are the ones a person presses on purpose.
-  await expect(card.getByRole('button')).toHaveText(['Ask the customer for a photo']);
+  await expect(card.getByRole('button')).toHaveText(['Ask the customer for a photo', 'Escalate this case']);
 });
 
 test('findings are grouped by source and the carrier record is not shown as model-read', async ({ page }) => {
@@ -51,6 +53,7 @@ test('a photo whose read is waiting to retry says so', async ({ page }) => {
   ];
   await page.route('**/api/conversations/*/copilot', route => route.fulfill({ status: 200, contentType: 'application/json',
     body: JSON.stringify({ text: 'The records for FR-10508 disagree, so this case needs you.', tools: [], chooser: 'rules', cards: [{ ...card, findings: waiting }], suggestions: [], activity: [] }) }));
+  await page.route('**/api/copilot/cases/CASE-8', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ activity: {}, drafts: [], cards: [{ ...card, findings: waiting }] }) }));
   await page.goto('/copilot');
   await page.getByLabel('Username').fill('operator');
   await page.getByLabel('Password').fill('fictional');
@@ -76,6 +79,7 @@ test('a photo read by the fallback model says which model read it', async ({ pag
   ];
   await page.route('**/api/conversations/*/copilot', route => route.fulfill({ status: 200, contentType: 'application/json',
     body: JSON.stringify({ text: 'The records for FR-10508 disagree, so this case needs you.', tools: [], chooser: 'rules', cards: [{ ...card, findings }], suggestions: [], activity: [] }) }));
+  await page.route('**/api/copilot/cases/CASE-8', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ activity: {}, drafts: [], cards: [{ ...card, findings }] }) }));
   await page.goto('/copilot');
   await page.getByLabel('Username').fill('operator');
   await page.getByLabel('Password').fill('fictional');
@@ -95,6 +99,8 @@ test('Ask the customer for a photo is one explicit press and says when it was se
   const button = card.getByRole('button', { name: 'Ask the customer for a photo' });
   expect(sent).toBe(0);
   await button.click();
-  await expect(card.getByRole('button', { name: 'Photo requested' })).toBeDisabled();
+  expect(sent).toBe(0); // its own confirmation comes first
+  await card.getByRole('button', { name: 'Send the request' }).click();
+  await expect(card.getByText('Done')).toBeVisible();
   expect(sent).toBe(1);
 });

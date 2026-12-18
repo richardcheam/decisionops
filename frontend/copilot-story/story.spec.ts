@@ -20,7 +20,7 @@ async function photoRead(locator: Locator, text: string) {
   }
 }
 
-test('the demo story runs end to end in /copilot', async ({ page }) => {
+test('the demo story runs end to end in the staff workspace', async ({ page }) => {
   const failures: string[] = [];
   // /demo-api/session answers 404 outside demo mode by design: that is how the app detects it.
   page.on('response', response => { if (response.status() >= 400 && new URL(response.url()).pathname !== '/demo-api/session') failures.push(`${response.status()} ${new URL(response.url()).pathname}`); });
@@ -41,10 +41,14 @@ test('the demo story runs end to end in /copilot', async ({ page }) => {
 
   // 2. Investigate FR-10501, then approve and confirm as two separate actions.
   await page.getByRole('button', { name: 'Investigate FR-10501' }).click();
-  const proposal = page.getByRole('region', { name: 'Proposal FR-10501' });
+  // The workspace opens the case in the middle pane; the Copilot panel only links to it.
+  const pane = page.getByRole('article', { name: 'Case FR-10501' });
+  const proposal = pane.getByRole('region', { name: 'Proposal FR-10501' });
   await expect(proposal).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByRole('region', { name: 'Evidence FR-10501' }).getByTestId('policy-citation')).toBeVisible();
-  await expect(page.getByRole('complementary', { name: 'Agent activity' })).toContainText('Waiting for you');
+  await expect(pane.getByRole('region', { name: 'Eligibility' })).toContainText('checked in code');
+  await expect(pane.getByTestId('policy-citation')).toBeVisible();
+  await expect(page.locator('.ws-row[data-case="FR-10501"]')).toContainText(/Proposal ready|Needs you/);
+  await expect(page.locator('.ws-activity')).toContainText('step');
   const confirm = proposal.getByRole('button', { name: /Confirm and create/ });
   await expect(confirm).toBeDisabled();
   await proposal.getByRole('button', { name: 'Approve this exact proposal' }).click();
@@ -52,6 +56,7 @@ test('the demo story runs end to end in /copilot', async ({ page }) => {
   await expect(confirm).toBeEnabled();
   await confirm.click();
   await expect(proposal).toContainText('Replacement created', { timeout: 45_000 });
+  await expect(page.locator('.ws-row[data-case="FR-10501"]')).toContainText('Resolved', { timeout: 30_000 });
 
   // 3. Handle the simple lost-parcel cases. The card is a guided path: follow its next
   //    action until every proposal is created or explicitly left with a person.
@@ -85,7 +90,7 @@ test('the demo story runs end to end in /copilot', async ({ page }) => {
   // 4. Why is FR-10508 different?
   await send('Why is FR-10508 different?');
   const conflict = page.getByRole('region', { name: 'Conflict FR-10508' });
-  await expect(conflict).toContainText('What you need to verify');
+  await expect(conflict).toContainText('What to verify');
   // The customer's photo and the carrier's proof of delivery, each under its own source.
   await expect(conflict.getByLabel('Customer photo (parcel label)')).toBeVisible({ timeout: 90_000 });
   await expect(conflict.getByLabel('Carrier photo (proof of delivery)')).toBeVisible({ timeout: 90_000 });
@@ -98,21 +103,24 @@ test('the demo story runs end to end in /copilot', async ({ page }) => {
     await photoRead(conflict.getByLabel('Customer photo (parcel label)'), 'same as the order address');
   }
   // Staff do not upload evidence: the only photo action is to ask the customer, one press.
-  expect(await conflict.getByRole('button').allTextContents()).toEqual(['Ask the customer for a photo']);
+  // Each decision is the person's and asks for its own confirmation first.
+  expect(await conflict.getByRole('button').allTextContents()).toEqual(['Ask the customer for a photo', 'Escalate this case']);
   await conflict.getByRole('button', { name: 'Ask the customer for a photo' }).click();
-  await expect(conflict.getByRole('button', { name: 'Photo requested' })).toBeDisabled();
+  await conflict.getByRole('button', { name: 'Send the request' }).click();
+  await expect(conflict.getByText('Done')).toBeVisible();
 
   // 5. Reply to the customers and file the carrier claim.
   await send('Reply to the customers and file the carrier claim');
-  const reply = page.getByRole('region', { name: 'Reply FR-10508' });
+  const replies = page.getByRole('region', { name: 'Replies to send' });
+  const reply = replies.getByRole('region', { name: 'Reply FR-10508' });
   await reply.getByRole('button', { name: 'Send reply' }).click();
   await expect(reply).toContainText('Sent');
-  const claim = page.getByRole('region', { name: 'Carrier claim FR-10501' });
+  const claim = replies.getByRole('region', { name: 'Carrier claim FR-10501' });
   await claim.getByRole('button', { name: 'File claim' }).click();
   await expect(claim).toContainText('Filed with the fictional carrier');
 
   expect(await layoutProblems(page)).toEqual([]);
-  expect(await hiddenButtons(page, 'main')).toEqual([]);
+  expect(await hiddenButtons(page, '.ws-pane')).toEqual([]);
   expect(failures).toEqual([]);
   console.log(JSON.stringify({ story_seconds: Math.round((Date.now() - started) / 1000) }));
 });

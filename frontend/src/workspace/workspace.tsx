@@ -36,7 +36,7 @@ function changesBetween(before: CaseView, after: CaseView): string[] {
   return names;
 }
 
-export function Workspace({ demo }: { demo?: boolean }) {
+export function Workspace({ demo, openPanel }: { demo?: boolean; openPanel?: boolean }) {
   const [request, setRequest] = useState<Request | null>(null);
   const [context, setContext] = useState<Context | null>(null);
   const [conversation, setConversation] = useState("");
@@ -50,8 +50,8 @@ export function Workspace({ demo }: { demo?: boolean }) {
   const [views, setViews] = useState<Record<string, CaseView>>({});
   const [caseError, setCaseError] = useState<string | null>(null);
   const [changes, setChanges] = useState<{ names: Set<string>; since: string } | null>(null);
-  const [replies, setReplies] = useState<{ drafts: DraftCard[]; all: SendAllCard | null }>({ drafts: [], all: null });
-  const [panelOpen, setPanelOpen] = useState(() => window.matchMedia?.("(min-width: 901px)").matches ?? true);
+  const [replies, setReplies] = useState<{ drafts: DraftCard[]; claims: DraftCard[]; all: SendAllCard | null }>({ drafts: [], claims: [], all: null });
+  const [panelOpen, setPanelOpen] = useState(() => openPanel || (window.matchMedia?.("(min-width: 901px)").matches ?? true));
   const [menuOpen, setMenuOpen] = useState(false);
   const [policyOpen, setPolicyOpen] = useState<false | { preset?: "off" | "shadow" | "on" }>(false);
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
@@ -87,7 +87,7 @@ export function Workspace({ demo }: { demo?: boolean }) {
 
   const caseId = pane?.kind === "case" ? pane.caseId : null;
   const row = useMemo(() => queue?.cases.find(item => item.case_id === caseId) ?? null, [queue, caseId]);
-  const running = !!(caseId && views[caseId]?.cards.some(card => card.type === "investigation" && card.state === "running"));
+  const chip = row?.chip;
 
   // Follow the selected case: re-read while its run is going, and highlight what changed since the last read.
   useEffect(() => {
@@ -116,7 +116,7 @@ export function Workspace({ demo }: { demo?: boolean }) {
     }
     void poll();
     return () => { stopped = true; window.clearTimeout(timer); };
-  }, [request, caseId, attempt, running && queue?.cases.find(item => item.case_id === caseId)?.chip]);
+  }, [request, caseId, attempt, chip]);
 
   function select(target: Pane) {
     setPane(target);
@@ -133,8 +133,9 @@ export function Workspace({ demo }: { demo?: boolean }) {
   // The person's turn. The reply tells the workspace where to look: the case it worked on, or the replies to send.
   function focus(reply: CopilotReply) {
     const drafts = reply.cards.filter(card => card.type === "draft" && card.kind === "customer_reply") as DraftCard[];
+    const claims = reply.cards.filter(card => card.type === "draft" && card.kind === "carrier_claim") as DraftCard[];
     const all = (reply.cards.find(card => card.type === "send_all") as SendAllCard | undefined) ?? null;
-    if (drafts.length || all) { setReplies({ drafts, all }); select({ kind: "replies" }); return; }
+    if (drafts.length || claims.length || all) { setReplies({ drafts, claims, all }); select({ kind: "replies" }); return; }
     const target = reply.cards.find(card => CASE_CARDS.includes(card.type)) as { case_id: string } | undefined;
     const batch = reply.cards.find(card => card.type === "batch") as { candidates: { case_id: string }[] } | undefined;
     const id = target?.case_id ?? batch?.candidates[0]?.case_id;
@@ -201,7 +202,7 @@ export function Workspace({ demo }: { demo?: boolean }) {
       <div className="ws-brand"><i />DecisionOps</div>
       <span className="ws-store"><Icon name="store" size={16} />{context.store_name}</span>
       <div className="ws-spacer" />
-      <button className={"ws-policy " + context.policy_mode} disabled={!isApprover} onClick={() => setPolicyOpen({})}
+      <button className={"ws-policy " + context.policy_mode} aria-label={"Approval policy " + MODE_SHORT[context.policy_mode]} disabled={!isApprover} onClick={() => setPolicyOpen({})}
         title={isApprover ? "Open the approval policy" : "An approver changes the approval policy"}><Icon name="shield" size={16} /><span className="ws-policy-label">Approval policy </span><b>{MODE_SHORT[context.policy_mode]}</b>{isApprover && <Icon name="chevronDown" size={14} />}</button>
       <a className="ws-link" href="/customer" target="_blank" rel="noreferrer"><Icon name="eye" size={16} /><span>Customer view</span></a>
       <button className={"ws-link" + (panelOpen ? " on" : "")} aria-pressed={panelOpen} onClick={() => setPanelOpen(open => !open)}><Icon name="panel" size={16} /><span>Copilot</span></button>
@@ -227,6 +228,10 @@ export function Workspace({ demo }: { demo?: boolean }) {
             <p className="ws-sub">Built by code from each case's records. Nothing is sent until you press Send.</p></div>
             {replies.all && <SendAll card={replies.all} request={request} />}</header>
           {replies.drafts.map(item => <CardView key={item.case_id} card={item} {...cardProps} />)}
+          {replies.claims.length > 0 && <>
+            <h2 className="ws-subhead">Carrier claims to file <span className="ws-count">{replies.claims.length}</span></h2>
+            {replies.claims.map(item => <CardView key={item.case_id + "claim"} card={item} {...cardProps} />)}
+          </>}
         </section>}
         {!pane && <div className="ws-welcome"><h1>Pick a case</h1><p className="ws-sub">Choose one from the queue, or ask the Copilot what needs you. The Copilot reads and proposes. You decide.</p></div>}
       </main>
